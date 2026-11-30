@@ -311,13 +311,22 @@ Round 2 settled on 2026-11-30:
 | Q8 | Shared `OrderDialog` (sibling of SellDialog; dialog on desktop, sheet on phone): Side, Type (Market · Limit · Stop · Stop limit), How much (Shares · $ · % of the portfolio, chips), limit/stop price when needed, optional bracket stop and target prefilled from the Risk Manager's levels, Time in force (Day · GTC), required reason, the Runtime's preview (value, risk to stop, risk gate verdict); one primary that says what happens |
 | Q9 | Opened from a **New order** button on Instrument (right rail, beside Sell and Modify exits), a **New order…** item in the ⋯ menu of watchlist rows (Markets) and positions (Portfolio, "Buy more…" beside Sell), and a ⌘K action; the instrument is always prefilled |
 | Q10 | Manual orders pass the same risk gate; a block shows in the preview and only Cancel is left; disabled under Halt with the reason; no second approval. Recorded in Decisions › History as signed by the user, with the reason; the PM receives it as a message at its next cycle |
-| Q11 | **Reopened** — the chart is TradingView *lightweight-charts* 5 with `lightweight-charts-drawing` (86 TradingView-style drawing tools), not the full TradingView widget: see round 3 |
+| Q11 | Reopened in round 3 (the chart is lightweight-charts, not the full TradingView widget) |
 | Q12 | The indicator catalog is shared (cookkie03/ai-fund#44); which indicators are on the chart is the user's preference, remembered and the same on every instrument; turning one on does not change what the agents read |
 | Q13 | The author filter lives in the right column, Drawings tab: drawings grouped by author, Hide / Show per author, Focus per level |
 | Q14 | Right column: Drawings · Activity (Running now, last 5 events, link to the instrument Timeline) |
 | Q15 | Watchlist row ⋯: Open instrument, New order…, Manage alerts, Remove from watchlist (asks the reason: the agents stop following it); reorder by dragging |
 | Q16 | With the Assistant panel open below 1600 px the right column folds away; one click reopens it; the watchlist stays |
 | Q17 | Phone: watchlist chips, price, chart with its compact toolbar, tabs Drawings · Orders · Activity, New order and Alerts at the bottom; Markets under More |
+
+Round 3 settled on 2026-11-30 (the chart is TradingView *lightweight-charts* 5 with `lightweight-charts-drawing`):
+
+| # | Decision |
+| --- | --- |
+| Q11 | lightweight-charts has no toolbar: **our toolbar**, built from DS components, is part of `TVChart` and the same on Markets and Instrument: timeframe, indicators (shared catalog), drawing tools, compare, screenshot. The chart's own styling stays untouched |
+| Q18 | Whatever the library lacks becomes **our tool drawn on the chart** through its plugin API (signed levels, zones, order and fill markers, agents' annotations). Each tool is the same object the agents use: their drawings stream in, the user's reach them |
+| Q19 | Six drawing tools always visible (trend line, horizontal line, ray, rectangle, Fibonacci, channel); the other ~80 of the plugin in "More tools" with search |
+| Q20 | **Inset panels** (the style that separates the sidebar from the content, applied to every structural block: columns and docks become inset surfaces on the sidebar background, 8 px apart, resizable; cards inside a block stay cards) → a post-MVP issue, after the user judges the example on Markets (Tweak `panels: inset`) |
 
 Draft 1 below (first rush) is material for the next rounds, not decided:
 
