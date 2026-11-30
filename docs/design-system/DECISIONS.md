@@ -164,6 +164,10 @@ A `Popover` is not only a definition: it is where quick actions live — a selec
 
 The agent Luca talks to and its page are both called **Assistant** everywhere in the UI and the docs. "Bridge" is retired as a name (backend identifiers still carry it until they are renamed).
 
+## 8e. The interface speaks to the user, never names them (settled 2026-11-30)
+
+UI copy addresses the user as "you" ("Waits for you", "by you", "Your notes"); signatures and author filters show "You" for the user's own actions. Only the account menu shows the signed-in user's display name. Docs say "the user", not a person's name.
+
 ## 8d. How the pages are drawn (settled 2026-11-27)
 
 One design canvas for the whole product: a page per app section plus a Shell page of shared components (AppSidebar, TopBar, MobileTopBar, MobileTabBar) that every artboard imports. One artboard per screen, desktop 1440 and phone 390 side by side, interactive, with Tweaks for theme and state. Sidebar and tab links join the artboards into one clickable prototype. Home is the template for the other pages.
@@ -299,6 +303,21 @@ Round 1 settled by Luca on 2026-11-30:
 | Q5 | Watchlist shared with the agents, reason required to add; row: symbol, name, price, change, Held, flag (Proposal, Blocked); who added it and why on hover |
 | Q6 | Same `TVChart` as Instrument; **everything TradingView can do natively is delegated to it**. Indicators are one shared set for the chart, Luca and the agents; a tool callable by agents and Luca to create new indicators with a reason is cookkie03/ai-fund#44 |
 | Q7 | "Not real-time · N min" badge next to the price, only when data are delayed |
+
+Round 2 settled on 2026-11-30:
+
+| # | Decision |
+| --- | --- |
+| Q8 | Shared `OrderDialog` (sibling of SellDialog; dialog on desktop, sheet on phone): Side, Type (Market · Limit · Stop · Stop limit), How much (Shares · $ · % of the portfolio, chips), limit/stop price when needed, optional bracket stop and target prefilled from the Risk Manager's levels, Time in force (Day · GTC), required reason, the Runtime's preview (value, risk to stop, risk gate verdict); one primary that says what happens |
+| Q9 | Opened from a **New order** button on Instrument (right rail, beside Sell and Modify exits), a **New order…** item in the ⋯ menu of watchlist rows (Markets) and positions (Portfolio, "Buy more…" beside Sell), and a ⌘K action; the instrument is always prefilled |
+| Q10 | Manual orders pass the same risk gate; a block shows in the preview and only Cancel is left; disabled under Halt with the reason; no second approval. Recorded in Decisions › History as signed by the user, with the reason; the PM receives it as a message at its next cycle |
+| Q11 | **Reopened** — the chart is TradingView *lightweight-charts* 5 with `lightweight-charts-drawing` (86 TradingView-style drawing tools), not the full TradingView widget: see round 3 |
+| Q12 | The indicator catalog is shared (cookkie03/ai-fund#44); which indicators are on the chart is the user's preference, remembered and the same on every instrument; turning one on does not change what the agents read |
+| Q13 | The author filter lives in the right column, Drawings tab: drawings grouped by author, Hide / Show per author, Focus per level |
+| Q14 | Right column: Drawings · Activity (Running now, last 5 events, link to the instrument Timeline) |
+| Q15 | Watchlist row ⋯: Open instrument, New order…, Manage alerts, Remove from watchlist (asks the reason: the agents stop following it); reorder by dragging |
+| Q16 | With the Assistant panel open below 1600 px the right column folds away; one click reopens it; the watchlist stays |
+| Q17 | Phone: watchlist chips, price, chart with its compact toolbar, tabs Drawings · Orders · Activity, New order and Alerts at the bottom; Markets under More |
 
 Draft 1 below (first rush) is material for the next rounds, not decided:
 
