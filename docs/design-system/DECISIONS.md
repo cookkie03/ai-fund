@@ -286,7 +286,22 @@ Open, for the Agents page: where scheduled tasks, the task queue and analysis cy
 | A11 | Phone: the same block as a full-height bottom sheet from the Assistant icon in the top bar |
 | A12 | Built strictly from the DS primitives: MessageScroller, Message, Bubble, Trace, Attachment, InputGroup + InputGroupTextarea, Kbd, Popover + ScrollArea (model), NavigationMenu (effort), Button, Badge, Card. Model and effort are chosen per conversation in the composer and shown in each reply's footer |
 
-## 15. Page design log — Markets (draft 1: recommended answers applied, waiting for Luca)
+## 15. Page design log — Markets (in progress)
+
+Round 1 settled by Luca on 2026-11-30:
+
+| # | Decision |
+| --- | --- |
+| Q1 | Job: scan the watchlist and read any chart quickly; everything about one instrument stays on Instrument (Open instrument) |
+| Q2 | The full list of broker orders lives in the Markets dock: Open · Pending · Filled · Trades, scope this instrument / All |
+| Q3 | A pending order shows only Decide, which opens the same Decide dialog as Decisions |
+| Q4 | **Manual orders exist**: a shared order dialog, opened by a "New order" item in the popovers where it makes sense and by a dedicated button on Instrument |
+| Q5 | Watchlist shared with the agents, reason required to add; row: symbol, name, price, change, Held, flag (Proposal, Blocked); who added it and why on hover |
+| Q6 | Same `TVChart` as Instrument; **everything TradingView can do natively is delegated to it**. Indicators are one shared set for the chart, Luca and the agents; a tool callable by agents and Luca to create new indicators with a reason is cookkie03/ai-fund#44 |
+| Q7 | "Not real-time · N min" badge next to the price, only when data are delayed |
+
+Draft 1 below (first rush) is material for the next rounds, not decided:
+
 
 | # | Question → recommendation applied |
 | --- | --- |
