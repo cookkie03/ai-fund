@@ -85,7 +85,7 @@ export function NotificationsPopover({
                   {n.detail && <span className="text-xs text-muted-foreground">{n.detail}</span>}
                   {(n.actions?.length || n.unread) && (
                     <span className="mt-0.5 flex flex-wrap gap-1">
-                      {n.actions?.map((a) => <Button key={a.label} variant="outline" size="xs" render={a.link}>{a.label}</Button>)}
+                      {n.actions?.map((a) => <Button key={a.label} variant="outline" size="xs" nativeButton={false} render={a.link}>{a.label}</Button>)}
                       {n.unread && <Button variant="ghost" size="xs" onClick={() => onRead?.(n.id)} disabled={disabled}>Mark read</Button>}
                     </span>
                   )}
@@ -95,8 +95,8 @@ export function NotificationsPopover({
           })}
         </ScrollArea>
         <div className="flex justify-between border-t px-4 py-2.5">
-          <Button variant="ghost" size="xs" render={alertRulesLink}>Alert rules</Button>
-          <Button variant="ghost" size="xs" render={viewAllLink}>View all</Button>
+          <Button variant="ghost" size="xs" nativeButton={!alertRulesLink} render={alertRulesLink}>Alert rules</Button>
+          <Button variant="ghost" size="xs" nativeButton={!viewAllLink} render={viewAllLink}>View all</Button>
         </div>
       </PopoverContent>
     </Popover>

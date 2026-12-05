@@ -77,3 +77,18 @@ export function AuthorFilter({ layers, hidden = [], onToggle }: { layers: Author
     </div>
   )
 }
+
+/** The small curve under a hero figure: no axes or grid, `chart-4`, hover tooltip with date and value (DECISIONS Q24). */
+export function MiniCurve({ data, height = 120, format = (v: number) => v.toLocaleString("en-US", { style: "currency", currency: "USD" }) }: { data: EquityPoint[]; height?: number; format?: (v: number) => string }) {
+  if (data.length < 2) return <p className="text-sm text-muted-foreground" style={{ minHeight: height / 2 }}>Not enough history.</p>
+  return (
+    <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
+      <AreaChart data={data} margin={{ left: 0, right: 0, top: 4, bottom: 0 }}>
+        <YAxis hide domain={["auto", "auto"]} />
+        <XAxis dataKey="date" hide />
+        <ChartTooltip cursor={false} content={<ChartTooltipContent hideIndicator formatter={(v) => format(Number(v))} />} />
+        <Area dataKey="equity" type="monotone" stroke="var(--color-equity)" strokeWidth={1.5} fill="var(--color-equity)" fillOpacity={0.08} animationDuration={600} />
+      </AreaChart>
+    </ChartContainer>
+  )
+}

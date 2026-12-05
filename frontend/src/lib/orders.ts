@@ -30,25 +30,25 @@ export function orderBucket(o: Order): OrderBucket {
 }
 
 export const STATUS_LABEL: Record<string, string> = {
-  pending: "In attesa",
-  submitted: "Inviato",
-  open: "Aperto",
-  queued: "In coda",
-  deferred: "Rinviato",
-  filled: "Eseguito",
-  partially_filled: "Parziale",
-  cancelled: "Annullato",
-  canceled: "Annullato",
-  rejected: "Rifiutato",
-  expired: "Scaduto",
+  pending: "Pending",
+  submitted: "Submitted",
+  open: "Open",
+  queued: "Queued",
+  deferred: "Deferred",
+  filled: "Filled",
+  partially_filled: "Partially filled",
+  cancelled: "Cancelled",
+  canceled: "Cancelled",
+  rejected: "Rejected",
+  expired: "Expired",
 };
 
 export const EXIT_LABEL: Record<string, string> = {
   tp: "Take profit",
   sl: "Stop loss",
-  pm_sell: "Vendita PM",
-  expired: "Scaduto",
-  reconciled_unknown: "Riconciliato",
+  pm_sell: "Sold by the PM",
+  expired: "Expired",
+  reconciled_unknown: "Reconciled",
 };
 
 /** Risk Gate limits (PRODUCT.md): shown wherever an order can be approved. */

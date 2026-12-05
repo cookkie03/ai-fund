@@ -232,11 +232,11 @@ export function AssistantPanel({
                 </button>
               ))}
             </ScrollArea>
-            {allLink && <Button variant="ghost" size="xs" className="self-start" render={allLink}>All conversations</Button>}
+            {allLink && <Button variant="ghost" size="xs" className="self-start" nativeButton={false} render={allLink}>All conversations</Button>}
           </PopoverContent>
         </Popover>
         <Button variant="ghost" size="icon-sm" aria-label="New conversation" onClick={onNew}><SquarePenIcon /></Button>
-        {!page && openFullLink && <Button variant="ghost" size="icon-sm" aria-label="Open in the Assistant page" render={openFullLink}><Maximize2Icon /></Button>}
+        {!page && openFullLink && <Button variant="ghost" size="icon-sm" aria-label="Open in the Assistant page" nativeButton={false} render={openFullLink}><Maximize2Icon /></Button>}
         {!page && onClose && <Button variant="ghost" size="icon-sm" aria-label={variant === "sheet" ? "Close" : "Collapse the Assistant panel"} title={variant === "sheet" ? "Close" : "Collapse · ⌘J"} onClick={onClose}>{variant === "sheet" ? <XIcon /> : <PanelRightCloseIcon />}</Button>}
       </div>
 

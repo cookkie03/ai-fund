@@ -88,7 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
             <div className="flex flex-col gap-1 px-4 pb-6">
               {[...NAV.slice(4), { id: "settings" as Section, label: "Settings" }].map((n) => (
-                <Button key={n.id} variant="ghost" className="justify-start" render={<Link to={PATH[n.id]} onClick={() => setMore(false)} />}>{n.label}</Button>
+                <Button key={n.id} variant="ghost" className="justify-start" nativeButton={false} render={<Link to={PATH[n.id]} onClick={() => setMore(false)} />}>{n.label}</Button>
               ))}
             </div>
           </SheetContent>
