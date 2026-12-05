@@ -72,8 +72,8 @@ export function fmtAge(ms: number | null, now = Date.now()): string {
   return `${Math.floor(h / 24)} d`;
 }
 
-const dtf = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const tf = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" });
+const dtf = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const tf = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const df = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short" });
 
 export function fmtWhen(ts: string | number | null | undefined, now = Date.now()): string {

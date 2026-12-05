@@ -8,7 +8,7 @@ import { AppSidebar, MobileTabBar, MobileTopBar, NAV, TopBar, type Freshness, ty
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useRuntime, useNow, STALE_AFTER_MS } from "@/lib/runtime/provider"
 import { useCommand } from "@/lib/runtime/hooks"
-import { useBriefing } from "@/features/bridge/hooks"
+import { useNeedsYou } from "@/app/data/needs-you"
 import { useBridge } from "@/features/bridge/state"
 import { marketSession } from "@/lib/market"
 import { fmtAge } from "@/lib/format"
@@ -32,9 +32,8 @@ function useFreshness(): Freshness {
 }
 
 function useDecisionsCount() {
-  const b = useBriefing()
-  const c = b.data?.state === "ok" ? b.data.data.counts : null
-  return c ? c.orders_pending + c.proposals_pending : 0
+  const needs = useNeedsYou()
+  return needs.items.filter((i) => i.group !== "alerts").length
 }
 
 function useHalt() {
