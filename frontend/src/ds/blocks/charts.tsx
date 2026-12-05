@@ -14,16 +14,16 @@ export type EquityPoint = { date: string; equity: number; benchmark?: number }
 const config = { equity: { label: "Fund", color: "var(--chart-4)" }, benchmark: { label: "SPY", color: "var(--chart-2)" } } satisfies ChartConfig
 
 /** Equity curve in grays (shadcn Chart / Recharts): the fund as an area, SPY as an optional thin line. */
-export function EquityChart({ data, period = "1M", onPeriod, compare = false, onCompare, height = 240 }: { data: EquityPoint[]; period?: string; onPeriod?: (p: string) => void; compare?: boolean; onCompare?: (v: boolean) => void; height?: number }) {
+export function EquityChart({ data, period = "1M", onPeriod, compare = false, onCompare, height = 240, controls = true }: { data: EquityPoint[]; period?: string; onPeriod?: (p: string) => void; compare?: boolean; onCompare?: (v: boolean) => void; height?: number; controls?: boolean }) {
   return (
     <Card>
       <CardHeader>
         <CardTitle>Performance</CardTitle>
         <CardDescription>Equity over {period === "All" ? "all time" : period}</CardDescription>
-        <CardAction className="flex items-center gap-2">
+        {controls && <CardAction className="flex items-center gap-2">
           <Toggle size="sm" variant="outline" pressed={compare} onPressedChange={onCompare}>SPY</Toggle>
           <ToggleGroup value={[period]} onValueChange={(v) => v[0] && onPeriod?.(v[0])} variant="outline" size="sm">{PERIODS.map((p) => <ToggleGroupItem key={p} value={p}>{p}</ToggleGroupItem>)}</ToggleGroup>
-        </CardAction>
+        </CardAction>}
       </CardHeader>
       <CardContent>
         {data.length < 2 ? <p className="text-sm text-muted-foreground">Not enough history.</p> : (

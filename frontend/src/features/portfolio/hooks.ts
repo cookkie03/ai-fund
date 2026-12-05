@@ -76,8 +76,8 @@ export function useRiskHistory() {
 
 /** Why a capital command failed in a way the dialog should say in words. */
 export function commandErrorText(err: unknown, name: string): string {
-  if (isCommandMissing(err)) return `Il Runtime non espone ancora il comando ${name}.`;
-  if (err instanceof RuntimeError && err.unreachable) return "Runtime irraggiungibile: il comando non è stato inviato.";
+  if (isCommandMissing(err)) return `The Runtime does not expose ${name} yet.`;
+  if (err instanceof RuntimeError && err.unreachable) return "Runtime unreachable: the command was not sent.";
   return err instanceof Error ? err.message : String(err);
 }
 
@@ -93,7 +93,7 @@ function useCapitalCommand<P extends { dry_run?: boolean }, T>(name: string, sen
       for (const key of INVALIDATE) qc.invalidateQueries({ queryKey: key });
     },
     onError: (err, p) => {
-      if (!p.dry_run) toast.error(`Comando ${name} non riuscito`, { description: commandErrorText(err, name) });
+      if (!p.dry_run) toast.error(`${name} failed`, { description: commandErrorText(err, name) });
     },
   });
 }
@@ -103,7 +103,7 @@ export function useClosePosition() {
   return useCapitalCommand<ClosePositionPayload, Awaited<ReturnType<typeof closePosition>> extends CommandOutcome<infer T> ? T : never>(
     "close_position",
     (p) => closePosition(client, p),
-    (p) => (p.qty === null ? `Chiusura di ${p.ticker} inviata` : `Riduzione di ${p.ticker} inviata`),
+    (p) => (p.qty === null ? `Close of ${p.ticker} sent` : `Reduction of ${p.ticker} sent`),
   );
 }
 
@@ -112,11 +112,11 @@ export function useModifyExit() {
   return useCapitalCommand<ModifyExitPayload, Awaited<ReturnType<typeof modifyExit>> extends CommandOutcome<infer T> ? T : never>(
     "modify_exit",
     (p) => modifyExit(client, p),
-    (p) => `Uscite di ${p.ticker} aggiornate`,
+    (p) => `Exits of ${p.ticker} updated`,
   );
 }
 
 export function useUpdateRiskLimits() {
   const { client } = useRuntime();
-  return useCapitalCommand<UpdateRiskLimitsPayload & { dry_run?: boolean }, Record<string, unknown>>("update_risk_limits", (p) => updateRiskLimits(client, p), () => "Vincoli di rischio aggiornati");
+  return useCapitalCommand<UpdateRiskLimitsPayload & { dry_run?: boolean }, Record<string, unknown>>("update_risk_limits", (p) => updateRiskLimits(client, p), () => "Risk limits updated");
 }
