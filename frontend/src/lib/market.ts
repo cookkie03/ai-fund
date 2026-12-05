@@ -23,10 +23,10 @@ export function marketSession(now: number): { session: Session; label: string; n
     const d = target - mins;
     return d >= 60 ? `${Math.floor(d / 60)} h ${String(d % 60).padStart(2, "0")} min` : `${d} min`;
   };
-  const reopen = weekday === "Fri" ? "Riapre lunedì alle 09:30" : "Riapre domani alle 09:30";
-  if (weekend) return { session: "closed", label: "Chiuso", nextLabel: "Riapre lunedì alle 09:30", clock };
-  if (mins >= 570 && mins < 960) return { session: "open", label: "Aperto", nextLabel: `Chiude tra ${until(960)}`, clock };
-  if (mins >= 240 && mins < 570) return { session: "pre", label: "Pre-market", nextLabel: `Apre tra ${until(570)}`, clock };
+  const reopen = weekday === "Fri" ? "Reopens Monday at 09:30" : "Reopens tomorrow at 09:30";
+  if (weekend) return { session: "closed", label: "Closed", nextLabel: "Reopens Monday at 09:30", clock };
+  if (mins >= 570 && mins < 960) return { session: "open", label: "Open", nextLabel: `Closes in ${until(960)}`, clock };
+  if (mins >= 240 && mins < 570) return { session: "pre", label: "Pre-market", nextLabel: `Opens in ${until(570)}`, clock };
   if (mins >= 960 && mins < 1200) return { session: "post", label: "After-hours", nextLabel: reopen, clock };
-  return { session: "closed", label: "Chiuso", nextLabel: mins < 240 ? "Apre alle 09:30" : reopen, clock };
+  return { session: "closed", label: "Closed", nextLabel: mins < 240 ? "Opens at 09:30" : reopen, clock };
 }

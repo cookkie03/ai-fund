@@ -129,11 +129,11 @@ export function useCommand<N extends CommandName>(name: N, opts: CommandOpts = {
     onError: (err) => {
       if (err instanceof CommandRefused) {
         if (opts.toastRefusal === false) return;
-        toast.error("Il Runtime ha rifiutato il comando", { description: err.reasons.join(" · ") || "Nessuna ragione indicata" });
+        toast.error("The Runtime refused the command", { description: err.reasons.join(" · ") || "No reason given" });
       } else if (err instanceof RuntimeError && err.unreachable) {
-        toast.error("Runtime irraggiungibile", { description: "Il comando non è stato inviato. Riprova quando torna raggiungibile." });
+        toast.error("Runtime unreachable", { description: "The command was not sent. Try again when it is back." });
       } else {
-        toast.error("Comando non valido", { description: err.message });
+        toast.error("Invalid command", { description: err.message });
       }
     },
     onSettled: () => {
@@ -144,7 +144,7 @@ export function useCommand<N extends CommandName>(name: N, opts: CommandOpts = {
 
 export class CommandRefused extends Error {
   constructor(readonly reasons: string[]) {
-    super(reasons.join("; ") || "Comando rifiutato");
+    super(reasons.join("; ") || "Command refused");
     this.name = "CommandRefused";
   }
 }
