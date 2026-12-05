@@ -1,10 +1,262 @@
+import { useMemo, useState } from "react"
+import { Link, useSearchParams } from "react-router-dom"
+import { MoreHorizontalIcon, PlusIcon } from "lucide-react"
+import { Button } from "@/ds/ui/button"
+import { Badge } from "@/ds/ui/badge"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ds/ui/dropdown-menu"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ds/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ds/ui/empty"
+import { Field, FieldLabel } from "@/ds/ui/field"
+import { Input } from "@/ds/ui/input"
+import { Skeleton } from "@/ds/ui/skeleton"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ds/ui/tabs"
+import { Textarea } from "@/ds/ui/textarea"
+import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
+import { AgentAvatar, resolveActor } from "@/ds/identity/agent-avatar"
+import { Delta } from "@/ds/identity/delta"
+import { ToneBadge } from "@/ds/identity/status-badge"
+import { ReasonDialog } from "@/ds/blocks/reason-dialog"
+import { useIsMobile } from "@/ds/hooks/use-mobile"
+import { useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist } from "@/lib/runtime/hooks"
+import { useRuntime } from "@/lib/runtime/provider"
+import { usePositions } from "@/features/portfolio/hooks"
+import { useProposals } from "@/features/dossier/hooks"
+import { orderBucket, orderFigures, STATUS_LABEL } from "@/lib/orders"
+import { fmtPrice, fmtQty, fmtWhen } from "@/lib/format"
+import { PageAlerts } from "@/app/shell/page-alerts"
+import { useCrumbs } from "@/app/shell/page-meta"
+import { okData, sourced } from "@/app/data/read"
+import { OrderFlow } from "@/app/data/capital"
+import { MarketChart, type ChartLevel } from "@/app/chart/market-chart"
+import { instrumentPath } from "@/app/routes"
+import { cn } from "cn"
 
-/** Placeholder while the migration lands this page. */
+/** Markets — scan the watchlist and read any chart quickly; everything about one instrument stays on Instrument (DECISIONS §15). */
 export function MarketsPage() {
-  return (
-    <div className="p-6">
-      <Empty><EmptyHeader><EmptyTitle>Markets</EmptyTitle><EmptyDescription>This page is being moved to the design system.</EmptyDescription></EmptyHeader></Empty>
+  useCrumbs([{ label: "Markets" }])
+  const mobile = useIsMobile()
+  const [params, setParams] = useSearchParams()
+  const { connection } = useRuntime()
+  const watch = useWatchlist()
+  const symbols = useMemo(() => (watch.data ?? []).map((w) => w.ticker.toUpperCase()), [watch.data])
+  const bars = useWatchBars(symbols)
+  const positions = usePositions()
+  const proposals = useProposals({ status: "pending" })
+  const orders = useOrders()
+  const trades = useTrades()
+  const [filter, setFilter] = useState("")
+  const [adding, setAdding] = useState(false)
+  const [removing, setRemoving] = useState<string | null>(null)
+  const [order, setOrder] = useState(false)
+  const [levels, setLevels] = useState<ChartLevel[]>([])
+  const [strike, setStrike] = useState<((id: string) => void) | null>(null)
+  const [hidden, setHidden] = useState<string[]>([])
+  const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
+  const [dock, setDock] = useState("open")
+  const [scope, setScope] = useState<"this" | "all">("all")
+  const remove = useCommand("remove_watchlist", { success: "Removed from the watchlist: the agents stop following it", invalidate: [["watchlist"]] })
+
+  const selected = (params.get("t") ?? symbols[0] ?? "").toUpperCase()
+  const select = (t: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("t", t); return n }, { replace: true })
+  const held = new Set((sourced(positions.data) ?? []).map((p) => p.ticker))
+  const waiting = new Set((okData(proposals.data) ?? []).map((p) => p.ticker))
+  const quote = (t: string) => {
+    const i = symbols.indexOf(t)
+    const b = (bars[i]?.data as { close: number }[] | undefined) ?? []
+    const last = b.at(-1)?.close ?? null, prev = b.length > 1 ? b[b.length - 2].close : null
+    return { last, chg: last !== null && prev ? ((last - prev) / prev) * 100 : null }
+  }
+  const rows = (watch.data ?? []).filter((w) => !filter || w.ticker.toUpperCase().includes(filter.toUpperCase()))
+  const cur = quote(selected)
+
+  const allOrders = (orders.data ?? []).filter((o) => scope === "all" || o.ticker === selected)
+  const groups = {
+    open: allOrders.filter((o) => orderBucket(o) === "open"),
+    pending: allOrders.filter((o) => orderBucket(o) === "pending"),
+    filled: allOrders.filter((o) => o.status === "filled").slice(0, 20),
+  }
+  const tradeRows = (trades.data ?? []).filter((t) => scope === "all" || t.ticker === selected).slice(0, 20)
+  const authors = [...new Set(levels.map((l) => l.author))]
+
+  const watchlist = (
+    <div className="flex min-h-0 flex-col">
+      <div className="flex flex-col gap-2 p-4 pb-2">
+        <div className="flex items-baseline gap-2"><h2 className="flex-1 text-base font-medium">Watchlist</h2><span className="text-xs text-muted-foreground">{rows.length} · shared with agents</span></div>
+        <div className="flex gap-2"><Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="h-8 min-w-0" /><Button variant="outline" size="icon-sm" aria-label="Add to watchlist" onClick={() => setAdding(true)} disabled={!connection.reachable}><PlusIcon /></Button></div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        {watch.isPending && [0, 1, 2].map((i) => <Skeleton key={i} className="m-2 h-10" />)}
+        {!watch.isPending && rows.length === 0 && <Empty className="py-8"><EmptyHeader><EmptyTitle>The watchlist is empty</EmptyTitle><EmptyDescription>Add a symbol and say why to follow it: the agents analyse what is here.</EmptyDescription></EmptyHeader></Empty>}
+        {rows.map((w) => {
+          const t = w.ticker.toUpperCase(), q = quote(t)
+          return (
+            <div key={t} className={cn("group relative flex items-center rounded-lg hover:bg-muted", t === selected && "bg-muted")}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 p-2 text-left" title={`Why: ${w.note ?? "no reason given"} · added by ${resolveActor(w.added_by).name}`} onClick={() => select(t)}>
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex items-center gap-1.5 overflow-hidden"><span className="font-medium">{t}</span>{held.has(t) && <Badge variant="outline">Held</Badge>}{waiting.has(t) && <ToneBadge tone="warning">Proposal</ToneBadge>}</span>
+                  <span className="truncate text-xs text-muted-foreground">{w.note ?? ""}</span>
+                </span>
+                <span className="flex flex-col items-end tabular-nums"><span className="text-sm">{q.last !== null ? fmtPrice(q.last) : "—"}</span>{q.chg !== null && <Delta value={q.chg} className="text-xs" />}</span>
+              </button>
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${t}`} className="absolute right-1 bg-muted opacity-0 group-hover:opacity-100 data-popup-open:opacity-100" />}><MoreHorizontalIcon /></DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52">
+                  <DropdownMenuItem render={<Link to={instrumentPath(t)} />}>Open instrument</DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => { select(t); setOrder(true) }}>New order…</DropdownMenuItem>
+                  <DropdownMenuItem disabled>Manage alerts</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" onClick={() => setRemoving(t)}>Remove from watchlist…</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )
+        })}
+      </div>
     </div>
+  )
+
+  const header = selected ? (
+    <div className="flex flex-wrap items-baseline gap-2.5">
+      <span className="text-2xl font-semibold tracking-tight">{selected}</span>
+      <span className="text-2xl font-semibold tabular-nums">{cur.last !== null ? `$${fmtPrice(cur.last)}` : "—"}</span>
+      {cur.chg !== null && <Delta value={cur.chg} />}
+      <span className="ml-auto flex gap-2 self-center">
+        <Button variant="outline" size="sm" nativeButton={false} render={<Link to={instrumentPath(selected)} />}>Open instrument</Button>
+        <Button size="sm" onClick={() => setOrder(true)}>New order</Button>
+      </span>
+    </div>
+  ) : null
+
+  const drawingsPanel = (
+    <div className="flex flex-col gap-3">
+      {authors.length === 0 && <p className="text-sm text-muted-foreground">No drawings yet. Draw on the chart to add yours: it is signed and streamed to the agents.</p>}
+      {authors.map((a) => (
+        <div key={a} className={cn("flex flex-col gap-1.5", hidden.includes(a) && "opacity-50")}>
+          <div className="flex items-center gap-2"><AgentAvatar actor={a} size="sm" /><span className="flex-1 text-sm font-medium">{resolveActor(a).name}</span><Button variant="ghost" size="xs" onClick={() => setHidden((h) => (h.includes(a) ? h.filter((x) => x !== a) : [...h, a]))}>{hidden.includes(a) ? "Show" : "Hide"}</Button></div>
+          {levels.filter((l) => l.author === a).map((l) => (
+            <div key={l.id} className="flex items-center gap-2 pl-8 text-sm">
+              <span className="min-w-0 flex-1"><span>{l.label}</span>{l.price != null && <span className="text-muted-foreground tabular-nums"> · ${fmtPrice(l.price)}</span>}</span>
+              <Button variant="ghost" size="xs" onClick={() => setFocus({ id: l.id, nonce: Date.now() })}>Focus</Button>
+              {resolveActor(a).kind === "human" && strike && <Button variant="ghost" size="xs" onClick={() => strike(l.id)}>Remove</Button>}
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+  const activityPanel = <MarketsActivity symbol={selected} />
+
+  const orderTable = (
+    <Tabs value={dock} onValueChange={(v) => setDock(String(v))}>
+      <div className="flex items-center gap-3">
+        <TabsList><TabsTrigger value="open">Open {groups.open.length}</TabsTrigger><TabsTrigger value="pending">Pending {groups.pending.length}</TabsTrigger><TabsTrigger value="filled">Filled {groups.filled.length}</TabsTrigger><TabsTrigger value="trades">Trades {tradeRows.filter((t) => !t.closed_ts).length}</TabsTrigger></TabsList>
+        <ToggleGroup value={[scope]} onValueChange={(v) => v[0] && setScope(v[0] as typeof scope)} variant="outline" size="sm" className="ml-auto"><ToggleGroupItem value="this">{selected || "This"}</ToggleGroupItem><ToggleGroupItem value="all">All</ToggleGroupItem></ToggleGroup>
+      </div>
+      {(["open", "pending", "filled"] as const).map((k) => (
+        <TabsContent key={k} value={k}>
+          {groups[k].length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{k === "open" ? "No open order at the broker." : "Nothing here."}</p> : (
+            <Table>
+              <TableHeader><TableRow><TableHead>Order</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+              <TableBody>{groups[k].map((o) => { const f = orderFigures(o); return (
+                <TableRow key={o.id}>
+                  <TableCell><span className="flex flex-col"><span className="font-medium">{o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} {o.order_type} · {o.ticker}</span><span className="text-xs text-muted-foreground">{o.approval_status === "auto" ? "Auto-approved" : o.approval_status === "approved" ? "Approved by you" : o.approval_status === "pending" ? "Waits for you" : o.approval_status}</span></span></TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtQty(f.qty)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{f.entry !== null ? `$${fmtPrice(f.entry)}` : f.stop !== null ? `$${fmtPrice(f.stop)}` : "market"}</TableCell>
+                  <TableCell><ToneBadge tone={o.status === "filled" ? "success" : k === "pending" ? "warning" : "outline"}>{k === "pending" ? "To approve" : STATUS_LABEL[o.status] ?? o.status}</ToneBadge></TableCell>
+                  <TableCell className="text-right">{k === "pending" && <Button variant="outline" size="xs" nativeButton={false} render={<Link to="/decisions" />}>Decide</Button>}</TableCell>
+                </TableRow>) })}</TableBody>
+            </Table>
+          )}
+        </TabsContent>
+      ))}
+      <TabsContent value="trades">
+        {tradeRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No trades.</p> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Trade</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Entry → exit</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{tradeRows.map((t) => (
+              <TableRow key={t.id}><TableCell className="font-medium">{t.ticker}</TableCell><TableCell className="text-right tabular-nums">{fmtQty(t.qty)}</TableCell><TableCell className="text-right tabular-nums">${fmtPrice(t.entry_price)} → {t.exit_price != null ? `$${fmtPrice(t.exit_price)}` : "open"}</TableCell><TableCell><ToneBadge tone={t.closed_ts ? "muted" : "outline"}>{t.closed_ts ? "Closed" : "Open"}</ToneBadge></TableCell></TableRow>
+            ))}</TableBody>
+          </Table>
+        )}
+      </TabsContent>
+    </Tabs>
+  )
+
+  const dialogs = (
+    <>
+      {selected && <OrderFlow symbol={selected} price={cur.last} open={order} onOpenChange={setOrder} />}
+      <AddWatch open={adding} onOpenChange={setAdding} />
+      <ReasonDialog open={removing !== null} onOpenChange={(o) => !o && setRemoving(null)} title={`Remove ${removing ?? ""} from the watchlist?`} description="The agents stop following it." confirmLabel="Remove" destructive busy={remove.isPending} onSubmit={() => removing && remove.mutate({ ticker: removing }, { onSuccess: () => setRemoving(null) })} />
+    </>
+  )
+
+  if (mobile) {
+    return (
+      <div className="flex flex-col gap-4 p-4">
+        <PageAlerts />
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">{symbols.map((t) => { const q = quote(t); return <Button key={t} variant={t === selected ? "secondary" : "outline"} size="sm" className="h-auto shrink-0 flex-col items-start py-1.5" onClick={() => select(t)}><span>{t}</span>{q.chg !== null && <Delta value={q.chg} className="text-xs" />}</Button> })}</div>
+        {header}
+        {selected && <MarketChart symbol={selected} height={340} compact hiddenAuthors={hidden} focus={focus} onLevels={(l, s) => { setLevels(l); setStrike(() => s) }} />}
+        <Tabs defaultValue="drawings"><TabsList><TabsTrigger value="drawings">Drawings</TabsTrigger><TabsTrigger value="orders">Orders</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
+          <TabsContent value="drawings" className="mt-3">{drawingsPanel}</TabsContent><TabsContent value="orders" className="mt-3">{orderTable}</TabsContent><TabsContent value="activity" className="mt-3">{activityPanel}</TabsContent>
+        </Tabs>
+        {dialogs}
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="px-4 pt-3 empty:hidden"><PageAlerts /></div>
+      <div className="flex min-h-0 flex-1">
+        <aside className="flex w-68 shrink-0 flex-col border-r">{watchlist}</aside>
+        <section className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-col gap-3 p-4">
+            {header}
+            {selected ? <MarketChart symbol={selected} height={460} hiddenAuthors={hidden} focus={focus} onLevels={(l, s) => { setLevels(l); setStrike(() => s) }} /> : <Empty><EmptyHeader><EmptyTitle>Pick an instrument</EmptyTitle></EmptyHeader></Empty>}
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto border-t px-4 py-3">{orderTable}</div>
+        </section>
+        <aside className="hidden w-74 shrink-0 flex-col border-l xl:flex">
+          <Tabs defaultValue="drawings" className="flex min-h-0 flex-1 flex-col p-4">
+            <TabsList><TabsTrigger value="drawings">Drawings {levels.length}</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
+            <TabsContent value="drawings" className="mt-3 min-h-0 overflow-y-auto">{drawingsPanel}</TabsContent>
+            <TabsContent value="activity" className="mt-3 min-h-0 overflow-y-auto">{activityPanel}</TabsContent>
+          </Tabs>
+        </aside>
+      </div>
+      {dialogs}
+    </div>
+  )
+}
+
+function MarketsActivity({ symbol }: { symbol: string }) {
+  const cycles = useCycles(symbol || null)
+  const list = cycles.data ?? []
+  const running = list.find((c) => !c.closed_ts)
+  return (
+    <div className="flex flex-col gap-3">
+      {running && <div className="rounded-xl p-3 ring-1 ring-border"><span className="flex items-center gap-2 text-sm font-medium"><span className="size-1.5 rounded-full bg-success ds-breathe" />Running now</span><span className="text-xs text-muted-foreground">Analysis #{running.id} · since {fmtWhen(running.opened_ts)}</span></div>}
+      {list.filter((c) => c.closed_ts).slice(0, 5).map((c) => <div key={c.id} className="flex flex-col text-sm"><span>Analysis #{c.id}{c.outcome ? ` · ${c.outcome}` : ""}</span><span className="text-xs text-muted-foreground">{fmtWhen(c.closed_ts)}</span></div>)}
+      {!list.length && <p className="text-sm text-muted-foreground">No analyses of {symbol} yet.</p>}
+      {symbol && <Button variant="ghost" size="xs" className="self-start" nativeButton={false} render={<Link to={instrumentPath(symbol)} />}>Full timeline in the instrument</Button>}
+    </div>
+  )
+}
+
+function AddWatch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const [t, setT] = useState("")
+  const [why, setWhy] = useState("")
+  const add = useCommand("add_watchlist", { success: "Added: the agents start following it", invalidate: [["watchlist"]] })
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Add to the watchlist</DialogTitle><DialogDescription>Shared with the agents: it becomes part of the universe they analyse.</DialogDescription></DialogHeader>
+        <Field><FieldLabel>Symbol</FieldLabel><Input value={t} onChange={(e) => setT(e.target.value.toUpperCase())} placeholder="e.g. AAPL or BRK.B" /></Field>
+        <Field><FieldLabel>Why follow it</FieldLabel><Textarea value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Required — the agents read it." /></Field>
+        <DialogFooter><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!/^[A-Z0-9.]{1,12}$/.test(t) || why.trim().length < 3 || add.isPending} onClick={() => add.mutate({ ticker: t, note: why.trim() }, { onSuccess: () => { setT(""); setWhy(""); onOpenChange(false) } })}>Add</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
