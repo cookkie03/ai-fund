@@ -50,7 +50,7 @@ function useHalt() {
 }
 
 /** The app frame (DECISIONS §2): sidebar and top bar stay fixed, only the page scrolls; the Assistant panel sits on the right. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, onLogout }: { children: ReactNode; onLogout?: () => void }) {
   const { pathname } = useLocation()
   const mobile = useIsMobile()
   const section = sectionOf(pathname)
@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const panelOpen = ui.assistantOpen && !onAssistantPage
   return (
     <SidebarProvider className="h-svh overflow-hidden">
-      <AppSidebar active={section} decisions={decisions} account={account} theme={(theme as ThemeChoice) ?? "system"} onTheme={setTheme} renderLink={linkFor} />
+      <AppSidebar active={section} decisions={decisions} account={account} theme={(theme as ThemeChoice) ?? "system"} onTheme={setTheme} onLogout={onLogout} renderLink={linkFor} />
       <SidebarInset className="min-w-0 overflow-hidden">
         <TopBar
           crumbs={crumbList}

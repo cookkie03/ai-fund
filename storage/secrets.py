@@ -19,10 +19,12 @@ def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
     explicit = (env_map.get("TRADING_AGENT_SECRETS_PATH") or "").strip()
     if explicit:
         return Path(explicit)
-    db_path = (env_map.get("TRADING_AGENT_DB") or "data/trading-agent.db").strip()
-    if db_path == ":memory:":
-        db_path = "data/trading-agent.db"
-    return Path(db_path).resolve().parent / "secrets.env"
+    db_path = (env_map.get("TRADING_AGENT_DB") or "").strip()
+    if db_path and db_path != ":memory:":
+        return Path(db_path).resolve().parent / "secrets.env"
+    from storage.auth import data_dir
+
+    return data_dir(env_map).resolve() / "secrets.env"
 
 
 KNOWN_SECRETS = {

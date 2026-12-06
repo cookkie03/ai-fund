@@ -56,12 +56,22 @@ class RoutingBackend(AgentBackend):
 
 
 def resolve_db_path(env: Mapping[str, str] | None = None) -> Path:
-    """Single unified resolver for the OfficeDB database file path."""
+    """Single unified resolver for the OfficeDB database file path.
+
+    Defaults to ``<data_dir>/trading-agent.db`` where the data directory is
+    ``/data`` in the image (``TRADING_AGENT_DATA_DIR``) and ``./data`` in local
+    dev.  ``TRADING_AGENT_DB`` may still override the database file path (used
+    by tests with ``:memory:`` or tmp paths).
+    """
+    from storage.auth import data_dir as _data_dir
+
     env_map = os.environ if env is None else env
-    path_str = env_map.get("TRADING_AGENT_DB", "data/trading-agent.db")
-    if path_str == ":memory:":
-        return Path(":memory:")
-    return Path(path_str).resolve()
+    path_str = env_map.get("TRADING_AGENT_DB")
+    if path_str:
+        if path_str == ":memory:":
+            return Path(":memory:")
+        return Path(path_str).resolve()
+    return _data_dir(env_map) / "trading-agent.db"
 
 
 class SafeBrokerReader:

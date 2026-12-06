@@ -37,3 +37,9 @@ def test_without_store_the_environment_is_unchanged(tmp_path):
     env = {"TRADING_AGENT_DB": str(tmp_path / "trading-agent.db"), "LLM_API_KEY": "k"}
 
     assert runtime_env(env) == env
+
+
+def test_store_follows_data_dir_when_db_path_not_set(tmp_path):
+    env = {"TRADING_AGENT_DATA_DIR": str(tmp_path / "vol")}
+
+    assert default_secrets_path(env) == (tmp_path / "vol" / "secrets.env").resolve()

@@ -3,24 +3,22 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.engine
-    env_file:
-      - .env
     environment:
-      TRADING_AGENT_DB: /app/data/trading-agent.db
-      # Etichetta dell'account broker servito da questo Runtime (uno per account).
+      TRADING_AGENT_DATA_DIR: /data
+      TRADING_AGENT_DB: /data/trading-agent.db
       TRADING_AGENT_ACCOUNT_LABEL: ${TRADING_AGENT_ACCOUNT_LABEL:-default}
       TRADING_AGENT_API_HOST: 0.0.0.0
-      TRADING_AGENT_API_TOKEN: ${TRADING_AGENT_API_TOKEN:?set TRADING_AGENT_API_TOKEN in .env}
+      TRADING_AGENT_API_PORT: 8765
     ports:
       - "127.0.0.1:8765:8765"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import os, urllib.request; token = os.environ.get('TRADING_AGENT_API_TOKEN'); req = urllib.request.Request('http://127.0.0.1:8765/v1/health'); (token and req.add_header('Authorization', 'Bearer ' + token)); urllib.request.urlopen(req)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz')"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 5s
     volumes:
-      - trading-agent-data:/app/data
+      - trading-agent-data:/data
     networks:
       - default
     restart: unless-stopped

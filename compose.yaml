@@ -3,39 +3,27 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.engine
+    # Temporaneo: chiavi broker/LLM finché i conti non si configurano dal browser (ADR 0007).
     env_file:
       - path: .env
         required: false
     environment:
-      TRADING_AGENT_DB: /app/data/trading-agent.db
+      # Questi valori prevalgono su un eventuale .env: dati sempre nel volume, token interno.
+      TRADING_AGENT_DATA_DIR: /data
+      TRADING_AGENT_DB: /data/trading-agent.db
+      TRADING_AGENT_API_TOKEN: ""
       TRADING_AGENT_API_HOST: 0.0.0.0
-      TRADING_AGENT_API_TOKEN: ${TRADING_AGENT_API_TOKEN:?set TRADING_AGENT_API_TOKEN in .env}
-      TRADING_AGENT_ACCOUNT_LABEL: ${TRADING_AGENT_ACCOUNT_LABEL:-default}
+      TRADING_AGENT_API_PORT: 8765
     ports:
-      - "127.0.0.1:8765:8765"
+      - "127.0.0.1:${COCKPIT_PUBLIC_PORT:-3000}:8765"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import os, urllib.request; token = os.environ.get('TRADING_AGENT_API_TOKEN'); req = urllib.request.Request('http://127.0.0.1:8765/v1/health'); (token and req.add_header('Authorization', 'Bearer ' + token)); urllib.request.urlopen(req)"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz')"]
       interval: 10s
       timeout: 5s
       retries: 3
       start_period: 5s
     volumes:
-      - trading-agent-data:/app/data
-    networks:
-      - default
-    restart: unless-stopped
-
-  cockpit:
-    build:
-      context: .
-      dockerfile: Dockerfile.frontend
-    environment:
-      TRADING_AGENT_API_TOKEN: ${TRADING_AGENT_API_TOKEN}
-    ports:
-      - "127.0.0.1:${COCKPIT_PUBLIC_PORT:-3000}:80"
-    depends_on:
-      engine:
-        condition: service_healthy
+      - trading-agent-data:/data
     networks:
       - default
     restart: unless-stopped

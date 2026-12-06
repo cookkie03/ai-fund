@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 
 from bootstrap import build_test_office
 from runtime.core import Runtime
-from runtime.http import create_app
 from storage.office_db import OfficeDB
 
 NOW = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -29,10 +28,11 @@ def _order(db, ticker, stop, target):
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, make_app):
     db = OfficeDB(tmp_path / "pr.db")
     rt = Runtime(office=build_test_office(db=db, clock=NOW))
-    c = TestClient(create_app(rt, token=None, host="127.0.0.1"))
+    app = make_app(rt)
+    c = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
     c.db = db  # type: ignore[attr-defined]
     return c
 

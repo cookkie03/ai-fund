@@ -46,7 +46,6 @@ I segreti stanno solo nel file `.env` (mai committato, mai nel TOML):
 | `LLM_BASE_URL` | Obbligatorio: endpoint LLM OpenAI-compatibile (es. `https://openrouter.ai/api/v1`). |
 | `LLM_API_KEY` | Obbligatorio: chiave API per l'endpoint LLM. |
 | `LLM_MODEL` | Facoltativa: sovrascrive il modello di ogni agente. |
-| `TRADING_AGENT_API_TOKEN` | Obbligatorio in produzione: token Bearer per l'API del Runtime (es. `openssl rand -hex 32`). |
 | `DATA_PRICES_PROVIDER` | `yahoo` (default) o `openbb`; se uno non parte, si usa l'altro. |
 | `TRADING_AGENT_DB` | Percorso del DB SQLite; default `data/trading-agent.db`. |
 
@@ -118,24 +117,25 @@ uv run trading-agent resume
 
 Ogni sottocomando ha `--help`.
 
-## Produzione con Docker Compose (Issue #10)
+## Produzione con Docker Compose
 
-Il deployment production-grade avvia sia il runtime (`engine`) sia il cockpit web (`cockpit` su Nginx con supporto streaming SSE senza buffering):
+Un solo container: il motore serve anche il cockpit.
 
 ```bash
 docker compose up -d --build
-docker compose logs -f
 ```
 
-- **Cockpit Web**: raggiungibile su `http://localhost:3000` (o porta definita da `COCKPIT_PUBLIC_PORT`), legato a `127.0.0.1` sull'host.
-- **Engine API**: esposto su `127.0.0.1:8765`.
-- **Database**: persistito nel volume Docker `trading-agent-data`.
+Poi apri `http://localhost:3000` (o la porta di `COCKPIT_PUBLIC_PORT`, legata a `127.0.0.1` sull'host). Al primo avvio il cockpit chiede di creare la password; dopo, chiede di accedere.
 
-### Sicurezza dell'API e del cockpit
-
-- `TRADING_AGENT_API_TOKEN` è obbligatorio: va impostato in `.env` (es. `openssl rand -hex 32`) e passato al container dell'engine; senza di esso il Runtime in ascolto su `0.0.0.0` non parte. Ogni chiamata a `/v1/` richiede l'header `Authorization: Bearer <token>`.
-- Il cockpit **non ha un login proprio**: chiunque raggiunga la porta del cockpit controlla l'ufficio. Per questo resta vincolato a `127.0.0.1` sull'host e va raggiunto tramite una VPN (es. Tailscale) o un reverse proxy con autenticazione davanti.
-- Nginx inietta il token server-side in ogni richiesta a `/v1/` (`proxy_set_header Authorization "Bearer ..."`), quindi il browser non lo gestisce mai e SSE/EventSource funzionano senza header personalizzati.
+- **Dati**: tutto nel volume Docker `trading-agent-data`, montato su `/data` (`trading-agent.db`, `control.db`, segreti, token interno).
+- **Accesso**: password con sessione nel browser (cookie HttpOnly, SameSite=Strict, Secure dietro HTTPS). Nel DB c'è solo l'hash.
+- **Password dimenticata**: crea un file vuoto `reset-password` nel volume e riavvia; il cockpit chiede una password nuova.
+  ```bash
+  docker compose exec engine touch /data/reset-password && docker compose restart engine
+  ```
+- **CLI**: usa un token interno generato al primo avvio in `/data/internal-token`; non va configurato.
+- **Healthcheck**: `GET /healthz`, senza autenticazione.
+- Le chiavi di broker e LLM si leggono ancora dal `.env`, se presente, finché i conti non si configurano dal browser ([ADR 0007](docs/adr/0007-zero-config-multi-conto.md)).
 
 Per eseguire comandi CLI dentro il container:
 
