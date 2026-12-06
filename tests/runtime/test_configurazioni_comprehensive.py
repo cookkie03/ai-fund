@@ -13,19 +13,19 @@ from agents.fake_backend import ScriptedBackend
 from bootstrap import build_test_office
 from config.settings_store import SettingsStore
 from runtime.core import Runtime
-from runtime.http import create_app
 from storage.backup import create_db_backup
 from storage.office_db import OfficeDB
 from workflows.scheduling import ScheduledTask, TaskSource
 
 
 @pytest.fixture
-def test_env(tmp_path):
+def test_env(tmp_path, make_app):
     db_path = tmp_path / "comprehensive.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
-    client = TestClient(create_app(rt))
+    app = make_app(rt)
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
     return {"db": db, "client": client, "tmp_path": tmp_path}
 
 

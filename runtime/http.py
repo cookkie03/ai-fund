@@ -9,10 +9,11 @@ import logging
 import re
 from datetime import UTC, datetime
 from decimal import Decimal
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from pydantic import ValidationError
 
 from analysis.indicators import (
@@ -62,6 +63,17 @@ from runtime.commands import (
     UpdateRiskLimits,
     UpdateSettings,
     UpsertAnnotation,
+)
+from storage.auth import (
+    SESSION_COOKIE_NAME,
+    SESSION_TTL_SECONDS,
+    AuthStore,
+    clear_login_failures,
+    ensure_internal_token,
+    handle_reset_password,
+    login_attempts_allowed,
+    read_internal_token,
+    record_login_failure,
 )
 
 if TYPE_CHECKING:
@@ -116,28 +128,148 @@ def create_app(
     runtime: Runtime,
     token: str | None = None,
     host: str = "127.0.0.1",
+    data_dir: str | Path | None = None,
+    frontend_dir: Path | None = None,
 ) -> FastAPI:
-    """Create configured FastAPI application exposing Command, Read, and Event ports."""
-    is_loopback = host in ("127.0.0.1", "localhost", "::1", "testserver")
-    if not is_loopback and not token:
-        raise ValueError("Il token è obbligatorio se il bind non è loopback")
+    """Create configured FastAPI application exposing Command, Read, and Event ports.
+
+    Auth: all ``/v1/*`` routes (except ``/v1/auth/*``) require a valid session
+    cookie or the internal Bearer token.  ``/healthz`` is unauthenticated for
+    the Docker healthcheck.  The internal token is generated at first start and
+    stored at ``<data_dir>/internal-token`` (0600); the CLI reads it when
+    ``TRADING_AGENT_API_TOKEN`` is not set.
+    """
+
+    from storage.auth import data_dir as _data_dir
+
+    dd = Path(data_dir) if data_dir else _data_dir()
+
+    # Reset-password flow: a ``reset-password`` file in the data dir wipes the
+    # password and all sessions so the browser goes back to setup.
+    handle_reset_password(dd)
+
+    # Auth store: users + sessions in <data_dir>/control.db.
+    auth_store = AuthStore(dd / "control.db")
+
+    # Internal Bearer token for the CLI: generated at first start, 0600.
+    if token is None:
+        token = read_internal_token(dd)
+    if token is None:
+        token = ensure_internal_token(dd)
 
     app = FastAPI(title="Trading Agent Runtime API", version="0.1.0")
 
-    def verify_token(request: Request) -> None:
-        if token is not None:
-            auth = request.headers.get("Authorization")
-            if not auth or not auth.startswith("Bearer "):
-                raise HTTPException(status_code=401, detail="Missing or invalid Bearer token")
-            provided = auth.removeprefix("Bearer ").strip()
-            if not hmac.compare_digest(provided, token):
-                raise HTTPException(status_code=401, detail="Unauthorized")
+    # ------------------------------------------------------------------
+    # Auth dependencies
+    # ------------------------------------------------------------------
 
-    @app.get("/v1/health", dependencies=[Depends(verify_token)])
+    async def verify_auth(request: Request) -> None:
+        """Require a valid session cookie or the internal Bearer token."""
+        # Bearer token (internal CLI token)
+        auth = request.headers.get("Authorization")
+        if auth and auth.startswith("Bearer "):
+            provided = auth.removeprefix("Bearer ").strip()
+            if hmac.compare_digest(provided, token):
+                return
+
+        # Session cookie (sliding expiry extended by validate_session)
+        session_id = request.cookies.get(SESSION_COOKIE_NAME)
+        if session_id and auth_store.validate_session(session_id):
+            request.state.session_id = session_id
+            request.state.authenticated = True
+            return
+
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    @app.middleware("http")
+    async def session_cookie_middleware(request: Request, call_next):
+        response = await call_next(request)
+        session_id = getattr(request.state, "session_id", None)
+        if session_id:
+            secure = request.headers.get("x-forwarded-proto") == "https"
+            response.set_cookie(
+                SESSION_COOKIE_NAME,
+                session_id,
+                httponly=True,
+                samesite="strict",
+                secure=secure,
+                path="/",
+                max_age=SESSION_TTL_SECONDS,
+            )
+        if getattr(request.state, "clear_session", False):
+            response.delete_cookie(SESSION_COOKIE_NAME, path="/")
+        return response
+
+    # ------------------------------------------------------------------
+    # Unauthenticated endpoints
+    # ------------------------------------------------------------------
+
+    @app.get("/healthz")
+    def get_healthz() -> dict[str, str]:
+        return {"ok": "true"}
+
+    @app.get("/v1/health", dependencies=[Depends(verify_auth)])
     def get_health() -> dict[str, Any]:
         return runtime.read.health().model_dump()
 
-    @app.post("/v1/commands/{name}", dependencies=[Depends(verify_token)])
+    @app.get("/v1/auth/status")
+    def auth_status(request: Request) -> dict[str, Any]:
+        session_id = request.cookies.get(SESSION_COOKIE_NAME)
+        authenticated = bool(
+            session_id and auth_store.validate_session(session_id)
+        )
+        return {
+            "setup_required": not auth_store.has_password(),
+            "authenticated": authenticated,
+        }
+
+    @app.post("/v1/auth/setup")
+    def auth_setup(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
+        if auth_store.has_password():
+            raise HTTPException(status_code=409, detail="Password already set")
+        password = str(payload.get("password", ""))
+        if len(password) < 10:
+            raise HTTPException(
+                status_code=422, detail="Password must be at least 10 characters"
+            )
+        auth_store.create_password(password)
+        # Log in automatically after setup.
+        user_id = auth_store.get_user_id()
+        if user_id is not None:
+            session_id = auth_store.create_session(user_id)
+            request.state.session_id = session_id
+            request.state.authenticated = True
+        return {"ok": True}
+
+    @app.post("/v1/auth/login")
+    def auth_login(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
+        client_ip = request.client.host if request.client else "unknown"
+        if not login_attempts_allowed(client_ip):
+            raise HTTPException(status_code=429, detail="Too many login attempts")
+        password = str(payload.get("password", ""))
+        if not auth_store.verify_password(password):
+            record_login_failure(client_ip)
+            raise HTTPException(status_code=401, detail="Invalid password")
+        clear_login_failures(client_ip)
+        user_id = auth_store.get_user_id()
+        if user_id is None:
+            raise HTTPException(status_code=409, detail="No user configured")
+        session_id = auth_store.create_session(user_id)
+        request.state.session_id = session_id
+        request.state.authenticated = True
+        return {"ok": True}
+
+    @app.post("/v1/auth/logout")
+    def auth_logout(request: Request) -> dict[str, Any]:
+        session_id = request.cookies.get(SESSION_COOKIE_NAME)
+        if session_id:
+            auth_store.delete_session(session_id)
+        request.state.session_id = None
+        request.state.authenticated = False
+        request.state.clear_session = True
+        return {"ok": True}
+
+    @app.post("/v1/commands/{name}", dependencies=[Depends(verify_auth)])
     async def execute_command(name: str, request: Request) -> Response:
         normalized_name = name.lower().replace("-", "_")
         cmd_cls = _COMMAND_MAP.get(normalized_name)
@@ -149,9 +281,6 @@ def create_app(
             cmd = cmd_cls.model_validate(body)
         except ValidationError as val_err:
             raise HTTPException(status_code=422, detail=val_err.errors(include_input=False, include_context=False)) from val_err
-            raise HTTPException(
-                status_code=422, detail=val_err.errors(include_context=False)
-            ) from val_err
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -170,7 +299,7 @@ def create_app(
             return JSONResponse(status_code=202, content=res.model_dump())
         return JSONResponse(status_code=200, content=res.model_dump())
 
-    @app.get("/v1/read/bars", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/bars", dependencies=[Depends(verify_auth)])
     def get_bars(
         ticker: str,
         timeframe: str | None = None,
@@ -209,7 +338,7 @@ def create_app(
             )
         return sorted(bars, key=lambda bar: bar["time"])[-limit:]
 
-    @app.get("/v1/read/indicators", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/indicators", dependencies=[Depends(verify_auth)])
     def get_indicators(
         ticker: str,
         names: str = "ema20,rsi14,atr14",
@@ -290,80 +419,80 @@ def create_app(
             "indicators": {name: [values[i] for i in indexes] for name, values in out.items()},
         }
 
-    @app.get("/v1/read/equity_history", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/equity_history", dependencies=[Depends(verify_auth)])
     def get_equity_history(
         from_ts: str | None = Query(default=None, alias="from"),
         to_ts: str | None = Query(default=None, alias="to"),
     ) -> list[dict[str, Any]]:
         return runtime.read.equity_history(from_ts=from_ts, to_ts=to_ts)
 
-    @app.get("/v1/read/portfolio_summary", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/portfolio_summary", dependencies=[Depends(verify_auth)])
     def get_portfolio_summary() -> dict[str, Any]:
         return runtime.read.portfolio_summary()
 
-    @app.get("/v1/read/positions", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/positions", dependencies=[Depends(verify_auth)])
     def get_positions() -> list[dict[str, Any]]:
         return runtime.read.positions()
 
-    @app.get("/v1/read/allocation", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/allocation", dependencies=[Depends(verify_auth)])
     def get_allocation() -> dict[str, Any]:
         return runtime.read.allocation()
 
-    @app.get("/v1/read/performance", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/performance", dependencies=[Depends(verify_auth)])
     def get_performance(period: str = "1M", benchmark: str | None = "SPY") -> dict[str, Any]:
         try:
             return runtime.read.performance(period=period, benchmark=benchmark or None)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    @app.get("/v1/read/attribution", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/attribution", dependencies=[Depends(verify_auth)])
     def get_attribution(period: str = "1M") -> dict[str, Any]:
         try:
             return runtime.read.attribution(period=period)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
-    @app.get("/v1/read/risk_limits", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/risk_limits", dependencies=[Depends(verify_auth)])
     def get_risk_limits() -> dict[str, Any]:
         return runtime.read.risk_limits()
 
-    @app.get("/v1/read/risk_limits_history", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/risk_limits_history", dependencies=[Depends(verify_auth)])
     def get_risk_limits_history(limit: int = Query(default=50, ge=1, le=500)) -> list[dict]:
         return runtime.read.risk_limits_history(limit=limit)
 
-    @app.get("/v1/read/settings", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/settings", dependencies=[Depends(verify_auth)])
     def get_settings() -> dict[str, Any]:
         return runtime.read.settings()
 
-    @app.get("/v1/read/settings_history", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/settings_history", dependencies=[Depends(verify_auth)])
     def get_settings_history(limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
         return runtime.read.settings_history(limit=limit)
 
-    @app.get("/v1/read/agent_configs", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/agent_configs", dependencies=[Depends(verify_auth)])
     def get_agent_configs() -> list[dict[str, Any]]:
         return runtime.read.agent_configs()
 
-    @app.get("/v1/read/prompt", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/prompt", dependencies=[Depends(verify_auth)])
     def get_prompt(agent: str) -> dict[str, Any]:
         return runtime.read.prompt(agent)
 
-    @app.get("/v1/read/prompt_history", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/prompt_history", dependencies=[Depends(verify_auth)])
     def get_prompt_history(agent: str, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
         return runtime.read.prompt_history(agent=agent, limit=limit)
 
-    @app.get("/v1/read/secrets", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/secrets", dependencies=[Depends(verify_auth)])
     def get_secrets() -> list[dict[str, Any]]:
         return runtime.read.secrets()
 
-    @app.get("/v1/read/runtime_health", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/runtime_health", dependencies=[Depends(verify_auth)])
     def get_runtime_health() -> dict[str, Any]:
         return runtime.read.runtime_health()
 
-    @app.get("/v1/read/backups", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/backups", dependencies=[Depends(verify_auth)])
     def get_backups() -> list[dict[str, Any]]:
         return runtime.read.backups()
 
-    @app.get("/v1/read/tool_calls", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/tool_calls", dependencies=[Depends(verify_auth)])
     def get_tool_calls(
         agent: str | None = None,
         cycle: int | None = Query(default=None, ge=1),
@@ -372,7 +501,7 @@ def create_app(
     ) -> list[dict[str, Any]]:
         return runtime.read.tool_calls(agent=agent, cycle=cycle, after=after, limit=limit)
 
-    @app.get("/v1/read/usage", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/usage", dependencies=[Depends(verify_auth)])
     def get_usage(
         agent: str | None = None,
         from_ts: datetime | None = Query(default=None, alias="from"),  # noqa: B008
@@ -384,11 +513,11 @@ def create_app(
             raise HTTPException(status_code=422, detail="from must precede to")
         return runtime.read.usage(agent, from_ts, to_ts)
 
-    @app.get("/v1/read/annotations", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/annotations", dependencies=[Depends(verify_auth)])
     def get_annotations(ticker: str, include_struck: bool = False) -> list[dict[str, Any]]:
         return runtime.read.annotations(ticker, include_struck)
 
-    @app.get("/v1/read/{name}", dependencies=[Depends(verify_token)])
+    @app.get("/v1/read/{name}", dependencies=[Depends(verify_auth)])
     def execute_read(name: str, request: Request) -> Any:
         q = request.query_params
         norm = name.lower().replace("-", "_")
@@ -541,7 +670,7 @@ def create_app(
         else:
             raise HTTPException(status_code=404, detail=f"Read endpoint '{name}' not found")
 
-    @app.get("/v1/events", dependencies=[Depends(verify_token)])
+    @app.get("/v1/events", dependencies=[Depends(verify_auth)])
     async def stream_events(request: Request) -> StreamingResponse:
         after_param = request.query_params.get("after")
         last_id_hdr = request.headers.get("Last-Event-ID")
@@ -609,4 +738,31 @@ def create_app(
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
         )
 
+    _mount_frontend(app, frontend_dir)
     return app
+
+
+def default_frontend_dir() -> Path:
+    """Built SPA shipped with the engine (``frontend/dist`` next to the code)."""
+    return Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def _mount_frontend(app: FastAPI, frontend_dir: Path | None) -> None:
+    """Serve the built cockpit at ``/`` with index.html fallback for client routes.
+
+    API (``/v1/*``) and ``/healthz`` are registered first and never shadowed. Without a build
+    (local development with the Vite dev server) nothing is mounted.
+    """
+    root = (frontend_dir or default_frontend_dir()).resolve()
+    index = root / "index.html"
+    if not index.is_file():
+        return
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def serve_frontend(path: str) -> Response:
+        if path.startswith("v1/") or path == "v1" or path == "healthz":
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and candidate.is_relative_to(root):
+            return FileResponse(candidate)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

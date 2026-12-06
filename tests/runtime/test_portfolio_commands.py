@@ -10,18 +10,18 @@ from fastapi.testclient import TestClient
 
 from bootstrap import build_test_office
 from runtime.core import Runtime
-from runtime.http import create_app
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
 
 @pytest.fixture
-def env(tmp_path):
+def env(tmp_path, make_app):
     db = OfficeDB(tmp_path / "pc.db")
     broker = FakeBracketBroker(market_prices={"AAPL": Decimal("105")})
     office = build_test_office(db=db, broker=broker)
     rt = Runtime(office=office)
-    client = TestClient(create_app(rt, token=None, host="127.0.0.1"))
+    app = make_app(rt)
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
     sub = rt.bus.subscribe()
     yield {"rt": rt, "db": db, "broker": broker, "client": client, "sub": sub}
     sub.unsubscribe()

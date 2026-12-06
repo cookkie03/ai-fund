@@ -6,19 +6,17 @@ from fastapi.testclient import TestClient
 
 from bootstrap import build_test_office
 from runtime.core import Runtime
-from runtime.http import create_app
 from storage.office_db import OfficeDB
 
 
 @pytest.fixture
-def runtime_setup(tmp_path):
+def runtime_setup(tmp_path, auth_client):
     db_path = tmp_path / "http_test.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
-    app = create_app(rt, token=None, host="127.0.0.1")
-    client = TestClient(app)
-    return {"runtime": rt, "app": app, "client": client, "db_path": db_path}
+    client = auth_client(rt)
+    return {"runtime": rt, "app": None, "client": client, "db_path": db_path}
 
 
 def test_http_health_endpoint(runtime_setup):
@@ -462,28 +460,31 @@ def test_http_sse_events_replay_and_format(runtime_setup):
     assert "event: e.test2" in text
 
 
-def test_token_auth_required_when_configured(runtime_setup):
+def test_token_auth_required_when_configured(runtime_setup, tmp_path, make_app):
     rt: Runtime = runtime_setup["runtime"]
-    app = create_app(rt, token="secret123", host="127.0.0.1")
-    client = TestClient(app)
+    app = make_app(rt, token="secret123")
+    client = TestClient(app, headers={"Authorization": "Bearer secret123"})
 
-    # Without token -> 401
+    # With valid token -> 200
     resp = client.get("/v1/health")
+    assert resp.status_code == 200
+
+    # Without any credential -> 401
+    resp = client.get("/v1/health", headers={"Authorization": ""})
     assert resp.status_code == 401
 
     # With invalid token -> 401
     resp = client.get("/v1/health", headers={"Authorization": "Bearer wrong"})
     assert resp.status_code == 401
 
-    # With valid token -> 200
-    resp = client.get("/v1/health", headers={"Authorization": "Bearer secret123"})
-    assert resp.status_code == 200
 
-
-def test_token_mandatory_on_non_loopback(runtime_setup):
+def test_no_token_mandatory_on_non_loopback(runtime_setup, tmp_path, make_app):
+    """Binding to 0.0.0.0 without a token is allowed: sessions protect the API."""
     rt: Runtime = runtime_setup["runtime"]
-    with pytest.raises(ValueError, match="token è obbligatorio"):
-        create_app(rt, token=None, host="0.0.0.0")
+    app = make_app(rt, host="0.0.0.0")  # no token, non-loopback: should not raise
+    client = TestClient(app)
+    # /healthz is unauthenticated
+    assert client.get("/healthz").status_code == 200
 
 
 def test_single_writer_lock_prevents_second_runtime(tmp_path):

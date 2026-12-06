@@ -10,7 +10,6 @@ from bootstrap import build_test_office
 from data.providers.openbb import OpenBBProvider
 from data.providers.rss_news import RSSItem, RSSNewsProvider
 from runtime.core import Runtime
-from runtime.http import create_app
 from runtime.jobs import NewsIngestionJob
 from scripts.dev_cockpit_server import create_dev_app
 from storage.office_db import OfficeDB
@@ -139,12 +138,12 @@ def test_events_published_only_on_commit(tmp_path):
     assert received[0].type == "news.used"
 
 
-def test_notizie_database_and_read_endpoints(tmp_path):
+def test_notizie_database_and_read_endpoints(tmp_path, make_app):
     db_path = tmp_path / "notizie.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
-    client = TestClient(create_app(rt))
+    client = TestClient(make_app(rt), headers={"Authorization": "Bearer test-internal-token"})
 
     # Add news source
     src_id = db.add_news_source(provider="rss", name="Test Feed", url="https://example.com/feed.xml")
@@ -214,11 +213,11 @@ def test_notizie_database_and_read_endpoints(tmp_path):
     assert events[0]["title"] == "US CPI Inflation"
 
 
-def test_news_commands_and_forwarding(tmp_path):
+def test_news_commands_and_forwarding(tmp_path, make_app):
     db_path = tmp_path / "cmd.db"
     db = OfficeDB(db_path)
     rt = Runtime(office=build_test_office(db=db))
-    client = TestClient(create_app(rt))
+    client = TestClient(make_app(rt), headers={"Authorization": "Bearer test-internal-token"})
 
     # Add source command
     res = client.post(

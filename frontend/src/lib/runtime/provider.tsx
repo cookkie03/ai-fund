@@ -95,11 +95,11 @@ function keysFor(type: string): string[][] {
   return [];
 }
 
-function RuntimeSession({ target, targets, selectTarget, children }: { target: RuntimeTarget; targets: RuntimeTarget[]; selectTarget: (id: string) => void; children: ReactNode }) {
+function RuntimeSession({ target, targets, selectTarget, onUnauthorized, children }: { target: RuntimeTarget; targets: RuntimeTarget[]; selectTarget: (id: string) => void; onUnauthorized?: () => void; children: ReactNode }) {
   const qc = useQueryClient();
   const client = useMemo<RuntimeClient>(
-    () => (DEMO ? new DemoRuntimeClient(() => void qc.invalidateQueries()) : new RuntimeClient(target.url)),
-    [qc, target.url],
+    () => (DEMO ? new DemoRuntimeClient(() => void qc.invalidateQueries()) : new RuntimeClient(target.url, onUnauthorized)),
+    [qc, target.url, onUnauthorized],
   );
   const listeners = useRef(new Set<(e: RuntimeEvent) => void>());
   const [stream, setStream] = useState<StreamStatus>("connecting");
@@ -151,7 +151,7 @@ function RuntimeSession({ target, targets, selectTarget, children }: { target: R
   return <RuntimeCtx.Provider value={value}>{children}</RuntimeCtx.Provider>;
 }
 
-export function RuntimeProvider({ children }: { children: ReactNode }) {
+export function RuntimeProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
   const targets = useMemo(readTargets, []);
   const [targetId, setTargetId] = useState(() => {
     try {
@@ -176,7 +176,7 @@ export function RuntimeProvider({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget}>
+      <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget} onUnauthorized={onUnauthorized}>
         {children}
       </RuntimeSession>
     </QueryClientProvider>

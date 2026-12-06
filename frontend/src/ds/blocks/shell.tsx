@@ -11,6 +11,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ds/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ds/ui/dropdown-menu"
 import { AgentAvatar } from "@/ds/identity/agent-avatar"
 import { AfMark } from "@/ds/identity/af-mark"
+import { LogOutIcon } from "lucide-react"
 import { cn } from "cn"
 
 export type Section = "home" | "portfolio" | "decisions" | "agents" | "markets" | "news" | "assistant" | "settings"
@@ -41,9 +42,10 @@ export function AppSidebar({
   userName,
   theme = "system",
   onTheme,
+  onLogout,
   renderLink,
   ...props
-}: React.ComponentProps<typeof Sidebar> & { active?: Section; decisions?: number; account: string; userName?: string; theme?: ThemeChoice; onTheme?: (t: ThemeChoice) => void; renderLink?: LinkRenderer }) {
+}: React.ComponentProps<typeof Sidebar> & { active?: Section; decisions?: number; account: string; userName?: string; theme?: ThemeChoice; onTheme?: (t: ThemeChoice) => void; onLogout?: () => void; renderLink?: LinkRenderer }) {
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>
       <SidebarHeader>
@@ -86,6 +88,12 @@ export function AppSidebar({
                 </DropdownMenuRadioGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem render={renderLink?.("settings")}><SettingsIcon />Settings</DropdownMenuItem>
+                {onLogout && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={onLogout}><LogOutIcon />Log out</DropdownMenuItem>
+                  </>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

@@ -84,3 +84,8 @@ La demo GitHub Pages riusa la stessa UI e lo stesso `RuntimeClient` tipizzato, m
 - **Deploy**: `.github/workflows/pages.yml` pubblica solo da `main`; la CI esegue anche `npm run build:demo` su ogni pull request.
 
 La demo non è un ambiente di produzione e non dimostra il funzionamento del Runtime o del broker.
+
+## Accesso (2026-12-06)
+
+Fuori dalla demo, `App` passa da `AuthProvider` (`src/app/auth/`): `/v1/auth/status` decide tra la schermata di creazione password, quella di accesso e il cockpit. Un 401 dall'API riporta all'accesso; "Log out" sta nel menu dell'account. La build demo non mostra login.
+

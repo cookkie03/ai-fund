@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
 from bootstrap import build_test_office
 from config.settings_store import SettingsStore, SettingsValidationError
 from runtime.core import Runtime
-from runtime.http import create_app
 from storage.backup import create_db_backup
 from storage.office_db import OfficeDB
 from storage.secrets import SecretsManager
@@ -22,11 +21,12 @@ def db(tmp_path) -> OfficeDB:
 
 
 @pytest.fixture
-def client(tmp_path) -> TestClient:
+def client(tmp_path, make_app) -> TestClient:
     db = OfficeDB(tmp_path / "client.db")
     office = build_test_office(db=db)
     rt = Runtime(office=office)
-    return TestClient(create_app(rt))
+    app = make_app(rt)
+    return TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
 
 
 def test_settings_store_defaults_and_validation(db):

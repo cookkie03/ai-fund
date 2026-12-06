@@ -40,18 +40,29 @@ function qs(params: Query = {}): string {
 }
 
 export class RuntimeClient {
-  constructor(readonly baseUrl: string) {}
+  constructor(
+    readonly baseUrl: string,
+    readonly onUnauthorized?: () => void,
+  ) {}
 
   protected async request<T>(path: string, init?: RequestInit): Promise<T> {
     let res: Response;
     try {
-      res = await fetch(this.baseUrl + path, { ...init, headers: { Accept: "application/json", ...init?.headers } });
+      res = await fetch(this.baseUrl + path, {
+        ...init,
+        credentials: "include",
+        headers: { Accept: "application/json", ...init?.headers },
+      });
     } catch {
       throw new RuntimeError("Runtime unreachable", null, true);
     }
     // The Vite proxy answers 502/504 when the Runtime process is down.
     if (res.status === 502 || res.status === 503 || res.status === 504) {
       throw new RuntimeError("Runtime unreachable", res.status, true);
+    }
+    // Session expired: signal the auth layer so the UI can return to login.
+    if (res.status === 401) {
+      this.onUnauthorized?.();
     }
     if (!res.ok) {
       let detail = res.statusText;

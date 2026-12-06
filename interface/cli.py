@@ -11,6 +11,7 @@ from typing import Any, TextIO
 
 from config.office_settings import check_config
 from interface.client import RuntimeClient, RuntimeUnavailable
+from storage.auth import read_internal_token
 
 
 def _format_table(headers: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
@@ -45,9 +46,9 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
     from runtime.core import Runtime
     from runtime.http import create_app
 
-    host = getattr(args, "host", None) or os.environ.get("TRADING_AGENT_API_HOST", "127.0.0.1")
+    host = getattr(args, "host", None) or os.environ.get("TRADING_AGENT_API_HOST", "0.0.0.0")
     port = int(getattr(args, "port", None) or os.environ.get("TRADING_AGENT_API_PORT", "8765"))
-    token = getattr(args, "token", None) or os.environ.get("TRADING_AGENT_API_TOKEN")
+    token = getattr(args, "token", None) or os.environ.get("TRADING_AGENT_API_TOKEN") or read_internal_token()
 
     from bootstrap import resolve_db_path
 
@@ -699,7 +700,7 @@ def main(
         or os.environ.get("TRADING_AGENT_RUNTIME_URL")
         or "http://127.0.0.1:8765"
     )
-    token = os.environ.get("TRADING_AGENT_API_TOKEN")
+    token = os.environ.get("TRADING_AGENT_API_TOKEN") or read_internal_token()
 
     client = (
         client_factory()
