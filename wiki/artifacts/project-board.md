@@ -99,6 +99,12 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Benchmark dinamico e rating-drift trigger** — introdurre dopo MVP, senza guidare oggi le decisioni del PM → [[system/orchestration/universe-watchlist]]
 - [ ] 🛠 **Backtest utente persistente nella UI** — evoluzione futura su contratti stabili; frontend React/TypeScript MVP già nel piano parallelo → [[system/interface/frontend-module]]
 - [ ] 🔀 **Scouting periodico di prior-art** — OpenBB, FinRL, Kronos, SFC e altri riferimenti diventano decisioni solo dopo una scheda di studio → [[system/data/data-sources-tool-map]]
+- [ ] 💡 **Alphaspread dentro (DCF + target price)** — scouting di progetti GitHub/librerie di partenza per il calcolo automatico del valore intrinseco (DCF, buildato custom) e target price, tipo Alphaspread → [[system/foundation/decision-log]] (2026-12-06) · [[system/investment/cost-accounting]]
+- [ ] 💡 **Mappa geografica investimenti** — dove geograficamente si è investiti, con metriche per area → [[system/interface/observability-dashboard]] § Evoluzione
+- [ ] 💡 **Grafico a torta asset allocation** — equity / bond / commodities / cash → [[system/interface/observability-dashboard]] § Evoluzione
+- [ ] 💡 **Grafico per settori con metriche** — ognuno con le proprie metriche → [[system/interface/observability-dashboard]] § Evoluzione
+- [ ] 💡 **Emulatore commissioni a runtime** — commissioni *expected* dal broker incluse nei calcoli rischio/rendimento → [[system/foundation/decision-log]] (2026-12-06) · [[system/investment/cost-accounting]]
+- [ ] 💡 **Registro transazioni** → [[system/investment/cost-accounting]] · [[system/execution/execution]]
 
 ## ✅ Fatto
 
