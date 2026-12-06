@@ -23,6 +23,7 @@ from config.office_settings import (
     OfficeSettings,
     load_office_settings,
 )
+from config.settings_store import get_nested
 from data.cache import DataCache
 from execution.order_flow import BracketBroker, OrderFlow
 from execution.trade_manager import TradeManager
@@ -380,53 +381,141 @@ class AlpacaBracketAdapter:
             return True
 
 
+def _apply_openbb_credentials(gateway: Any) -> None:
+    """Applica al gateway tutte le credenziali OpenBB presenti nello store.
+
+    Per ogni vendor del catalogo legge i segreti ``OPENBB_<CAMPO_MAIUSCOLO>``
+    (es. ``OPENBB_FMP_API_KEY``). Questa è l'unica funzione che effettua la
+    lookup dei segreti OpenBB, così da poterla sostituire in seguito con
+    credenziali per account. Non espone mai i valori.
+    """
+    from openbb import obb
+
+    from data.openbb_catalog import load_openbb_catalog
+    from storage.secrets import SecretsManager
+
+    catalog = load_openbb_catalog(obb)
+    manager = SecretsManager()
+    mapping: dict[str, str] = {}
+    for vendor in catalog.vendors:
+        for field in vendor.credentials:
+            value = manager.get("OPENBB_" + field.upper())
+            if value:
+                mapping[field] = value
+    if mapping:
+        gateway.apply_credentials(mapping)
+
+
+def _make_earnings_fetcher(method: Any) -> Any:
+    """Adatta ``get_earnings_calendar`` al contratto del fetcher di DataCache.
+
+    Il cache chiama ``fetcher(symbol)`` per kind ``earnings``: traduce il
+    simbolo nella lista ``tickers`` del comando OpenBB.
+    """
+
+    def fetcher(symbol: str | None = None, **kwargs: Any) -> Any:
+        tickers = [symbol] if symbol else None
+        return method(tickers=tickers)
+
+    return fetcher
+
+
 def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> DataCache:
-    """Lazily import real data providers from data.providers to populate DataCache."""
+    """Lazily importa i provider dati e popola DataCache.
+
+    Tutti i dati coperti da OpenBB (prezzi OHLCV, fondamentali, calendario
+    macro e calendario utili) passano attraverso OpenBB, mai attraverso adapter
+    Yahoo diretti. Il vendor per tipo di dato è letto dalle impostazioni
+    dell'ufficio (chiavi ``data.vendor.*``, section ``dati``, apply
+    ``restart``), con default yfinance dove applicabile. Non esiste più lo
+    switch ``DATA_PRICES_PROVIDER``.
+
+    Le notizie restano su Alpaca + RSS a meno che ``data.vendor.news`` non
+    selezioni un vendor OpenBB.
+    """
     providers: dict[str, Callable[..., Any]] = {}
     env_map = os.environ if env is None else env
-    prices_choice = (env_map.get("DATA_PRICES_PROVIDER") or "yahoo").strip().lower()
-    prices_order = ["openbb", "yahoo"] if prices_choice == "openbb" else ["yahoo", "openbb"]
-    for name in prices_order:
-        try:
-            from data.refresh import adapt_market_data_provider
 
-            if name == "openbb":
-                from data.providers.openbb import OpenBBProvider
+    # Vendor per tipo di dato dalle impostazioni dell'ufficio.
+    try:
+        from config.settings_store import SettingsStore
 
-                prov: Any = OpenBBProvider()
-            else:
-                from data.providers.yahoo_finance import YahooFinanceProvider
-
-                prov = YahooFinanceProvider()
-            providers["prices_ohlcv"] = adapt_market_data_provider(prov)
-            logger.info("provider prezzi: %s", name)
-            break
-        except Exception as exc:
-            logger.warning("provider prezzi '%s' non disponibile: %s", name, exc)
+        toml_path = Path("config/office.toml")
+        defaults = load_office_settings(toml_path) if toml_path.is_file() else OfficeSettings()
+        # Le scelte fatte dal cockpit (settings_versions nel DB) prevalgono sui default.
+        active = SettingsStore(db, defaults).active_dict()
+        vendor_prices = str(get_nested(active, "data.vendor.prices") or "yfinance")
+        vendor_fundamentals = str(get_nested(active, "data.vendor.fundamentals") or "yfinance")
+        vendor_news = str(get_nested(active, "data.vendor.news") or "alpaca")
+        vendor_calendar = str(get_nested(active, "data.vendor.calendar") or "fmp")
+    except Exception:
+        vendor_prices = "yfinance"
+        vendor_fundamentals = "yfinance"
+        vendor_news = "alpaca"
+        vendor_calendar = "fmp"
 
     try:
-        from data.providers.yahoo_fundamentals import YahooFundamentalsProvider
-        from data.refresh import adapt_fundamentals_provider
+        from openbb import obb
 
-        fund_prov = YahooFundamentalsProvider()
+        from data.openbb_gateway import OpenBBGateway
+        from data.providers.openbb import OpenBBProvider
+        from data.refresh import adapt_fundamentals_provider, adapt_market_data_provider
+
+        gateway = OpenBBGateway(obb)
+        _apply_openbb_credentials(gateway)
+
+        def make_provider(vendor_name: str) -> OpenBBProvider:
+            return OpenBBProvider(client=obb, provider=vendor_name)
+
+        # Prezzi OHLCV (default yfinance, keyless).
+        prov = make_provider(vendor_prices)
+        providers["prices_ohlcv"] = adapt_market_data_provider(prov)
+        logger.info("provider prezzi: openbb:%s", vendor_prices)
+
+        # Fondamentali (default yfinance, keyless).
+        fund_prov = make_provider(vendor_fundamentals)
         providers["fundamentals"] = adapt_fundamentals_provider(fund_prov)
+        logger.info("provider fondamentali: openbb:%s", vendor_fundamentals)
+
+        # Calendari macro e utili (default fmp; serve credenziale fmp_api_key).
+        cal_prov = make_provider(vendor_calendar)
+        providers["econ_calendar"] = cal_prov.get_econ_calendar
+        providers["earnings"] = _make_earnings_fetcher(cal_prov.get_earnings_calendar)
+        logger.info("provider calendari: openbb:%s", vendor_calendar)
     except Exception as exc:
-        logger.warning("provider fondamentali non disponibile: %s", exc)
+        logger.warning("provider OpenBB non disponibile: %s", exc)
 
-    try:
-        from data.providers.alpaca_news import AlpacaNewsProvider
-        from data.refresh import adapt_news_provider
+    # News: Alpaca + RSS di default, OpenBB solo se un vendor è selezionato.
+    if vendor_news != "alpaca":
+        try:
+            from openbb import obb as _obb
 
-        api_key = env_map.get("ALPACA_API_KEY", "")
-        secret_key = env_map.get("ALPACA_SECRET_KEY", "")
-        if not (api_key and secret_key):
-            raise RuntimeError("ALPACA_API_KEY/ALPACA_SECRET_KEY mancanti")
-        from alpaca.data.historical.news import NewsClient
+            from data.openbb_gateway import OpenBBGateway as _OBG
+            from data.providers.openbb import OpenBBProvider
+            from data.refresh import adapt_news_provider
 
-        news_prov = AlpacaNewsProvider(NewsClient(api_key=api_key, secret_key=secret_key))
-        providers["news"] = adapt_news_provider(news_prov)
-    except Exception as exc:
-        logger.warning("provider news non disponibile: %s", exc)
+            news_gateway = _OBG(_obb)
+            _apply_openbb_credentials(news_gateway)
+            news_prov = OpenBBProvider(client=_obb, provider=vendor_news)
+            providers["news"] = adapt_news_provider(news_prov)
+            logger.info("provider news: openbb:%s", vendor_news)
+        except Exception as exc:
+            logger.warning("provider news OpenBB non disponibile: %s", exc)
+    else:
+        try:
+            from data.providers.alpaca_news import AlpacaNewsProvider
+            from data.refresh import adapt_news_provider
+
+            api_key = env_map.get("ALPACA_API_KEY", "")
+            secret_key = env_map.get("ALPACA_SECRET_KEY", "")
+            if not (api_key and secret_key):
+                raise RuntimeError("ALPACA_API_KEY/ALPACA_SECRET_KEY mancanti")
+            from alpaca.data.historical.news import NewsClient
+
+            news_prov = AlpacaNewsProvider(NewsClient(api_key=api_key, secret_key=secret_key))
+            providers["news"] = adapt_news_provider(news_prov)
+        except Exception as exc:
+            logger.warning("provider news non disponibile: %s", exc)
 
     return DataCache(db=db, providers=providers)
 

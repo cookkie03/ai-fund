@@ -88,6 +88,27 @@ class RetentionConfig(BaseModel):
     llm_logs_days: int = 180  # 180 days, then keep metadata only
 
 
+class DataVendorConfig(BaseModel):
+    """Vendor OpenBB per tipo di dato.
+
+    ``yfinance`` è il default keyless per prezzi e fondamentali. I calendari
+    non hanno un vendor keyless che li serva (verificato per introspezione su
+    OpenBB): il default ``fmp`` serve sia ``economy.calendar`` che
+    ``equity.calendar.earnings`` ma richiede la credenziale ``fmp_api_key``.
+    Le notizie restano su Alpaca + RSS a meno che non si scelga un vendor
+    OpenBB (default ``alpaca``).
+    """
+
+    prices: str = "yfinance"
+    fundamentals: str = "yfinance"
+    news: str = "alpaca"
+    calendar: str = "fmp"
+
+
+class DataConfig(BaseModel):
+    vendor: DataVendorConfig = Field(default_factory=DataVendorConfig)
+
+
 class MarketConfig(BaseModel):
     bar_timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "1h"
 
@@ -119,6 +140,7 @@ class OfficeSettings(BaseModel):
     budgets: BudgetsConfig = Field(default_factory=BudgetsConfig)
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
+    data: DataConfig = Field(default_factory=DataConfig)
     dossier_stale_days: dict[str, int] = Field(default_factory=lambda: {"default": 30})
     max_parallel: int = 3
     db_size_alert_mb: int = 500

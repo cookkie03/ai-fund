@@ -28,6 +28,19 @@ if TYPE_CHECKING:
     from runtime.core import Runtime
 
 
+def openbb_credential_configured(field: str) -> bool:
+    """Restituisce True se la credenziale OpenBB ``field`` è impostata.
+
+    Cerca il segreto ``OPENBB_<CAMPO_MAIUSCOLO>`` (es. ``OPENBB_FMP_API_KEY``)
+    nello store dei segreti. Questa è l'unica funzione che effettua la
+    lookup, così da poterla sostituire in seguito con credenziali per account.
+    Restituisce solo un booleano, mai il valore.
+    """
+    manager = SecretsManager()
+    value = manager.get("OPENBB_" + field.upper())
+    return bool(value)
+
+
 class HealthDTO(BaseModel):
     account_label: str = "default"
     runtime_version: str = "0.1.0"
@@ -998,6 +1011,28 @@ class ReadModel:
             "pending_restart": [k for k in overridden_keys if SETTINGS_SCHEMA.get(k, {}).get("apply") == "restart"],
             "sections": list(sections_map.values()),
         }
+
+    def data_catalog(self) -> dict[str, Any]:
+        """Catalogo OpenBB con, per vendor, booleano credenziali configurate.
+
+        Non espone mai i valori delle credenziali.
+        """
+        try:
+            from openbb import obb
+        except ImportError:
+            return {"vendors": [], "commands": [], "domains": {}, "credentials_set": {}}
+
+        from data.openbb_catalog import catalog_to_dict, load_openbb_catalog
+
+        catalog = load_openbb_catalog(obb)
+        data = catalog_to_dict(catalog)
+        credentials_set: dict[str, bool] = {}
+        for vendor in data["vendors"]:
+            credentials_set[vendor["name"]] = all(
+                openbb_credential_configured(field) for field in vendor["credentials"]
+            )
+        data["credentials_set"] = credentials_set
+        return data
 
     def settings_history(self, limit: int = 50) -> list[dict[str, Any]]:
         office = getattr(self._runtime, "office", None)

@@ -25,6 +25,10 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "retention.hourly_bars_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention barre orarie", "description": "Giorni di conservazione barre orarie."},
     "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention news complete", "description": "Giorni di conservazione testo completo news."},
     "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention log LLM", "description": "Giorni di conservazione prompt e risposte LLM."},
+    "data.vendor.prices": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor prezzi OHLCV", "description": "Vendor OpenBB per lo storico prezzi (default yfinance, senza chiave)."},
+    "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor fondamentali", "description": "Vendor OpenBB per i dati fondamentali (default yfinance, senza chiave)."},
+    "data.vendor.news": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor notizie", "description": "Vendor OpenBB per le notizie; lascia 'alpaca' per Alpaca + RSS (default)."},
+    "data.vendor.calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendari", "description": "Vendor OpenBB per calendario macro e utili (default fmp; richiede credenziale)."},
 }
 
 

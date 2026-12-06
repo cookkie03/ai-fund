@@ -47,8 +47,9 @@ I segreti stanno solo nel file `.env` (mai committato, mai nel TOML):
 | `LLM_API_KEY` | Obbligatorio: chiave API per l'endpoint LLM. |
 | `LLM_MODEL` | Facoltativa: sovrascrive il modello di ogni agente. |
 | `TRADING_AGENT_API_TOKEN` | Obbligatorio in produzione: token Bearer per l'API del Runtime (es. `openssl rand -hex 32`). |
-| `DATA_PRICES_PROVIDER` | `yahoo` (default) o `openbb`; se uno non parte, si usa l'altro. |
 | `TRADING_AGENT_DB` | Percorso del DB SQLite; default `data/trading-agent.db`. |
+
+Le impostazioni per i vendor dati (`data.vendor.prices`, `data.vendor.fundamentals`, `data.vendor.news`, `data.vendor.calendar`) si configurano dal cockpit e si salvano nel DB (section `dati`, apply `restart`); i default usano OpenBB con `yfinance` per prezzi e fondamentali.
 
 Le impostazioni non segrete sono in [`config/office.toml`](config/office.toml):
 
