@@ -28,7 +28,7 @@ import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { okData, sourced } from "@/app/data/read"
 import { OrderFlow } from "@/app/data/capital"
-import { MarketChart, type ChartLevel } from "@/app/chart/market-chart"
+import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { instrumentPath } from "@/app/routes"
 import { cn } from "cn"
 
@@ -51,7 +51,7 @@ export function MarketsPage() {
   const [order, setOrder] = useState(false)
   const [levels, setLevels] = useState<ChartLevel[]>([])
   const [strike, setStrike] = useState<((id: string) => void) | null>(null)
-  const [hidden, setHidden] = useState<string[]>([])
+  const [hidden, toggleHidden] = useHiddenAuthors()
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [dock, setDock] = useState("open")
   const [scope, setScope] = useState<"this" | "all">("all")
@@ -133,7 +133,7 @@ export function MarketsPage() {
       {authors.length === 0 && <p className="text-sm text-muted-foreground">No drawings yet. Draw on the chart to add yours: it is signed and streamed to the agents.</p>}
       {authors.map((a) => (
         <div key={a} className={cn("flex flex-col gap-1.5", hidden.includes(a) && "opacity-50")}>
-          <div className="flex items-center gap-2"><AgentAvatar actor={a} size="sm" /><span className="flex-1 text-sm font-medium">{resolveActor(a).name}</span><Button variant="ghost" size="xs" onClick={() => setHidden((h) => (h.includes(a) ? h.filter((x) => x !== a) : [...h, a]))}>{hidden.includes(a) ? "Show" : "Hide"}</Button></div>
+          <div className="flex items-center gap-2"><AgentAvatar actor={a} size="sm" /><span className="flex-1 text-sm font-medium">{resolveActor(a).name}</span><Button variant="ghost" size="xs" onClick={() => toggleHidden(a)}>{hidden.includes(a) ? "Show" : "Hide"}</Button></div>
           {levels.filter((l) => l.author === a).map((l) => (
             <div key={l.id} className="flex items-center gap-2 pl-8 text-sm">
               <span className="min-w-0 flex-1"><span>{l.label}</span>{l.price != null && <span className="text-muted-foreground tabular-nums"> · ${fmtPrice(l.price)}</span>}</span>

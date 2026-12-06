@@ -158,9 +158,10 @@ export function loadPrefs(): Pick<ChartState, "indicators" | "hiddenAuthors"> & 
   return { indicators: DEFAULT_INDICATORS, hiddenAuthors: [], timeframe: null };
 }
 
-export function savePrefs(p: { indicators: IndicatorId[]; hiddenAuthors: string[]; timeframe: string | null }) {
+/** Merges into what is stored, so the chart (indicators, timeframe) and the pages (hidden authors) don't overwrite each other. */
+export function savePrefs(p: Partial<{ indicators: IndicatorId[]; hiddenAuthors: string[]; timeframe: string | null }>) {
   try {
-    localStorage.setItem(STORAGE, JSON.stringify(p));
+    localStorage.setItem(STORAGE, JSON.stringify({ ...loadPrefs(), ...p }));
   } catch {
     /* storage unavailable */
   }

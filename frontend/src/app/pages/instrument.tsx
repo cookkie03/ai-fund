@@ -34,7 +34,7 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { okData, sourced } from "@/app/data/read"
 import { ExitsFlow, OrderFlow, SellFlow, useCapitalOff } from "@/app/data/capital"
 import { toDsProposal } from "@/app/data/needs-you"
-import { MarketChart, type ChartLevel } from "@/app/chart/market-chart"
+import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { useUi } from "@/app/ui-state"
 import { PATH } from "@/app/routes"
 
@@ -62,7 +62,7 @@ export function InstrumentPage() {
   const [deciding, setDeciding] = useState(false)
   const [reminder, setReminder] = useState(false)
   const [levels, setLevels] = useState<ChartLevel[]>([])
-  const [hidden, setHidden] = useState<string[]>([])
+  const [hidden, toggleHidden] = useHiddenAuthors()
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const capitalOff = useCapitalOff()
 
@@ -160,7 +160,7 @@ export function InstrumentPage() {
                           <TableCell className="text-right">{l.price != null && last ? <Delta value={((l.price - last) / last) * 100} /> : "—"}</TableCell>
                           <TableCell><AgentAvatar actor={l.author} size="sm" showName /></TableCell>
                           <TableCell className="text-muted-foreground">{fmtWhen(l.updated)}</TableCell>
-                          <TableCell className="pr-6 text-right"><Button variant="ghost" size="xs" onClick={() => setFocus({ id: l.id, nonce: Date.now() })}>Focus</Button><Button variant="ghost" size="xs" onClick={() => setHidden((h) => (h.includes(l.author) ? h.filter((x) => x !== l.author) : [...h, l.author]))}>{hidden.includes(l.author) ? "Show author" : "Hide author"}</Button></TableCell>
+                          <TableCell className="pr-6 text-right"><Button variant="ghost" size="xs" onClick={() => setFocus({ id: l.id, nonce: Date.now() })}>Focus</Button><Button variant="ghost" size="xs" onClick={() => toggleHidden(l.author)}>{hidden.includes(l.author) ? "Show author" : "Hide author"}</Button></TableCell>
                         </TableRow>
                       ))}</TableBody>
                     </Table>

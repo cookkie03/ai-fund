@@ -23,6 +23,17 @@ const TOOL_ICON: Partial<Record<DrawingKind, typeof SlashIcon>> = {
 }
 const MORE_KINDS = (Object.keys(KIND_LABEL) as DrawingKind[]).filter((k) => !TOOLBAR_KINDS.includes(k))
 
+/** Authors whose drawings you hid, saved per browser and shared by Markets and Instrument. */
+export function useHiddenAuthors(): [string[], (author: string) => void] {
+  const [hidden, setHidden] = useState(() => loadPrefs().hiddenAuthors)
+  const toggle = (author: string) => setHidden((h) => {
+    const next = h.includes(author) ? h.filter((x) => x !== author) : [...h, author]
+    savePrefs({ hiddenAuthors: next })
+    return next
+  })
+  return [hidden, toggle]
+}
+
 export type ChartLevel = { id: string; author: string; label: string; price: number | null; kind: DrawingKind; updated: string }
 
 /**
@@ -36,7 +47,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
   const [prefs, setPrefs] = useState(loadPrefs)
   const [tool, setTool] = useState<DrawingKind | null>(null)
   const [optimistic, setOptimistic] = useState<Record<string, ChartDrawing | null>>({})
-  useEffect(() => savePrefs(prefs), [prefs])
+  useEffect(() => savePrefs({ indicators: prefs.indicators, timeframe: prefs.timeframe }), [prefs.indicators, prefs.timeframe])
   useEffect(() => setTool(null), [symbol])
 
   const names = useMemo(() => INDICATORS.filter((s) => prefs.indicators.includes(s.id)).map((s) => s.request), [prefs.indicators])
