@@ -18,7 +18,7 @@ const usd = (v: number | null | undefined, sign = false) =>
 export type GateVerdict = { ok: boolean; reasons: string[] } | null
 
 /** Dialog on desktop, bottom sheet on phone (DECISIONS §2: every overlay is a sheet on phone). */
-function Surface({ open, onOpenChange, title, description, children, footer, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode; footer: React.ReactNode; wide?: boolean }) {
+export function Surface({ open, onOpenChange, title, description, children, footer, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode; footer: React.ReactNode; wide?: boolean }) {
   const mobile = useIsMobile()
   if (mobile)
     return (
