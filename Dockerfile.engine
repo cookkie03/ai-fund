@@ -11,7 +11,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.9.17 /uv /uvx /bin/
 
 WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
-RUN uv sync --locked --extra openbb --no-dev --no-install-project
+RUN uv sync --locked --no-dev --no-install-project
 
 COPY agents ./agents
 COPY analysis ./analysis
@@ -27,7 +27,7 @@ COPY tools ./tools
 COPY workflows ./workflows
 COPY bootstrap.py ./bootstrap.py
 
-RUN uv sync --locked --extra openbb --no-dev
+RUN uv sync --locked --no-dev
 RUN mkdir -p /app/data
 
 VOLUME ["/app/data"]

@@ -14,6 +14,7 @@ dependencies = [
     "httpx>=0.28.1",
     "langgraph>=0.2,<1",
     "mempalace>=3.11,<4",
+    "openbb>=4,<5",
     "pydantic-settings>=2,<3",
     "uvicorn>=0.40.0",
     "yfinance>=0.2.63,<0.3",
@@ -30,7 +31,6 @@ where = ["."]
 include = ["agents*", "analysis*", "brokers*", "config*", "data*", "execution*", "interface*", "prompts*", "runtime*", "storage*", "telegram_claude*", "tools*", "workflows*"]
 
 [project.optional-dependencies]
-openbb = ["openbb>=4,<5"]
 telegram = [
     "python-telegram-bot>=22,<23",
 ]

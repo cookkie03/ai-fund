@@ -4474,15 +4474,13 @@ dependencies = [
     { name = "httpx" },
     { name = "langgraph" },
     { name = "mempalace" },
+    { name = "openbb" },
     { name = "pydantic-settings" },
     { name = "uvicorn" },
     { name = "yfinance" },
 ]
 
 [package.optional-dependencies]
-openbb = [
-    { name = "openbb" },
-]
 telegram = [
     { name = "python-telegram-bot" },
 ]
@@ -4502,13 +4500,13 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.28.1" },
     { name = "langgraph", specifier = ">=0.2,<1" },
     { name = "mempalace", specifier = ">=3.11,<4" },
-    { name = "openbb", marker = "extra == 'openbb'", specifier = ">=4,<5" },
+    { name = "openbb", specifier = ">=4,<5" },
     { name = "pydantic-settings", specifier = ">=2,<3" },
     { name = "python-telegram-bot", marker = "extra == 'telegram'", specifier = ">=22,<23" },
     { name = "uvicorn", specifier = ">=0.40.0" },
     { name = "yfinance", specifier = ">=0.2.63,<0.3" },
 ]
-provides-extras = ["openbb", "telegram"]
+provides-extras = ["telegram"]
 
 [package.metadata.requires-dev]
 dev = [
