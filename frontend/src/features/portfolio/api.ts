@@ -26,7 +26,7 @@ import type {
   UpdateRiskLimitsPayload,
 } from "./types";
 
-// Adapters for the Portafoglio reads. Each one asks the contract endpoint first; a 404 "Read endpoint not found"
+// Adapters for the Portfolio reads. Each one asks the contract endpoint first; a 404 "Read endpoint not found"
 // means the backend has not landed yet, and the adapter either rebuilds the value from real reads (`derived`,
 // with a note naming the endpoint it stands in for) or says `unavailable`. Values the contract names but the
 // real reads cannot give stay null: never a guess, never sample data.
@@ -52,7 +52,7 @@ async function exposed<T>(read: () => Promise<T>, fallback: () => Promise<Source
 
 const unavailable = (endpoint: string, what: string) => async (): Promise<Sourced<never>> => ({
   source: "unavailable",
-  note: `${what} arriva con /v1/read/${endpoint}, che il Runtime non espone ancora.`,
+  note: `${what} arrives with /v1/read/${endpoint}, which the Runtime does not expose yet.`,
 });
 
 /** Real reads the derived views are rebuilt from, fetched once per adapter call. */
@@ -213,7 +213,7 @@ export function fetchSummary(client: RuntimeClient, halted: boolean): Promise<So
     async () => ({
       source: "derived",
       data: deriveSummary(await base(client, ["snapshot", "history", "trades"]), halted),
-      note: "Riepilogo ricostruito da portfolio, equity_history e trades: /v1/read/portfolio_summary non è ancora esposto.",
+      note: "Summary rebuilt from portfolio, equity_history and trades: /v1/read/portfolio_summary is not exposed yet.",
     }),
   );
 }
@@ -268,7 +268,7 @@ export function fetchPositions(client: RuntimeClient): Promise<Sourced<Portfolio
     async () => ({
       source: "derived",
       data: derivePositions(await base(client, ["snapshot", "trades", "orders"])),
-      note: "Posizioni dal broker; stop e target dall'ordine d'ingresso, settore e agente non disponibili finché il Runtime non espone /v1/read/positions.",
+      note: "Positions from the broker; stop and target from the entry order. Sector and agent are unavailable until the Runtime exposes /v1/read/positions.",
     }),
   );
 }
@@ -281,7 +281,7 @@ export function fetchAllocation(client: RuntimeClient): Promise<Sourced<Allocati
       const r = (await client.read<Row>("allocation")) ?? {};
       const cash = (r.cash ?? {}) as Row;
       return {
-        by_sector: list(r.by_sector, "").map((x) => ({ sector: str(x.sector) ?? "Altro", value: num(x.value) ?? 0, weight: num(x.weight) ?? 0, limit: num(x.limit) })),
+        by_sector: list(r.by_sector, "").map((x) => ({ sector: str(x.sector) ?? "Other", value: num(x.value) ?? 0, weight: num(x.weight) ?? 0, limit: num(x.limit) })),
         by_position: list(r.by_position, "").map((x) => ({ ticker: str(x.ticker) ?? "?", value: num(x.value) ?? 0, weight: num(x.weight) ?? 0, limit: num(x.limit) })),
         cash: { value: num(cash.value) ?? 0, weight: num(cash.weight) ?? 0, min_reserve: num(cash.min_reserve) },
       };
@@ -300,7 +300,7 @@ export function fetchAllocation(client: RuntimeClient): Promise<Sourced<Allocati
             .sort((x, y) => y.weight - x.weight),
           cash: { value: s?.cash ?? 0, weight: s && s.equity ? s.cash / s.equity : 0, min_reserve: RISK_LIMITS.cashReservePct / 100 },
         },
-        note: "Pesi dalle posizioni del broker, soglie dai default di configurazione. I settori arrivano con /v1/read/allocation.",
+        note: "Weights from the broker positions, limits from the configuration defaults. Sectors arrive with /v1/read/allocation.",
       };
     },
   );
@@ -336,7 +336,7 @@ export async function fetchBenchmarkBars(client: RuntimeClient, ticker = "SPY"):
 const MIN_POINTS = 2;
 const MIN_TRADES = 5;
 const RUNTIME_ONLY: [keyof Performance, string][] = [
-  ["volatility_annualized", "Volatilità"],
+  ["volatility_annualized", "Volatility"],
   ["sharpe", "Sharpe"],
   ["sortino", "Sortino"],
 ];
@@ -358,9 +358,9 @@ function derivePerformance(period: Period, b: Base, spy: Bar[]): Performance {
     curDD = pts[pts.length - 1].equity / peak - 1;
   } else {
     for (const m of ["return_fraction", "max_drawdown_fraction", "current_drawdown_fraction"])
-      insufficient.push({ metric: m, reason: `Servono almeno ${MIN_POINTS} punti di equity nel periodo.`, min_observations: MIN_POINTS });
+      insufficient.push({ metric: m, reason: `Needs at least ${MIN_POINTS} equity points in the period.`, min_observations: MIN_POINTS });
   }
-  for (const [m, label] of RUNTIME_ONLY) insufficient.push({ metric: m, reason: `${label} la calcola il Runtime: arriva con /v1/read/performance.`, min_observations: null });
+  for (const [m, label] of RUNTIME_ONLY) insufficient.push({ metric: m, reason: `${label} is computed by the Runtime: it arrives with /v1/read/performance.`, min_observations: null });
 
   const closed = b.trades
     .map((t) => normTrade(t as unknown as Row, new Map(b.orders.map((o) => [o.id, o]))))
@@ -370,7 +370,7 @@ function derivePerformance(period: Period, b: Base, spy: Bar[]): Performance {
   const tradeStats = closed.length >= MIN_TRADES;
   if (!tradeStats) {
     for (const m of ["win_rate", "profit_factor", "expectancy", "expectancy_r"])
-      insufficient.push({ metric: m, reason: `Servono almeno ${MIN_TRADES} trade chiusi nel periodo (ora ${closed.length}).`, min_observations: MIN_TRADES });
+      insufficient.push({ metric: m, reason: `Needs at least ${MIN_TRADES} closed trades in the period (now ${closed.length}).`, min_observations: MIN_TRADES });
   }
   const rs = closed.map((t) => t.r_multiple).filter((r): r is number => r !== null);
   const sumWin = wins.reduce((a, t) => a + (t.pnl ?? 0), 0);
@@ -439,7 +439,7 @@ export function fetchPerformance(client: RuntimeClient, period: Period): Promise
       return {
         source: "derived",
         data: derivePerformance(period, b, spy),
-        note: "Rendimento e drawdown da equity_history, statistiche dai trade chiusi. Volatilità, Sharpe, Sortino, beta e correlazione arrivano con /v1/read/performance.",
+        note: "Return and drawdown from equity_history, statistics from closed trades. Volatility, Sharpe, Sortino, beta and correlation arrive with /v1/read/performance.",
       };
     },
   );
@@ -453,7 +453,7 @@ export function fetchAttribution(client: RuntimeClient, period: Period): Promise
       const r = (await client.read<Row>("attribution", { period })) ?? {};
       return {
         by_position: list(r.by_position, "").map((x) => ({ ticker: str(x.ticker) ?? "?", pnl: num(x.pnl) ?? 0, contribution_fraction: num(x.contribution_fraction) ?? 0 })),
-        by_sector: list(r.by_sector, "").map((x) => ({ sector: str(x.sector) ?? "Altro", pnl: num(x.pnl) ?? 0, contribution_fraction: num(x.contribution_fraction) ?? 0 })),
+        by_sector: list(r.by_sector, "").map((x) => ({ sector: str(x.sector) ?? "Other", pnl: num(x.pnl) ?? 0, contribution_fraction: num(x.contribution_fraction) ?? 0 })),
         by_agent: list(r.by_agent, "").map((x) => ({ agent: str(x.agent) ?? "?", pnl: num(x.pnl) ?? 0, contribution_fraction: num(x.contribution_fraction) ?? 0, trades: num(x.trades) ?? 0 })),
       };
     },
@@ -478,7 +478,7 @@ export function fetchAttribution(client: RuntimeClient, period: Period): Promise
           by_sector: [],
           by_agent: [],
         },
-        note: "Contributo per posizione da trade chiusi e PnL aperto. Settore e agente proponente arrivano con /v1/read/attribution.",
+        note: "Contribution per position from closed trades and open PnL. Sector and proposing agent arrive with /v1/read/attribution.",
       };
     },
   );
@@ -521,13 +521,13 @@ function deriveUsage(b: Base, limits: RiskLimits): LimitUsage[] {
   const widest = pos.find((p) => (p.weight ?? 0) === maxW)?.ticker;
   const riskiest = pos.find((p) => (p.open_risk_fraction ?? 0) === maxR)?.ticker;
   return [
-    { limit: "max_risk_per_trade_fraction", current: pos.length ? maxR : null, threshold: limits.max_risk_per_trade_fraction, status: statusOf(pos.length ? maxR : null, limits.max_risk_per_trade_fraction), detail: riskiest ? `Rischio aperto più alto: ${riskiest}` : null },
-    { limit: "max_position_fraction", current: pos.length ? maxW : null, threshold: limits.max_position_fraction, status: statusOf(pos.length ? maxW : null, limits.max_position_fraction), detail: widest ? `Posizione più pesante: ${widest}` : null },
-    { limit: "max_sector_fraction", current: null, threshold: limits.max_sector_fraction, status: "ok", detail: "Settori non ancora esposti dal Runtime" },
+    { limit: "max_risk_per_trade_fraction", current: pos.length ? maxR : null, threshold: limits.max_risk_per_trade_fraction, status: statusOf(pos.length ? maxR : null, limits.max_risk_per_trade_fraction), detail: riskiest ? `Highest open risk: ${riskiest}` : null },
+    { limit: "max_position_fraction", current: pos.length ? maxW : null, threshold: limits.max_position_fraction, status: statusOf(pos.length ? maxW : null, limits.max_position_fraction), detail: widest ? `Heaviest position: ${widest}` : null },
+    { limit: "max_sector_fraction", current: null, threshold: limits.max_sector_fraction, status: "ok", detail: "Sectors are not exposed by the Runtime yet" },
     { limit: "max_open_positions", current: pos.length, threshold: limits.max_open_positions, status: statusOf(pos.length, limits.max_open_positions), detail: null },
     { limit: "min_cash_reserve_fraction", current: cash, threshold: limits.min_cash_reserve_fraction, status: statusOf(cash, limits.min_cash_reserve_fraction, true), detail: null },
-    { limit: "min_risk_reward_ratio", current: null, threshold: limits.min_risk_reward_ratio, status: "ok", detail: "Verificato dal Risk Gate su ogni ordine" },
-    { limit: "earnings_embargo_days", current: null, threshold: limits.earnings_embargo_days, status: "ok", detail: "Verificato dal Risk Gate su ogni ordine" },
+    { limit: "min_risk_reward_ratio", current: null, threshold: limits.min_risk_reward_ratio, status: "ok", detail: "Checked by the Risk Gate on every order" },
+    { limit: "earnings_embargo_days", current: null, threshold: limits.earnings_embargo_days, status: "ok", detail: "Checked by the Risk Gate on every order" },
   ];
 }
 
@@ -561,7 +561,7 @@ export function fetchRiskLimits(client: RuntimeClient): Promise<Sourced<RiskLimi
       return {
         source: "derived",
         data: { version: 0, updated_ts: null, updated_by: null, limits: DEFAULT_LIMITS, bounds: {}, usage: deriveUsage(b, DEFAULT_LIMITS) },
-        note: "Soglie dai default di configurazione (config/office.toml), utilizzo dalle posizioni. Lettura e modifica arrivano con /v1/read/risk_limits e update_risk_limits.",
+        note: "Limits from the configuration defaults (config/office.toml), usage from the positions. Reading and editing arrive with /v1/read/risk_limits and update_risk_limits.",
       };
     },
   );
@@ -578,7 +578,7 @@ export function fetchRiskHistory(client: RuntimeClient, limit = 50): Promise<Sou
         before: (r.before ?? {}) as Partial<RiskLimits>,
         after: (r.after ?? {}) as Partial<RiskLimits>,
       })),
-    unavailable("risk_limits_history", "Lo storico delle modifiche"),
+    unavailable("risk_limits_history", "The change history"),
   );
 }
 

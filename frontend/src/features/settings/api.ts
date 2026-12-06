@@ -43,12 +43,12 @@ async function exposed<T>(endpoint: string, what: string, read: () => Promise<T>
   try {
     return { source: "runtime", data: await read() };
   } catch (err) {
-    if (isNotExposed(err)) return { source: "unavailable", note: `${what} ${/^(Le|I|Gli) /.test(what) ? "arrivano" : "arriva"} con /v1/read/${endpoint}, che il Runtime non espone ancora.` };
+    if (isNotExposed(err)) return { source: "unavailable", note: `${what} ${/s$/.test(what) ? "arrive" : "arrives"} with /v1/read/${endpoint}, which the Runtime does not expose yet.` };
     throw err;
   }
 }
 
-/** Endpoint each read waits for, for the "non disponibile" notes. */
+/** Endpoint each read waits for, for the "not exposed yet" notes. */
 export const ENDPOINT = {
   settings: "settings",
   history: "settings_history",
@@ -80,7 +80,7 @@ function normItem(r: Row): SettingItem {
 }
 
 export function fetchSettings(client: RuntimeClient): Promise<Sourced<SettingsRead>> {
-  return exposed(ENDPOINT.settings, "Le impostazioni", async () => {
+  return exposed(ENDPOINT.settings, "Settings", async () => {
     const d = (await client.read<Row>("settings")) ?? {};
     return {
       version: num(d.version) ?? 0,
@@ -93,7 +93,7 @@ export function fetchSettings(client: RuntimeClient): Promise<Sourced<SettingsRe
 }
 
 export function fetchSettingsHistory(client: RuntimeClient, limit = 30): Promise<Sourced<SettingsVersion[]>> {
-  return exposed(ENDPOINT.history, "Lo storico delle impostazioni", async () =>
+  return exposed(ENDPOINT.history, "The settings history", async () =>
     arr(await client.read<unknown>("settings_history", { limit })).map((h) => ({
       version: num(h.version) ?? 0,
       ts: str(h.ts) ?? "",
@@ -105,7 +105,7 @@ export function fetchSettingsHistory(client: RuntimeClient, limit = 30): Promise
 }
 
 export function fetchAgentConfigs(client: RuntimeClient): Promise<Sourced<AgentConfig[]>> {
-  return exposed(ENDPOINT.agents, "La configurazione degli agenti", async () =>
+  return exposed(ENDPOINT.agents, "The agent configuration", async () =>
     arr(await client.read<unknown>("agent_configs")).map((a) => ({
       agent: str(a.agent) ?? "?",
       role: str(a.role),
@@ -121,7 +121,7 @@ export function fetchAgentConfigs(client: RuntimeClient): Promise<Sourced<AgentC
 }
 
 export function fetchPrompt(client: RuntimeClient, agent: string): Promise<Sourced<PromptRead>> {
-  return exposed(ENDPOINT.prompt, "Il prompt", async () => {
+  return exposed(ENDPOINT.prompt, "The prompt", async () => {
     const d = (await client.read<Row>("prompt", { agent })) ?? {};
     return {
       agent: str(d.agent) ?? agent,
@@ -136,7 +136,7 @@ export function fetchPrompt(client: RuntimeClient, agent: string): Promise<Sourc
 }
 
 export function fetchPromptHistory(client: RuntimeClient, agent: string, limit = 20): Promise<Sourced<PromptVersion[]>> {
-  return exposed(ENDPOINT.promptHistory, "Le versioni del prompt", async () =>
+  return exposed(ENDPOINT.promptHistory, "Prompt versions", async () =>
     arr(await client.read<unknown>("prompt_history", { agent, limit })).map((h) => ({
       version: num(h.version) ?? 0,
       ts: str(h.ts) ?? "",
@@ -154,7 +154,7 @@ const testOf = (v: unknown) => {
 };
 
 export function fetchSecrets(client: RuntimeClient): Promise<Sourced<SecretStatus[]>> {
-  return exposed(ENDPOINT.secrets, "Lo stato delle chiavi", async () =>
+  return exposed(ENDPOINT.secrets, "Key states", async () =>
     // Only the contract's fields are copied: if the Runtime ever sent more, nothing else reaches the cache.
     arr(await client.read<unknown>("secrets")).map((s) => ({
       name: str(s.name) ?? "?",
@@ -175,7 +175,7 @@ const okOf = (v: unknown) => {
 };
 
 export function fetchRuntimeHealth(client: RuntimeClient): Promise<Sourced<RuntimeHealth>> {
-  return exposed(ENDPOINT.health, "La salute del Runtime", async () => {
+  return exposed(ENDPOINT.health, "Runtime health", async () => {
     const d = (await client.read<Row>("runtime_health")) ?? {};
     const db = (d.db && typeof d.db === "object" ? d.db : {}) as Row;
     return {
@@ -200,7 +200,7 @@ export function fetchRuntimeHealth(client: RuntimeClient): Promise<Sourced<Runti
 }
 
 export function fetchBackups(client: RuntimeClient): Promise<Sourced<Backup[]>> {
-  return exposed(ENDPOINT.backups, "L'elenco dei backup", async () =>
+  return exposed(ENDPOINT.backups, "The backup list", async () =>
     arr(await client.read<unknown>("backups")).map((b) => ({ name: str(b.name) ?? "?", ts: str(b.ts) ?? "", size_bytes: num(b.size_bytes) })),
   );
 }
@@ -268,8 +268,8 @@ export const setSecret = (c: RuntimeClient, p: SetSecretPayload) =>
 
 /** Why a command failed, in words, naming the command when the Runtime does not have it yet. */
 export function commandFailure(err: unknown, name: string): string {
-  if (isCommandMissing(err)) return `Il Runtime non espone ancora il comando ${name}: nulla è stato applicato.`;
-  if (err instanceof RuntimeError && err.unreachable) return "Runtime irraggiungibile: il comando non è stato inviato.";
+  if (isCommandMissing(err)) return `The Runtime does not expose the ${name} command yet: nothing was applied.`;
+  if (err instanceof RuntimeError && err.unreachable) return "Runtime unreachable: the command was not sent.";
   return err instanceof Error ? err.message : String(err);
 }
 

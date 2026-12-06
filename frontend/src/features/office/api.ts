@@ -36,7 +36,7 @@ const json = (v: unknown): unknown => {
 const isTicker = (topic: string) => /^[A-Z][A-Z0-9.]{0,6}$/.test(topic);
 
 export function topicTitle(topic: string): string {
-  if (topic === COCKPIT_TOPIC) return "Con Luca";
+  if (topic === COCKPIT_TOPIC) return "With you";
   if (isTicker(topic)) return topic;
   return topic.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
 }
@@ -58,7 +58,7 @@ function normalizeAgent(r: Row): OfficeAgent {
     r.today_cost !== undefined || r.today_tokens_in !== undefined
       ? { cost: r.today_cost, tokens_in: r.today_tokens_in, tokens_out: r.today_tokens_out, calls: r.today_calls }
       : null;
-  const name = str(r.name ?? r.agent) ?? "sconosciuto";
+  const name = str(r.name ?? r.agent) ?? "unknown";
   // Ticker-agent contract: `kind`, `ticker`, `supervisor`. A Runtime that predates it sends none of them;
   // then the identity `ticker:<SYM>` (same contract) is the only honest signal.
   const prefixed = /^ticker:(.+)$/i.exec(name);
@@ -158,7 +158,7 @@ export function fetchAgents(client: RuntimeClient): Promise<Sourced<OfficeAgent[
         }
         return { name, kind: "core", ticker: null, supervisor: null, role: null, model: null, status: null, current, last_activity_ts: last, today: null };
       });
-      return { source: "derived", data: agents, note: "Stato, modello e costi non sono ancora esposti dal Runtime: ultima attività e ciclo corrente vengono dai cicli recenti." };
+      return { source: "derived", data: agents, note: "Status, model and costs are not exposed by the Runtime yet: last activity and the current cycle come from recent cycles." };
     },
   );
 }
@@ -188,7 +188,7 @@ export function fetchTopics(client: RuntimeClient, agent: string): Promise<Sourc
             message_count: messages.length,
           };
         });
-      return { source: "derived", data: topics, note: "Elenco ricostruito dai cicli e dalla watchlist: il Runtime non espone ancora le chat per agente." };
+      return { source: "derived", data: topics, note: "List rebuilt from cycles and the watchlist: the Runtime does not expose per-agent chats yet." };
     },
   );
 }
@@ -200,7 +200,7 @@ export async function fetchChat(client: RuntimeClient, agent: string, topic: str
 export function fetchToolCalls(client: RuntimeClient, agent: string, limit = 100): Promise<Sourced<ToolCall[]>> {
   return exposed(
     async () => rows(await client.read<unknown>("tool_calls", { agent, limit }), "tool_calls").map(normalizeTool),
-    async () => ({ source: "unavailable", note: "Il Runtime non espone ancora le chiamate ai tool." }),
+    async () => ({ source: "unavailable", note: "The Runtime does not expose tool calls yet." }),
   );
 }
 
@@ -211,6 +211,6 @@ export function fetchUsage(client: RuntimeClient, params: { agent?: string; from
       const list = Array.isArray(raw) || (raw && typeof raw === "object" && "rows" in raw) ? rows(raw, "rows") : raw ? [raw as Row] : [];
       return list.map((r) => ({ agent: str(r.agent) ?? params.agent ?? "", ...(usageOf(r) ?? { tokens_in: 0, tokens_out: 0, cost: 0, calls: 0 }) }));
     },
-    async () => ({ source: "unavailable", note: "Costi e token non sono ancora esposti dal Runtime." }),
+    async () => ({ source: "unavailable", note: "Costs and tokens are not exposed by the Runtime yet." }),
   );
 }

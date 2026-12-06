@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chartAuthor, TV, withAlpha } from "./chart-colors";
 import { fmtPrice, fmtSigned, fmtVolume } from "@/lib/format";
 import type { Bar, IndicatorsResponse } from "@/lib/runtime/types";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 /**
  * The chart's look (Legend): no grid, thin solid strokes, monogram-only labels on the canvas
@@ -375,7 +375,7 @@ export function ChartView(props: ChartViewProps) {
           if (manager.get(d.id)) manager.update(drawing);
           else manager.add(drawing);
         } catch (err) {
-          console.warn("Disegno non valido ignorato", d.id, err);
+          console.warn("Invalid drawing ignored", d.id, err);
         }
       }
     } finally {

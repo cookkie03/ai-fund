@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
-import { author, tickerOf } from "@/lib/authors";
+import { tickerOf } from "@/lib/authors";
+import { resolveActor } from "@/ds/identity/agent-avatar";
 import { RuntimeError } from "@/lib/runtime/client";
 import { CommandRefused } from "@/lib/runtime/hooks";
 import { useRuntime } from "@/lib/runtime/provider";
@@ -55,7 +56,7 @@ const PAGE_LABEL: Record<string, string> = { markets: "Markets", instrument: "In
 export function contextLabel(c: BridgeContext | null): string | null {
   if (!c) return null;
   const page = PAGE_LABEL[c.page] ?? c.page;
-  if (c.ref?.type === "agent") return `${page} · ${author(c.ref.id).short}`;
+  if (c.ref?.type === "agent") return `${page} · ${resolveActor(c.ref.id).name}`;
   if (c.ref?.type === "position") return `${page} · position ${c.ref.id}`;
   if (c.ref?.type === "briefing_item") return c.ticker ? `Briefing · ${c.ticker}` : "Briefing";
   if (c.ref && c.ref.type !== "ticker") return `${page} · ${c.ref.type} ${c.ref.id}`;
@@ -222,7 +223,7 @@ export function usePageRef(ref: { type: string; id: string; ticker?: string | nu
   }, [key, setPageRef]);
 }
 
-/** Open the Assistente on a conversation. */
+/** Open the Assistant page on a conversation. */
 export function useOpenInAssistant() {
   const navigate = useNavigate();
   const { select } = useBridge();
@@ -232,6 +233,3 @@ export function useOpenInAssistant() {
   };
 }
 
-
-/** @deprecated legacy shell only, removed with it. */
-export const useOpenInAssistente = useOpenInAssistant;
