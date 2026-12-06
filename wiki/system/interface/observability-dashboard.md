@@ -59,3 +59,12 @@ Le azioni che possono generare ordini o effetti finanziari hanno autorizzazioni,
 ## Evoluzione
 
 React + TypeScript deve riusare contratti API stabili per lettura e scrittura, con service layer disaccoppiato dal framework UI. La struttura visuale e la gerarchia delle schermate restano da definire dopo la discovery UX.
+
+### Nuove viste proposte (chat 2026-12-06, Salvatore + Luca — Post-MVP)
+
+Escono dallo scope MVP (stock-only/USD-only, vedi [[system/foundation/mvp]]) e vanno progettate dopo il cockpit MVP:
+
+- **Mappa geografica degli investimenti**: mostra dove geograficamente si è investiti, con metriche per area (es. Giappone +10%, US −14%, tech +20%, consumer staples −20%). Utile per il ribilanciamento e per una panoramica veloce più intuitiva dello sfogliare le operazioni.
+- **Grafico a torta asset allocation**: equity vs bond vs commodities vs cash.
+- **Grafico per settori**: ognuno con le proprie metriche.
+- **Accesso diretto alle metriche per l'agento**: l'agento è dentro il programma, non guarda screenshot. Le metriche sono esposte come numeri tramite query diretta (es. `performance_country("japan", sort: "sector", time_period=today)`); gli screenshot occupano troppi token e l'agento legge direttamente i numeri. Si lega ai contratti API di lettura del cockpit.

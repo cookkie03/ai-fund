@@ -7,7 +7,19 @@ tags:
 
 # Hot Cache — Trading Agent
 
-> Contesto di sessione recente. Il repository è esterno al vault: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
+> Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
+
+## Sessione 2026-12-06 — Segreti persistenti e direzione «zero configurazione»
+
+- **Wiki spostata** in `ai-fund/wiki/`: il repository adiacente `trading-agent-wiki` non è più il riferimento. `AGENTS.md`, `GLOSSARY.md` e i link in `docs/` puntano a `wiki/`.
+- **Fix segreti**: le chiavi salvate dal cockpit finivano in `~/.config/trading-agent/secrets.env` dentro il container (fuori dal volume, perse a ogni rebuild) e il motore non le leggeva all'avvio. Ora il file sta accanto al DB (`/app/data/secrets.env`, stesso volume) e `Runtime.from_settings()` lo sovrappone all'ambiente (`storage.secrets.runtime_env`). Una chiave nuova vale dal riavvio successivo (`apply: restart`). Verificato in Docker con ricreazione del container.
+- **Direzione decisa da Luca** (da progettare): prodotto *frontend-centrico*, nessun `.env` né file di config. Un comando, poi il browser: primo avvio guidato con password, configurazione tutta nel DB. Account = nome + broker (URL + chiavi), con propri endpoint LLM e proprie credenziali dei vendor dati; più account in un solo processo, un DB per account. OpenBB unico punto per tutti i dati e tutti i suoi vendor (Yahoo compreso, niente adapter Yahoo duplicati). `office.toml` e `.env` da eliminare. Decisioni chiuse con Luca e scritte in `docs/adr/0007-zero-config-multi-conto.md`: un SQLite per conto + DB di controllo, password con hash e recupero via file `reset-password`, pulsante «Riavvia conto», strato `Vendor` nostro con OpenBB come implementazione. OpenBB come layer dati delegato a OpenCode sul branch `feat/openbb-data-layer`.
+
+## Sessione 2026-12-06 — Chat Luca ↔ Salvatore: nuove feature e direzione prodotto
+
+- **Salvatore suggerisce**: mappa geografica degli investimenti con metriche per area (es. Giappone +10%, US −14%, tech +20%, consumer staples −20%); grafico a torta equity/bond/commodities/cash; grafico per settori con proprie metriche; registro transazioni; replicare Alphaspread (DCF buildato custom per valore intrinseco e target price).
+- **Luca decide**: emulatore commissioni (commissioni *expected* dal broker incluse nel rischio/rendimento e nel net EV); Alphaspread dentro come prossima feature future; l'agento legge le metriche direttamente come numeri via query diretta (no screenshot, troppo costosi in token); broker attuale solo stock US, il definitivo farà tutto il resto (multi-asset esce dallo scope MVP).
+- **Contesto**: tutto quanto sopra è Post-MVP (MVP = stock-only/USD-only). Registrato in [[system/foundation/decision-log]], [[system/interface/observability-dashboard]], [[system/investment/cost-accounting]], [[system/foundation/ideas-log]] e card in [[artifacts/project-board]].
 
 ## Sessione 2026-12-06 — Demo pubblica del cockpit su GitHub Pages
 

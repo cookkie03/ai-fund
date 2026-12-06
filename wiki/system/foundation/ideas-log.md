@@ -17,6 +17,31 @@ File append-only per le idee emerse durante lo sviluppo del progetto. Non si can
 
 ---
 
+## 2026-12-06 — Chat Luca ↔ Salvatore (Telegram)
+
+*Fonte: export chat WhatsApp/Telegram 2026-12-06.*
+
+### Feature suggerite da Salvatore
+
+1. **Mappa geografica degli investimenti**: indica dove geograficamente si è investiti, con metriche per area (es. «il Giappone oggi mi ha fatto il +10% e l'US −14%, rispettivamente il +20 nel tech e il −20 nel consumer staples»). Utile per ribilanciamento e per una panoramica veloce più intuitiva dello sfogliare le operazioni.
+2. **Grafico a torta asset allocation**: quanto equity, quanto bond, quanto commodities, quanto cash.
+3. **Grafico per settori investiti**: ognuno con le proprie metriche.
+4. **Registro transazioni**.
+5. **Replicare Alphaspread**: calcolo automatico del valore intrinseco (DCF, buildato custom) e target price propri. Salvatore: «Dai un occhio ad Alphaspread. Vedi se riesci a replicare qualcosa di simile».
+
+### Decisioni di Luca (2026-12-06)
+
+- **Emulatore di commissioni**: il programma prende dal broker le commissioni *expected* e le include nei calcoli rischio/rendimento. Salvatore conferma: le commissioni sono importantissime/fondamentali. → registrata in [[system/foundation/decision-log]] e [[system/investment/cost-accounting]].
+- **Alphaspread dentro come prossima feature future**: il DCF sarebbe bellissimo da far fare al sistema. → registrata in [[system/foundation/decision-log]].
+- **L'agento non ha bisogno di screenshot**: l'agento è dentro il programma; le metriche sono accessibili direttamente come numeri tramite query (es. `performance_country("japan", sort: "sector", time_period=today)`). Gli screenshot occupano troppi token. → registrata in [[system/foundation/decision-log]] e [[system/interface/observability-dashboard]].
+- **Broker attuale solo stock US**; il broker definitivo farà anche tutto il resto (multi-asset esce dallo scope MVP stock-only/USD-only).
+- **Lato Alphaspread dell'obiettivo**: partire da progetti GitHub che fanno questa cosa, cioè dalle librerie di partenza. → card di scouting in [[artifacts/project-board]].
+
+### Contraddizioni / note di contesto
+
+- MVP è stock-only / USD-only (deciso 2026-07-13, [[system/foundation/mvp]]): mappa geografica extra-US, bond, commodities e cash sono **Post-MVP**.
+- «Transaction cost auto-adattivo» è già deciso (2026-06-02): l'emulatore commissioni lo estende rendendo esplicito il costo atteso dentro le decisioni del PM.
+
 ## 2026-06-05 — Sessione design (position sizing)
 
 ### Intervento degli agenti sul position sizing (idea da valutare)

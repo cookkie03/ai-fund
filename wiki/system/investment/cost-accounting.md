@@ -59,5 +59,8 @@ confidence: medium
 ## Stato
 > 🟢 **Prima implementazione (alpha v0, 2026-06-06)** — `tradingagents/broker/commission.py` (`CommissionModel`: Zero/PerTrade/PerShare/Percent) + `tradingagents/execution/costs.py` (`expected_reward`/`expected_risk`, `assess_costs` = **guardrail net-EV**); integrato nel `run_cycle` ([[system/orchestration/trigger-engine]]): prima di eseguire, se la ricompensa potenziale non copre commissione + token cost → **no-trade** (`skipped_cost`). **Mancano ancora**: consuntivo post-fill (campi `commission`/`token_cost` sul `trade`), token metering reale da OpenRouter, fee auto-adattiva dal broker live.
 
+### Novità dalla chat 2026-12-06 (Luca → Salvatore)
+Luca propone un **emulatore di commissioni**: prendere dal broker le commissioni *expected* e includerle nei calcoli rischio/rendimento (net EV e R:R al netto dei costi), non solo come guardrail di blocco. Salvatore conferma: le commissioni sono fondamentali. Questo estende l'impianto esistente (`CommissionModel.estimate`) rendendo esplicito il costo atteso dentro il processo decisionale del PM, non solo come gate pre-trade.
+
 Resto **aperto / da progettare**. Card in [[artifacts/project-board]]; decisione in [[system/foundation/decision-log]].
 
