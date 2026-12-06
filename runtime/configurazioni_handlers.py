@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from typing import Any
 
 from config.settings_store import SettingsStore, SettingsValidationError
@@ -164,11 +165,29 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
     ok = True
     detail = "Connessione riuscita (mock/simulata)"
 
-    if target == "omniroute":
-        key = manager.get("OMNIROUTE_API_KEY")
+    if target == "llm":
+        key = manager.get("LLM_API_KEY")
         if not key:
             ok = False
-            detail = "OMNIROUTE_API_KEY non impostata"
+            detail = "LLM_API_KEY non impostata"
+        else:
+            detail = "Chiave LLM configurata"
+            base_url = os.environ.get("LLM_BASE_URL", "").strip()
+            if base_url:
+                try:
+                    import httpx
+
+                    with httpx.Client(timeout=5.0) as client:
+                        resp = client.get(
+                            f"{base_url.rstrip('/')}/models",
+                            headers={"Authorization": f"Bearer {key}"},
+                        )
+                    if resp.is_success:
+                        detail = "LLM endpoint raggiunto"
+                    else:
+                        detail = f"LLM endpoint HTTP {resp.status_code}"
+                except Exception:  # network may be unavailable; key presence is the gate
+                    detail = "Chiave LLM configurata, endpoint non raggiungibile"
     elif target == "alpaca":
         k1 = manager.get("ALPACA_API_KEY")
         k2 = manager.get("ALPACA_SECRET_KEY")

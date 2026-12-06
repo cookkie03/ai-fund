@@ -59,7 +59,7 @@ Data and SQLite database persist in the `trading-agent-data` named volume (`/app
 ## 3. Configuration Files
 
 - `.env`: Holds secrets, API keys, and endpoint variables:
-  - `OMNIROUTE_API_KEY`: LLM gateway key
+  - `LLM_API_KEY`: LLM API key
   - `ALPACA_API_KEY` & `ALPACA_SECRET_KEY`: Broker paper credentials
   - `TRADING_AGENT_DB`: Custom SQLite database path (default: `data/trading-agent.db`)
 - `config/office.toml`: Engine parameters, agent reasoning effort levels (`low`, `medium`, `high`), Risk Gate limits, budgets, schedule, and retention rules.

@@ -1,7 +1,7 @@
 """Smoke test opt-in: un ciclo reale con LLM veri, broker e dati finti.
 
 Lancio manuale:
-    OMNIROUTE_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s
+    LLM_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s
 
 OFFICE_SMOKE_ENDPOINT sovrascrive l'endpoint (default http://localhost:20128/v1). Il broker
 è finto: nessun ordine raggiunge Alpaca.
@@ -26,9 +26,9 @@ from workflows.scheduling import ScheduledTask, TaskSource
 
 @pytest.mark.integration
 def test_real_llm_cycle_on_fake_broker(tmp_path):
-    api_key = os.environ.get("OMNIROUTE_API_KEY")
+    api_key = os.environ.get("LLM_API_KEY")
     if not api_key:
-        pytest.skip("OMNIROUTE_API_KEY non impostata")
+        pytest.skip("LLM_API_KEY non impostata")
     endpoint = os.environ.get("OFFICE_SMOKE_ENDPOINT", "http://localhost:20128/v1")
 
     settings = OfficeSettings()

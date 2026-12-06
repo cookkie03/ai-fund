@@ -1168,7 +1168,7 @@ class ReadModel:
             "errors": errors,
             "sse_clients": 1,
             "broker": {"ok": broker_ok, "detail": broker_detail},
-            "llm": {"ok": True, "detail": "OmniRoute pronto"},
+            "llm": {"ok": True, "detail": "LLM pronto"},
         }
 
     def backups(self) -> list[dict[str, Any]]:

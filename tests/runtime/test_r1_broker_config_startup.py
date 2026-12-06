@@ -26,7 +26,7 @@ def test_r1_from_settings_reads_alpaca_api_key_and_secret(tmp_path):
         call_kwargs = mock_stream_cls.call_args[1]
         assert call_kwargs.get("api_key") == "test_alpaca_key"
         assert call_kwargs.get("secret_key") == "test_alpaca_secret"
-        assert call_kwargs.get("paper") is True
+        assert call_kwargs.get("trading_url") == "https://paper-api.alpaca.markets/v2"
 
 
 def test_r1_startup_reconciles_even_without_stream(tmp_path):

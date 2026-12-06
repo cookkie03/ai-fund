@@ -44,10 +44,15 @@ class SendMessageArgs(BaseModel):
 
 
 def test_translate_effort_supported_providers() -> None:
-    for provider in ("openai", "openrouter", "omniroute", "azure", "OpenAI", "OmniRoute "):
+    # Generic OpenAI-compatible provider (default) and OpenAI/OpenRouter/Azure support reasoning_effort.
+    for provider in ("openai", "openrouter", "azure", "openai-compatible", "OpenAI", "OpenAI-Compatible "):
         for effort in ("low", "medium", "high"):
             params = translate_effort(effort, provider)
             assert params == {"reasoning_effort": effort}
+
+    # Default provider is openai-compatible.
+    for effort in ("low", "medium", "high"):
+        assert translate_effort(effort) == {"reasoning_effort": effort}
 
 
 def test_translate_effort_unsupported_or_invalid() -> None:
@@ -55,7 +60,24 @@ def test_translate_effort_unsupported_or_invalid() -> None:
     assert translate_effort("high", "groq") == {}
     assert translate_effort("low", "anthropic") == {}
     assert translate_effort("extreme", "openai") == {}
-    assert translate_effort("", "omniroute") == {}
+
+
+def test_resolve_api_key_uses_agent_env_then_llm_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.setenv("AGENT_SPECIFIC_KEY", "agent-specific-value")
+    monkeypatch.setenv("LLM_API_KEY", "shared-llm-value")
+
+    backend = OpenAICompatibleBackend()
+    agent = AgentSpec(name="a", role="a", model="m", endpoint="http://local/v1", api_key_env="AGENT_SPECIFIC_KEY")
+    assert backend._resolve_api_key(agent) == "agent-specific-value"
+
+    # Falls back to the shared LLM_API_KEY when the agent's env var is missing.
+    agent_no_env = AgentSpec(name="a", role="a", model="m", endpoint="http://local/v1")
+    assert backend._resolve_api_key(agent_no_env) == "shared-llm-value"
+
+    # Explicit api_key on the backend wins over env.
+    backend_explicit = OpenAICompatibleBackend(api_key="explicit-key")
+    assert backend_explicit._resolve_api_key(agent) == "explicit-key"
 
 
 # -----------------------------------------------------------------------------

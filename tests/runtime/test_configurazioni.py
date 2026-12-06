@@ -59,12 +59,13 @@ def test_prompt_versioning_and_diff(db):
     assert "+Sei il Portfolio Manager v2." in diff
 
 
-def test_secrets_manager_permissions_and_no_leakage(tmp_path):
+def test_secrets_manager_permissions_and_no_leakage(tmp_path, monkeypatch):
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
     sec_file = tmp_path / "secrets.env"
     meta_file = tmp_path / "secrets.meta.json"
     manager = SecretsManager(secrets_path=sec_file, meta_path=meta_file)
 
-    res = manager.set("OMNIROUTE_API_KEY", "sk-secret-123456", "luca", "setup key")
+    res = manager.set("LLM_API_KEY", "sk-secret-123456", "luca", "setup key")
     assert res["set"] is True
     assert res["last4"] == "3456"
 
@@ -73,18 +74,18 @@ def test_secrets_manager_permissions_and_no_leakage(tmp_path):
     assert (stat_mode & 0o077) == 0  # no group or other permissions
 
     # Precedence & get
-    assert manager.get("OMNIROUTE_API_KEY") == "sk-secret-123456"
+    assert manager.get("LLM_API_KEY") == "sk-secret-123456"
 
     # List secrets never returns full value
     listed = manager.list_secrets()
-    omni = next(s for s in listed if s["name"] == "OMNIROUTE_API_KEY")
-    assert omni["set"] is True
-    assert omni["last4"] == "3456"
+    llm = next(s for s in listed if s["name"] == "LLM_API_KEY")
+    assert llm["set"] is True
+    assert llm["last4"] == "3456"
     assert "sk-secret-123456" not in str(listed)
 
     # Clear
-    manager.clear("OMNIROUTE_API_KEY", "luca", "remove")
-    assert manager.get("OMNIROUTE_API_KEY") is None
+    manager.clear("LLM_API_KEY", "luca", "remove")
+    assert manager.get("LLM_API_KEY") is None
 
 
 def test_backup_and_rotation(db, tmp_path):
@@ -97,7 +98,8 @@ def test_backup_and_rotation(db, tmp_path):
     assert len(backs) <= 2  # rotation kept max 2
 
 
-def test_http_read_endpoints_and_commands(client):
+def test_http_read_endpoints_and_commands(client, monkeypatch):
+    monkeypatch.setenv("LLM_API_KEY", "sk-test-llm")
     # GET settings
     r_set = client.get("/v1/read/settings")
     assert r_set.status_code == 200
@@ -137,7 +139,7 @@ def test_prompt_and_secret_endpoints(client):
     assert r_sec.status_code == 200
     assert isinstance(r_sec.json(), list)
 
-    r_test = client.post("/v1/commands/test_connection", json={"target": "omniroute"}, headers={"X-Actor": "luca"})
+    r_test = client.post("/v1/commands/test_connection", json={"target": "llm"}, headers={"X-Actor": "luca"})
     assert r_test.status_code == 200
     assert r_test.json()["ok"] is True
 

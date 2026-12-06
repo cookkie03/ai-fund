@@ -1,4 +1,4 @@
-"""Write-only Alpaca paper-order adapter with a local normalized seam."""
+"""Write-only Alpaca order adapter with a local normalized seam."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from alpaca.trading.requests import LimitOrderRequest, StopLossRequest, TakeProf
 
 
 @dataclass(frozen=True)
-class PaperOrderRequest:
+class OrderRequest:
     client_order_id: str
     symbol: str
     quantity: Decimal
@@ -21,13 +21,13 @@ class PaperOrderRequest:
 
 
 @dataclass(frozen=True)
-class PaperSubmission:
+class OrderSubmission:
     broker_order_id: str
     client_order_id: str
     status: str = "SUBMITTED"
 
 
-def _submission(result) -> PaperSubmission:
+def _submission(result) -> OrderSubmission:
     status = getattr(result, "status", "new")
     status = getattr(status, "value", status)
     normalized = {
@@ -36,7 +36,7 @@ def _submission(result) -> PaperSubmission:
         "canceled": "CANCELLED",
         "expired": "CANCELLED",
     }.get(status, "SUBMITTED")
-    return PaperSubmission(str(result.id), str(result.client_order_id), normalized)
+    return OrderSubmission(str(result.id), str(result.client_order_id), normalized)
 
 
 class TradingClientLike(Protocol):
@@ -45,11 +45,11 @@ class TradingClientLike(Protocol):
     def get_order_by_client_id(self, client_order_id): ...
 
 
-class AlpacaPaperOrders:
+class AlpacaOrders:
     def __init__(self, client: TradingClientLike) -> None:
         self._client = client
 
-    def submit(self, order: PaperOrderRequest) -> PaperSubmission:
+    def submit(self, order: OrderRequest) -> OrderSubmission:
         request = LimitOrderRequest(
             symbol=order.symbol,
             qty=str(order.quantity),
@@ -64,7 +64,7 @@ class AlpacaPaperOrders:
         result = self._client.submit_order(request)
         return _submission(result)
 
-    def find_by_client_order_id(self, client_order_id: str) -> PaperSubmission:
+    def find_by_client_order_id(self, client_order_id: str) -> OrderSubmission:
         if not client_order_id.strip():
             raise ValueError("client_order_id must not be empty")
         result = self._client.get_order_by_client_id(client_order_id)

@@ -1,1 +1,1 @@
-"""Trading Agent: applicazione modulare per paper trading."""
+"""Trading Agent: applicazione modulare di esecuzione ordini."""

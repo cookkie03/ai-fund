@@ -12,7 +12,7 @@ DEFAULT_SECRETS_PATH = Path.home() / ".config" / "trading-agent" / "secrets.env"
 DEFAULT_META_PATH = Path.home() / ".config" / "trading-agent" / "secrets.meta.json"
 
 KNOWN_SECRETS = {
-    "OMNIROUTE_API_KEY": {"label": "OmniRoute API Key", "capital": False},
+    "LLM_API_KEY": {"label": "LLM API key", "capital": False},
     "ALPACA_API_KEY": {"label": "Alpaca API Key", "capital": True},
     "ALPACA_SECRET_KEY": {"label": "Alpaca Secret Key", "capital": True},
     "OPENBB_API_KEY": {"label": "OpenBB API Key", "capital": False},

@@ -7,7 +7,8 @@ from requests.exceptions import Timeout
 from brokers.alpaca import AlpacaBroker
 from brokers.models import BrokerError, OrderQuery
 
-URL = "https://paper-api.alpaca.markets/v2/positions"
+BASE_URL = "https://paper-api.alpaca.markets/v2"
+URL = f"{BASE_URL}/positions"
 
 
 @pytest.mark.parametrize(
@@ -24,7 +25,7 @@ URL = "https://paper-api.alpaca.markets/v2/positions"
 def test_http_failures_are_typed_errors_never_empty_positions(status, kind):
     responses.get(URL, status=status, json={"code": 12345, "message": "broker detail"})
     with pytest.raises(BrokerError) as caught:
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
     assert caught.value.kind == kind
     assert caught.value.status_code == status
     assert caught.value.broker_code == "12345"
@@ -34,14 +35,14 @@ def test_http_failures_are_typed_errors_never_empty_positions(status, kind):
 def test_network_timeout_is_unavailable_not_an_empty_portfolio():
     responses.get(URL, body=Timeout("connection timed out"))
     with pytest.raises(BrokerError, match="unavailable"):
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
 
 
 @responses.activate
 def test_malformed_payload_is_invalid_response():
     responses.get(URL, json=[{"symbol": "AAPL"}])
     with pytest.raises(BrokerError, match="invalid_response"):
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
 
 
 @responses.activate
@@ -62,7 +63,7 @@ def test_non_finite_amount_is_invalid_response():
         ],
     )
     with pytest.raises(BrokerError, match="invalid_response"):
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
 
 
 @pytest.mark.parametrize(
@@ -82,7 +83,7 @@ def test_invalid_order_query_is_rejected_before_contacting_broker(kwargs):
         OrderQuery(**kwargs)
 
 
-def test_missing_paper_credentials_have_clear_error_without_exposing_secrets(monkeypatch):
+def test_missing_credentials_have_clear_error_without_exposing_secrets(monkeypatch):
     monkeypatch.delenv("ALPACA_API_KEY", raising=False)
     monkeypatch.setenv("ALPACA_SECRET_KEY", "sensitive-value")
     with pytest.raises(ValueError) as caught:
@@ -95,11 +96,11 @@ def test_missing_paper_credentials_have_clear_error_without_exposing_secrets(mon
 def test_successful_http_with_invalid_json_is_invalid_response():
     responses.get(URL, body="not valid JSON", status=200, content_type="text/html")
     with pytest.raises(BrokerError) as caught:
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
     assert caught.value.kind == "invalid_response"
 
 
-def test_paper_factory_bounds_connect_and_read_waits_at_http_boundary(monkeypatch):
+def test_from_credentials_bounds_connect_and_read_waits_at_http_boundary(monkeypatch):
     from requests.adapters import HTTPAdapter
 
     observed_timeouts = []
@@ -110,5 +111,5 @@ def test_paper_factory_bounds_connect_and_read_waits_at_http_boundary(monkeypatc
 
     monkeypatch.setattr(HTTPAdapter, "send", silent_server)
     with pytest.raises(BrokerError):
-        AlpacaBroker.paper("test-key", "test-secret").get_positions()
+        AlpacaBroker.from_credentials("test-key", "test-secret", BASE_URL).get_positions()
     assert observed_timeouts == [(5.0, 30.0)]

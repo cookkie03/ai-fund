@@ -37,7 +37,6 @@ class AlpacaTradeUpdateStream:
         self,
         api_key: str,
         secret_key: str,
-        paper: bool = True,
         on_trade_update: Callable[[Any], None] | None = None,
         on_reconnect: Callable[[], None] | None = None,
         trading_url: str | None = None,
@@ -46,7 +45,6 @@ class AlpacaTradeUpdateStream:
     ) -> None:
         self.api_key = api_key
         self.secret_key = secret_key
-        self.paper = paper
         self.trading_url = trading_url
         self.on_trade_update = on_trade_update
         self.on_reconnect = on_reconnect
@@ -81,15 +79,14 @@ class AlpacaTradeUpdateStream:
                 self._loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(self._loop)
 
-                url_override = None
-                if self.trading_url and not self.paper:
-                    # live url override if needed
-                    url_override = self.trading_url
+                # L'URL websocket si deriva dall'endpoint di trading configurato
+                # (stesso host, path /stream che alpaca-py si aspetta), senza
+                # dedurre il tipo di conto dall'URL.
+                url_override = _stream_url(self.trading_url) if self.trading_url else None
 
                 self._stream = TradingStream(
                     api_key=self.api_key,
                     secret_key=self.secret_key,
-                    paper=self.paper,
                     url_override=url_override,
                 )
 
@@ -136,3 +133,18 @@ class AlpacaTradeUpdateStream:
                 pass
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2.0)
+
+
+def _stream_url(trading_url: str) -> str:
+    """Deriva l'URL websocket dallo URL di trading configurato.
+
+    Stesso host dell'endpoint di trading, path ``/stream`` che alpaca-py si
+    aspetta, schema ``wss``. Equivalente all'endpoint stream paper per
+    ``https://paper-api.alpaca.markets/v2``.
+    """
+    from urllib.parse import urlparse
+
+    host = urlparse(trading_url).hostname
+    if not host:
+        raise ValueError(f"Invalid Alpaca trading URL: {trading_url!r}")
+    return f"wss://{host}/stream"

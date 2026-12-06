@@ -19,7 +19,7 @@ A personal workspace for an autonomous multi-agent LLM trading office. The engin
 Not an approval queue and not a generic trading terminal. It is a shared workspace where a human and autonomous agents work on the same material (charts, news, theses, orders, portfolio) and see each other's marks. Autonomy is the default state; human presence is an optional, first-class participation, never a bottleneck.
 
 ## Operating Context
-Operates on desktop workstations and responsive displays alongside the Python engine running continuously (Docker/local). Active during US market sessions (NYSE/NASDAQ 09:30–16:00 EST), pre-market preparation, and post-market review. Interfaces with Alpaca broker accounts (each with its own credentials), local SQLite WAL database, and OmniRoute LLM endpoints.
+Operates on desktop workstations and responsive displays alongside the Python engine running continuously (Docker/local). Active during US market sessions (NYSE/NASDAQ 09:30–16:00 EST), pre-market preparation, and post-market review. Interfaces with Alpaca broker accounts (each with its own credentials), local SQLite WAL database, and OpenAI-compatible LLM endpoints.
 
 ## Capabilities and Constraints
 Six pages, one design system. The "wildcard colleague" idea runs through all of them: on every page Luca works on the same material as the agents, with the same reads and writes, and his marks sit beside theirs.

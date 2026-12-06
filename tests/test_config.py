@@ -13,6 +13,7 @@ def test_settings_use_safe_local_defaults(monkeypatch):
         "ALPACA_SECRET_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("ALPACA_TRADING_URL", "https://api.alpaca.markets/v2")
 
     settings = Settings(_env_file=None)
 
@@ -29,6 +30,7 @@ def test_settings_parse_runtime_environment(monkeypatch):
     monkeypatch.setenv("TRADING_AGENT_PORT", "8123")
     monkeypatch.setenv("ALPACA_API_KEY", "key")
     monkeypatch.setenv("ALPACA_SECRET_KEY", "secret")
+    monkeypatch.setenv("ALPACA_TRADING_URL", "https://api.alpaca.markets/v2")
 
     settings = Settings(_env_file=None)
 
@@ -41,6 +43,7 @@ def test_settings_parse_runtime_environment(monkeypatch):
 
 def test_settings_reject_partial_alpaca_credentials(monkeypatch):
     monkeypatch.setenv("ALPACA_API_KEY", "key")
+    monkeypatch.setenv("ALPACA_TRADING_URL", "https://api.alpaca.markets/v2")
     monkeypatch.delenv("ALPACA_SECRET_KEY", raising=False)
 
     with pytest.raises(ValidationError, match="ALPACA_SECRET_KEY"):

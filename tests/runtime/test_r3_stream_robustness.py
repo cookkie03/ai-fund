@@ -16,7 +16,6 @@ def test_r3_stream_implements_protocol():
     stream = AlpacaTradeUpdateStream(
         api_key="key",
         secret_key="secret",
-        paper=True,
     )
     assert isinstance(stream, BrokerUpdateStream)
     assert hasattr(stream, "connected")
@@ -33,7 +32,6 @@ def test_r3_reconnection_loop_calls_reconcile_on_each_connect():
     stream = AlpacaTradeUpdateStream(
         api_key="key",
         secret_key="secret",
-        paper=True,
         on_reconnect=_on_reconnect,
         backoff_initial=0.01,
         backoff_max=0.05,

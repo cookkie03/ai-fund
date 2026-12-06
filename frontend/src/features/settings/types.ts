@@ -123,7 +123,7 @@ export type UpdatePromptPayload = { agent: string; text: string; reason: string;
 export type RestorePromptPayload = { agent: string; version: number; reason: string };
 export type SetSecretPayload = { name: string; value: string; reason: string; confirm: boolean };
 export type ClearSecretPayload = { name: string; reason: string; confirm: true };
-export type TestTarget = "omniroute" | "alpaca" | "openbb";
+export type TestTarget = "llm" | "alpaca" | "openbb";
 
 /** `set_secret` → `data` */
 export type SecretResult = { name: string; set: boolean; last4: string | null; test: { ok: boolean; detail: string | null } | null };

@@ -37,7 +37,7 @@ def test_secret_value_absence_everywhere(test_env):
     # Set secret
     res = client.post(
         "/v1/commands/set_secret",
-        json={"name": "OMNIROUTE_API_KEY", "value": secret_val, "reason": "test absence", "confirm": True},
+        json={"name": "LLM_API_KEY", "value": secret_val, "reason": "test absence", "confirm": True},
         headers={"X-Actor": "luca"}
     )
     assert res.status_code == 200

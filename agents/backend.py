@@ -20,17 +20,20 @@ EffortLevel = Literal["low", "medium", "high"]
 
 def translate_effort(
     effort: EffortLevel | str,
-    provider: str,
+    provider: str = "openai-compatible",
 ) -> dict[str, Any]:
     """Translate effort level to provider-specific OpenAI-compatible reasoning parameters.
 
     Returns an empty dict if the provider is unsupported or does not support
     reasoning effort.
+
+    Any generic OpenAI-compatible provider (default "openai-compatible", e.g.
+    OpenRouter) supports `reasoning_effort` like OpenAI/OpenRouter.
     """
     if effort not in ("low", "medium", "high"):
         return {}
     p = provider.lower().strip()
-    if p in ("openai", "openrouter", "omniroute", "azure"):
+    if p in ("openai", "openrouter", "azure", "openai-compatible"):
         return {"reasoning_effort": str(effort)}
     return {}
 
@@ -73,6 +76,7 @@ class AgentSpec(BaseModel):
     model: str
     endpoint: str
     effort: EffortLevel = "medium"
+    api_key_env: str = "LLM_API_KEY"
     system_prompt: str = ""
     prompt_hash: str = ""
 
@@ -174,11 +178,13 @@ class OpenAICompatibleBackend:
             if isinstance(self.api_key, SecretStr):
                 return self.api_key.get_secret_value()
             return str(self.api_key)
-        for env_var in ("OPENAI_API_KEY", "OMNIROUTE_API_KEY", "OPENROUTER_API_KEY"):
-            val = os.environ.get(env_var)
+        # Use the agent's api_key_env (default LLM_API_KEY), then fall back to
+        # the shared LLM_API_KEY. No provider-specific hard-coded fallbacks.
+        if agent.api_key_env:
+            val = os.environ.get(agent.api_key_env)
             if val:
                 return val
-        return None
+        return os.environ.get("LLM_API_KEY")
 
     def _format_messages(
         self, agent: AgentSpec, chat_context: list[ChatMessage]

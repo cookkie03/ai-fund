@@ -87,9 +87,9 @@ def test_agent_alias_lookup() -> None:
 def test_resolve_api_key_from_env() -> None:
     settings = load_office_settings("config/office.toml")
 
-    fake_env = {"OMNIROUTE_API_KEY": "omni-secret-999"}
+    fake_env = {"LLM_API_KEY": "llm-secret-999"}
     resolved = settings.resolve_api_key("pm", env=fake_env)
-    assert resolved == "omni-secret-999"
+    assert resolved == "llm-secret-999"
 
     missing = settings.resolve_api_key("pm", env={})
     assert missing is None
@@ -102,7 +102,7 @@ def test_missing_settings_file_raises_not_found() -> None:
 
 def test_check_config_valid() -> None:
     settings = load_office_settings("config/office.toml")
-    valid_env = {"OMNIROUTE_API_KEY": "sk-test-valid"}
+    valid_env = {"LLM_BASE_URL": "https://openrouter.ai/api/v1", "LLM_API_KEY": "sk-test-valid"}
 
     problems = check_config(settings, env=valid_env)
     assert problems == []
@@ -114,12 +114,12 @@ def test_check_config_missing_env_key() -> None:
 
     problems = check_config(settings, env=empty_env)
     assert len(problems) > 0
-    assert any("Missing environment variable 'OMNIROUTE_API_KEY'" in p for p in problems)
+    assert any("Missing environment variable 'LLM_API_KEY'" in p for p in problems)
 
 
 def test_check_config_out_of_range_limits() -> None:
     settings = load_office_settings("config/office.toml")
-    valid_env = {"OMNIROUTE_API_KEY": "sk-test"}
+    valid_env = {"LLM_API_KEY": "sk-test"}
 
     # Set invalid risk gate limits
     settings.limits.max_risk_per_trade_fraction = 1.5  # > 1.0
@@ -136,7 +136,7 @@ def test_check_config_out_of_range_limits() -> None:
 
 def test_check_config_out_of_range_budgets_and_scheduler() -> None:
     settings = load_office_settings("config/office.toml")
-    valid_env = {"OMNIROUTE_API_KEY": "sk-test"}
+    valid_env = {"LLM_API_KEY": "sk-test"}
 
     settings.budgets.cycle_budget = 0
     settings.budgets.market_analyst_activation_budget = -5
@@ -153,10 +153,49 @@ def test_check_config_out_of_range_budgets_and_scheduler() -> None:
     assert any("scheduled_task_max_days must be >= scheduled_task_min_days" in p for p in problems)
 
 
-def test_llm_endpoint_env_override(monkeypatch):
+def test_llm_base_url_env_override(monkeypatch):
     from config.office_settings import load_office_settings
 
-    monkeypatch.setenv("OFFICE_LLM_ENDPOINT", "http://omniroute:20128/v1")
+    monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
     settings = load_office_settings("config/office.toml")
     assert settings.agents
-    assert all(a.endpoint == "http://omniroute:20128/v1" for a in settings.agents.values())
+    assert all(a.endpoint == "https://openrouter.ai/api/v1" for a in settings.agents.values())
+
+
+def test_llm_model_env_override(monkeypatch):
+    from config.office_settings import load_office_settings
+
+    monkeypatch.setenv("LLM_MODEL", "openrouter/free")
+    settings = load_office_settings("config/office.toml")
+    assert all(a.model == "openrouter/free" for a in settings.agents.values())
+
+
+def test_check_config_valid_with_llm_base_url(monkeypatch):
+    from config.office_settings import check_config, load_office_settings
+
+    monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    settings = load_office_settings("config/office.toml")
+    problems = check_config(
+        settings,
+        env={"LLM_BASE_URL": "https://openrouter.ai/api/v1", "LLM_API_KEY": "sk-test-valid"},
+    )
+    assert problems == []
+
+
+def test_check_config_missing_endpoint(monkeypatch):
+    from config.office_settings import check_config, load_office_settings
+
+    monkeypatch.delenv("LLM_BASE_URL", raising=False)
+    settings = load_office_settings("config/office.toml")
+    # No LLM_BASE_URL and no per-agent endpoint → clear endpoint problem
+    problems = check_config(settings, env={"LLM_API_KEY": "sk-test"})
+    assert any("No LLM endpoint resolvable" in p for p in problems)
+
+
+def test_check_config_missing_llm_api_key(monkeypatch):
+    from config.office_settings import check_config, load_office_settings
+
+    monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    settings = load_office_settings("config/office.toml")
+    problems = check_config(settings, env={"LLM_BASE_URL": "https://openrouter.ai/api/v1"})
+    assert any("Missing environment variable 'LLM_API_KEY'" in p for p in problems)

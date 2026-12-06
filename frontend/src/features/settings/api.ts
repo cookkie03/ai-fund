@@ -276,7 +276,7 @@ export function commandFailure(err: unknown, name: string): string {
 /** Which connection test a key belongs to. */
 export function testTargetFor(name: string): TestTarget | null {
   const n = name.toUpperCase();
-  if (n.startsWith("OMNIROUTE")) return "omniroute";
+  if (n.startsWith("LLM")) return "llm";
   if (n.startsWith("ALPACA")) return "alpaca";
   if (n.startsWith("OPENBB")) return "openbb";
   return null;

@@ -65,7 +65,7 @@ def resolve_db_path(env: Mapping[str, str] | None = None) -> Path:
 
 
 class SafeBrokerReader:
-    """Sanitizes broker account and positions so no paper/live details leak to agents."""
+    """Sanitizes broker account and positions so no broker account details leak to agents."""
 
     def __init__(self, inner: Any) -> None:
         self._inner = inner
@@ -435,10 +435,12 @@ def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, Bro
     """Lazily initialize Alpaca broker and bracket adapter."""
     api_key = env.get("ALPACA_API_KEY", "")
     secret_key = env.get("ALPACA_SECRET_KEY", "")
-    trading_url = env.get("ALPACA_TRADING_URL", "https://paper-api.alpaca.markets/v2")
+    trading_url = env.get("ALPACA_TRADING_URL", "").strip()
 
     if not (api_key and secret_key):
         raise RuntimeError("ALPACA_API_KEY and ALPACA_SECRET_KEY must be set to run the engine")
+    if not trading_url:
+        raise RuntimeError("ALPACA_TRADING_URL must be set to run the engine")
 
     from alpaca.trading.client import TradingClient
 
@@ -447,7 +449,6 @@ def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, Bro
     client = TradingClient(
         api_key=api_key,
         secret_key=secret_key,
-        paper=True,
         url_override=_sdk_base_url(trading_url),
     )
     return AlpacaBracketAdapter(client), SafeBrokerReader(AlpacaBroker(client))
@@ -467,6 +468,7 @@ def build_agent_spec(agent_name: str, settings: OfficeSettings) -> AgentSpec:
         model=cfg.model,
         endpoint=cfg.endpoint,
         effort=cfg.effort,
+        api_key_env=cfg.api_key_env,
         system_prompt=prompt_text,
         prompt_hash=prompt_hash,
     )
@@ -479,7 +481,7 @@ def build_office(
 ) -> Office:
     """Build production-grade Office instance wiring real components.
 
-    Never exposes paper/live broker credentials or flags to agents.
+    Never exposes broker credentials or flags to agents.
     """
     env_map = os.environ if env is None else env
 

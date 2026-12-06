@@ -17,12 +17,12 @@ from runtime.commands import (
     AddWatchlist,
     ApproveOrder,
     BackupDB,
-    ClearSecret,
     BridgeActionDecide,
     BridgeArchiveConversation,
     BridgeRenameConversation,
     BridgeSay,
     BridgeStop,
+    ClearSecret,
     ClosePosition,
     CommandResult,
     DecideProposal,
@@ -43,8 +43,8 @@ from runtime.commands import (
     RestoreSettings,
     Resume,
     Say,
-    SetSecret,
     SetNewsSourceEnabled,
+    SetSecret,
     StrikeAnnotation,
     TestConnection,
     UpdatePrompt,
@@ -177,7 +177,7 @@ class Runtime:
         office = build_office(settings=settings, env=env)
         creds = get_alpaca_credentials(env=env)
         stream = None
-        broker_configured = creds["configured"]
+        broker_configured = creds["configured"] and bool(creds.get("trading_url"))
 
         if broker_configured:
 
@@ -192,7 +192,6 @@ class Runtime:
             stream = AlpacaTradeUpdateStream(
                 api_key=creds["api_key"],
                 secret_key=creds["secret_key"],
-                paper=creds["paper"],
                 trading_url=creds["trading_url"],
                 on_trade_update=office.order_flow.apply_broker_update
                 if hasattr(office, "order_flow") and office.order_flow

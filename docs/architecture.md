@@ -20,7 +20,7 @@ Le sezioni storiche successive, inclusa l'attribuzione della topologia agentica 
 
 ## Motore dell'ufficio di agenti (MVP)
 
-Il motore sostituisce la review PM sperimentale via OmniRoute (rimossa, ADR 0002). Spec: `.scratch/agent-mvp/spec.md`; guida operativa: `docs/office-engine.md`.
+Il motore sostituisce la review PM sperimentale via un provider LLM generico (rimossa, ADR 0002). Spec: `.scratch/agent-mvp/spec.md`; guida operativa: `docs/office-engine.md`.
 
 - `workflows/office.py` (Office: scheduler, `deliver`, `run`) e `workflows/cycle.py` (CycleRunner: un Ciclo di analisi).
 - `workflows/scheduling.py`: Scheduled task, fusione, limiti di data, traduttori (funzioni pure).

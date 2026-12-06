@@ -1635,8 +1635,8 @@ def _seed_configurazioni(rt: Any, now: datetime) -> None:
     sec_file = Path("data/dev_secrets.env")
     meta_file = Path("data/dev_secrets.meta.json")
     manager = SecretsManager(secrets_path=sec_file, meta_path=meta_file)
-    manager.set("OMNIROUTE_API_KEY", "sk-mock-omni-9999", "luca", "setup dev")
-    manager.record_test("OMNIROUTE_API_KEY", True, "Modelli OmniRoute elencati con successo")
+    manager.set("LLM_API_KEY", "sk-mock-omni-9999", "luca", "setup dev")
+    manager.record_test("LLM_API_KEY", True, "Modelli LLM elencati con successo")
     manager.record_test("ALPACA_API_KEY", False, "Impossibile connettersi ad Alpaca (chiavi non impostate)")
 
     db.add_inbox("error", "Job DataRefreshJob fallito: timeout nella chiamata OpenBB API", ts=_iso(now - timedelta(minutes=10)))

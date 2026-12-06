@@ -45,7 +45,7 @@ def test_account_preserves_money_and_distinguishes_cash_from_buying_power():
             "daytrade_count": 0,
         },
     )
-    broker = AlpacaBroker.paper("test-key", "test-secret")
+    broker = AlpacaBroker.from_credentials("test-key", "test-secret", PAPER_URL)
 
     account = broker.get_account()
 
@@ -81,7 +81,7 @@ def test_positions_preserve_short_quantity_and_absent_market_prices():
         ],
     )
 
-    positions = AlpacaBroker.paper("test-key", "test-secret").get_positions()
+    positions = AlpacaBroker.from_credentials("test-key", "test-secret", PAPER_URL).get_positions()
 
     assert len(positions) == 1
     assert positions[0].symbol == "AAPL"
@@ -98,7 +98,7 @@ def test_positions_preserve_short_quantity_and_absent_market_prices():
 @responses.activate
 def test_account_without_positions_returns_empty_tuple():
     responses.get(f"{PAPER_URL}/v2/positions", json=[])
-    assert AlpacaBroker.paper("test-key", "test-secret").get_positions() == ()
+    assert AlpacaBroker.from_credentials("test-key", "test-secret", PAPER_URL).get_positions() == ()
 
 
 def order_payload(**changes):
@@ -148,7 +148,7 @@ def test_orders_preserve_partial_fills_and_nested_protection_orders():
     )
     responses.get(f"{PAPER_URL}/v2/orders", json=[order_payload(legs=[stop])])
 
-    orders = AlpacaBroker.paper("test-key", "test-secret").get_orders(
+    orders = AlpacaBroker.from_credentials("test-key", "test-secret", PAPER_URL).get_orders(
         OrderQuery(
             status="all", symbols=("AAPL",), limit=20, after=datetime(2026, 10, 1, tzinfo=UTC)
         )
@@ -176,6 +176,6 @@ def test_orders_preserve_partial_fills_and_nested_protection_orders():
 @responses.activate
 def test_no_orders_returns_empty_tuple_and_uses_explicit_bounded_query():
     responses.get(f"{PAPER_URL}/v2/orders", json=[])
-    assert AlpacaBroker.paper("test-key", "test-secret").get_orders() == ()
+    assert AlpacaBroker.from_credentials("test-key", "test-secret", PAPER_URL).get_orders() == ()
     assert "status=open" in responses.calls[0].request.url
     assert "limit=100" in responses.calls[0].request.url

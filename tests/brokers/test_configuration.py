@@ -1,12 +1,15 @@
 import os
 
+import pytest
 import responses
 
 from brokers.alpaca import AlpacaBroker
 
+PAPER_URL = "https://paper-api.alpaca.markets"
+
 
 @responses.activate
-def test_paper_factory_uses_explicit_trading_url():
+def test_from_credentials_uses_explicit_trading_url():
     responses.get(
         "https://paper-api.alpaca.markets/v2/account",
         json={
@@ -21,7 +24,7 @@ def test_paper_factory_uses_explicit_trading_url():
         },
     )
 
-    AlpacaBroker.paper(
+    AlpacaBroker.from_credentials(
         "test-key",
         "test-secret",
         "https://paper-api.alpaca.markets/v2/",
@@ -31,10 +34,19 @@ def test_paper_factory_uses_explicit_trading_url():
     assert responses.calls[0].request.url == "https://paper-api.alpaca.markets/v2/account"
 
 
-def test_from_env_defaults_to_paper_trading_url(monkeypatch):
+def test_from_env_requires_trading_url(monkeypatch):
     monkeypatch.setenv("ALPACA_API_KEY", "test-key")
     monkeypatch.setenv("ALPACA_SECRET_KEY", "test-secret")
     monkeypatch.delenv("ALPACA_TRADING_URL", raising=False)
+
+    with pytest.raises(ValueError, match="ALPACA_TRADING_URL"):
+        AlpacaBroker.from_env()
+
+
+def test_from_env_reads_configured_trading_url(monkeypatch):
+    monkeypatch.setenv("ALPACA_API_KEY", "test-key")
+    monkeypatch.setenv("ALPACA_SECRET_KEY", "test-secret")
+    monkeypatch.setenv("ALPACA_TRADING_URL", PAPER_URL)
 
     broker = AlpacaBroker.from_env()
 

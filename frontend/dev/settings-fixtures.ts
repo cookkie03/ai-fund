@@ -40,7 +40,7 @@ function defaults(): Section[] {
       id: "agents",
       title: "Agenti",
       items: AGENTS.flatMap((a) => [
-        item({ key: `agents.${a.id}.model`, label: "Modello", description: "Modello chiamato attraverso OmniRoute.", type: "enum", value: a.model, options: MODELS }),
+        item({ key: `agents.${a.id}.model`, label: "Modello", description: "Modello chiamato tramite il provider LLM.", type: "enum", value: a.model, options: MODELS }),
         item({ key: `agents.${a.id}.endpoint`, label: "Endpoint", description: "URL OpenAI-compatibile del provider.", type: "string", value: ENDPOINT, apply: "restart" }),
         item({ key: `agents.${a.id}.effort`, label: "Effort", description: "Quanto ragiona il modello prima di rispondere.", type: "enum", value: a.effort, options: ["low", "medium", "high"] }),
         item({ key: `agents.${a.id}.daily_budget_usd`, label: "Budget giornaliero", description: "Oltre questa spesa l'agente si ferma fino a domani.", type: "float", value: a.budget, min: 0, max: 100, unit: "$" }),
@@ -126,9 +126,9 @@ type Secret = { name: string; label: string; set: boolean; last4: string | null;
 
 function secrets(empty: boolean): Secret[] {
   const none = (name: string, label: string): Secret => ({ name, label, set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null });
-  if (empty) return [none("OMNIROUTE_API_KEY", "OmniRoute"), none("ALPACA_API_KEY", "Alpaca · key ID"), none("ALPACA_SECRET_KEY", "Alpaca · secret"), none("OPENBB_PAT", "OpenBB"), none("FMP_API_KEY", "Financial Modeling Prep")];
+  if (empty) return [none("LLM_API_KEY", "LLM API key"), none("ALPACA_API_KEY", "Alpaca · key ID"), none("ALPACA_SECRET_KEY", "Alpaca · secret"), none("OPENBB_PAT", "OpenBB"), none("FMP_API_KEY", "Financial Modeling Prep")];
   return [
-    { name: "OMNIROUTE_API_KEY", label: "OmniRoute", set: true, last4: "x9Q2", updated_ts: ago(9 * DAY), updated_by: "cockpit", source: "store", test: { ok: true, detail: "14 modelli disponibili", ts: ago(3 * HOUR) } },
+    { name: "LLM_API_KEY", label: "LLM API key", set: true, last4: "x9Q2", updated_ts: ago(9 * DAY), updated_by: "cockpit", source: "store", test: { ok: true, detail: "14 modelli disponibili", ts: ago(3 * HOUR) } },
     { name: "ALPACA_API_KEY", label: "Alpaca · key ID", set: true, last4: "7KDA", updated_ts: null, updated_by: null, source: "env", test: { ok: true, detail: "Conto PA3X… attivo, buying power $187.420", ts: ago(3 * HOUR) } },
     { name: "ALPACA_SECRET_KEY", label: "Alpaca · secret", set: true, last4: "m2Lp", updated_ts: null, updated_by: null, source: "env", test: { ok: true, detail: "Coppia valida", ts: ago(3 * HOUR) } },
     { name: "OPENBB_PAT", label: "OpenBB", set: true, last4: "Tq81", updated_ts: ago(30 * DAY), updated_by: "cockpit", source: "store", test: { ok: false, detail: "401 Unauthorized: token scaduto", ts: ago(40 * MIN) } },
@@ -313,7 +313,7 @@ function clearSecret(p: Record<string, unknown>) {
 }
 
 function testConnection(p: Record<string, unknown>) {
-  const prefix = { omniroute: "OMNIROUTE", alpaca: "ALPACA", openbb: "OPENBB" }[String(p.target)] ?? "?";
+  const prefix = { llm: "LLM", alpaca: "ALPACA", openbb: "OPENBB" }[String(p.target)] ?? "?";
   const keys = state.secrets.filter((s) => s.name.startsWith(prefix));
   if (!keys.length) return { ok: false, data: {}, reasons: ["Target sconosciuto"] };
   // The seeded OpenBB token is the expired one; any key written since tests fine unless it starts with "bad".
@@ -349,7 +349,7 @@ function health() {
         ],
     sse_clients: 2,
     broker: { ok: true, detail: "Stream connesso" },
-    llm: state.empty ? { ok: false, detail: "OMNIROUTE_API_KEY mancante" } : { ok: true, detail: "OmniRoute risponde in 180 ms" },
+    llm: state.empty ? { ok: false, detail: "LLM_API_KEY mancante" } : { ok: true, detail: "LLM pronto" },
   };
 }
 

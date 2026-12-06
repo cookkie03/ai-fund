@@ -17,10 +17,10 @@ ApprovalMode = Literal["auto", "manual"]
 class AgentConfig(BaseModel):
     """Configuration for a single agent runtime."""
 
-    endpoint: str = "http://localhost:20128/v1"
+    endpoint: str = ""
     model: str = "my-combo"
     effort: EffortLevel = "medium"
-    api_key_env: str | None = "OMNIROUTE_API_KEY"
+    api_key_env: str | None = "LLM_API_KEY"
     system_prompt_path: str | None = None
     daily_budget: float | None = None
 
@@ -32,17 +32,21 @@ def default_agents() -> dict[str, AgentConfig]:
     - Bridge: effort high, daily budget
     - Specialists (Market, Sentiment, Technical, Fundamental, Risk): effort medium
     - Subagent: effort low
+
+    `endpoint` and `api_key_env` are intentionally left at their defaults:
+    `endpoint` is resolved from `LLM_BASE_URL` (or set per-agent in office.toml),
+    and `api_key_env` defaults to `LLM_API_KEY`.
     """
     return {
-        "portfolio_manager": AgentConfig(effort="high", api_key_env="OMNIROUTE_API_KEY"),
-        "bridge": AgentConfig(effort="high", api_key_env="OMNIROUTE_API_KEY", daily_budget=10.0),
-        "ticker_agent": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "market_analyst": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "sentiment_analyst": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "technical_analyst": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "fundamental_analyst": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "risk_analyst": AgentConfig(effort="medium", api_key_env="OMNIROUTE_API_KEY"),
-        "subagent": AgentConfig(effort="low", api_key_env="OMNIROUTE_API_KEY"),
+        "portfolio_manager": AgentConfig(effort="high"),
+        "bridge": AgentConfig(effort="high", daily_budget=10.0),
+        "ticker_agent": AgentConfig(effort="medium"),
+        "market_analyst": AgentConfig(effort="medium"),
+        "sentiment_analyst": AgentConfig(effort="medium"),
+        "technical_analyst": AgentConfig(effort="medium"),
+        "fundamental_analyst": AgentConfig(effort="medium"),
+        "risk_analyst": AgentConfig(effort="medium"),
+        "subagent": AgentConfig(effort="low"),
     }
 
 
@@ -148,17 +152,23 @@ def load_office_settings(path: str | Path = "config/office.toml") -> OfficeSetti
         raise FileNotFoundError(f"Office settings file not found: {p}")
     data = tomllib.loads(p.read_text(encoding="utf-8"))
     settings = OfficeSettings.model_validate(data)
-    override = os.environ.get("OFFICE_LLM_ENDPOINT", "").strip()
-    if override:
-        # Deploy-time override (e.g. the OmniRoute service name on the Docker network).
-        settings = settings.model_copy(
-            update={
-                "agents": {
-                    name: cfg.model_copy(update={"endpoint": override})
-                    for name, cfg in settings.agents.items()
-                }
-            }
-        )
+    env = os.environ
+    base_url = env.get("LLM_BASE_URL", "").strip()
+    model = env.get("LLM_MODEL", "").strip()
+    if base_url or model:
+        # LLM_BASE_URL applies to every agent unless a per-agent endpoint is set
+        # in office.toml. LLM_MODEL overrides the model for every agent.
+        agents = {}
+        for name, cfg in settings.agents.items():
+            update: dict[str, str] = {}
+            if base_url and not cfg.endpoint:
+                update["endpoint"] = base_url
+            if model:
+                update["model"] = model
+            if update:
+                agents[name] = cfg.model_copy(update=update)
+        if agents:
+            settings = settings.model_copy(update={"agents": agents})
     return settings
 
 
@@ -174,6 +184,7 @@ def check_config(
     env_map = os.environ if env is None else env
 
     # 1. Check agent configurations and secrets in env
+    base_url = env_map.get("LLM_BASE_URL", "").strip()
     for agent_name, agent_cfg in settings.agents.items():
         if agent_cfg.api_key_env:
             val = env_map.get(agent_cfg.api_key_env)
@@ -182,10 +193,16 @@ def check_config(
                     f"Missing environment variable '{agent_cfg.api_key_env}' "
                     f"for agent '{agent_name}'"
                 )
-        if not agent_cfg.endpoint or not (
-            agent_cfg.endpoint.startswith("http://") or agent_cfg.endpoint.startswith("https://")
+        # An endpoint is resolvable if LLM_BASE_URL is set or the agent carries
+        # its own endpoint (set in office.toml or inherited from LLM_BASE_URL).
+        effective_endpoint = agent_cfg.endpoint or base_url
+        if not effective_endpoint or not (
+            effective_endpoint.startswith("http://") or effective_endpoint.startswith("https://")
         ):
-            problems.append(f"Invalid endpoint URL '{agent_cfg.endpoint}' for agent '{agent_name}'")
+            problems.append(
+                f"No LLM endpoint resolvable for agent '{agent_name}' "
+                f"(set LLM_BASE_URL or an endpoint for the agent)"
+            )
         if not agent_cfg.model or not agent_cfg.model.strip():
             problems.append(f"Model cannot be empty for agent '{agent_name}'")
         if agent_cfg.effort not in ("low", "medium", "high"):

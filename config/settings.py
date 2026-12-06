@@ -14,14 +14,12 @@ class Settings(BaseSettings):
     database_path: str = Field("data/trading-agent.db", alias="TRADING_AGENT_DB")
     dashboard_host: str = Field("localhost", alias="TRADING_AGENT_HOST")
     dashboard_port: int = Field(8000, alias="TRADING_AGENT_PORT")
-    omniroute_api_key: SecretStr | None = Field(None, alias="OMNIROUTE_API_KEY")
-    omniroute_model: str = Field("my-combo", alias="OMNIROUTE_MODEL")
+    llm_base_url: str | None = Field(None, alias="LLM_BASE_URL")
+    llm_api_key: SecretStr | None = Field(None, alias="LLM_API_KEY")
+    llm_model: str | None = Field(None, alias="LLM_MODEL")
     alpaca_api_key: SecretStr | None = Field(None, alias="ALPACA_API_KEY")
     alpaca_secret_key: SecretStr | None = Field(None, alias="ALPACA_SECRET_KEY")
-    alpaca_trading_url: str = Field(
-        "https://paper-api.alpaca.markets/v2",
-        alias="ALPACA_TRADING_URL",
-    )
+    alpaca_trading_url: str = Field(alias="ALPACA_TRADING_URL")
 
     @model_validator(mode="after")
     def require_complete_alpaca_credentials(self) -> Settings:

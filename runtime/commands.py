@@ -206,7 +206,7 @@ class ClearSecret(BaseModel):
 
 
 class TestConnection(BaseModel):
-    target: Literal["omniroute", "alpaca", "openbb"]
+    target: Literal["llm", "alpaca", "openbb"]
 
 
 class BackupDB(BaseModel):

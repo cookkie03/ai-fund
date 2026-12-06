@@ -22,25 +22,25 @@ from requests.exceptions import JSONDecodeError, RequestException
 
 from .models import Account, BrokerError, ErrorKind, Order, OrderQuery, Position
 
-PAPER_TRADING_URL = "https://paper-api.alpaca.markets/v2"
-
 
 def _sdk_base_url(trading_url: str) -> str:
     return trading_url.rstrip("/").removesuffix("/v2")
 
 
 def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Legge le credenziali Alpaca in modo centralizzato."""
+    """Legge le credenziali Alpaca in modo centralizzato.
+
+    Non assume nulla sul tipo di conto: l'endpoint configurato tramite
+    ``ALPACA_TRADING_URL`` identifica il conto su cui operare.
+    """
     env_map = os.environ if env is None else env
     api_key = env_map.get("ALPACA_API_KEY") or env_map.get("APCA_API_KEY_ID") or ""
     secret_key = env_map.get("ALPACA_SECRET_KEY") or env_map.get("APCA_API_SECRET_KEY") or ""
-    trading_url = env_map.get("ALPACA_TRADING_URL", PAPER_TRADING_URL)
-    is_paper = "paper" in trading_url.lower()
+    trading_url = (env_map.get("ALPACA_TRADING_URL") or "").strip()
     return {
         "api_key": api_key.strip(),
         "secret_key": secret_key.strip(),
-        "trading_url": trading_url.strip(),
-        "paper": is_paper,
+        "trading_url": trading_url,
         "configured": bool(api_key.strip() and secret_key.strip()),
     }
 
@@ -48,47 +48,50 @@ def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, An
 class AlpacaBroker:
     """Riceve il client per poter sostituire il trasporto nei test.
 
-    Le factory paper/from_env puntano sempre al conto paper. Nessun metodo scrive
-    sul conto. Il client iniettato esplicitamente rimane responsabilità del chiamante.
+    Il client iniettato esplicitamente rimane responsabilità del chiamante.
+    Nessun metodo scrive sul conto.
     """
 
     def __init__(self, client: TradingClient) -> None:
         self._client = client
 
     @classmethod
-    def paper(
+    def from_credentials(
         cls,
         api_key: str,
         secret_key: str,
-        trading_url: str = PAPER_TRADING_URL,
+        trading_url: str,
     ) -> "AlpacaBroker":
-        """Crea un client paper, senza fallback al live."""
+        """Crea un client Alpaca per l'endpoint configurato.
+
+        Nessun fallback e nessuna deduzione del tipo di conto dall'URL:
+        l'endpoint (insieme alle credenziali) identifica il conto su cui operare.
+        """
         if not api_key.strip() or not secret_key.strip():
-            raise ValueError("Both Alpaca paper credentials are required")
-        if not trading_url.strip():
+            raise ValueError("Both Alpaca credentials are required")
+        if not trading_url or not trading_url.strip():
             raise ValueError("Alpaca trading URL is required")
         client = TradingClient(
             api_key,
             secret_key,
-            paper=True,
             url_override=_sdk_base_url(trading_url),
         )
-        # alpaca-py 0.44 non espone un timeout pubblico: il coupling privato
+        # alpaca-py non espone un timeout pubblico: il coupling privato
         # resta confinato all'adapter invece di contaminare il contratto Broker.
         client._session.mount("https://", _ReadTimeoutAdapter())
         return cls(client)
 
     @classmethod
     def from_env(cls) -> "AlpacaBroker":
-        """Legge ALPACA_API_KEY e ALPACA_SECRET_KEY dall'ambiente, senza stamparle."""
-        for name in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY"):
+        """Legge ALPACA_API_KEY, ALPACA_SECRET_KEY e ALPACA_TRADING_URL
+        dall'ambiente, senza stamparle."""
+        for name in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "ALPACA_TRADING_URL"):
             if not os.environ.get(name, "").strip():
-                raise ValueError(f"Missing paper credential: {name}")
-        trading_url = os.environ.get("ALPACA_TRADING_URL", PAPER_TRADING_URL)
-        return cls.paper(
+                raise ValueError(f"Missing Alpaca configuration: {name}")
+        return cls.from_credentials(
             os.environ["ALPACA_API_KEY"],
             os.environ["ALPACA_SECRET_KEY"],
-            trading_url,
+            os.environ["ALPACA_TRADING_URL"],
         )
 
     def get_account(self) -> Account:

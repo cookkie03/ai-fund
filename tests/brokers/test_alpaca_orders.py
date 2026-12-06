@@ -1,7 +1,7 @@
 from decimal import Decimal
 from types import SimpleNamespace
 
-from brokers.alpaca_orders import AlpacaPaperOrders, PaperOrderRequest
+from brokers.alpaca_orders import AlpacaOrders, OrderRequest
 
 
 class FakeClient:
@@ -24,14 +24,14 @@ def test_lookup_normalizes_cancelled_broker_status():
                 id="broker-1", client_order_id=client_order_id, status="canceled"
             )
 
-    result = AlpacaPaperOrders(LookupClient()).find_by_client_order_id("run-1:AAPL")
+    result = AlpacaOrders(LookupClient()).find_by_client_order_id("run-1:AAPL")
     assert result.status == "CANCELLED"
 
 
-def test_paper_orders_submit_and_cancel_through_injected_client():
+def test_orders_submit_and_cancel_through_injected_client():
     client = FakeClient()
-    adapter = AlpacaPaperOrders(client)
-    request = PaperOrderRequest(
+    adapter = AlpacaOrders(client)
+    request = OrderRequest(
         client_order_id="run-1:AAPL",
         symbol="AAPL",
         quantity=Decimal("10"),

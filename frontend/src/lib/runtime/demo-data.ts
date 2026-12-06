@@ -960,7 +960,7 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         { name: "ALPACA_API_KEY", label: "Alpaca API key", set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null },
         { name: "ALPACA_API_SECRET", label: "Alpaca secret", set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null },
         { name: "OPENBB_API_KEY", label: "OpenBB key", set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null },
-        { name: "OMNIROUTE_API_KEY", label: "OmniRoute key", set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null },
+        { name: "LLM_API_KEY", label: "LLM API key", set: false, last4: null, updated_ts: null, updated_by: null, source: "none", test: null },
       ];
     case "runtime_health":
       return {

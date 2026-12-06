@@ -41,7 +41,7 @@ def test_empty_account_is_readable_through_same_broker_contract(implementation):
         )
         responses.get(f"{url}/positions", json=[])
         responses.get(f"{url}/orders", json=[])
-        broker = AlpacaBroker.paper("test-key", "test-secret")
+        broker = AlpacaBroker.from_credentials("test-key", "test-secret", url)
     assert broker.get_account() == account
     assert broker.get_positions() == ()
     assert broker.get_orders() == ()
