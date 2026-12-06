@@ -9,7 +9,7 @@ import { RuntimeProvider } from "@/lib/runtime/provider"
 import { AppShell } from "@/app/shell/app-shell"
 import { PageMetaProvider } from "@/app/shell/page-meta"
 import { UiStateProvider } from "@/app/ui-state"
-import { legacyTarget, REDIRECTS } from "@/app/routes"
+import { legacyTarget, REDIRECTS, type Tail } from "@/app/routes"
 
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
@@ -31,10 +31,10 @@ function TickerRedirect() {
   return <Navigate to={`/instrument/${symbol ?? ""}`} replace />
 }
 
-function LegacyRedirect({ to, keepPath }: { to: string; keepPath?: boolean }) {
+function LegacyRedirect({ to, tail }: { to: string; tail?: Tail }) {
   const { "*": rest } = useParams()
   const { search, hash } = useLocation()
-  return <Navigate to={legacyTarget(to, rest, search, hash, keepPath)} replace />
+  return <Navigate to={legacyTarget(to, rest, search, hash, tail)} replace />
 }
 
 export function App() {
@@ -61,7 +61,7 @@ export function App() {
                         <Route path="/settings" element={page(<SettingsPage />)} />
                         <Route path="/settings/:section" element={page(<SettingsPage />)} />
                         <Route path="/ticker/:symbol" element={<TickerRedirect />} />
-                        {REDIRECTS.map(([from, to, keepPath]) => <Route key={from} path={`${from}/*`} element={<LegacyRedirect to={to} keepPath={keepPath} />} />)}
+                        {REDIRECTS.map(([from, to, tail]) => <Route key={from} path={`${from}/*`} element={<LegacyRedirect to={to} tail={tail} />} />)}
                         <Route path="*" element={<Navigate to="/" replace />} />
                       </Routes>
                     </AppShell>

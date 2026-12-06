@@ -1,5 +1,5 @@
 import { AGENT_IDS } from "@/lib/authors";
-import { parseTs } from "@/lib/format";
+import { isSymbol, parseTs } from "@/lib/format";
 import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
 import type { Cycle, Message, WatchlistItem } from "@/lib/runtime/types";
 import type { AgentStatus, ChatTopic, OfficeAgent, Sourced, ToolCall, ToolStatus, UsageRow, UsageTotals } from "./types";
@@ -33,11 +33,10 @@ const json = (v: unknown): unknown => {
   }
 };
 
-const isTicker = (topic: string) => /^[A-Z][A-Z0-9.]{0,6}$/.test(topic);
 
 export function topicTitle(topic: string): string {
   if (topic === COCKPIT_TOPIC) return "With you";
-  if (isTicker(topic)) return topic;
+  if (isSymbol(topic)) return topic;
   return topic.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
 }
 
@@ -92,7 +91,7 @@ function normalizeTopic(agent: string, r: Row): ChatTopic {
     agent,
     topic,
     title: str(r.title) ?? topicTitle(topic),
-    ticker: str(r.ticker) ?? (isTicker(topic) ? topic : null),
+    ticker: str(r.ticker) ?? (isSymbol(topic) ? topic : null),
     cycle_id: num(r.cycle_id),
     last_message: last ? { author: str(last.author) ?? "", text: str(last.text) ?? "", ts: str(last.ts) ?? "" } : null,
     message_count: num(r.message_count) ?? 0,
@@ -182,7 +181,7 @@ export function fetchTopics(client: RuntimeClient, agent: string): Promise<Sourc
             agent,
             topic,
             title: topicTitle(topic),
-            ticker: isTicker(topic) ? topic : null,
+            ticker: isSymbol(topic) ? topic : null,
             cycle_id: last?.cycle_id ?? null,
             last_message: last ? { author: last.author, text: last.text, ts: last.ts } : null,
             message_count: messages.length,

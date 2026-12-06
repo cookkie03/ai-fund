@@ -102,6 +102,7 @@ export function DecisionsPage() {
   const byDay = shown.reduce<Record<string, HistoryRow[]>>((acc, h) => { const d = fmtDay(new Date(h.ts).toISOString()); (acc[d] ??= []).push(h); return acc }, {})
   const week = history.filter((h) => h.ts > Date.now() - 7 * 86_400_000)
   const approved = week.filter((h) => ["Approved", "Accepted", "Confirmed"].includes(h.what)).length
+  const rejected = week.filter((h) => h.what === "Rejected").length
   const oldest = pending.at(-1)?.age
 
   return (
@@ -114,7 +115,7 @@ export function DecisionsPage() {
         </div>
         <div className="flex gap-6 text-sm">
           <div className="flex flex-col"><span className="text-xs text-muted-foreground">Decisions this week</span><span className="text-xl font-semibold tabular-nums">{week.length}</span></div>
-          <div className="flex flex-col"><span className="text-xs text-muted-foreground">Approved · rejected</span><span className="text-xl font-semibold tabular-nums">{approved} · {week.length - approved}</span></div>
+          <div className="flex flex-col"><span className="text-xs text-muted-foreground">Approved · rejected</span><span className="text-xl font-semibold tabular-nums">{approved} · {rejected}</span></div>
         </div>
       </div>
 

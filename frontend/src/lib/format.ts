@@ -93,3 +93,6 @@ export const fmtDateTime = (ts: string | number | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : dtf.format(new Date(ms));
 };
+
+/** A listed symbol: a letter, then up to six letters, digits or dots (BRK.B). */
+export const isSymbol = (s: string) => /^[A-Z][A-Z0-9.]{0,6}$/.test(s);

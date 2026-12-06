@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ActivityIcon, BellIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, DatabaseIcon, KeyRoundIcon, ListChecksIcon, NewspaperIcon, ShieldCheckIcon, SirenIcon, UsersRoundIcon, WalletCardsIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/ds/ui/alert"
@@ -156,8 +156,9 @@ function AgentsSection({ loading }: { loading: boolean }) {
   const configs = sourced(useAgentConfigs().data) ?? []
   const fromKeys = [...new Set((settings?.sections ?? []).flatMap((s) => s.items).filter((i) => i.key.startsWith("agents.")).map((i) => i.key.split(".")[1]))]
   const agents = configs.length ? configs.map((c) => c.agent) : fromKeys
-  const [sel, setSel] = useState<string | null>(null)
-  const agent = sel ?? agents[0] ?? null
+  const [params] = useSearchParams()
+  const [sel, setSel] = useState<string | null>(params.get("agent"))
+  const agent = (sel && agents.includes(sel) ? sel : null) ?? agents[0] ?? null
   const cfg = configs.find((c) => c.agent === agent) ?? null
   const name = (a: string) => (a === "ticker_agent" ? "Instrument desks" : resolveActor(a).name)
   return (

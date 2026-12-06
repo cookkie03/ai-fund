@@ -8,6 +8,7 @@ import { Surface } from "@/ds/blocks/capital-dialogs"
 import { resolveActor } from "@/ds/identity/agent-avatar"
 import { useCommand } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
+import { isSymbol } from "@/lib/format"
 
 /**
  * Assign task (DECISIONS §17 AD7): what, on which instrument, when. It joins the agent's queue, one task at a time.
@@ -22,7 +23,7 @@ export function AssignTaskDialog({ agent, ticker: fixedTicker, open, onOpenChang
   const enqueue = useCommand("enqueue_task", { success: "Task added to the agent's queue", invalidate: [["office"], ["cycles"]] })
   const sym = (fixedTicker ?? ticker).trim().toUpperCase()
   const atMs = at ? new Date(at).getTime() : NaN
-  const ok = !!agent && !!what.trim() && !!sym && (when === "next" || (Number.isFinite(atMs) && atMs > Date.now())) && connection.reachable
+  const ok = !!agent && !!what.trim() && isSymbol(sym) && (when === "next" || (Number.isFinite(atMs) && atMs > Date.now())) && connection.reachable
   const close = () => { onOpenChange(false); setWhat(""); setTicker(""); setWhen("next"); setAt("") }
   const submit = () => {
     if (!ok || !agent) return
@@ -38,7 +39,7 @@ export function AssignTaskDialog({ agent, ticker: fixedTicker, open, onOpenChang
     >
       <div className="flex flex-col gap-4">
         <Field><FieldLabel htmlFor="task-what">What</FieldLabel><Textarea id="task-what" rows={3} value={what} placeholder="Re-check the levels after the earnings call" onChange={(e) => setWhat(e.target.value)} /></Field>
-        {!fixedTicker && <Field><FieldLabel htmlFor="task-ticker">Instrument</FieldLabel><Input id="task-ticker" value={ticker} placeholder="NVDA" className="uppercase" onChange={(e) => setTicker(e.target.value)} /><FieldDescription>Every task runs on one instrument.</FieldDescription></Field>}
+        {!fixedTicker && <Field><FieldLabel htmlFor="task-ticker">Instrument</FieldLabel><Input id="task-ticker" value={ticker} placeholder="NVDA" className="uppercase" onChange={(e) => setTicker(e.target.value)} /><FieldDescription>{sym && !isSymbol(sym) ? "Not a valid symbol: a letter, then up to six letters, digits or dots." : "Every task runs on one instrument."}</FieldDescription></Field>}
         <Field>
           <FieldLabel>When</FieldLabel>
           <ToggleGroup value={[when]} onValueChange={(v) => v[0] && setWhen(v[0] as "next" | "at")} variant="outline" size="sm">
