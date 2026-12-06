@@ -979,6 +979,25 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         { name: "office-2026-12-04.db", ts: iso(NOW - 2 * DAY), size_bytes: 4_760_000 },
         { name: "office-2026-12-03.db", ts: iso(NOW - 3 * DAY), size_bytes: 4_690_000 },
       ];
+    case "risk_gate_rules": {
+      const thresholds = (key: string, value: number, min: number, max: number, step: number, unit: "fraction" | "days" | "count" | "ratio") => ({
+        key, value, min, max, step, unit,
+      });
+      return {
+        version: 3,
+        rules: [
+          { key: "rule.no_short.enabled", label: "No short", description: "Blocks sells without an open position to cover.", enabled: true, locked: false, thresholds: [] },
+          { key: "rule.earnings_embargo.enabled", label: "Earnings embargo", description: "Blocks new entries within the embargo window before earnings.", enabled: true, locked: false, thresholds: [thresholds("earnings_embargo_days", 2, 0, 10, 1, "days")] },
+          { key: "rule.max_open_positions.enabled", label: "Max open positions", description: "Caps the number of concurrent open positions.", enabled: true, locked: false, thresholds: [thresholds("max_open_positions", 30, 1, 100, 1, "count")] },
+          { key: "rule.risk_per_trade.enabled", label: "Risk per trade", description: "Maximum loss accepted on a single trade.", enabled: true, locked: false, thresholds: [thresholds("max_risk_per_trade_fraction", 0.01, 0.001, 0.05, 0.001, "fraction")] },
+          { key: "rule.position_size.enabled", label: "Max position size", description: "Largest share of equity in one position.", enabled: true, locked: false, thresholds: [thresholds("max_position_fraction", 0.1, 0.01, 0.25, 0.001, "fraction")] },
+          { key: "rule.sector_exposure.enabled", label: "Max sector exposure", description: "Maximum exposure to a single sector.", enabled: true, locked: false, thresholds: [thresholds("max_sector_fraction", 0.3, 0.05, 0.6, 0.001, "fraction")] },
+          { key: "rule.cash_reserve.enabled", label: "Cash reserve", description: "Minimum cash reserve after an order executes.", enabled: true, locked: false, thresholds: [thresholds("min_cash_reserve_fraction", 0.05, 0, 0.5, 0.001, "fraction")] },
+          { key: "rule.risk_reward.enabled", label: "Risk / reward", description: "Minimum reward-to-risk ratio per trade.", enabled: true, locked: false, thresholds: [thresholds("min_risk_reward_ratio", 1.5, 1, 10, 0.1, "ratio")] },
+          { key: "rule.system_halt.enabled", label: "System halt", description: "Emergency stop: blocks all orders. Always on, cannot be switched off.", enabled: true, locked: true, thresholds: [] },
+        ],
+      };
+    }
     case "risk_limits":
       return {
         version: 3, updated_ts: iso(NOW - 6 * DAY), updated_by: "luca",

@@ -12,6 +12,9 @@ import type {
   PromptVersion,
   RestorePromptPayload,
   RestoreSettingsPayload,
+  RiskGateChange,
+  RiskGateRule,
+  RiskGateRulesRead,
   RuntimeHealth,
   SecretResult,
   SecretStatus,
@@ -58,6 +61,8 @@ export const ENDPOINT = {
   secrets: "secrets",
   health: "runtime_health",
   backups: "backups",
+  riskGateRules: "risk_gate_rules",
+  riskGateHistory: "risk_limits_history",
 } as const;
 
 function normItem(r: Row): SettingItem {
@@ -205,6 +210,43 @@ export function fetchBackups(client: RuntimeClient): Promise<Sourced<Backup[]>> 
   );
 }
 
+export function fetchRiskGateRules(client: RuntimeClient): Promise<Sourced<RiskGateRulesRead>> {
+  return exposed(ENDPOINT.riskGateRules, "The risk gate rules", async () => {
+    const d = (await client.read<Row>("risk_gate_rules")) ?? {};
+    return {
+      version: num(d.version) ?? 0,
+      rules: arr(d.rules).map((r) => ({
+        key: str(r.key) ?? "?",
+        label: str(r.label) ?? str(r.key) ?? "?",
+        description: str(r.description) ?? "",
+        enabled: r.enabled === true,
+        locked: r.locked === true,
+        thresholds: arr(r.thresholds).map((t) => ({
+          key: str(t.key) ?? "?",
+          value: num(t.value) ?? 0,
+          min: num(t.min) ?? 0,
+          max: num(t.max) ?? 0,
+          step: num(t.step) ?? 0,
+          unit: str(t.unit) ?? "fraction",
+        })),
+      } as RiskGateRule)),
+    };
+  });
+}
+
+export function fetchRiskGateHistory(client: RuntimeClient, limit = 50): Promise<Sourced<RiskGateChange[]>> {
+  return exposed(ENDPOINT.riskGateHistory, "The risk gate history", async () =>
+    arr(await client.read<unknown>("risk_limits_history", { limit })).map((h) => ({
+      version: num(h.version) ?? 0,
+      ts: str(h.ts) ?? "",
+      actor: str(h.actor) ?? "",
+      reason: str(h.reason) ?? "",
+      before: (h.before && typeof h.before === "object" ? h.before : {}) as Record<string, number | boolean>,
+      after: (h.after && typeof h.after === "object" ? h.after : {}) as Record<string, number | boolean>,
+    })),
+  );
+}
+
 // ---------- commands ----------
 
 export { isCommandMissing };
@@ -248,6 +290,11 @@ function normDiff(v: unknown): DiffLine[] | null {
 
 export const updateSettings = (c: RuntimeClient, p: UpdateSettingsPayload) => run(c, "update_settings", p, normPreview);
 export const restoreSettings = (c: RuntimeClient, p: RestoreSettingsPayload) => run(c, "restore_settings", p, (d) => d);
+
+/** `update_risk_limits`: flag attivi/disattivati e soglie, con motivo obbligatorio. */
+export type UpdateRiskGateRulesPayload = { limits: Record<string, unknown>; reason: string; confirm: true };
+export const updateRiskGateRules = (c: RuntimeClient, p: UpdateRiskGateRulesPayload) =>
+  run(c, "update_risk_limits", p, (d) => d);
 export const updatePrompt = (c: RuntimeClient, p: UpdatePromptPayload) => run(c, "update_prompt", p, (d) => ({ diff: normDiff(d.diff), version: num(d.version) }));
 export const restorePrompt = (c: RuntimeClient, p: RestorePromptPayload) => run(c, "restore_prompt", p, (d) => d);
 export const backupDb = (c: RuntimeClient) => run(c, "backup_db", {}, (d) => ({ name: str(d.name) }));

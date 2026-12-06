@@ -14,10 +14,14 @@ from pydantic import BaseModel, Field
 from config.office_settings import OfficeSettings
 from config.settings_store import SETTINGS_SCHEMA, SettingsStore, get_nested
 from execution.risk_limits import (
+    BOUNDS,
+    RULE_METADATA,
+    THRESHOLD_META,
     ConnRiskLimitsReader,
     RiskLimitsStore,
     bounds_payload,
     defaults_from_settings,
+    enabled_from,
 )
 from prompts.loader import normalize_agent_name
 from runtime import portfolio
@@ -242,6 +246,52 @@ class ReadModel:
 
     def risk_limits_history(self, limit: int = 50) -> list[dict[str, Any]]:
         return self._with_conn(lambda conn: self._limits_store(conn).history(limit))
+
+    def risk_gate_rules(self) -> dict[str, Any]:
+        """Per regola: flag enabled, soglie con bounds, stato di blocco."""
+
+        def run(conn: sqlite3.Connection) -> dict[str, Any]:
+            office = getattr(self._runtime, "office", None)
+            if office is None:
+                from config.office_settings import OfficeSettings
+
+                settings_limits = OfficeSettings().limits
+            else:
+                settings_limits = office.settings.limits
+            store = RiskLimitsStore(
+                ConnRiskLimitsReader(conn), defaults_from_settings(settings_limits)  # type: ignore[arg-type]
+            )
+            active = store.active()
+            enabled = enabled_from(active.limits)
+            rules: list[dict[str, Any]] = []
+            for key, meta in RULE_METADATA.items():
+                thresholds = []
+                for tname in meta["thresholds"]:
+                    lo, hi = BOUNDS[tname]
+                    thresholds.append(
+                        {
+                            "key": tname,
+                            "value": active.limits[tname],
+                            "min": lo,
+                            "max": hi,
+                            "step": THRESHOLD_META[tname]["step"],
+                            "unit": THRESHOLD_META[tname]["unit"],
+                        }
+                    )
+                rules.append(
+                    {
+                        "key": key,
+                        "label": meta["label"],
+                        "description": meta["description"],
+                        # system_halt non ha flag (non è in RULE_FIELDS): manca il flag = enabled.
+                        "enabled": bool(enabled.get(key, True)),
+                        "locked": bool(meta.get("locked", False)),
+                        "thresholds": thresholds,
+                    }
+                )
+            return {"rules": rules, "version": active.version}
+
+        return self._with_conn(run)
 
     def portfolio_summary(self) -> dict[str, Any]:
         def run(conn: sqlite3.Connection) -> dict[str, Any]:

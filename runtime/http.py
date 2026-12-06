@@ -460,6 +460,10 @@ def create_app(
     def get_risk_limits_history(limit: int = Query(default=50, ge=1, le=500)) -> list[dict]:
         return runtime.read.risk_limits_history(limit=limit)
 
+    @app.get("/v1/read/risk_gate_rules", dependencies=[Depends(verify_auth)])
+    def get_risk_gate_rules() -> dict[str, Any]:
+        return runtime.read.risk_gate_rules()
+
     @app.get("/v1/read/settings", dependencies=[Depends(verify_auth)])
     def get_settings() -> dict[str, Any]:
         return runtime.read.settings()

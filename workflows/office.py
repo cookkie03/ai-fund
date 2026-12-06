@@ -145,7 +145,7 @@ class Office:
         from decimal import Decimal
 
         from execution.risk_gate import RiskGateContext
-        from execution.risk_limits import active_gate_limits
+        from execution.risk_limits import active_gate_enabled, active_gate_limits
 
         env = self.get_env()
         reader = getattr(self, "broker_reader", None) or getattr(env, "broker_reader", None)
@@ -185,6 +185,7 @@ class Office:
 
         # Versione attiva nel DB letta a ogni valutazione, mai una copia fissa all'avvio.
         limits = active_gate_limits(self.db, self.settings.limits)
+        enabled = active_gate_enabled(self.db, self.settings.limits)
 
         return RiskGateContext(
             equity=equity,
@@ -193,6 +194,7 @@ class Office:
             sector_map=sector_map,
             open_positions_count=len(positions),
             limits=limits,
+            enabled=enabled,
             today=self.get_now().date(),
         )
 

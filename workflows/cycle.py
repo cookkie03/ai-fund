@@ -20,7 +20,7 @@ from config.office_settings import OfficeSettings
 from execution.order_draft import OrderDraft
 from execution.order_flow import OrderFlow, Outcome
 from execution.risk_gate import RiskGateContext
-from execution.risk_limits import active_gate_limits
+from execution.risk_limits import active_gate_enabled, active_gate_limits
 from storage.office_db import OfficeDB
 from storage.registry import LlmCallRecord, RegistryWriter
 from tools.environment import AgentEnvironment
@@ -359,6 +359,7 @@ class CycleRunner:
                 sector_map[r["symbol"].upper()] = r["sector"]
 
         limits = active_gate_limits(self.db, self.settings.limits)
+        enabled = active_gate_enabled(self.db, self.settings.limits)
 
         gate_ctx = RiskGateContext(
             equity=equity,
@@ -367,6 +368,7 @@ class CycleRunner:
             sector_map=sector_map,
             open_positions_count=len(positions),
             limits=limits,
+            enabled=enabled,
             today=self.get_now().date(),
         )
 

@@ -95,10 +95,18 @@ class RiskGateContext:
     trading_days_between: Callable[[date, date], int] = default_trading_days_between
     position_quantities: dict[str, Decimal] = field(default_factory=dict)  # symbol -> quantity
     limits: RiskGateLimits = field(default_factory=RiskGateLimits)
+    enabled: dict[str, bool] = field(default_factory=dict)  # rule.<name>.enabled -> True = on
 
     def __post_init__(self) -> None:
         if self.equity <= 0:
             raise ValueError("equity must be positive")
+
+
+def _disabled_if_off(ctx: RiskGateContext, key: str) -> GuardResult | None:
+    """Restituisce un GuardResult "disabled" se la regola è spenta, None altrimenti."""
+    if not ctx.enabled.get(key, True):
+        return GuardResult(ok=True, reason="disabled")
+    return None
 
 
 @dataclass(frozen=True)
@@ -127,6 +135,9 @@ def guard_system_halt(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_no_short(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """No short: a sell is allowed only if an open position exists with sufficient quantity."""
+    off = _disabled_if_off(ctx, "rule.no_short.enabled")
+    if off is not None:
+        return off
     if order.side == "sell":
         held_quantity = ctx.position_quantities.get(order.symbol, Decimal("0"))
         if held_quantity <= 0:
@@ -147,6 +158,9 @@ def guard_no_short(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_earnings_date(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """No new entry within earnings_blackout_trading_days (default 2) of an earnings date."""
+    off = _disabled_if_off(ctx, "rule.earnings_embargo.enabled")
+    if off is not None:
+        return off
     if order.side == "buy" and ctx.next_earnings_date is not None:
         days = ctx.trading_days_between(ctx.today, ctx.next_earnings_date)
         if 0 <= days <= ctx.limits.earnings_blackout_trading_days:
@@ -162,6 +176,9 @@ def guard_earnings_date(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_max_open_positions(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Max open positions (default 30). Adding to existing position does not increase count."""
+    off = _disabled_if_off(ctx, "rule.max_open_positions.enabled")
+    if off is not None:
+        return off
     if order.side == "buy":
         is_new_position = (
             order.symbol not in ctx.positions and order.symbol not in ctx.position_quantities
@@ -179,6 +196,9 @@ def guard_max_open_positions(order: GateOrder, ctx: RiskGateContext) -> GuardRes
 
 def guard_risk_per_trade(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Max risk per trade (default 1% equity)."""
+    off = _disabled_if_off(ctx, "rule.risk_per_trade.enabled")
+    if off is not None:
+        return off
     if order.side == "buy":
         max_allowed_risk = ctx.equity * ctx.limits.max_risk_per_trade
         order_risk = order.risk
@@ -195,6 +215,9 @@ def guard_risk_per_trade(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_position_size(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Max position <= 10% equity (cumulative with existing position value)."""
+    off = _disabled_if_off(ctx, "rule.position_size.enabled")
+    if off is not None:
+        return off
     if order.side == "buy":
         existing_val = ctx.positions.get(order.symbol, Decimal("0"))
         new_total_val = existing_val + order.notional
@@ -213,6 +236,9 @@ def guard_position_size(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_sector_exposure(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Max sector exposure <= 30% equity."""
+    off = _disabled_if_off(ctx, "rule.sector_exposure.enabled")
+    if off is not None:
+        return off
     if order.side == "buy" and order.sector:
         existing_sector_val = sum(
             val
@@ -235,6 +261,9 @@ def guard_sector_exposure(order: GateOrder, ctx: RiskGateContext) -> GuardResult
 
 def guard_cash_reserve(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Cash reserve >= 5% of equity after order execution."""
+    off = _disabled_if_off(ctx, "rule.cash_reserve.enabled")
+    if off is not None:
+        return off
     if order.side == "buy":
         required_reserve = ctx.equity * ctx.limits.min_cash_reserve
         cash_after = ctx.cash - order.notional
@@ -251,6 +280,9 @@ def guard_cash_reserve(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 def guard_risk_reward(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
     """Min Risk/Reward ratio >= 1.5."""
+    off = _disabled_if_off(ctx, "rule.risk_reward.enabled")
+    if off is not None:
+        return off
     if order.side == "buy":
         risk_per_share = order.entry - order.stop
         if risk_per_share <= 0:
