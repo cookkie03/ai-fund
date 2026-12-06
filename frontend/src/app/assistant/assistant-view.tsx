@@ -26,7 +26,7 @@ export function refLink(r: MessageRef): React.ReactElement | undefined {
   return undefined
 }
 
-const AGENT_IDS = ["portfolio_manager", "risk_manager", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
+const AGENT_IDS = ["portfolio_manager", "risk_manager", "risk_analyst", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
 const AGENTS = AGENT_IDS.map((actor) => ({ actor }))
 
 /** The first `@agent` in a message, if it names a core agent or an instrument desk (`@ticker:AAPL`). */

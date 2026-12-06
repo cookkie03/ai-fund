@@ -90,6 +90,7 @@ function useCapitalCommand<P extends { dry_run?: boolean }, T>(name: string, sen
     onSuccess: (res, p) => {
       if (p.dry_run) return;
       if (res.ok) toast.success(success(p));
+      else toast.error("The Runtime refused the command", { description: res.reasons.join(" · ") || "No reason given" });
       for (const key of INVALIDATE) qc.invalidateQueries({ queryKey: key });
     },
     onError: (err, p) => {
