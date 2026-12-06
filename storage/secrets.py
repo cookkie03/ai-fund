@@ -31,7 +31,6 @@ KNOWN_SECRETS = {
     "LLM_API_KEY": {"label": "LLM API key", "capital": False},
     "ALPACA_API_KEY": {"label": "Alpaca API Key", "capital": True},
     "ALPACA_SECRET_KEY": {"label": "Alpaca Secret Key", "capital": True},
-    "OPENBB_API_KEY": {"label": "OpenBB API Key", "capital": False},
 }
 
 
