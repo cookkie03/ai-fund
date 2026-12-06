@@ -1,6 +1,6 @@
 # Glossario — Trading Agent
 
-Linguaggio di dominio del progetto. Requisiti e decisioni estese vivono nella wiki adiacente (`../trading-agent-wiki/`).
+Linguaggio di dominio del progetto. Requisiti e decisioni estese vivono nella wiki del repository (`wiki/`).
 
 ## Agenti
 

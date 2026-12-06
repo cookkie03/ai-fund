@@ -135,7 +135,8 @@ def handle_set_secret(ctx: Any, cmd: SetSecret, actor: str) -> CommandResult:
                     payload={"name": cmd.name, "set": True, "updated_by": actor},
                     actor=actor,
                 )
-        return CommandResult(ok=True, data=res)
+        # The engine reads secrets when it starts: a new key takes effect after a restart.
+        return CommandResult(ok=True, data={**res, "apply": "restart"})
     except Exception as exc:
         return CommandResult(ok=False, reasons=[str(exc)])
 
@@ -154,7 +155,7 @@ def handle_clear_secret(ctx: Any, cmd: ClearSecret, actor: str) -> CommandResult
                     payload={"name": cmd.name, "set": False, "updated_by": actor},
                     actor=actor,
                 )
-        return CommandResult(ok=True, data={"name": cmd.name, "set": False})
+        return CommandResult(ok=True, data={"name": cmd.name, "set": False, "apply": "restart"})
     except Exception as exc:
         return CommandResult(ok=False, reasons=[str(exc)])
 

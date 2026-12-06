@@ -1374,3 +1374,11 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Contenuto**: uniti su `main` (`78c8917`) shell, Terminale, Ufficio a due livelli, Portafoglio, pagina `/ticker/:symbol` e i backend del Runtime per Portafoglio (metriche, attribuzione, vincoli versionati, `close_position`, `modify_exit`) e agenti del ticker (scheda versionata, proposte al PM). Correzioni in integrazione: in Halt non si allarga lo stop (`e008177`); prezzo della scheda dalla stessa fonte del Portafoglio (`78c8917`). Verifica: 465 test, ruff pulito, typecheck e build verdi, controllo nel browser di Portafoglio, Ufficio e pagina del ticker sul Runtime sintetico.
 - **Metodo**: da qui un branch per pagina (es. `settings-frontend`) che contiene backend e frontend della pagina, unito su `main` dopo le verifiche. `feat/cockpit-frontend` è superato.
 - **Pagine**: [[system/interface/frontend-module]], [[system/foundation/decision-log]].
+
+## [2026-12-06] CODICE + DECISIONE — Segreti nel volume, wiki nel repo, direzione zero-config
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: i segreti salvati dal cockpit ora stanno accanto al DB (stesso volume Docker) e il motore li legge all'avvio; prima andavano persi e venivano ignorati. La wiki è ora in `ai-fund/wiki/`, riferimenti aggiornati. Luca ha deciso la direzione «zero configurazione» (setup dal browser, config nel DB, multi-account in un processo, OpenBB come unica fonte dati): progettazione da fare con nuovo ADR.
+- **Verifica**: 526 test offline verdi; in Docker la chiave salvata via `/v1/commands/set_secret` sopravvive a `--force-recreate` ed è letta da `runtime_env()`.
+- **Pagine**: [[_meta/hot-cache]].
+

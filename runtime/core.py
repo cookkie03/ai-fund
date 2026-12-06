@@ -173,7 +173,11 @@ class Runtime:
         from bootstrap import build_office
         from brokers.alpaca import get_alpaca_credentials
         from runtime.broker_stream import AlpacaTradeUpdateStream
+        from storage.secrets import runtime_env
 
+        if env is None:
+            # Keys saved from the cockpit live in the secrets store, not in os.environ.
+            env = runtime_env()
         office = build_office(settings=settings, env=env)
         creds = get_alpaca_credentials(env=env)
         stream = None

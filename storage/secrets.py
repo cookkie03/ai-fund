@@ -1,15 +1,29 @@
-"""Secure secrets manager storing API keys outside repository and DB with 0600 permissions."""
+"""Write-only secrets store kept next to the database (same volume), with 0600 permissions."""
 
 from __future__ import annotations
 
 import json
 import os
 import stat
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-DEFAULT_SECRETS_PATH = Path.home() / ".config" / "trading-agent" / "secrets.env"
-DEFAULT_META_PATH = Path.home() / ".config" / "trading-agent" / "secrets.meta.json"
+
+def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
+    """Secrets live next to the database, so they share its volume and survive rebuilds.
+
+    ``TRADING_AGENT_SECRETS_PATH`` overrides the location explicitly.
+    """
+    env_map = os.environ if env is None else env
+    explicit = (env_map.get("TRADING_AGENT_SECRETS_PATH") or "").strip()
+    if explicit:
+        return Path(explicit)
+    db_path = (env_map.get("TRADING_AGENT_DB") or "data/trading-agent.db").strip()
+    if db_path == ":memory:":
+        db_path = "data/trading-agent.db"
+    return Path(db_path).resolve().parent / "secrets.env"
+
 
 KNOWN_SECRETS = {
     "LLM_API_KEY": {"label": "LLM API key", "capital": False},
@@ -25,8 +39,7 @@ class SecretsManager:
         secrets_path: Path | str | None = None,
         meta_path: Path | str | None = None,
     ) -> None:
-        env_path = os.environ.get("TRADING_AGENT_SECRETS_PATH")
-        self.secrets_path = Path(secrets_path or env_path or DEFAULT_SECRETS_PATH)
+        self.secrets_path = Path(secrets_path or default_secrets_path())
         self.meta_path = Path(meta_path or (self.secrets_path.with_name("secrets.meta.json")))
         self._ensure_paths()
 
@@ -56,19 +69,7 @@ class SecretsManager:
         tmp.replace(path)
 
     def load_env_file(self) -> dict[str, str]:
-        data: dict[str, str] = {}
-        if self.secrets_path.is_file():
-            try:
-                for line in self.secrets_path.read_text(encoding="utf-8").splitlines():
-                    line = line.strip()
-                    if not line or line.startswith("#"):
-                        continue
-                    if "=" in line:
-                        k, v = line.split("=", 1)
-                        data[k.strip()] = v.strip().strip("'\"")
-            except Exception:
-                pass
-        return data
+        return _read_env_file(self.secrets_path)
 
     def load_meta(self) -> dict[str, Any]:
         if self.meta_path.is_file():
@@ -169,3 +170,29 @@ class SecretsManager:
             "ts": utc_now_iso(),
         }
         self.save_meta(meta)
+
+
+def runtime_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Environment the engine runs with: process env overlaid by secrets saved from the cockpit.
+
+    Secrets in the store take precedence over ``.env`` and process variables (ADR 0006).
+    """
+    base_map = dict(os.environ if base is None else base)
+    stored = {k: v for k, v in _read_env_file(default_secrets_path(base_map)).items() if v}
+    return {**base_map, **stored}
+
+
+def _read_env_file(path: Path) -> dict[str, str]:
+    data: dict[str, str] = {}
+    if path.is_file():
+        try:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                line = line.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if "=" in line:
+                    k, v = line.split("=", 1)
+                    data[k.strip()] = v.strip().strip("'\"")
+        except Exception:
+            pass
+    return data

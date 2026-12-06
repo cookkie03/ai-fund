@@ -7,7 +7,13 @@ tags:
 
 # Hot Cache — Trading Agent
 
-> Contesto di sessione recente. Il repository è esterno al vault: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
+> Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
+
+## Sessione 2026-12-06 — Segreti persistenti e direzione «zero configurazione»
+
+- **Wiki spostata** in `ai-fund/wiki/`: il repository adiacente `trading-agent-wiki` non è più il riferimento. `AGENTS.md`, `GLOSSARY.md` e i link in `docs/` puntano a `wiki/`.
+- **Fix segreti**: le chiavi salvate dal cockpit finivano in `~/.config/trading-agent/secrets.env` dentro il container (fuori dal volume, perse a ogni rebuild) e il motore non le leggeva all'avvio. Ora il file sta accanto al DB (`/app/data/secrets.env`, stesso volume) e `Runtime.from_settings()` lo sovrappone all'ambiente (`storage.secrets.runtime_env`). Una chiave nuova vale dal riavvio successivo (`apply: restart`). Verificato in Docker con ricreazione del container.
+- **Direzione decisa da Luca** (da progettare): prodotto *frontend-centrico*, nessun `.env` né file di config. Un comando, poi il browser: primo avvio guidato con password, configurazione tutta nel DB. Account = nome + broker (URL + chiavi), con propri endpoint LLM e proprie credenziali dei vendor dati; più account in un solo processo, un DB per account. OpenBB unico punto per tutti i dati e tutti i suoi vendor (Yahoo compreso, niente adapter Yahoo duplicati). `office.toml` e `.env` da eliminare. Supera in parte ADR-0003 (un Runtime per account) e ADR-0006 (segreti in file): serve un nuovo ADR.
 
 ## Sessione 2026-12-06 — Demo pubblica del cockpit su GitHub Pages
 

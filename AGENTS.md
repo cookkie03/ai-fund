@@ -2,16 +2,16 @@
 
 ## Wiki prima di ogni attività
 
-Per ogni richiesta relativa a questo progetto, prima di proporre soluzioni, progettare, modificare codice, configurare servizi o eseguire operazioni, consulta la wiki locale in `../trading-agent-wiki/`.
+Per ogni richiesta relativa a questo progetto, prima di proporre soluzioni, progettare, modificare codice, configurare servizi o eseguire operazioni, consulta la wiki in `wiki/`, dentro questo repository.
 
-1. Leggi `../trading-agent-wiki/CLAUDE.md`, `wiki/_meta/hot-cache.md` e `wiki/overview.md` nella wiki per recuperare regole e contesto.
+1. Leggi `wiki/_meta/hot-cache.md` e `wiki/overview.md` per recuperare regole e contesto.
 2. Usa `wiki/_meta/index.md` e una ricerca mirata per trovare e leggere le pagine pertinenti alla richiesta. Per sviluppo e architettura consulta anche `wiki/artifacts/piano-operativo-trading-agent.md`, `wiki/system/foundation/codebase-architecture.md`, `wiki/system/foundation/decision-log.md` e `wiki/artifacts/project-board.md`.
 3. Basa il lavoro sui requisiti pertinenti e sulle istruzioni correnti di Luca. Segnala le contraddizioni che incidono sulla richiesta; distingui decisioni consolidate, proposte e reference storiche.
 4. Verifica nel repository il comportamento effettivo: la wiki descrive specifiche e decisioni, non dimostra che codice, test o deploy funzionino. Il codice preesistente è materiale da valutare rispetto al piano di ripartenza; conserva quanto presente finché il lavoro richiesto non ne definisce la destinazione.
 5. Registra nella wiki decisioni e avanzamenti rilevanti, seguendo la sua taxonomy e le regole di board, log e hot-cache.
 6. Aggiorna la wiki man mano che ogni decisione viene presa (anche durante interviste di design come `grill-with-docs`), non a fine sessione: pagina tematica, `decision-log`, board, log e hot-cache. Committa e pusha la wiki insieme al lavoro.
 
-Il codice Python vive in questo repository; documentazione, decisioni e backlog condivisi vivono nella wiki adiacente. Se la wiki non è accessibile, rendi esplicita la lacuna prima di procedere con attività che dipendono dai suoi requisiti.
+Il codice Python vive in questo repository; documentazione, decisioni e backlog condivisi vivono nella wiki in `wiki/`. Se la wiki non è accessibile, rendi esplicita la lacuna prima di procedere con attività che dipendono dai suoi requisiti.
 
 ## Skill di Matt Pocock
 
@@ -25,11 +25,11 @@ A ogni modifica rilevante aggiorna insieme al codice i documenti interessati: RE
 
 ## Allineamento con GitHub — ogni task
 
-Vale per **qualsiasi** task, anche solo documentale, e per **entrambi** i repository: `trading-agent` e `trading-agent-wiki`.
+Vale per **qualsiasi** task, anche solo documentale, sull'unico repository `ai-fund`, che contiene anche la wiki in `wiki/`.
 
-1. All'inizio: `git fetch` e `git pull --rebase` sul branch corrente di ciascun repository.
+1. All'inizio: `git fetch` e `git pull --rebase` sul branch corrente.
 2. Alla fine: committa le modifiche del task, rifai `git pull --rebase` e pusha. Non committare mai i file esclusi (DB locali, `.env`, `.serena/`, `graphify-out/`, `nohup.out`).
-3. Il task è finito solo quando `git status -sb` mostra il branch senza `ahead` né `behind` in entrambi i repository.
+3. Il task è finito solo quando `git status -sb` mostra il branch senza `ahead` né `behind`.
 
 Se trovi modifiche locali che non sono tue, non scartarle: salvale su un branch `backup/<macchina>-<data>`, pushalo e segnalalo a Luca.
 

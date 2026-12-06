@@ -71,7 +71,7 @@ Il package non contiene chiamate vendor, cache, logica LLM o order execution. Il
 
 - **Impostazioni e Prompt versionati**: memorizzati in tabelle dedicate (`settings_versions`, `prompt_versions`) con tracciamento di autore, motivo e timestamp.
 - **Backup online**: gestiti tramite API di backup SQLite in `data/backups/` con metadati registrati in `backup_records` e rotazione automatica.
-- **Segreti**: memorizzati in file esterni (`~/.config/trading-agent/secrets.env`) protetti con permessi rigorosi `0600` e scrittura atomica, completamente isolati dal database e dai log.
+- **Segreti**: memorizzati in `secrets.env` accanto al DB (stesso volume Docker, fuori dal repository) protetti con permessi rigorosi `0600` e scrittura atomica, completamente isolati dal database e dai log.
 
 ## Nuove tabelle Notizie e Calendario (Migrazione 009)
 - `news_sources`: gestisce le fonti esterne (provider `alpaca`, `rss`, `openbb`), URL, stato (`ok`, `error`, `unavailable`), `last_error` e `last_fetch_ts`.

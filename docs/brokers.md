@@ -103,4 +103,4 @@ uv run --env-file .env pytest --alpaca-paper tests/integration -q
 
 Senza `--alpaca-paper` il test d'integrazione viene saltato. Con il flag, l'assenza delle credenziali provoca un errore. Il test legge soltanto e non effettua ordini. Nessuna prova su conto Alpaca è stata eseguita in questa sessione: le credenziali non erano disponibili. Gli esempi con connessione non sono pertanto verificati sul servizio.
 
-Per limiti della simulazione, API e vincoli dei futuri ordini vedere la [ricerca ufficiale Alpaca](research/alpaca-broker.md). Il comportamento implementato è distinto dal piano più ampio della [wiki execution](../../trading-agent-wiki/wiki/system/execution/execution.md).
+Per limiti della simulazione, API e vincoli dei futuri ordini vedere la [ricerca ufficiale Alpaca](research/alpaca-broker.md). Il comportamento implementato è distinto dal piano più ampio della [wiki execution](../wiki/system/execution/execution.md).
