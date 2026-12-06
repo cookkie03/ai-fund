@@ -14,7 +14,7 @@ function readTargets(): RuntimeTarget[] {
       const parsed = JSON.parse(raw) as RuntimeTarget[];
       if (Array.isArray(parsed) && parsed.length) return parsed;
     } catch {
-      console.warn("VITE_COCKPIT_RUNTIMES non è JSON valido; uso il Runtime locale");
+      console.warn("VITE_COCKPIT_RUNTIMES is not valid JSON; using the local Runtime");
     }
   }
   return [{ id: "local", url: "" }];

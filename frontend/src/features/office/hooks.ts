@@ -44,7 +44,7 @@ export function useToolCalls(agent: string | null) {
 
 export type UsagePeriod = "today" | "7d" | "30d";
 
-export const PERIOD_LABEL: Record<UsagePeriod, string> = { today: "Oggi", "7d": "7 giorni", "30d": "30 giorni" };
+export const PERIOD_LABEL: Record<UsagePeriod, string> = { today: "Today", "7d": "7D", "30d": "30D" };
 
 function periodStart(period: UsagePeriod, now = new Date()): string {
   const d = new Date(now);

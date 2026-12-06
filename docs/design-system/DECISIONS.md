@@ -290,7 +290,7 @@ Open, for the Agents page: where scheduled tasks, the task queue and analysis cy
 | A11 | Phone: the same block as a full-height bottom sheet from the Assistant icon in the top bar |
 | A12 | Built strictly from the DS primitives: MessageScroller, Message, Bubble, Trace, Attachment, InputGroup + InputGroupTextarea, Kbd, Popover + ScrollArea (model), NavigationMenu (effort), Button, Badge, Card. Model and effort are chosen per conversation in the composer and shown in each reply's footer |
 
-## 15. Page design log — Markets (in progress)
+## 15. Page design log — Markets (validated by the user on 2026-12-05)
 
 Round 1 settled by Luca on 2026-11-30:
 
@@ -326,7 +326,7 @@ Round 3 settled on 2026-11-30 (the chart is TradingView *lightweight-charts* 5 w
 | Q11 | lightweight-charts has no toolbar: **our toolbar**, built from DS components, is part of `TVChart` and the same on Markets and Instrument: timeframe, indicators (shared catalog), drawing tools, compare, screenshot. The chart's own styling stays untouched |
 | Q18 | Whatever the library lacks becomes **our tool drawn on the chart** through its plugin API (signed levels, zones, order and fill markers, agents' annotations). Each tool is the same object the agents use: their drawings stream in, the user's reach them |
 | Q19 | Six drawing tools always visible (trend line, horizontal line, ray, rectangle, Fibonacci, channel); the other ~80 of the plugin in "More tools" with search |
-| Q20 | **Inset panels** (the style that separates the sidebar from the content, applied to every structural block: columns and docks become inset surfaces on the sidebar background, 8 px apart, resizable; cards inside a block stay cards) → a post-MVP issue, after the user judges the example on Markets (Tweak `panels: inset`) |
+| Q20 | **Inset panels** (the style that separates the sidebar from the content, applied to every structural block: columns and docks become inset surfaces on the sidebar background, 8 px apart, resizable; cards inside a block stay cards) → post-MVP, cookkie03/ai-fund#46 |
 
 Draft 1 below (first rush) is material for the next rounds, not decided:
 
@@ -344,7 +344,7 @@ Draft 1 below (first rush) is material for the next rounds, not decided:
 | M9 | Layout → watchlist 272 · chart · right column 296, resizable and remembered; when the Assistant panel is open the right column folds away below 1600 px |
 | M10 | Phone → watchlist as horizontal chips, chart, tabs Drawings · Orders · Activity; Markets sits under More |
 
-## 16. Page design log — Agents (draft 1)
+## 16. Page design log — Agents (draft 1 accepted for the MVP by the user on 2026-12-05)
 
 | # | Question → recommendation applied |
 | --- | --- |
@@ -356,7 +356,7 @@ Draft 1 below (first rush) is material for the next rounds, not decided:
 | AG6 | Errors → Error status on the desk row and in the counts; it leads to the agent's Tool calls filtered on errors |
 | AG7 | Phone → list of agents with status and cost, same three tabs |
 
-## 17. Page design log — Agent detail (draft 1)
+## 17. Page design log — Agent detail (draft 1 accepted for the MVP by the user on 2026-12-05)
 
 | # | Question → recommendation applied |
 | --- | --- |
@@ -369,7 +369,7 @@ Draft 1 below (first rush) is material for the next rounds, not decided:
 | AD7 | Assign task → dialog: what, when (next in queue, now, at a time), repeat; it joins the agent's queue |
 | AD8 | Core agents use the same page; the PM shows the proposals in its queue instead of specialists |
 
-## 18. Page design log — News (draft 1)
+## 18. Page design log — News (draft 1 accepted for the MVP by the user on 2026-12-05)
 
 | # | Question → recommendation applied |
 | --- | --- |
@@ -382,7 +382,7 @@ Draft 1 below (first rush) is material for the next rounds, not decided:
 | N7 | Sources → providers and RSS feeds with status, Refresh now, Add RSS feed, Test / Disable; news sources live here, not in Settings |
 | N8 | Phone → the list; a story opens in a bottom sheet |
 
-## 19. Page design log — Settings (draft 1)
+## 19. Page design log — Settings (draft 1 accepted for the MVP by the user on 2026-12-05)
 
 | # | Question → recommendation applied |
 | --- | --- |

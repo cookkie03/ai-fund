@@ -18,7 +18,7 @@ export function AgentCard({ seat, index = 0, onAssign }: { seat: AgentSeat; inde
   return (
     <Reveal index={index}>
       <Card className="group ds-lift relative h-full">
-        <Button size="xs" variant="outline" className="absolute top-4 right-4 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" onClick={onAssign}>Assign task</Button>
+        {onAssign && <Button size="xs" variant="outline" className="absolute top-4 right-4 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onAssign?.() }}>Assign task</Button>}
         <CardHeader>
           <CardTitle className="flex items-center gap-3"><AgentAvatar actor={seat.actor} size="lg" status={seat.status} /><span className="flex flex-col"><span>{a.name}</span><span className="text-xs font-normal text-muted-foreground">{seat.role}</span></span></CardTitle>
         </CardHeader>

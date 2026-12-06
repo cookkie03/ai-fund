@@ -18,10 +18,10 @@ import {
 } from "lightweight-charts";
 import { DrawingManager, type Drawing, type DrawingKind } from "lightweight-charts-drawing";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { author as resolveAuthor, cssColor, withAlpha } from "@/lib/authors";
+import { chartAuthor, TV, withAlpha } from "./chart-colors";
 import { fmtPrice, fmtSigned, fmtVolume } from "@/lib/format";
 import type { Bar, IndicatorsResponse } from "@/lib/runtime/types";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 /**
  * The chart's look (Legend): no grid, thin solid strokes, monogram-only labels on the canvas
@@ -66,14 +66,14 @@ export type ChartViewProps = {
   children?: React.ReactNode;
 };
 
-const ny = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("it-IT", { timeZone: "America/New_York", ...opts });
+const ny = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...opts });
 const fTime = ny({ hour: "2-digit", minute: "2-digit" });
 const fDay = ny({ day: "numeric", month: "short" });
 const fMonth = ny({ month: "short" });
 const fYear = ny({ year: "numeric" });
 const fFull = ny({ weekday: "short", day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" });
 const fFullDay = ny({ weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-const priceFmt = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
+const priceFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
 
 const INDICATOR_COLORS: Record<string, string> = {
   ema20: "#ebb25f",
@@ -87,24 +87,13 @@ const INDICATOR_COLORS: Record<string, string> = {
 type Palette = ReturnType<typeof readPalette>;
 
 function readPalette() {
-  return {
-    ground: cssColor("var(--ground)"),
-    line: cssColor("var(--line)"),
-    lineStrong: cssColor("var(--line-strong)"),
-    fgSubtle: cssColor("var(--fg-subtle)"),
-    fgMuted: cssColor("var(--fg-muted)"),
-    raised: cssColor("var(--raised)"),
-    up: cssColor("var(--up)"),
-    down: cssColor("var(--down)"),
-    accent: cssColor("var(--accent-c)"),
-    warn: cssColor("var(--warn)"),
-  };
+  return { ...TV };
 }
 
 function toolHintFor(kind: DrawingKind | null): string | null {
   if (!kind) return null;
   const n = pointCount(kind);
-  return n === 1 ? "Clicca sul grafico per posare il disegno · Esc annulla" : `Clicca ${n} punti sul grafico · Esc annulla`;
+  return n === 1 ? "Click on the chart to place it · Esc cancels" : `Click ${n} points on the chart · Esc cancels`;
 }
 
 export function ChartView(props: ChartViewProps) {
@@ -184,7 +173,7 @@ export function ChartView(props: ChartViewProps) {
       },
       },
       localization: {
-        locale: "it-IT",
+        locale: "en-US",
         priceFormatter: (v: number) => priceFmt.format(v),
         timeFormatter: (t: Time) => (typeof t === "number" ? (cbRef.current.timeframe === "1d" ? fFullDay : fFull).format(new Date(t * 1000)) : String(t)),
       },
@@ -213,7 +202,7 @@ export function ChartView(props: ChartViewProps) {
     manager.on("add", (d) => {
       if (applying.current) return;
       // A drawing Luca just placed: sign it with his colour, then hand it to the Runtime.
-      const color = cssColor("var(--author-luca)");
+      const color = TV.warn;
       applying.current = true;
       manager.update({ ...d, style: { ...d.style, color, textColor: color, width: 2 } } as Drawing);
       applying.current = false;
@@ -354,9 +343,9 @@ export function ChartView(props: ChartViewProps) {
       for (const existing of manager.drawings()) if (!wanted.has(existing.id)) manager.remove(existing.id);
       for (const d of drawings) {
         if (d.points.length !== pointCount(d.kind) && pointCount(d.kind) !== 2) continue;
-        const a = resolveAuthor(d.author);
-        const color = cssColor(a.color);
-        const mine = a.kind === "human";
+        const a = chartAuthor(d.author);
+        const color = a.color;
+        const mine = a.human;
         const hl = highlightAuthor !== null && highlightAuthor === a.id;
         const dim = highlightAuthor !== null && highlightAuthor !== a.id;
         const label = look.fullLabels ? `${a.initials}${d.text ? ` · ${d.text}` : ""}` : a.initials;
@@ -386,7 +375,7 @@ export function ChartView(props: ChartViewProps) {
           if (manager.get(d.id)) manager.update(drawing);
           else manager.add(drawing);
         } catch (err) {
-          console.warn("Disegno non valido ignorato", d.id, err);
+          console.warn("Invalid drawing ignored", d.id, err);
         }
       }
     } finally {
@@ -479,32 +468,32 @@ export function ChartView(props: ChartViewProps) {
       {legend && (
         <div className="pointer-events-none absolute left-4 top-1 z-10 flex max-w-[calc(100%-90px)] flex-col gap-1 text-[11px] leading-4">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <span className="text-fg-faint">ET</span>
-            <span className="num text-fg-subtle">
-              A <span className={legend.b.close >= legend.b.open ? "text-up" : "text-down"}>{fmtPrice(legend.b.open)}</span>
+            <span className="text-[#5d606b]">ET</span>
+            <span className="tabular-nums text-[#787b86]">
+              O <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.open)}</span>
             </span>
-            <span className="num text-fg-subtle">
-              Max <span className={legend.b.close >= legend.b.open ? "text-up" : "text-down"}>{fmtPrice(legend.b.high)}</span>
+            <span className="tabular-nums text-[#787b86]">
+              H <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.high)}</span>
             </span>
-            <span className="num text-fg-subtle">
-              Min <span className={legend.b.close >= legend.b.open ? "text-up" : "text-down"}>{fmtPrice(legend.b.low)}</span>
+            <span className="tabular-nums text-[#787b86]">
+              L <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.low)}</span>
             </span>
-            <span className="num text-fg-subtle">
-              C <span className={legend.b.close >= legend.b.open ? "text-up" : "text-down"}>{fmtPrice(legend.b.close)}</span>
+            <span className="tabular-nums text-[#787b86]">
+              C <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.close)}</span>
             </span>
             {legend.change !== null && (
-              <span className={cn("num", legend.change >= 0 ? "text-up" : "text-down")}>
+              <span className={cn("tabular-nums", legend.change >= 0 ? "text-[#26a69a]" : "text-[#ef5350]")}>
                 {fmtSigned(legend.change)} ({fmtSigned(legend.pct)}%)
               </span>
             )}
-            <span className="num text-fg-subtle">
-              Vol <span className="text-fg-muted">{fmtVolume(legend.b.volume)}</span>
+            <span className="tabular-nums text-[#787b86]">
+              Vol <span className="text-[#b2b5be]">{fmtVolume(legend.b.volume)}</span>
             </span>
           </div>
           {legend.ind.length > 0 && (
             <div className="flex flex-wrap gap-x-3">
               {legend.ind.map((x) => (
-                <span key={x.id} className="num text-fg-subtle">
+                <span key={x.id} className="tabular-nums text-[#787b86]">
                   {x.label} <span style={{ color: x.color }}>{fmtPrice(x.value)}</span>
                 </span>
               ))}
@@ -519,15 +508,15 @@ export function ChartView(props: ChartViewProps) {
           if (!spec) return null;
           return (
             <div key={pt.id} className="pointer-events-none absolute left-2.5 z-10 text-[11px] leading-4" style={{ top: pt.top }}>
-              <span className="text-fg-subtle">{spec.label}</span>{" "}
-              <span className="num" style={{ color: INDICATOR_COLORS[pt.id === "macd" ? "macd_line" : pt.id] }}>
+              <span className="text-[#787b86]">{spec.label}</span>{" "}
+              <span className="tabular-nums" style={{ color: INDICATOR_COLORS[pt.id === "macd" ? "macd_line" : pt.id] }}>
                 {legend.paneValues[pt.id]}
               </span>
             </div>
           );
         })}
       {hint && (
-        <div className="pointer-events-none absolute bottom-9 left-1/2 z-10 -translate-x-1/2 rounded-control border border-line-strong bg-raised/95 px-2.5 py-1 text-xs text-fg-muted shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6)]">
+        <div className="pointer-events-none absolute bottom-9 left-1/2 z-10 -translate-x-1/2 rounded-md border border-[#363a45] bg-[#1e222d]/95 px-2.5 py-1 text-xs text-[#b2b5be] shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6)]">
           {hint}
         </div>
       )}

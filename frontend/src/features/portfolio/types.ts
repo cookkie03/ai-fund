@@ -54,7 +54,7 @@ export type Allocation = {
 
 export type Period = "1D" | "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
 export const PERIODS: Period[] = ["1D", "1W", "1M", "3M", "YTD", "1Y", "ALL"];
-export const PERIOD_LABEL: Record<Period, string> = { "1D": "1G", "1W": "1S", "1M": "1M", "3M": "3M", YTD: "YTD", "1Y": "1A", ALL: "Tutto" };
+export const PERIOD_LABEL: Record<Period, string> = { "1D": "1D", "1W": "1W", "1M": "1M", "3M": "3M", YTD: "YTD", "1Y": "1Y", ALL: "All" };
 
 export type Insufficient = { metric: string; reason: string; min_observations: number | null };
 
@@ -162,6 +162,8 @@ export type ClosePositionPayload = {
   qty: number | null;
   order_type: "market" | "limit";
   limit_price: number | null;
+  /** Why you are selling. The Runtime does not store it yet (the field is ignored); sent so it lands once it does. */
+  reason?: string;
   dry_run?: boolean;
   confirm: true;
 };
@@ -176,7 +178,8 @@ export type ClosePreview = {
   gate: GateOutcome | null;
 };
 
-export type ModifyExitPayload = { ticker: string; stop_price: number | null; target_price: number | null; dry_run?: boolean; confirm: true };
+/** `reason`: why you are moving the exits — ignored by the Runtime until it stores it. */
+export type ModifyExitPayload = { ticker: string; stop_price: number | null; target_price: number | null; reason?: string; dry_run?: boolean; confirm: true };
 
 export type ExitPreview = {
   ticker: string;

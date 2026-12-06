@@ -47,11 +47,11 @@ export class RuntimeClient {
     try {
       res = await fetch(this.baseUrl + path, { ...init, headers: { Accept: "application/json", ...init?.headers } });
     } catch {
-      throw new RuntimeError("Runtime irraggiungibile", null, true);
+      throw new RuntimeError("Runtime unreachable", null, true);
     }
     // The Vite proxy answers 502/504 when the Runtime process is down.
     if (res.status === 502 || res.status === 503 || res.status === 504) {
-      throw new RuntimeError("Runtime irraggiungibile", res.status, true);
+      throw new RuntimeError("Runtime unreachable", res.status, true);
     }
     if (!res.ok) {
       let detail = res.statusText;

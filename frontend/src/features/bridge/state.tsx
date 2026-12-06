@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { matchPath, useLocation, useNavigate } from "react-router-dom";
-import { author, tickerOf } from "@/lib/authors";
+import { tickerOf } from "@/lib/authors";
+import { resolveActor } from "@/ds/identity/agent-avatar";
 import { RuntimeError } from "@/lib/runtime/client";
 import { CommandRefused } from "@/lib/runtime/hooks";
 import { useRuntime } from "@/lib/runtime/provider";
@@ -50,39 +51,40 @@ function loadCurrent(): number | null {
   }
 }
 
-const PAGE_LABEL: Record<string, string> = { terminale: "Terminale", ticker: "Scheda", portafoglio: "Portafoglio", ufficio: "Ufficio", assistente: "Assistente" };
+const PAGE_LABEL: Record<string, string> = { markets: "Markets", instrument: "Instrument", portfolio: "Portfolio", decisions: "Decisions", agents: "Agents", news: "News", settings: "Settings", home: "Home", assistant: "Assistant" };
 
 export function contextLabel(c: BridgeContext | null): string | null {
   if (!c) return null;
   const page = PAGE_LABEL[c.page] ?? c.page;
-  if (c.ref?.type === "agent") return `${page} · ${author(c.ref.id).short}`;
-  if (c.ref?.type === "position") return `${page} · posizione ${c.ref.id}`;
+  if (c.ref?.type === "agent") return `${page} · ${resolveActor(c.ref.id).name}`;
+  if (c.ref?.type === "position") return `${page} · position ${c.ref.id}`;
   if (c.ref?.type === "briefing_item") return c.ticker ? `Briefing · ${c.ticker}` : "Briefing";
   if (c.ref && c.ref.type !== "ticker") return `${page} · ${c.ref.type} ${c.ref.id}`;
   if (c.ticker) return `${page} · ${c.ticker}`;
-  return c.page === "assistente" ? null : page;
+  return c.page === "assistant" ? null : page;
 }
 
 function useRouteContext(declared: { type: string; id: string; ticker?: string | null } | null): BridgeContext | null {
   const { pathname, search } = useLocation();
   return useMemo(() => {
-    if (pathname === "/" || pathname.startsWith("/assistente")) return null;
-    if (pathname.startsWith("/terminale")) {
+    if (pathname.startsWith("/assistant")) return null;
+    if (pathname.startsWith("/markets")) {
       const t = new URLSearchParams(search).get("t")?.toUpperCase() ?? null;
-      return { page: "terminale", ticker: t, ref: t ? { type: "ticker", id: t } : null };
+      return { page: "markets", ticker: t, ref: t ? { type: "ticker", id: t } : null };
     }
-    const tk = matchPath("/ticker/:symbol", pathname);
+    const tk = matchPath("/instrument/:symbol", pathname);
     if (tk?.params.symbol) {
       const t = tk.params.symbol.toUpperCase();
-      return { page: "ticker", ticker: t, ref: { type: "ticker", id: t } };
+      return { page: "instrument", ticker: t, ref: { type: "ticker", id: t } };
     }
-    if (pathname.startsWith("/portafoglio")) {
-      return { page: "portafoglio", ticker: declared?.ticker ?? null, ref: declared ? { type: declared.type, id: declared.id } : null };
+    if (pathname.startsWith("/portfolio") || pathname.startsWith("/decisions")) {
+      const page = pathname.startsWith("/portfolio") ? "portfolio" : "decisions";
+      return { page, ticker: declared?.ticker ?? null, ref: declared ? { type: declared.type, id: declared.id } : null };
     }
-    const uf = matchPath("/ufficio/:agent", pathname);
-    if (uf?.params.agent) return { page: "ufficio", ticker: tickerOf(uf.params.agent), ref: { type: "agent", id: uf.params.agent } };
-    if (pathname.startsWith("/ufficio")) return { page: "ufficio", ticker: null, ref: null };
-    return { page: pathname.split("/")[1] || "assistente", ticker: null, ref: null };
+    const ag = matchPath("/agents/:agent", pathname);
+    if (ag?.params.agent) return { page: "agents", ticker: tickerOf(ag.params.agent), ref: { type: "agent", id: ag.params.agent } };
+    if (pathname === "/") return { page: "home", ticker: null, ref: null };
+    return { page: pathname.split("/")[1] || "home", ticker: null, ref: null };
   }, [pathname, search, declared]);
 }
 
@@ -154,11 +156,11 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
           err instanceof CommandRefused
             ? err.reasons.length
               ? err.reasons
-              : ["Nessuna ragione indicata"]
+              : ["No reason given"]
             : err instanceof RuntimeError && err.unreachable
-              ? ["Runtime irraggiungibile: il messaggio non è stato inviato."]
+              ? ["Runtime unreachable: the message was not sent."]
               : err instanceof RuntimeError && err.status === 404
-                ? ["Il Runtime non espone ancora il comando bridge_say."]
+                ? ["The Runtime does not expose bridge_say yet."]
                 : [err instanceof Error ? err.message : String(err)];
         setPending((list) => list.map((x) => (x.key === p.key ? { ...x, failed: reasons } : x)));
         return null;
@@ -221,13 +223,13 @@ export function usePageRef(ref: { type: string; id: string; ticker?: string | nu
   }, [key, setPageRef]);
 }
 
-/** Open the Assistente on a conversation. */
-export function useOpenInAssistente() {
+/** Open the Assistant page on a conversation. */
+export function useOpenInAssistant() {
   const navigate = useNavigate();
   const { select } = useBridge();
   return (id: number | null) => {
     select(id);
-    navigate("/assistente");
+    navigate("/assistant");
   };
 }
 

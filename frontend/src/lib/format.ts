@@ -1,5 +1,5 @@
 const nf = (min: number, max = min) =>
-  new Intl.NumberFormat("it-IT", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: "always" });
+  new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: "always" });
 
 const price2 = nf(2);
 const int0 = nf(0);
@@ -46,7 +46,7 @@ export const fmtSigned = (v: unknown) => {
 export const fmtVolume = (v: unknown) => {
   const n = toNum(v);
   if (n === null) return "—";
-  if (n >= 1e9) return `${nf(2).format(n / 1e9)} Mrd`;
+  if (n >= 1e9) return `${nf(2).format(n / 1e9)} B`;
   if (n >= 1e6) return `${nf(2).format(n / 1e6)} M`;
   if (n >= 1e3) return `${nf(1).format(n / 1e3)} K`;
   return int0.format(n);
@@ -63,18 +63,18 @@ export function parseTs(ts: string | number | null | undefined): number | null {
 export function fmtAge(ms: number | null, now = Date.now()): string {
   if (ms === null) return "—";
   const s = Math.max(0, Math.round((now - ms) / 1000));
-  if (s < 5) return "ora";
+  if (s < 5) return "now";
   if (s < 60) return `${s} s`;
   const m = Math.floor(s / 60);
   if (m < 60) return `${m} min`;
   const h = Math.floor(m / 60);
   if (h < 48) return `${h} h`;
-  return `${Math.floor(h / 24)} g`;
+  return `${Math.floor(h / 24)} d`;
 }
 
-const dtf = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
-const tf = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
-const df = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "short" });
+const dtf = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const tf = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const df = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short" });
 
 export function fmtWhen(ts: string | number | null | undefined, now = Date.now()): string {
   const ms = parseTs(ts);
@@ -93,3 +93,6 @@ export const fmtDateTime = (ts: string | number | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : dtf.format(new Date(ms));
 };
+
+/** A listed symbol: a letter, then up to six letters, digits or dots (BRK.B). */
+export const isSymbol = (s: string) => /^[A-Z][A-Z0-9.]{0,6}$/.test(s);

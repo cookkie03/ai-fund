@@ -22,11 +22,11 @@ export type IndicatorSpec = {
 };
 
 export const INDICATORS: IndicatorSpec[] = [
-  { id: "ema20", label: "EMA 20", request: "ema20", placement: "overlay", description: "Media mobile esponenziale a 20 periodi" },
-  { id: "sma50", label: "SMA 50", request: "sma50", placement: "overlay", description: "Media mobile semplice a 50 periodi" },
-  { id: "rsi14", label: "RSI 14", request: "rsi14", placement: "pane", description: "Relative Strength Index, soglie 30 / 70" },
+  { id: "ema20", label: "EMA 20", request: "ema20", placement: "overlay", description: "Exponential average, 20 periods" },
+  { id: "sma50", label: "SMA 50", request: "sma50", placement: "overlay", description: "Simple average, 50 periods" },
+  { id: "rsi14", label: "RSI 14", request: "rsi14", placement: "pane", description: "Relative Strength, bands 30 / 70" },
   { id: "macd", label: "MACD", request: "macd", placement: "pane", description: "MACD 12 / 26 / 9" },
-  { id: "atr14", label: "ATR 14", request: "atr14", placement: "pane", description: "Average True Range, la volatilità che usano stop e target" },
+  { id: "atr14", label: "ATR 14", request: "atr14", placement: "pane", description: "The volatility stops and targets use" },
 ];
 
 export type ChartDrawing = {
@@ -80,17 +80,17 @@ const KIND_ALIASES: Record<string, DrawingKind> = {
 export const TOOLBAR_KINDS: DrawingKind[] = ["trend-line", "horizontal-line", "ray", "rectangle", "fib-retracement", "parallel-channel"];
 
 export const KIND_LABEL: Partial<Record<DrawingKind, string>> = {
-  "trend-line": "Linea di tendenza",
-  "horizontal-line": "Linea orizzontale",
-  "horizontal-ray": "Raggio orizzontale",
-  "vertical-line": "Linea verticale",
-  ray: "Raggio",
-  rectangle: "Rettangolo",
-  "fib-retracement": "Ritracciamento di Fibonacci",
-  "parallel-channel": "Canale parallelo",
-  "extended-line": "Linea estesa",
-  "price-label": "Etichetta di prezzo",
-  text: "Testo",
+  "trend-line": "Trend line",
+  "horizontal-line": "Horizontal line",
+  "horizontal-ray": "Horizontal ray",
+  "vertical-line": "Vertical line",
+  ray: "Ray",
+  rectangle: "Rectangle",
+  "fib-retracement": "Fibonacci retracement",
+  "parallel-channel": "Parallel channel",
+  "extended-line": "Extended line",
+  "price-label": "Price label",
+  text: "Text",
 };
 
 export function normalizeKind(type: string): DrawingKind {
@@ -135,7 +135,7 @@ export function toRuntimeDrawing(d: Pick<ChartDrawing, "kind" | "points" | "text
 export const TIMEFRAMES = [
   { id: "15m", label: "15m" },
   { id: "1h", label: "1H" },
-  { id: "1d", label: "1G" },
+  { id: "1d", label: "1D" },
 ] as const;
 
 const STORAGE = "cockpit.chart";
@@ -158,9 +158,10 @@ export function loadPrefs(): Pick<ChartState, "indicators" | "hiddenAuthors"> & 
   return { indicators: DEFAULT_INDICATORS, hiddenAuthors: [], timeframe: null };
 }
 
-export function savePrefs(p: { indicators: IndicatorId[]; hiddenAuthors: string[]; timeframe: string | null }) {
+/** Merges into what is stored, so the chart (indicators, timeframe) and the pages (hidden authors) don't overwrite each other. */
+export function savePrefs(p: Partial<{ indicators: IndicatorId[]; hiddenAuthors: string[]; timeframe: string | null }>) {
   try {
-    localStorage.setItem(STORAGE, JSON.stringify(p));
+    localStorage.setItem(STORAGE, JSON.stringify({ ...loadPrefs(), ...p }));
   } catch {
     /* storage unavailable */
   }

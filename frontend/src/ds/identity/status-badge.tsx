@@ -1,3 +1,4 @@
+import type * as React from "react"
 import { CheckIcon, ClockIcon, XIcon, CircleSlashIcon, TriangleAlertIcon } from "lucide-react"
 import { Badge } from "@/ds/ui/badge"
 import { cn } from "cn"
@@ -22,4 +23,20 @@ export function StatusBadge({ state, label, className }: { state: OrderState; la
       {label ?? m.label}
     </Badge>
   )
+}
+
+export type Tone = "success" | "warning" | "destructive" | "muted" | "outline" | "secondary"
+
+const TONE: Record<Tone, string> = {
+  success: "border-transparent bg-success/15 text-success",
+  warning: "border-transparent bg-warning/15 text-warning",
+  destructive: "border-transparent bg-destructive/10 text-destructive",
+  muted: "border-transparent bg-muted text-muted-foreground",
+  outline: "",
+  secondary: "",
+}
+
+/** A word on a soft tint: success for up/done, warning for attention, destructive for blocked or failed. */
+export function ToneBadge({ tone = "outline", className, children }: { tone?: Tone; className?: string; children: React.ReactNode }) {
+  return <Badge variant={tone === "outline" ? "outline" : "secondary"} className={cn(TONE[tone], className)}>{children}</Badge>
 }

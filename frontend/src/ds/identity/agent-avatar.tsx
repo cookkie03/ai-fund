@@ -7,13 +7,15 @@ export type AgentStatus = "working" | "waiting" | "idle"
 export type Actor = { id: string; name: string; initials: string; kind: "human" | "agent" | "system" }
 
 const ROLES: Record<string, Omit<Actor, "id">> = {
-  luca: { name: "Luca", initials: "LM", kind: "human" },
+  luca: { name: "You", initials: "You", kind: "human" },
+  assistant: { name: "Assistant", initials: "AS", kind: "agent" },
   portfolio_manager: { name: "Portfolio Manager", initials: "PM", kind: "agent" },
   risk_manager: { name: "Risk Manager", initials: "RM", kind: "agent" },
   technical_analyst: { name: "Technical Analyst", initials: "TA", kind: "agent" },
   market_analyst: { name: "Market Analyst", initials: "MA", kind: "agent" },
   sentiment_analyst: { name: "Sentiment Analyst", initials: "SA", kind: "agent" },
   fundamental_analyst: { name: "Fundamental Analyst", initials: "FA", kind: "agent" },
+  risk_analyst: { name: "Risk Analyst", initials: "RA", kind: "agent" },
   system: { name: "System", initials: "SY", kind: "system" },
 }
 
@@ -25,7 +27,8 @@ export function resolveActor(actor: string): Actor {
     const sym = scoped[2].toUpperCase()
     return { id, name: `${sym} agent`, initials: sym.slice(0, 2), kind: "agent" }
   }
-  if (["cockpit", "cli", "telegram", "user"].includes(id)) return { id: "luca", ...ROLES.luca }
+  if (["cockpit", "cli", "telegram", "user", "luca"].includes(id)) return { id: "luca", ...ROLES.luca }
+  if (id === "bridge") return { id: "assistant", ...ROLES.assistant }
   const r = ROLES[id]
   if (r) return { id, ...r }
   const label = id.replace(/[-_]/g, " ") || "unknown"
@@ -36,7 +39,7 @@ const STATUS_LABEL: Record<AgentStatus, string> = { working: "Working", waiting:
 
 /**
  * The one identity mark of the app: a contact-style circle with initials, in grays only.
- * Luca (human) is the solid dark circle, agents are muted circles; an optional status dot sits bottom-right.
+ * The user (human) is the solid dark circle, agents are muted circles; an optional status dot sits bottom-right.
  */
 export function AgentAvatar({
   actor,

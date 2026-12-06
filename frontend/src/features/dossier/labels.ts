@@ -1,38 +1,38 @@
 import { toNum } from "@/lib/format";
 import type { DecideAction } from "./types";
 
-/** Dossier lifecycle as Luca reads it. Unknown values from the Runtime are shown verbatim. */
+/** Dossier lifecycle as you read it. Unknown values from the Runtime are shown verbatim. */
 export const DOSSIER_STATUS: Record<string, string> = {
-  idle: "Inattiva",
-  analyzing: "In analisi",
-  proposed: "Proposta al PM",
-  approved: "Approvata",
-  declined: "Respinta",
-  monitoring: "In monitoraggio",
+  idle: "Idle",
+  analyzing: "Analyzing",
+  proposed: "Proposed to the PM",
+  approved: "Approved",
+  declined: "Declined",
+  monitoring: "Monitoring",
 };
 
 export const PROPOSAL_STATUS: Record<string, string> = {
-  pending: "In attesa del PM",
-  accepted: "Accettata",
-  deferred: "Rimandata",
-  rejected: "Rifiutata",
-  asked: "Domande al ticker",
+  pending: "Waiting for the PM",
+  accepted: "Accepted",
+  deferred: "Deferred",
+  rejected: "Rejected",
+  asked: "Questions to the desk",
 };
 
-export const DECIDE_LABEL: Record<DecideAction, string> = { accept: "Accetta", defer: "Rimanda", reject: "Rifiuta", ask: "Chiedi" };
+export const DECIDE_LABEL: Record<DecideAction, string> = { accept: "Accept", defer: "Defer", reject: "Reject", ask: "Ask" };
 
-export const ACTION_LABEL: Record<string, string> = { ...DECIDE_LABEL, accept: "Accettata", defer: "Rimandata", reject: "Rifiutata", ask: "Domande", submit: "Proposta", approved: "Approvata", rejected: "Rifiutata" };
+export const ACTION_LABEL: Record<string, string> = { ...DECIDE_LABEL, accept: "Accepted", defer: "Deferred", reject: "Rejected", ask: "Questions", submit: "Proposed", approved: "Approved", rejected: "Rejected" };
 
 const DIRECTION: Record<string, { label: string; tone: "up" | "down" | "flat" }> = {
   long: { label: "Long", tone: "up" },
   buy: { label: "Long", tone: "up" },
-  bullish: { label: "Rialzista", tone: "up" },
+  bullish: { label: "Bullish", tone: "up" },
   short: { label: "Short", tone: "down" },
   sell: { label: "Short", tone: "down" },
-  bearish: { label: "Ribassista", tone: "down" },
-  hold: { label: "Neutrale", tone: "flat" },
-  neutral: { label: "Neutrale", tone: "flat" },
-  flat: { label: "Neutrale", tone: "flat" },
+  bearish: { label: "Bearish", tone: "down" },
+  hold: { label: "Neutral", tone: "flat" },
+  neutral: { label: "Neutral", tone: "flat" },
+  flat: { label: "Neutral", tone: "flat" },
 };
 
 export function direction(d: string | null | undefined): { label: string; tone: "up" | "down" | "flat" } | null {
@@ -48,11 +48,11 @@ export function verdictTone(v: string | null | undefined): "ok" | "block" | "neu
   return "neutral";
 }
 
-const frac0 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 0 });
-const frac1 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const dec2 = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+const frac0 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const frac1 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const dec2 = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 
-/** 0.0425 → "4,3%"; whole numbers drop the decimal. Fractions per contract. */
+/** 0.0425 → "4.3%"; whole numbers drop the decimal. Fractions per contract. */
 export function fmtFraction(v: unknown, opts: { decimals?: 0 | 1 } = {}): string {
   const n = toNum(v);
   if (n === null) return "—";
@@ -60,7 +60,7 @@ export function fmtFraction(v: unknown, opts: { decimals?: 0 | 1 } = {}): string
   return `${(opts.decimals === 0 || Number.isInteger(pct) ? frac0 : frac1).format(pct)}%`;
 }
 
-/** Conviction and confidence, 0..1, as two decimals ("0,72"). */
+/** Conviction and confidence, 0..1, as two decimals ("0.72"). */
 export const fmtScore = (v: unknown) => {
   const n = toNum(v);
   return n === null ? "—" : dec2.format(n);
@@ -71,8 +71,8 @@ export const fmtRR = (v: unknown) => {
   return n === null ? "—" : dec2.format(n);
 };
 
-const dayFmt = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
-const dayShort = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short" });
+const dayFmt = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short", year: "numeric" });
+const dayShort = new Intl.DateTimeFormat("en-US", { day: "numeric", month: "short" });
 
 /** A calendar date ("2026-11-25" or ISO): same year drops the year. */
 export function fmtDate(v: string | null | undefined, now = Date.now()): string {
@@ -96,20 +96,20 @@ export function daysUntil(v: string | null | undefined, now = Date.now()): numbe
 }
 
 const SECTION: Record<string, string> = {
-  technical: "Tecnica",
-  market: "Mercato",
+  technical: "Technical",
+  market: "Market",
   sentiment: "Sentiment",
-  fundamental: "Fondamentali",
-  fundamentals: "Fondamentali",
-  risk: "Rischio",
-  thesis: "Tesi",
-  proposal: "Proposta",
-  notes: "Note",
-  decisions: "Decisioni",
-  lessons: "Lezioni",
-  identity: "Identità",
-  portfolio: "Portafoglio",
-  desks: "Analisi",
+  fundamental: "Fundamentals",
+  fundamentals: "Fundamentals",
+  risk: "Risk",
+  thesis: "Thesis",
+  proposal: "Proposal",
+  notes: "Notes",
+  decisions: "Decisions",
+  lessons: "Lessons",
+  identity: "Identity",
+  portfolio: "Portfolio",
+  desks: "Analysis",
 };
 
 export const sectionLabel = (s: string) => SECTION[s.toLowerCase()] ?? s.replace(/[_-]/g, " ").replace(/^./, (c) => c.toUpperCase());
