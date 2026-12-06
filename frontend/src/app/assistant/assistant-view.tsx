@@ -8,7 +8,9 @@ import { useConversation, useConversations } from "@/features/bridge/hooks"
 import { turnOfConversation } from "@/app/assistant/turn"
 import type { BridgeMessage, MessageRef } from "@/features/bridge/types"
 import { useRuntime } from "@/lib/runtime/provider"
-import { CommandRefused } from "@/lib/runtime/hooks"
+import { CommandRefused, useCommand } from "@/lib/runtime/hooks"
+import { COCKPIT_TOPIC } from "@/features/office/api"
+import { resolveActor } from "@/ds/identity/agent-avatar"
 import { fmtWhen } from "@/lib/format"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
 import { actionRows, actionTitle, confirmLabel, ORDER_COMMANDS } from "./describe"
@@ -24,7 +26,15 @@ export function refLink(r: MessageRef): React.ReactElement | undefined {
   return undefined
 }
 
-const AGENTS = ["portfolio_manager", "risk_manager", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"].map((actor) => ({ actor }))
+const AGENT_IDS = ["portfolio_manager", "risk_manager", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
+const AGENTS = AGENT_IDS.map((actor) => ({ actor }))
+
+/** The first `@agent` in a message, if it names a known agent. */
+export function mentionedAgent(text: string): string | null {
+  const m = /(?:^|\s)@([a-z_]+)\b/i.exec(text)
+  const id = m?.[1].toLowerCase()
+  return id && AGENT_IDS.includes(id) ? id : null
+}
 
 const SUGGESTIONS = ["What changed since yesterday?", "Summarise today for me", "What is waiting for me?"]
 
@@ -50,6 +60,21 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
     onError: (e) => toast.error("The Runtime refused the action", { description: e instanceof CommandRefused ? e.reasons.join(" · ") : String(e) }),
     onSettled: () => qc.invalidateQueries({ queryKey: ["bridge"] }),
   })
+  // Without the Bridge, `@agent` writes straight into that agent's cockpit chat (the panel promises it).
+  const say = useCommand("say", { invalidate: [["cycles"], ["office", "chat"]] })
+  const sayDirect = (text: string) => {
+    const agent = mentionedAgent(text)
+    if (!agent) {
+      toast.error("Start with @agent: without the Assistant, messages go straight to one agent.")
+      setSeedLocal({ text, nonce: Date.now() })
+      return
+    }
+    const clean = text.replace(new RegExp(`(^|\\s)@${agent}\\b`, "i"), " ").trim()
+    say.mutate({ agent, chat: COCKPIT_TOPIC, text: clean }, {
+      onSuccess: () => toast.success(`Sent to the ${resolveActor(agent).name}`),
+      onError: () => setSeedLocal({ text, nonce: Date.now() }),
+    })
+  }
   const stop = useMutation({
     mutationFn: async () => {
       if (currentId === null) return
@@ -124,10 +149,11 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       onRemoveContext={() => setDropped(label)}
       agents={AGENTS}
       seed={seedLocal ?? seed}
-      sending={sending}
+      sending={availability === "unavailable" ? say.isPending : sending}
       onSend={(text) => {
-        void send(text, { context: context ? pageContext : null })
         setSeedLocal(null)
+        if (availability === "unavailable") return sayDirect(text)
+        void send(text, { context: context ? pageContext : null })
       }}
       empty={
         <div className="flex flex-col gap-4">
