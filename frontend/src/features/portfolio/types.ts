@@ -162,6 +162,8 @@ export type ClosePositionPayload = {
   qty: number | null;
   order_type: "market" | "limit";
   limit_price: number | null;
+  /** Why you are selling. The Runtime does not store it yet (the field is ignored); sent so it lands once it does. */
+  reason?: string;
   dry_run?: boolean;
   confirm: true;
 };
@@ -176,7 +178,8 @@ export type ClosePreview = {
   gate: GateOutcome | null;
 };
 
-export type ModifyExitPayload = { ticker: string; stop_price: number | null; target_price: number | null; dry_run?: boolean; confirm: true };
+/** `reason`: why you are moving the exits — ignored by the Runtime until it stores it. */
+export type ModifyExitPayload = { ticker: string; stop_price: number | null; target_price: number | null; reason?: string; dry_run?: boolean; confirm: true };
 
 export type ExitPreview = {
   ticker: string;

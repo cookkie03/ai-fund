@@ -39,12 +39,18 @@ export const SECTION_LABEL: Record<Section, string> = {
   settings: "Settings",
 }
 
-/** Old Italian paths and where they live now. */
-export const REDIRECTS: [string, string][] = [
+/** Old Italian paths and where they live now; `true` keeps the rest of the path (/ufficio/pm → /agents/pm). */
+export const REDIRECTS: [string, string, boolean?][] = [
   ["/assistente", "/assistant"],
   ["/terminale", "/markets"],
-  ["/ufficio", "/agents"],
+  ["/ufficio", "/agents", true],
   ["/portafoglio", "/portfolio"],
   ["/notizie", "/news"],
   ["/configurazioni", "/settings"],
 ]
+
+/** Where a legacy link lands: query and hash always survive (/terminale?t=AAPL → /markets?t=AAPL). */
+export function legacyTarget(to: string, rest: string | undefined, search: string, hash: string, keepPath = false): string {
+  const tail = keepPath && rest ? `/${rest.replace(/^\/+/, "")}` : ""
+  return `${to}${tail}${search}${hash}`
+}

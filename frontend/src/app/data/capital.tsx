@@ -54,7 +54,7 @@ export function SellFlow({ position, open, onOpenChange }: { position: PositionR
       onChange={setReq}
       busy={close.isPending && !close.variables?.dry_run}
       disabledReason={off}
-      onSubmit={(v) => close.mutate({ ticker: position.symbol, qty: v.qty, order_type: v.orderType, limit_price: v.limit, confirm: true }, { onSuccess: (r) => r.ok && onOpenChange(false) })}
+      onSubmit={(v) => close.mutate({ ticker: position.symbol, qty: v.qty, order_type: v.orderType, limit_price: v.limit, reason: v.reason, confirm: true }, { onSuccess: (r) => r.ok && onOpenChange(false) })}
     />
   )
 }
@@ -91,7 +91,7 @@ export function ExitsFlow({ position, open, onOpenChange }: { position: Position
       onChange={setReq}
       busy={modify.isPending && !modify.variables?.dry_run}
       disabledReason={off}
-      onSubmit={(v) => modify.mutate({ ticker: position.symbol, stop_price: v.stop, target_price: v.target, confirm: true }, { onSuccess: (r) => r.ok && onOpenChange(false) })}
+      onSubmit={(v) => modify.mutate({ ticker: position.symbol, stop_price: v.stop, target_price: v.target, reason: v.reason, confirm: true }, { onSuccess: (r) => r.ok && onOpenChange(false) })}
     />
   )
 }

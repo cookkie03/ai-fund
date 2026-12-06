@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react"
-import { BrowserRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
 import { MotionConfig } from "motion/react"
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "@/ds/ui/sonner"
@@ -9,7 +9,7 @@ import { RuntimeProvider } from "@/lib/runtime/provider"
 import { AppShell } from "@/app/shell/app-shell"
 import { PageMetaProvider } from "@/app/shell/page-meta"
 import { UiStateProvider } from "@/app/ui-state"
-import { REDIRECTS } from "@/app/routes"
+import { legacyTarget, REDIRECTS } from "@/app/routes"
 
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
@@ -29,6 +29,12 @@ const page = (el: ReactNode) => <Suspense fallback={<div className="flex-1" aria
 function TickerRedirect() {
   const { symbol } = useParams()
   return <Navigate to={`/instrument/${symbol ?? ""}`} replace />
+}
+
+function LegacyRedirect({ to, keepPath }: { to: string; keepPath?: boolean }) {
+  const { "*": rest } = useParams()
+  const { search, hash } = useLocation()
+  return <Navigate to={legacyTarget(to, rest, search, hash, keepPath)} replace />
 }
 
 export function App() {
@@ -55,7 +61,7 @@ export function App() {
                         <Route path="/settings" element={page(<SettingsPage />)} />
                         <Route path="/settings/:section" element={page(<SettingsPage />)} />
                         <Route path="/ticker/:symbol" element={<TickerRedirect />} />
-                        {REDIRECTS.map(([from, to]) => <Route key={from} path={`${from}/*`} element={<Navigate to={to} replace />} />)}
+                        {REDIRECTS.map(([from, to, keepPath]) => <Route key={from} path={`${from}/*`} element={<LegacyRedirect to={to} keepPath={keepPath} />} />)}
                         <Route path="*" element={<Navigate to="/" replace />} />
                       </Routes>
                     </AppShell>
