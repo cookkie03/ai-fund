@@ -33,7 +33,7 @@ export function SellFlow({ position, open, onOpenChange }: { position: PositionR
   const d = useDebounced(req)
   const seq = useRef(0)
   useEffect(() => {
-    if (!open || !position || !d || d.qty <= 0) return
+    if (!open || !position || !d || d.qty <= 0 || (d.orderType === "limit" && !(d.limit && d.limit > 0))) return
     const n = ++seq.current
     setLoading(true)
     close.mutateAsync({ ticker: position.symbol, qty: d.qty >= position.qty ? null : d.qty, order_type: d.orderType, limit_price: d.limit, dry_run: true, confirm: true })

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { MoreHorizontalIcon } from "lucide-react"
 import { Button } from "@/ds/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ds/ui/card"
@@ -55,7 +55,9 @@ export function PortfolioPage() {
   const navigate = useNavigate()
   const [period, setPeriod] = useState<Period>("1M")
   const [spy, setSpy] = useState(false)
-  const [tab, setTab] = useState("positions")
+  const [params, setParams] = useSearchParams()
+  const tab = ["positions", "performance", "risk"].includes(params.get("tab") ?? "") ? params.get("tab")! : "positions"
+  const setTab = (t: string) => setParams((p) => { const n = new URLSearchParams(p); if (t === "positions") n.delete("tab"); else n.set("tab", t); return n }, { replace: true })
   const [sell, setSell] = useState<PositionRef | null>(null)
   const [exits, setExits] = useState<PositionRef | null>(null)
   const summary = useSummary()

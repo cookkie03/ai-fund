@@ -87,6 +87,7 @@ export function SellDialog({ open, onOpenChange, symbol, held, price, preview, p
   React.useEffect(() => { if (open) { setShares(held); setReason(""); setType("market"); setLimit("") } }, [open, held])
   const px = price ?? 0
   const lim = type === "limit" ? Number(limit) || null : null
+  const limitMissing = type === "limit" && !(lim !== null && lim > 0)
   React.useEffect(() => { if (open) onChange?.({ qty: shares, orderType: type, limit: lim }) }, [open, shares, type, lim]) // eslint-disable-line react-hooks/exhaustive-deps
   const frac = held ? shares / held : 0
   const shown = unit === "shares" ? String(shares) : unit === "usd" ? (shares * px).toFixed(2) : (frac * 100).toFixed(0)
@@ -98,7 +99,7 @@ export function SellDialog({ open, onOpenChange, symbol, held, price, preview, p
   const all = shares === held
   return (
     <Surface open={open} onOpenChange={onOpenChange} title={`Sell ${symbol}`} description="Closes all or part of the position. Nothing is sent until you confirm."
-      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="destructive" disabled={!!disabledReason || busy || shares <= 0 || reason.trim().length < 3 || preview?.gate?.ok === false} onClick={() => onSubmit({ qty: all ? null : shares, orderType: type, limit: lim, reason: reason.trim() })}>Sell {all ? "all" : shares} {symbol}</Button></>}>
+      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="destructive" disabled={!!disabledReason || busy || shares <= 0 || limitMissing || reason.trim().length < 3 || preview?.gate?.ok === false} onClick={() => onSubmit({ qty: all ? null : shares, orderType: type, limit: lim, reason: reason.trim() })}>Sell {all ? "all" : shares} {symbol}</Button></>}>
       <Field>
         <div className="flex items-center justify-between gap-2"><FieldLabel>How much</FieldLabel>
           <ToggleGroup value={[unit]} onValueChange={(v) => v[0] && setUnit(v[0] as typeof unit)} variant="outline" size="sm">
@@ -205,9 +206,11 @@ export function OrderDialog({ open, onOpenChange, symbol, price, equity, default
     setShares(Math.max(0, Math.round(unit === "shares" ? n : unit === "usd" ? (px ? n / px : 0) : px ? (eq * n) / 100 / px : 0)))
   }
   const needLimit = type === "limit" || type === "stop_limit", needStop = type === "stop" || type === "stop_limit"
+  const pos = (n: number | null) => n !== null && Number.isFinite(n) && n > 0
+  const pricesMissing = (needLimit && !pos(values.limit)) || (needStop && !pos(values.stop))
   return (
     <Surface open={open} onOpenChange={onOpenChange} wide title={`New order · ${symbol}`} description={`${price ? `$${price.toFixed(2)} now · ` : ""}passes the same risk gate as the PM's orders. Nothing is sent until you confirm.`}
-      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!!disabledReason || busy || shares <= 0 || reason.trim().length < 5 || preview?.gate?.ok === false} onClick={() => onSubmit({ ...values, reason: reason.trim() })}>Send {side} order · {shares} {symbol}</Button></>}>
+      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!!disabledReason || busy || shares <= 0 || pricesMissing || reason.trim().length < 5 || preview?.gate?.ok === false} onClick={() => onSubmit({ ...values, reason: reason.trim() })}>Send {side} order · {shares} {symbol}</Button></>}>
       <div className="flex flex-wrap items-end gap-3">
         <Field className="w-auto"><FieldLabel>Side</FieldLabel><ToggleGroup value={[side]} onValueChange={(v) => v[0] && setSide(v[0] as typeof side)} variant="outline" size="sm"><ToggleGroupItem value="buy">Buy</ToggleGroupItem><ToggleGroupItem value="sell">Sell</ToggleGroupItem></ToggleGroup></Field>
         <Field className="w-auto"><FieldLabel>Type</FieldLabel><ToggleGroup value={[type]} onValueChange={(v) => v[0] && setType(v[0] as typeof type)} variant="outline" size="sm"><ToggleGroupItem value="market">Market</ToggleGroupItem><ToggleGroupItem value="limit">Limit</ToggleGroupItem><ToggleGroupItem value="stop">Stop</ToggleGroupItem><ToggleGroupItem value="stop_limit">Stop limit</ToggleGroupItem></ToggleGroup></Field>
