@@ -92,9 +92,11 @@ class DataVendorConfig(BaseModel):
     """Vendor OpenBB per tipo di dato.
 
     ``yfinance`` è il default keyless per prezzi e fondamentali. I calendari
-    non hanno un vendor keyless che li serva (verificato per introspezione su
-    OpenBB): il default ``fmp`` serve sia ``economy.calendar`` che
-    ``equity.calendar.earnings`` ma richiede la credenziale ``fmp_api_key``.
+    usano l'estensione OpenBB ``nasdaq`` (keyless): ``macro_calendar`` accetta
+    più vendor separati da virgola, uniti e deduplicati (default ``nasdaq``,
+    USA + 19 paesi). ``fred`` è selezionabile ma il suo ``economy.calendar``
+    interroga ogni release una per una e impiega minuti anche per un giorno.
+    ``earnings_calendar`` default ``nasdaq``.
     Le notizie restano su Alpaca + RSS a meno che non si scelga un vendor
     OpenBB (default ``alpaca``).
     """
@@ -102,7 +104,8 @@ class DataVendorConfig(BaseModel):
     prices: str = "yfinance"
     fundamentals: str = "yfinance"
     news: str = "alpaca"
-    calendar: str = "fmp"
+    macro_calendar: str = "nasdaq"
+    earnings_calendar: str = "nasdaq"
 
 
 class DataConfig(BaseModel):

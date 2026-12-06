@@ -87,7 +87,7 @@ def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: P
             "prices": "yfinance",
             "fundamentals": "yfinance",
             "news": "alpaca",
-            "calendar": "fmp",
+            "macro_calendar": "nasdaq", "earnings_calendar": "nasdaq",
         },
     )
     db = OfficeDB(tmp_path / "x.db")
@@ -98,8 +98,8 @@ def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: P
             assert kind in cache.providers, f"kind mancante: {kind}"
         # News resta su Alpaca (nessuna chiave -> non registrata, nessun errore).
         assert "news" not in cache.providers
-        # I vendor costruiti: yfinance, yfinance, fmp.
-        assert _FakeProvider.constructed == ["yfinance", "yfinance", "fmp"]
+        # I vendor costruiti: yfinance, yfinance, nasdaq (macro), nasdaq (utili).
+        assert _FakeProvider.constructed == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
     finally:
         db.close()
 
@@ -111,7 +111,7 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
             "prices": "fmp",
             "fundamentals": "sec",
             "news": "benzinga",
-            "calendar": "fred",
+            "macro_calendar": "fred", "earnings_calendar": "fmp",
         },
     )
     db = OfficeDB(tmp_path / "x.db")
@@ -124,7 +124,7 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
         # News: vendor OpenBB selezionato -> registrato.
         assert "news" in cache.providers
         # I vendor sono quelli impostati via settings (nessun env switch).
-        assert _FakeProvider.constructed == ["fmp", "sec", "fred", "benzinga"]
+        assert _FakeProvider.constructed == ["fmp", "sec", "fred", "fmp", "benzinga"]
     finally:
         db.close()
 
@@ -132,7 +132,7 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
 def test_openbb_fetcher_uses_configured_vendor(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _patch_openbb(
         monkeypatch,
-        {"prices": "fmp", "fundamentals": "yfinance", "news": "alpaca", "calendar": "fmp"},
+        {"prices": "fmp", "fundamentals": "yfinance", "news": "alpaca", "macro_calendar": "nasdaq", "earnings_calendar": "nasdaq"},
     )
     db = OfficeDB(tmp_path / "x.db")
     try:
@@ -149,13 +149,13 @@ def test_no_data_prices_provider_env_switch(monkeypatch: pytest.MonkeyPatch, tmp
     # DATA_PRICES_PROVIDER non deve più influenzare la selezione.
     _patch_openbb(
         monkeypatch,
-        {"prices": "yfinance", "fundamentals": "yfinance", "news": "alpaca", "calendar": "fmp"},
+        {"prices": "yfinance", "fundamentals": "yfinance", "news": "alpaca", "macro_calendar": "nasdaq", "earnings_calendar": "nasdaq"},
     )
     monkeypatch.setenv("DATA_PRICES_PROVIDER", "openbb")
     db = OfficeDB(tmp_path / "x.db")
     try:
         _lazy_init_data_cache(db, {})
-        assert _FakeProvider.constructed == ["yfinance", "yfinance", "fmp"]
+        assert _FakeProvider.constructed == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
     finally:
         db.close()
 

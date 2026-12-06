@@ -13,7 +13,7 @@ gateway.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -193,32 +193,49 @@ class OpenBBProvider:
     ) -> tuple[Any, ...]:
         """Calendario macroeconomico attraverso OpenBB.
 
-        Se omesso, ``provider`` è il vendor configurato sull'istanza
-        (default ``fmp``; nessun vendor keyless serve ``economy.calendar``,
-        per cui serve una credenziale configurata).
+        ``provider`` può elencare più vendor separati da virgola (default
+        ``nasdaq,fred``): i risultati vengono uniti e deduplicati. ``nasdaq``
+        è keyless; un vendor che fallisce (es. ``fred`` senza chiave) viene
+        saltato finché almeno uno risponde. Finestra di default: oggi → +7
+        giorni (Nasdaq fa una richiesta per giorno e blocca le raffiche).
         """
-        provider = self._resolve_provider(provider)
-        try:
-            records = self._gateway.run("economy.calendar", provider)
-        except OpenBBGatewayError as exc:
-            raise RuntimeError(f"OpenBB econ calendar unavailable: {exc}") from exc
-
-        items = []
-        for r in records:
-            title = r.get("event") or r.get("title") or r.get("name")
-            dt = r.get("date") or r.get("time") or r.get("timestamp")
-            if title and dt:
+        vendors = _split_vendors(self._resolve_provider(provider))
+        start_d, end_d = self._window(start, end, back_days=0, ahead_days=7)
+        items: list[dict[str, Any]] = []
+        seen: set[tuple[str, str]] = set()
+        errors: list[str] = []
+        for vendor in vendors:
+            try:
+                records = self._gateway.run(
+                    "economy.calendar", vendor,
+                    start_date=start_d.isoformat(), end_date=end_d.isoformat(),
+                )
+            except OpenBBGatewayError as exc:
+                errors.append(f"{vendor}: {exc}")
+                continue
+            for r in records:
+                title = r.get("event") or r.get("title") or r.get("name")
+                dt = r.get("date") or r.get("time") or r.get("timestamp")
+                if not title or not dt:
+                    continue
+                ts = _as_utc(dt).isoformat()
+                key = (ts[:10], str(title).strip().lower())
+                if key in seen:
+                    continue
+                seen.add(key)
                 items.append({
                     "kind": "macro",
-                    "ts": _as_utc(dt).isoformat(),
+                    "ts": ts,
                     "title": str(title).strip(),
                     "country": r.get("country"),
                     "importance": r.get("importance"),
                     "actual": _to_float(r.get("actual")),
-                    "forecast": _to_float(r.get("forecast")),
+                    "forecast": _to_float(r.get("forecast", r.get("consensus"))),
                     "previous": _to_float(r.get("previous")),
-                    "source": f"openbb:{provider}",
+                    "source": f"openbb:{vendor}",
                 })
+        if errors and not items and len(errors) == len(vendors):
+            raise RuntimeError("OpenBB econ calendar unavailable: " + "; ".join(errors))
         return tuple(items)
 
     def get_earnings_calendar(
@@ -230,35 +247,54 @@ class OpenBBProvider:
     ) -> tuple[Any, ...]:
         """Calendario degli utili attraverso OpenBB.
 
-        Se omesso, ``provider`` è il vendor configurato sull'istanza
-        (default ``fmp``, l'unico vendor che serve ``equity.calendar.earnings``;
-        richiede credenziale configurata).
+        Default vendor ``nasdaq`` (keyless). Il comando OpenBB lavora per
+        finestra di date (default oggi → +14 giorni): il filtro per
+        ``tickers`` è applicato qui, non dal vendor.
         """
         provider = self._resolve_provider(provider)
+        start_d, end_d = self._window(start, end, back_days=0, ahead_days=14)
         try:
-            kwargs: dict[str, Any] = {}
-            if tickers:
-                kwargs["symbol"] = ",".join(tickers)
-            records = self._gateway.run("equity.calendar.earnings", provider, **kwargs)
+            records = self._gateway.run(
+                "equity.calendar.earnings", provider,
+                start_date=start_d.isoformat(), end_date=end_d.isoformat(),
+            )
         except OpenBBGatewayError as exc:
             raise RuntimeError(f"OpenBB earnings calendar unavailable: {exc}") from exc
 
+        wanted = {t.upper() for t in tickers} if tickers else None
         items = []
         for r in records:
             symbol = r.get("symbol") or r.get("ticker")
-            dt = r.get("date") or r.get("report_date") or r.get("time")
-            if symbol and dt:
-                items.append({
-                    "kind": "earnings",
-                    "ts": _as_utc(dt).isoformat(),
-                    "title": f"Earnings: {symbol.upper()}",
-                    "ticker": symbol.upper(),
-                    "importance": "high",
-                    "actual": _to_float(r.get("eps_actual")),
-                    "forecast": _to_float(r.get("eps_estimated")),
-                    "source": f"openbb:{provider}",
-                })
+            dt = r.get("report_date") or r.get("date") or r.get("time")
+            if not symbol or not dt:
+                continue
+            symbol = str(symbol).upper()
+            if wanted is not None and symbol not in wanted:
+                continue
+            items.append({
+                "kind": "earnings",
+                "ts": _as_utc(dt).isoformat(),
+                "title": f"Earnings: {symbol}",
+                "ticker": symbol,
+                "importance": "high",
+                "actual": _to_float(r.get("eps_actual")),
+                "forecast": _to_float(r.get("eps_consensus", r.get("eps_estimated"))),
+                "reporting_time": r.get("reporting_time"),
+                "source": f"openbb:{provider}",
+            })
         return tuple(items)
+
+    def _window(
+        self,
+        start: datetime | None,
+        end: datetime | None,
+        back_days: int,
+        ahead_days: int,
+    ) -> tuple[date, date]:
+        today = self._clock().date()
+        start_d = start.date() if start is not None else today - timedelta(days=back_days)
+        end_d = end.date() if end is not None else today + timedelta(days=ahead_days)
+        return start_d, end_d
 
 
 def _load_openbb_client() -> Any:
@@ -289,9 +325,14 @@ def _require_aware_utc(value: datetime, name: str) -> None:
 
 
 def _to_float(value: Any) -> float | None:
-    if value is None or value == "":
+    if value is None or (isinstance(value, str) and not value.strip()):
         return None
     try:
-        return float(value)
+        result = float(str(value).strip().rstrip("%").replace(",", "") if isinstance(value, str) else value)
     except (TypeError, ValueError):
         return None
+    return None if result != result else result  # NaN -> None
+
+
+def _split_vendors(value: str) -> list[str]:
+    return [v.strip() for v in value.split(",") if v.strip()]

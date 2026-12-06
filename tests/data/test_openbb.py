@@ -85,8 +85,9 @@ class _FakeEconomy:
     def __init__(self):
         self.calls = []
 
-    def calendar(self, *, provider):
+    def calendar(self, *, provider, start_date=None, end_date=None):
         self.calls.append(provider)
+        self.windows = getattr(self, "windows", []) + [(start_date, end_date)]
         return _FakeResponse(
             [
                 {
@@ -106,16 +107,17 @@ class _FakeEquityCalendar:
     def __init__(self):
         self.calls = []
 
-    def earnings(self, *, provider, symbol=None):
-        self.calls.append((provider, symbol))
+    def earnings(self, *, provider, start_date=None, end_date=None):
+        self.calls.append((provider, start_date, end_date))
         return _FakeResponse(
             [
                 {
                     "symbol": "AAPL",
-                    "date": datetime(2024, 1, 22, tzinfo=UTC),
+                    "report_date": datetime(2024, 1, 22, tzinfo=UTC),
                     "eps_actual": 1.5,
-                    "eps_estimated": 1.4,
-                }
+                    "eps_consensus": 1.4,
+                },
+                {"symbol": "MSFT", "report_date": datetime(2024, 1, 23, tzinfo=UTC), "eps_consensus": float("nan")},
             ]
         )
 
@@ -257,7 +259,18 @@ def test_openbb_earnings_calendar_uses_configured_vendor():
     assert result[0]["kind"] == "earnings"
     assert result[0]["ticker"] == "AAPL"
     assert result[0]["source"] == "openbb:fmp"
-    assert obb.equity.calendar.calls == [("fmp", "AAPL")]
+    assert result[0]["forecast"] == 1.4
+    # Il vendor lavora per finestra di date; il filtro ticker è applicato qui.
+    (vendor, start, end), = obb.equity.calendar.calls
+    assert vendor == "fmp" and start and end and start < end
+
+
+def test_openbb_econ_calendar_merges_vendors_and_skips_failures():
+    obb = _FakeObb()
+    provider = OpenBBProvider(client=obb, provider="fred,missing")
+    result = provider.get_econ_calendar()
+    # "missing" non serve la route: viene saltato, fred risponde.
+    assert [r["source"] for r in result] == ["openbb:fred"]
 
 
 def test_openbb_news_routes_company_and_world():

@@ -28,7 +28,8 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "data.vendor.prices": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor prezzi OHLCV", "description": "Vendor OpenBB per lo storico prezzi (default yfinance, senza chiave)."},
     "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor fondamentali", "description": "Vendor OpenBB per i dati fondamentali (default yfinance, senza chiave)."},
     "data.vendor.news": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor notizie", "description": "Vendor OpenBB per le notizie; lascia 'alpaca' per Alpaca + RSS (default)."},
-    "data.vendor.calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendari", "description": "Vendor OpenBB per calendario macro e utili (default fmp; richiede credenziale)."},
+    "data.vendor.macro_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario macro", "description": "Vendor OpenBB per il calendario macro, separati da virgola e uniti (default nasdaq, senza chiave; fred è supportato ma molto lento)."},
+    "data.vendor.earnings_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario utili", "description": "Vendor OpenBB per il calendario utili (default nasdaq, senza chiave)."},
 }
 
 
