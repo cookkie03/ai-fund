@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AssistantPanel, type AssistantItem } from "@/ds/blocks/assistant"
@@ -11,7 +11,7 @@ import { useRuntime } from "@/lib/runtime/provider"
 import { CommandRefused, useCommand } from "@/lib/runtime/hooks"
 import { COCKPIT_TOPIC } from "@/features/office/api"
 import { resolveActor } from "@/ds/identity/agent-avatar"
-import { fmtWhen } from "@/lib/format"
+import { fmtWhen, isSymbol } from "@/lib/format"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
 import { actionRows, actionTitle, confirmLabel, ORDER_COMMANDS } from "./describe"
 import { toast } from "sonner"
@@ -29,11 +29,13 @@ export function refLink(r: MessageRef): React.ReactElement | undefined {
 const AGENT_IDS = ["portfolio_manager", "risk_manager", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
 const AGENTS = AGENT_IDS.map((actor) => ({ actor }))
 
-/** The first `@agent` in a message, if it names a known agent. */
+/** The first `@agent` in a message, if it names a core agent or an instrument desk (`@ticker:AAPL`). */
 export function mentionedAgent(text: string): string | null {
-  const m = /(?:^|\s)@([a-z_]+)\b/i.exec(text)
-  const id = m?.[1].toLowerCase()
-  return id && AGENT_IDS.includes(id) ? id : null
+  const m = /(?:^|\s)@([a-z_]+(?::[a-z0-9.]+)?)(?=\s|$)/i.exec(text)
+  if (!m) return null
+  const [name, sym] = m[1].split(":")
+  if (sym !== undefined) return name.toLowerCase() === "ticker" && isSymbol(sym.toUpperCase()) ? `ticker:${sym.toUpperCase()}` : null
+  return AGENT_IDS.includes(name.toLowerCase()) ? name.toLowerCase() : null
 }
 
 const SUGGESTIONS = ["What changed since yesterday?", "Summarise today for me", "What is waiting for me?"]
@@ -50,6 +52,9 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
   const [seedLocal, setSeedLocal] = useState<{ text: string; nonce: number } | null>(null)
   const unreachable = !connection.reachable && !connection.booting
   const halted = !!health?.halted
+  /** Why one action can't be confirmed now: a halt blocks only orders, an unreachable Runtime blocks everything. */
+  const blockedReason = useCallback((command: string): string | undefined =>
+    unreachable ? "Runtime unreachable: actions are paused." : halted && ORDER_COMMANDS.has(command) ? "Trading is halted: orders can't be sent until you resume." : undefined, [unreachable, halted])
 
   const decide = useMutation({
     mutationFn: async ({ id, decision }: { id: number; decision: "confirm" | "dismiss" }) => {
@@ -69,7 +74,7 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       setSeedLocal({ text, nonce: Date.now() })
       return
     }
-    const clean = text.replace(new RegExp(`(^|\\s)@${agent}\\b`, "i"), " ").trim()
+    const clean = text.replace(new RegExp(`(^|\\s)@${agent.replace(/[.]/g, "\\.")}(?=\\s|$)`, "i"), " ").trim()
     say.mutate({ agent, chat: COCKPIT_TOPIC, text: clean }, {
       onSuccess: () => toast.success(`Sent to the ${resolveActor(agent).name}`),
       onError: () => setSeedLocal({ text, nonce: Date.now() }),
@@ -112,6 +117,7 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
             onConfirm: () => decide.mutate({ id: a.id, decision: "confirm" }),
             onDismiss: () => decide.mutate({ id: a.id, decision: "dismiss" }),
             busy: decide.isPending,
+            blocked: a.status === "pending" ? blockedReason(a.command) : undefined,
           })
         }
       }
@@ -120,10 +126,8 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       out.push({ kind: "user", id: `p${p.key}`, text: p.text, time: p.failed ? "" : "Sending…", context: contextLabel(p.context) ?? undefined, failed: p.failed ?? undefined, onRetry: () => retry(p.key), onDiscard: () => discard(p.key) })
     }
     return out
-  }, [current, pending, currentId, contextLabel, decide, retry, discard])
+  }, [current, pending, currentId, contextLabel, decide, retry, discard, blockedReason])
 
-  const capitalReason = halted ? "Trading is halted: orders can't be sent until you resume." : unreachable ? "Runtime unreachable: actions are paused." : undefined
-  const anyCapitalPending = (current?.messages ?? []).some((m) => m.action?.status === "pending" && (ORDER_COMMANDS.has(m.action.command) ? halted || unreachable : unreachable))
   const title = currentId === null ? "New conversation" : current?.title || summaries.find((c) => c.id === currentId)?.title || "Conversation"
 
   return (
@@ -141,8 +145,6 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       loading={currentId !== null && conv.isPending}
       unavailable={availability === "unavailable" ? endpoint ?? "its conversations" : null}
       unreachable={unreachable}
-      capitalOff={anyCapitalPending}
-      capitalReason={capitalReason}
       running={turn ? (turn.status === "tool" && turn.tool ? `Using ${turn.tool}` : "Thinking…") : null}
       onStop={() => stop.mutate()}
       context={context}

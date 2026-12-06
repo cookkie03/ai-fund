@@ -37,6 +37,8 @@ export type AssistantItem =
       onConfirm?: () => void
       onDismiss?: () => void
       busy?: boolean
+      /** Why Confirm is off for this action right now (halt, unreachable Runtime). */
+      blocked?: string
     }
 
 export type AssistantConversation = { id: number; title: string; when: string; running?: boolean; pending?: number }
@@ -52,6 +54,7 @@ const ACTION_STATUS: Record<string, { label: string; tone: "warning" | "outline"
 
 function ActionCard({ a, capitalOff, capitalReason }: { a: Extract<AssistantItem, { kind: "action" }>; capitalOff?: boolean; capitalReason?: string }) {
   const st = ACTION_STATUS[a.status] ?? ACTION_STATUS.pending
+  const off = a.blocked ?? (capitalOff ? capitalReason ?? "" : undefined)
   return (
     <Card size="sm" className="w-full gap-3 p-4">
       <div className="flex items-center gap-2"><ToneBadge tone={st.tone}>{st.label}</ToneBadge>{a.meta && <span className="ml-auto text-xs text-muted-foreground">{a.meta}</span>}</div>
@@ -64,10 +67,10 @@ function ActionCard({ a, capitalOff, capitalReason }: { a: Extract<AssistantItem
       {a.reasons && a.reasons.length > 0 && <ul className="text-xs text-destructive">{a.reasons.map((r) => <li key={r}>{r}</li>)}</ul>}
       {a.status === "pending" && (
         <>
-          {capitalOff && capitalReason && <span className="text-xs text-destructive">{capitalReason}</span>}
+          {off && <span className="text-xs text-destructive">{off}</span>}
           <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             <Button variant="ghost" size="sm" onClick={a.onDismiss} disabled={a.busy}>Dismiss</Button>
-            <Button size="sm" onClick={a.onConfirm} disabled={a.busy || capitalOff}>{a.confirmLabel ?? "Confirm"}</Button>
+            <Button size="sm" onClick={a.onConfirm} disabled={a.busy || off !== undefined}>{a.confirmLabel ?? "Confirm"}</Button>
           </div>
         </>
       )}
