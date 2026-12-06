@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ActivityIcon, BellIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, DatabaseIcon, KeyRoundIcon, ListChecksIcon, NewspaperIcon, ShieldCheckIcon, SirenIcon, UsersRoundIcon, WalletCardsIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
@@ -244,7 +244,9 @@ function PromptEditor({ agent, current, open, onOpenChange }: { agent: string; c
   const [step, setStep] = useState<"edit" | "review">("edit")
   const [diff, setDiff] = useState<DiffLine[] | null>(null)
   const [busy, setBusy] = useState(false)
-  const close = () => { onOpenChange(false); setStep("edit"); setText(current); setReason(""); setDiff(null) }
+  // Start from the prompt that is active when the editor opens, not the one it was first mounted with (a save refetches it).
+  useEffect(() => { if (open) { setText(current); setStep("edit"); setReason(""); setDiff(null) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const close = () => { onOpenChange(false); setStep("edit"); setReason(""); setDiff(null) }
   const review = async () => {
     setBusy(true)
     try {
