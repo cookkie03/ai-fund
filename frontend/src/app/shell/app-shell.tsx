@@ -15,6 +15,7 @@ import { fmtAge } from "@/lib/format"
 import { PATH, SECTION_LABEL, sectionOf } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { usePageMeta } from "./page-meta"
+import { DemoBadge } from "./demo-badge"
 import { Notifications } from "./notifications"
 import { SearchDialog } from "./search"
 import { AssistantView } from "@/app/assistant/assistant-view"
@@ -93,6 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </SheetContent>
         </Sheet>
         <SearchDialog open={search} onOpenChange={setSearch} />
+        <DemoBadge />
       </div>
     )
   }
@@ -122,6 +124,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </SidebarInset>
       {panelOpen && <AssistantColumn />}
       <SearchDialog open={search} onOpenChange={setSearch} />
+      <DemoBadge />
     </SidebarProvider>
   )
 }

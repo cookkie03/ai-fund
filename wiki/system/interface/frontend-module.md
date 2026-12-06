@@ -187,6 +187,17 @@ L'agente conversazionale non è un terminale generico né un coding agent: può 
 
 21st.dev e Impeccable sono strumenti di supporto al design/build, non vincoli architetturali né sostituti dei contratti API, dei test o della verifica del prodotto.
 
+## Demo statica pubblica — 2026-12-06
+
+La demo navigabile del cockpit è pubblicata su GitHub Pages all'URL `https://cookkie03.github.io/ai-fund/`. Non è un ambiente operativo: mostra solo dati sintetici e non contatta Runtime, broker, LLM o servizi interni.
+
+- **Selezione**: `npm run build:demo` esegue `vite build --mode demo`; solo questa modalità imposta `VITE_DEMO=1` e base `/ai-fund/`. La build normale continua a usare `BrowserRouter` e la base `/`.
+- **Trasporto**: `DemoRuntimeClient` estende lo stesso `RuntimeClient` tipizzato del cockpit e risponde a `/v1/read/*`, `/v1/commands/*` e `/v1/health` da `demo-data.ts`. Nessun `fetch` o `EventSource` viene eseguito; i comandi mutano lo stato in memoria e invalidano le query locali.
+- **Navigazione**: `HashRouter` rende refresh, link diretti e condivisione compatibili con Pages senza fallback server.
+- **Etichette e reset**: badge demo fisso, account «DEMO · paper account», pulsante che svuota cache e storage e ripristina il dataset iniziale. Le interazioni non eseguono operazioni reali.
+- **Pubblicazione**: `.github/workflows/pages.yml` pubblica da `main` o con avvio manuale; la CI esegue anche `npm run build:demo` a ogni pull request. L'abilitazione di Pages con source «GitHub Actions» resta un'impostazione manuale della repository.
+- **Limite dichiarato**: la demo verifica il frontend, non il Runtime né il broker. Requisiti e istruzioni in `README.md` e `docs/frontend.md`.
+
 ## Evoluzione futura
 
 Una UI TypeScript futura deve poter riusare gli stessi contratti:

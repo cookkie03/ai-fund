@@ -1,11 +1,11 @@
 import { lazy, Suspense, type ReactNode } from "react"
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
 import { MotionConfig } from "motion/react"
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "@/ds/ui/sonner"
 import { TooltipProvider } from "@/ds/ui/tooltip"
 import { BridgeProvider } from "@/features/bridge/state"
-import { RuntimeProvider } from "@/lib/runtime/provider"
+import { RuntimeProvider, DEMO } from "@/lib/runtime/provider"
 import { AppShell } from "@/app/shell/app-shell"
 import { PageMetaProvider } from "@/app/shell/page-meta"
 import { UiStateProvider } from "@/app/ui-state"
@@ -26,6 +26,12 @@ const SettingsPage = named(() => import("@/app/pages/settings"), "SettingsPage")
 
 const page = (el: ReactNode) => <Suspense fallback={<div className="flex-1" aria-busy />}>{el}</Suspense>
 
+/**
+ * The demo has no server: hash routing keeps every view reachable on GitHub Pages, including a
+ * refresh or a shared link. The real cockpit keeps clean paths behind the Vite proxy.
+ */
+const Router = { demo: HashRouter, live: BrowserRouter }
+
 function TickerRedirect() {
   const { symbol } = useParams()
   return <Navigate to={`/instrument/${symbol ?? ""}`} replace />
@@ -38,12 +44,13 @@ function LegacyRedirect({ to, tail }: { to: string; tail?: Tail }) {
 }
 
 export function App() {
+  const Shell = DEMO ? Router.demo : Router.live
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <RuntimeProvider>
         <TooltipProvider>
           <MotionConfig reducedMotion="user">
-            <BrowserRouter>
+            <Shell>
               <UiStateProvider>
                 <BridgeProvider>
                   <PageMetaProvider>
@@ -68,7 +75,7 @@ export function App() {
                   </PageMetaProvider>
                 </BridgeProvider>
               </UiStateProvider>
-            </BrowserRouter>
+            </Shell>
           </MotionConfig>
         </TooltipProvider>
         <Toaster position="bottom-right" />

@@ -1,8 +1,12 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { RuntimeClient, RuntimeError } from "./client";
+import { DemoRuntimeClient } from "./demo-client";
 import { subscribeEvents, type StreamStatus } from "./sse";
 import type { Health, RuntimeEvent } from "./types";
+
+/** The public GitHub Pages build: synthetic data, no Runtime, no network. */
+export const DEMO = import.meta.env.VITE_DEMO === "1";
 
 /** One Runtime per broker account. The backend has no registry: the list is frontend config. */
 export type RuntimeTarget = { id: string; url: string; label?: string };
@@ -41,6 +45,8 @@ type Ctx = {
   client: RuntimeClient;
   health: Health | undefined;
   connection: Connection;
+  /** True in the static demo build: data is synthetic and no command reaches a Runtime. */
+  demo: boolean;
   /** Subscribe to every live event (after the replay). */
   onEvent: (fn: (e: RuntimeEvent) => void) => () => void;
 };
@@ -90,8 +96,11 @@ function keysFor(type: string): string[][] {
 }
 
 function RuntimeSession({ target, targets, selectTarget, children }: { target: RuntimeTarget; targets: RuntimeTarget[]; selectTarget: (id: string) => void; children: ReactNode }) {
-  const client = useMemo(() => new RuntimeClient(target.url), [target.url]);
   const qc = useQueryClient();
+  const client = useMemo<RuntimeClient>(
+    () => (DEMO ? new DemoRuntimeClient(() => void qc.invalidateQueries()) : new RuntimeClient(target.url)),
+    [qc, target.url],
+  );
   const listeners = useRef(new Set<(e: RuntimeEvent) => void>());
   const [stream, setStream] = useState<StreamStatus>("connecting");
   const [lastEventAt, setLastEventAt] = useState<number | null>(null);
@@ -99,7 +108,7 @@ function RuntimeSession({ target, targets, selectTarget, children }: { target: R
   const healthQ = useQuery({
     queryKey: ["health", target.id],
     queryFn: client.health,
-    refetchInterval: 10_000,
+    refetchInterval: DEMO ? false : 10_000,
     retry: false,
   });
 
@@ -108,7 +117,8 @@ function RuntimeSession({ target, targets, selectTarget, children }: { target: R
   const streamStarted = startAfter !== null;
 
   useEffect(() => {
-    if (!streamStarted) return;
+    // The demo has no stream: its data is already in memory and never changes on its own.
+    if (!streamStarted || DEMO) return;
     return subscribeEvents({
       url: (after) => client.eventsUrl(after),
       initialAfter: startAfter,
@@ -130,14 +140,14 @@ function RuntimeSession({ target, targets, selectTarget, children }: { target: R
 
   const healthAt = healthQ.isSuccess ? healthQ.dataUpdatedAt : null;
   const connection: Connection = {
-    reachable,
-    booting: healthQ.isPending,
-    stream,
-    lastSyncAt: Math.max(healthAt ?? 0, lastEventAt ?? 0) || null,
+    reachable: DEMO ? true : reachable,
+    booting: DEMO ? false : healthQ.isPending,
+    stream: DEMO ? "open" : stream,
+    lastSyncAt: DEMO ? null : Math.max(healthAt ?? 0, lastEventAt ?? 0) || null,
     lastEventAt,
   };
 
-  const value: Ctx = { targets, target, selectTarget, client, health: healthQ.data, connection, onEvent };
+  const value: Ctx = { targets, target, selectTarget, client, health: healthQ.data, connection, demo: DEMO, onEvent };
   return <RuntimeCtx.Provider value={value}>{children}</RuntimeCtx.Provider>;
 }
 

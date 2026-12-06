@@ -42,7 +42,7 @@ function qs(params: Query = {}): string {
 export class RuntimeClient {
   constructor(readonly baseUrl: string) {}
 
-  private async request<T>(path: string, init?: RequestInit): Promise<T> {
+  protected async request<T>(path: string, init?: RequestInit): Promise<T> {
     let res: Response;
     try {
       res = await fetch(this.baseUrl + path, { ...init, headers: { Accept: "application/json", ...init?.headers } });

@@ -7,6 +7,16 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-06] IMPLEMENTAZIONE — Demo pubblica del cockpit su GitHub Pages
+
+- **Type**: feature + verification
+- **Owner**: 🛠 Luca / Agent
+- **Repository**: `cookkie03/ai-fund` (branch `feat/40-pages-demo`, issue #40)
+- **Contenuto**: build statica `vite build --mode demo` con base `/ai-fund/`, `HashRouter` e `DemoRuntimeClient` che risponde alle letture e ai comandi del Runtime da un dataset sintetico in memoria. Nessun `fetch`, `EventSource`, credenziale o endpoint interno nella demo; comandi limitati allo stato locale. Badge demo, account «DEMO · paper account» e reset dello stato iniziale.
+- **Deploy**: `.github/workflows/pages.yml` pubblica su GitHub Pages solo da `main` o con avvio manuale, con action pinnate e check di isolamento della build; la CI esegue anche `npm run build:demo` sulle PR. L'abilitazione di Pages con source «GitHub Actions» resta manuale.
+- **Verifica**: `npm run build:demo` e `npm run build` verdi; navigazione di Home, Portafoglio, Decisioni, Agenti, Mercati, Notizie, Assistente, Impostazioni e scheda ticker con Playwright; nessuna richiesta `/v1` o ad altri servizi durante l'uso. Non è stata eseguita la pubblicazione reale.
+- **Pagine**: [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]], [[system/foundation/decision-log]], [[_meta/hot-cache]], [[artifacts/project-board]].
+
 ## [2026-11-23] DECISIONE — Flusso GitHub su main, branch unite eliminate
 
 - **Type**: process
