@@ -24,7 +24,12 @@ from execution.risk_limits import active_gate_limits
 from storage.office_db import OfficeDB
 from storage.registry import LlmCallRecord, RegistryWriter
 from tools.environment import AgentEnvironment
-from workflows.scheduling import TaskSource, _add_trading_days
+from workflows.scheduling import (
+    TaskSource,
+    _add_trading_days,
+    clamp_schedule_date,
+    ensure_next_check_task,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -272,6 +277,40 @@ class CycleRunner:
     def _ensure_future_scheduled_task(self) -> None:
         now_ts = self.get_now_iso()
         sym = self.ticker.upper().strip()
+        # Prefer the investment state's next_check_date (Dynamic Temporal Checkpoint).
+        next_check_iso = None
+        try:
+            state = self.db.get_ticker_state(sym)
+            if state and state.get("state_json"):
+                doc = json.loads(state["state_json"])
+                thesis = doc.get("thesis") if isinstance(doc, dict) else None
+                if isinstance(thesis, dict):
+                    next_check_iso = thesis.get("next_check_date")
+        except Exception:
+            next_check_iso = None
+
+        if next_check_iso:
+            # Clamp to the configured min/max trading days and use the Office dedupe seam.
+            try:
+                requested = datetime.fromisoformat(str(next_check_iso).replace("Z", "+00:00"))
+                if requested.tzinfo is None:
+                    requested = requested.replace(tzinfo=UTC)
+            except Exception:
+                requested = self.get_now()
+            clamped = clamp_schedule_date(
+                requested=requested,
+                now=self.get_now(),
+                min_trading_days=self.min_trading_days,
+                max_trading_days=self.max_trading_days,
+                calendar=self.env.calendar,
+            )
+            created = ensure_next_check_task(
+                self.db, self.event_log, sym, clamped, note=f"Next scheduled check on {sym}"
+            )
+            if created is not None:
+                return
+
+        # Fall back: no pending future task for this ticker → schedule next trading day.
         row = self.db.connection.execute(
             """
             SELECT id FROM scheduled_tasks

@@ -30,6 +30,7 @@ import type { DiffLine, SecretStatus, SettingItem } from "@/features/settings/ty
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtAge, fmtDateTime, fmtVolume, parseTs } from "@/lib/format"
 import { cn } from "cn"
+import { AlertsSection } from "@/app/settings/alerts"
 
 type SectionId = "agents" | "keys" | "accounts" | "market" | "alerts" | "notifications" | "data" | "health"
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; summary: string }[] = [
@@ -49,7 +50,7 @@ const ELSEWHERE: { label: string; page: string; to: string; icon: LucideIcon }[]
   { label: "Costs", page: "Agents", to: `${PATH.agents}?tab=costs`, icon: WalletCardsIcon },
 ]
 const isSection = (s: string | undefined): s is SectionId => SECTIONS.some((x) => x.id === s)
-const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") ? "agents" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
+const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") ? "agents" : key.startsWith("alerts.") ? "alerts" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
 
 /** Settings (DECISIONS §19): one draft across sections, applied with a reason; what has a page of its own is linked, not repeated. */
 export function SettingsPage() {
@@ -136,7 +137,7 @@ function Section({ id, loading }: { id: SectionId; loading: boolean }) {
   if (id === "market") return <KeyedGroups section="market" loading={loading} />
   if (id === "data") return <DataSection loading={loading} />
   if (id === "health") return <HealthSection />
-  if (id === "alerts") return <NotExposed title="Alert rules are not exposed yet" text="Price, news and risk rules are set here once the Runtime exposes them. Until then the agents' own alerts reach you in the bell." />
+  if (id === "alerts") return <AlertsSection />
   return <NotExposed title="Notification settings are not exposed yet" text="Per severity Bell, Bell and phone, or Off, plus quiet hours, are set here once the Runtime exposes them." />
 }
 

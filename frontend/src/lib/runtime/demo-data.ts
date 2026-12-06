@@ -705,6 +705,26 @@ const SETTINGS_SECTIONS = [
     ],
   },
   {
+    id: "alerts",
+    title: "Alert rules",
+    items: [
+      { key: "alerts.price.enabled", label: "Price alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.atr_k", label: "Price alert ATR multiplier (k)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_multiplier", label: "Volume multiplier (m)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×media", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_sessions", label: "Volume sessions (N)", type: "int", value: 20, default: 20, min: 1, max: 252, options: null, unit: "sedute", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.level_distance_d", label: "Level distance (d)", type: "float", value: 0.5, default: 0.5, min: 0, max: 5, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.gap_g", label: "Opening gap (g)", type: "float", value: 1, default: 1, min: 0, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.cooldown_hours", label: "Cooldown (ore)", type: "int", value: 3, default: 3, min: 0, max: 168, options: null, unit: "ore", apply: "live", capital: false, overridden: false },
+      { key: "alerts.earnings.enabled", label: "Earnings alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.earnings.window_days", label: "Earnings window (giorni)", type: "int", value: 3, default: 3, min: 1, max: 30, options: null, unit: "giorni", apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.enabled", label: "Macro calendar alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.countries", label: "Paesi", type: "string", value: "United States", default: "United States", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.importance_min", label: "Importanza minima", type: "enum", value: "high", default: "high", min: null, max: null, options: ["low", "medium", "high"], unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.keywords", label: "Keyword allowlist", type: "string", value: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", default: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.lead_minutes", label: "Preavviso (minuti)", type: "int", value: 30, default: 30, min: 1, max: 1440, options: null, unit: "minuti", apply: "live", capital: false, overridden: false },
+    ],
+  },
+  {
     id: "approval",
     title: "Approval",
     items: [
@@ -1042,6 +1062,14 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "scheduled_tasks": {
+      const base = [
+        { id: 1, agent: "portfolio_manager", chat: "NVDA", when_ts: iso(NOW - 12 * MIN), source: "alert_price", reason: "Price alert on NVDA: move 4.20 >= 2·ATR", status: "delivered", data: { ticker: "NVDA", conditions: ["move"] } },
+        { id: 2, agent: "portfolio_manager", chat: "MSFT", when_ts: iso(NOW - 3 * HOUR), source: "alert_earnings", reason: "Earnings in 2 trading days (2026-01-07 (before market))", status: "delivered", data: { ticker: "MSFT" } },
+        { id: 3, agent: "portfolio_manager", chat: "Macro", when_ts: iso(NOW + HOUR), source: "alert_calendar", reason: "Macro event 'US CPI (month over month)' in 30 minutes", status: "pending", data: { event_id: "ev-cpi", event_name: "US CPI" } },
+      ];
+      return base.filter((t) => !params.source || t.source === params.source).slice(0, Number(params.limit ?? 20));
+    }
     default:
       return [];
   }

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useRuntime } from "@/lib/runtime/provider";
-import { fetchAgentConfigs, fetchBackups, fetchPrompt, fetchPromptHistory, fetchRuntimeHealth, fetchSecrets, fetchSettings, fetchSettingsHistory } from "./api";
+import { fetchAgentConfigs, fetchAlerts, fetchBackups, fetchPrompt, fetchPromptHistory, fetchRuntimeHealth, fetchSecrets, fetchSettings, fetchSettingsHistory } from "./api";
 
 // Query keys start with ["cfg", kind] so the SSE invalidation map (lib/runtime/provider.tsx) can target them.
 // The secrets read holds only status fields; key values never enter any query or mutation.
@@ -44,6 +44,11 @@ export function useRuntimeHealth() {
 export function useBackups() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["cfg", "backups", target.id], queryFn: () => fetchBackups(client), refetchInterval: 300_000 });
+}
+
+export function useAlerts() {
+  const { client, target } = useRuntime();
+  return useQuery({ queryKey: ["cfg", "alerts", target.id], queryFn: () => fetchAlerts(client), refetchInterval: 60_000 });
 }
 
 /** Refetch Configurazioni reads after a command; the SSE events do the same when the backend emits them. */
