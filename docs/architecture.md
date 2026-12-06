@@ -96,7 +96,7 @@ trading-agent/
 
 - I modelli Alpaca non escono da `brokers/alpaca.py`. Chiamanti e test usano dati del progetto.
 - `brokers` parla con il broker; `execution` decide come eseguire un intento già validato, conserva l'intent e riconcilia gli esiti. Il broker non sceglie investimenti.
-- `data` acquisisce e normalizza, con storico DB-first e live decision-critical con write-through secondo la wiki. `data/providers` confina gli SDK esterni: `YahooFinanceProvider` è l'adapter diretto e `OpenBBProvider` è l'adapter OpenBB; entrambi implementano `MarketDataProvider` e normalizzano OHLCV in `PriceBar`. OpenBB può delegare a un provider sottostante, ma la selezione e la provenance restano nostre. Gli agenti non chiamano vendor direttamente. `storage` persiste; non chiama vendor o LLM.
+- `data` acquisisce e normalizza, con storico DB-first e live decision-critical con write-through secondo la wiki. `data/providers` confina l'SDK OpenBB: `OpenBBProvider` è l'unico adapter dati e delega a `data.openbb_gateway.OpenBBGateway`, che espone l'intero catalogo OpenBB (tutti i vendor, tutti i comandi); entrambi normalizzano OHLCV in `PriceBar`. OpenBB è il single data layer per ogni vendor che copre (yfinance compreso): non esistono adapter diretti duplicati (Yahoo rimosso). Gli agenti non chiamano vendor direttamente. `storage` persiste; non chiama vendor o LLM.
 - `analysis` contiene la complessità di un'analisi; `tools` presenta agli agenti un'interfaccia piccola. Un tool complesso può usare un intero package analitico.
 - `agents` definisce comportamenti riutilizzabili; `workflows` decide chi chiama chi, sequenza, parallelismo e state isolato per ticker/run.
 - `bootstrap.py` è il punto di composizione: sceglie adapter e strumenti e li passa ai chiamanti. I moduli ricevono dipendenze invece di creare client esterni nascosti.
@@ -158,7 +158,7 @@ Il desk market può ricevere una barra di un proxy indipendente, acquisita trami
 
 ## Fundamentals correnti — 2026-11-02
 
-`YahooFundamentalsProvider` espone la capitalizzazione corrente con simbolo, fonte e istante di osservazione al desk fundamentals; è un dato singolo, non un'analisi fondamentale completa né una serie point-in-time utilizzabile per backtest. Il ciclo rifiuta osservazioni successive ad `as_of`. Adapter e desk verificati offline con fixture; una richiesta Yahoo reale per AAPL ha restituito un'osservazione il 2026-11-02. Freschezza specifica e persistenza non ancora verificate.
+`OpenBBProvider` espone la capitalizzazione corrente (metrica ``market_cap``) con simbolo, fonte e istante di osservazione al desk fundamentals, servita attraverso OpenBB (default vendor ``yfinance``, senza chiave); è un dato singolo, non un'analisi fondamentale completa né una serie point-in-time utilizzabile per backtest. Il ciclo rifiuta osservazioni successive ad `as_of`. Adapter e desk verificati offline con fixture. Freschezza specifica e persistenza non ancora verificate.
 
 ## News e desk sentiment — 2026-11-02
 

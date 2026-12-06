@@ -536,6 +536,8 @@ def create_app(
         elif norm == "briefing":
             since = q.get("since")
             return runtime.read.briefing(since=since)
+        elif norm == "data_catalog":
+            return runtime.read.data_catalog()
         else:
             raise HTTPException(status_code=404, detail=f"Read endpoint '{name}' not found")
 

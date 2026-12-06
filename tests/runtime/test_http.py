@@ -504,3 +504,64 @@ def test_single_writer_lock_prevents_second_runtime(tmp_path):
     # Now rt2 can start
     rt2.start()
     rt2.stop()
+
+
+def test_http_data_catalog_endpoint(runtime_setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    client: TestClient = runtime_setup["client"]
+
+    class _FakeVendor:
+        def __init__(self, name, commands, credentials):
+            self.name = name
+            self.commands = commands
+            self.credentials = credentials
+
+    class _FakeCatalog:
+        vendors = [_FakeVendor("yfinance", ["equity.price.historical"], [])]
+        commands = []
+        domains = {}
+
+    def fake_catalog(obb):
+        return _FakeCatalog()
+
+    monkeypatch.setattr("data.openbb_catalog.load_openbb_catalog", fake_catalog)
+    monkeypatch.setattr("runtime.queries.openbb_credential_configured", lambda field: field == "fmp_api_key")
+
+    resp = client.get("/v1/read/data_catalog")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert set(data) == {"vendors", "commands", "domains", "credentials_set"}
+    assert data["vendors"][0]["name"] == "yfinance"
+    # yfinance è keyless: nessuna credenziale -> configurato.
+    assert data["credentials_set"]["yfinance"] is True
+
+
+def test_http_data_catalog_credentials_set_boolean_only(runtime_setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    client: TestClient = runtime_setup["client"]
+
+    class _FakeVendor:
+        def __init__(self, name, credentials):
+            self.name = name
+            self.commands = []
+            self.credentials = credentials
+
+    class _FakeCatalog:
+        vendors = [
+            _FakeVendor("yfinance", []),
+            _FakeVendor("fmp", ["fmp_api_key"]),
+        ]
+        commands = []
+        domains = {}
+
+    monkeypatch.setattr("data.openbb_catalog.load_openbb_catalog", lambda obb: _FakeCatalog())
+    # Solo fmp ha la credenziale impostata.
+    monkeypatch.setattr(
+        "runtime.queries.openbb_credential_configured", lambda field: field == "fmp_api_key"
+    )
+
+    resp = client.get("/v1/read/data_catalog")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["credentials_set"] == {"yfinance": True, "fmp": True}
+    # Mai valori di credenziale, solo booleani.
+    assert all(isinstance(v, bool) for v in data["credentials_set"].values())
+

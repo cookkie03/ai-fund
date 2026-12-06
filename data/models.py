@@ -6,6 +6,22 @@ from decimal import Decimal
 
 
 @dataclass(frozen=True)
+class FundamentalObservation:
+    """Un dato fondamentale puntuale con istante di osservazione.
+
+    Non è una serie point-in-time utilizzabile per backtest: è l'osservazione
+    corrente restituita dal vendor (es. capitalizzazione di mercato) con la
+    fonte e l'istante in cui è stata rilevata.
+    """
+
+    symbol: str
+    metric: str
+    value: Decimal
+    source: str
+    observed_at: datetime
+
+
+@dataclass(frozen=True)
 class PriceBar:
     """Barra OHLCV normalizzata, con timestamp e raccolta in UTC.
 
