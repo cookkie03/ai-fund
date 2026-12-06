@@ -15,6 +15,7 @@ const ROLES: Record<string, Omit<Actor, "id">> = {
   market_analyst: { name: "Market Analyst", initials: "MA", kind: "agent" },
   sentiment_analyst: { name: "Sentiment Analyst", initials: "SA", kind: "agent" },
   fundamental_analyst: { name: "Fundamental Analyst", initials: "FA", kind: "agent" },
+  risk_analyst: { name: "Risk Analyst", initials: "RA", kind: "agent" },
   system: { name: "System", initials: "SY", kind: "system" },
 }
 
