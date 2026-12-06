@@ -73,3 +73,14 @@ Il fondo è quasi nero. I moduli sono tessere grafite separate da 10 px. Il prez
 Il layout funziona come VS Code. La watchlist si nasconde con Ctrl/⌘ B, il pannello attività con Ctrl/⌘ Alt B e gli ordini con Ctrl/⌘ J. I pannelli si ridimensionano trascinando lo spazio tra le tessere. Il layout resta salvato nel browser.
 
 I raggi sono concentrici: 12 px per la tessera, 8 px per il controllo, 6 px per l'elemento e 4 px per il tag. I cerchi sono riservati agli avatar e ai pallini di stato. Il sistema completo è descritto in `DESIGN.md` sul branch della build.
+
+## Demo statica pubblica (2026-12-06)
+
+La demo GitHub Pages riusa la stessa UI e lo stesso `RuntimeClient` tipizzato, ma sostituisce il trasporto HTTP con `DemoRuntimeClient` (`frontend/src/lib/runtime/demo-client.ts`). Il dataset sintetico vive in `frontend/src/lib/runtime/demo-data.ts`: risponde a tutte le letture `/v1/read/*`, ai comandi `/v1/commands/*` e a `/v1/health` senza rete. Il client demo è selezionato solo con `VITE_DEMO=1`, impostato da `npm run build:demo` (`vite build --mode demo`).
+
+- **Isolamento**: in demo nessun `fetch`, `EventSource`, credenziale o endpoint interno viene usato; i comandi modificano solo lo stato in memoria e le query vengono invalidate localmente al posto dell'SSE.
+- **Routing**: la build demo usa `HashRouter` e base `/ai-fund/`, così refresh e link diretti funzionano su Pages senza fallback server. La build normale resta su `BrowserRouter` e base `/`.
+- **Etichette**: badge demo fisso, account «DEMO · paper account» e pulsante di reset che svuota cache e storage e ricarica lo stato iniziale.
+- **Deploy**: `.github/workflows/pages.yml` pubblica solo da `main`; la CI esegue anche `npm run build:demo` su ogni pull request.
+
+La demo non è un ambiente di produzione e non dimostra il funzionamento del Runtime o del broker.

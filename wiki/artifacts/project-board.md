@@ -71,6 +71,8 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟡 In corso
 
+- [ ] 🛠 **Demo pubblica del cockpit su GitHub Pages** — build demo con toy data, `HashRouter`, base `/ai-fund/` e `DemoRuntimeClient` isolato dal Runtime; workflow di deploy da `main` e build demo in CI. In attesa di merge e prima pubblicazione; l'abilitazione di Pages con source «GitHub Actions» è manuale. → [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]] · [[system/foundation/decision-log]]
+
 - [x] 🛠 **Attivare il flusso GitHub per il codice** — CI e release manuale su `main` (2026-11-23); branch per pagina del cockpit. → [[system/foundation/git-workflow]]
 
 - [x] 🛠 **Runtime unico: secondo giro di correzioni** — N1–N4 verificati offline; N6 unifica il percorso del DB nel wiring di produzione. N5 rinviato; rimane il backoff da 1 s. Evidenze e limiti → [[system/foundation/implementation-status]].

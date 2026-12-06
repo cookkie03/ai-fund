@@ -9,6 +9,15 @@ tags:
 
 > Contesto di sessione recente. Il repository è esterno al vault: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-06 — Demo pubblica del cockpit su GitHub Pages
+
+- Creata la build demo statica (`vite build --mode demo`) con base `/ai-fund/`, `HashRouter` e `DemoRuntimeClient`: toy data in memoria, nessuna chiamata a Runtime, broker o LLM.
+- Dataset sintetico completo per portafoglio, ordini, trade, agenti, chat, notizie, calendario, dossier, proposte, impostazioni e Bridge; comandi demo coerenti (approvazioni, decisioni, watchlist, chat) e reset dello stato iniziale.
+- Badge demo, account «DEMO · paper account» e pulsante di reset. Build normale invariata.
+- Workflow `.github/workflows/pages.yml` (deploy solo da `main`, action pinnate, check di isolamento) e build demo aggiunta alla CI delle PR.
+- Verifica locale: build demo e build normale, navigazione di tutte le pagine con Playwright, nessuna richiesta di rete verso il Runtime. La pubblicazione richiede l'abilitazione manuale di Pages con source «GitHub Actions».
+- → [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]] · [[system/foundation/decision-log]] · `README.md`, `docs/frontend.md`
+
 ## Sessione 2026-11-22 — Flusso GitHub
 
 - Issue → branch → PR → CI → merge manuale. Workflow CI e release SemVer da `main` preparati in locale; nessuna integrazione Linear o migrazione del vault. → [[system/foundation/git-workflow]]

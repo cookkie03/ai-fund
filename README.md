@@ -4,6 +4,25 @@ Un "ufficio di agenti di trading" per azioni USA: sei agenti pari (Portfolio Man
 
 Flusso di un ciclo su un ticker: Scheduled task → il PM scrive ai quattro Analyst → gli Analyst rispondono (e il Risk Analyst calibra `k_entry`/`risk_fraction`) → il codice calcola la bozza dell'ordine → il PM la accetta o rimanda (`defer`) → il Risk Gate può solo bloccare → ordine bracket (limit + take profit + stop) su Alpaca, in automatico o dopo approvazione manuale. Ogni decisione programma un controllo futuro.
 
+## Demo statica
+
+Demo pubblica: <https://cookkie03.github.io/ai-fund/>
+
+La demo del cockpit usa esclusivamente dati sintetici e non si collega al Runtime, al broker o a servizi di trading. Le interazioni sono simulate; il pulsante di reset ripristina i dati iniziali. Non utilizzare la demo per decisioni finanziarie.
+
+Per costruirla e provarla localmente:
+
+```bash
+cd frontend
+npm ci
+npm run build:demo
+npm run preview:demo
+```
+
+Apri `http://127.0.0.1:4173/ai-fund/`; la navigazione usa URL con hash, condivisibili anche ricaricando la pagina. La build demo è l'unica con base path `/ai-fund/`: `npm run build` continua a produrre il cockpit normale.
+
+Il workflow `.github/workflows/pages.yml` pubblica la build statica su GitHub Pages a ogni push su `main` o con avvio manuale. La prima volta imposta in **Settings → Pages → Build and deployment → Source** l'opzione **GitHub Actions**; il workflow non modifica le impostazioni della repository. La build demo viene verificata anche dalla CI a ogni pull request.
+
 ## Requisiti
 
 - Python 3.12 e [`uv`](https://docs.astral.sh/uv/); Docker con Compose per la produzione.
