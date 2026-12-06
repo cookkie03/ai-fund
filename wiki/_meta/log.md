@@ -1382,3 +1382,10 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Verifica**: 526 test offline verdi; in Docker la chiave salvata via `/v1/commands/set_secret` sopravvive a `--force-recreate` ed è letta da `runtime_env()`.
 - **Pagine**: [[_meta/hot-cache]].
 
+## [2026-12-06] CODICE + VERIFICA — OpenBB unico layer dati, container unico con login
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: fette 1–2 dell'ADR 0007 e layer dati OpenBB unite su `claude/production-readiness` e messe in produzione. Dettagli in hot-cache.
+- **Verifica**: 560 test offline, ruff con i soli 2 errori noti, build frontend normale e demo; in Docker: setup, login, sessione dopo riavvio, SSE con cookie, reset password, CLI con token interno, catalogo OpenBB e barre reali.
+- **Pagine**: [[_meta/hot-cache]] · `docs/adr/0007-zero-config-multi-conto.md`.
+

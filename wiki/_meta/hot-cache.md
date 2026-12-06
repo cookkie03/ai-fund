@@ -9,6 +9,13 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-06 — Fette OpenBB e container unico in produzione
+
+- **OpenBB unico layer dati** (`data/openbb_catalog.py`, `data/openbb_gateway.py`): 18 vendor e 180 comandi letti per introspezione; Yahoo passa da OpenBB, adapter diretti eliminati; vendor per tipo di dato in `data.vendor.*` (DB); `GET /v1/read/data_catalog`. `openbb` ora è dipendenza obbligatoria. Da fare: inserirlo nell'interfaccia `Vendor` (ADR 0007 punto 9).
+- **Container unico con login**: il motore serve il cockpit; via nginx e token API; setup password dal browser, sessioni, file `reset-password`, token interno della CLI. Volume spostato su `/data`: su `/app/data` copriva il package Python `data/` e il container eseguiva codice vecchio salvato nel volume.
+- **In produzione** su `fund.tail0f7f67.ts.net` (porta 4318): DB esistente preservato, broker connesso, barre AAPL da OpenBB. Backup del volume prima del deploy in `~/ai-fund-backups/`. Il cockpit chiede di creare la password al primo accesso.
+- OpenCode (`kilo/kilo-auto/free`): la fetta OpenBB è andata a buon fine; quella del login si è interrotta due volte ed è stata completata a mano.
+
 ## Sessione 2026-12-06 — Segreti persistenti e direzione «zero configurazione»
 
 - **Wiki spostata** in `ai-fund/wiki/`: il repository adiacente `trading-agent-wiki` non è più il riferimento. `AGENTS.md`, `GLOSSARY.md` e i link in `docs/` puntano a `wiki/`.
