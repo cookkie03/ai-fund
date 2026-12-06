@@ -1,6 +1,6 @@
 # Trading Agent
 
-Un "ufficio di agenti di trading" per azioni USA: sei agenti pari (Portfolio Manager, Market, Sentiment, Technical, Fundamental e Risk Analyst) ragionano tramite messaggi in chat, ciascuno richiamato da uno Scheduled task. Gli LLM propongono e discutono; bozza dell'ordine, Risk Gate, trailing stop ed esecuzione sono calcoli deterministici testati. Il broker è Alpaca **paper**; la spec è in [`.scratch/agent-mvp/spec.md`](.scratch/agent-mvp/spec.md).
+Un "ufficio di agenti di trading" per azioni USA: sei agenti pari (Portfolio Manager, Market, Sentiment, Technical, Fundamental e Risk Analyst) ragionano tramite messaggi in chat, ciascuno richiamato da uno Scheduled task. Gli LLM propongono e discutono; bozza dell'ordine, Risk Gate, trailing stop ed esecuzione sono calcoli deterministici testati. Il broker è Alpaca (il deployment attuale usa un conto paper); la spec è in [`.scratch/agent-mvp/spec.md`](.scratch/agent-mvp/spec.md).
 
 Flusso di un ciclo su un ticker: Scheduled task → il PM scrive ai quattro Analyst → gli Analyst rispondono (e il Risk Analyst calibra `k_entry`/`risk_fraction`) → il codice calcola la bozza dell'ordine → il PM la accetta o rimanda (`defer`) → il Risk Gate può solo bloccare → ordine bracket (limit + take profit + stop) su Alpaca, in automatico o dopo approvazione manuale. Ogni decisione programma un controllo futuro.
 
@@ -26,8 +26,8 @@ Il workflow `.github/workflows/pages.yml` pubblica la build statica su GitHub Pa
 ## Requisiti
 
 - Python 3.12 e [`uv`](https://docs.astral.sh/uv/); Docker con Compose per la produzione.
-- Un endpoint LLM compatibile OpenAI (di default OmniRoute su `http://localhost:20128/v1`, modello `my-combo`).
-- Un conto Alpaca paper (chiave e secret).
+- Un endpoint LLM compatibile OpenAI, per esempio OpenRouter (`https://openrouter.ai/api/v1`), indicato con `LLM_BASE_URL`.
+- Un conto Alpaca (endpoint e chiavi API: `ALPACA_TRADING_URL`, `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`).
 
 ## Configurazione
 
@@ -42,15 +42,17 @@ I segreti stanno solo nel file `.env` (mai committato, mai nel TOML):
 | Variabile | Uso |
 |---|---|
 | `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Obbligatorie: broker, portafoglio e news Alpaca. |
-| `ALPACA_TRADING_URL` | Facoltativa; default `https://paper-api.alpaca.markets/v2`. |
-| `OMNIROUTE_API_KEY` | Chiave dell'endpoint LLM (nome indicato da `api_key_env` per ogni agente). |
-| `OFFICE_LLM_ENDPOINT` | Facoltativa: sovrascrive l'endpoint di tutti gli agenti (usata da Docker). |
+| `ALPACA_TRADING_URL` | Obbligatorio: endpoint di trading Alpaca (paper o live); il conto usato è quello a cui puntano URL e chiavi. |
+| `LLM_BASE_URL` | Obbligatorio: endpoint LLM OpenAI-compatibile (es. `https://openrouter.ai/api/v1`). |
+| `LLM_API_KEY` | Obbligatorio: chiave API per l'endpoint LLM. |
+| `LLM_MODEL` | Facoltativa: sovrascrive il modello di ogni agente. |
+| `TRADING_AGENT_API_TOKEN` | Obbligatorio in produzione: token Bearer per l'API del Runtime (es. `openssl rand -hex 32`). |
 | `DATA_PRICES_PROVIDER` | `yahoo` (default) o `openbb`; se uno non parte, si usa l'altro. |
 | `TRADING_AGENT_DB` | Percorso del DB SQLite; default `data/trading-agent.db`. |
 
 Le impostazioni non segrete sono in [`config/office.toml`](config/office.toml):
 
-- `approval_mode`: `"auto"` invia subito l'ordine al broker, `"manual"` lo mette in coda finché non lo approvi con `orders approve`. **Per le prime prove usa `manual`.**
+- `approval_mode`: `"auto"` invia subito l'ordine al broker, `"manual"` lo mette in coda finché non lo approvi con `orders approve`.
 - `max_parallel`, `[budgets]` (limiti di messaggi per ciclo), `[schedule]` (orari NY), `[retention]` (conservazione dati) e `db_size_alert_mb`.
 - `[limits]`: i limiti del Risk Gate (rischio per trade 1%, posizione 10%, settore 30%, cassa minima 5%, R:R minimo 1,5, embargo utili 2 giorni).
 - `[agents.*]`: endpoint, modello, `effort` e `api_key_env` di ciascun agente.
@@ -125,10 +127,15 @@ docker compose up -d --build
 docker compose logs -f
 ```
 
-- **Cockpit Web**: raggiungibile su `http://localhost:3000` (o porta definita da `COCKPIT_PUBLIC_PORT`).
+- **Cockpit Web**: raggiungibile su `http://localhost:3000` (o porta definita da `COCKPIT_PUBLIC_PORT`), legato a `127.0.0.1` sull'host.
 - **Engine API**: esposto su `127.0.0.1:8765`.
 - **Database**: persistito nel volume Docker `trading-agent-data`.
-- **Rete**: connesso automaticamente alla rete `omniroute_default` per raggiungere OmniRoute.
+
+### Sicurezza dell'API e del cockpit
+
+- `TRADING_AGENT_API_TOKEN` è obbligatorio: va impostato in `.env` (es. `openssl rand -hex 32`) e passato al container dell'engine; senza di esso il Runtime in ascolto su `0.0.0.0` non parte. Ogni chiamata a `/v1/` richiede l'header `Authorization: Bearer <token>`.
+- Il cockpit **non ha un login proprio**: chiunque raggiunga la porta del cockpit controlla l'ufficio. Per questo resta vincolato a `127.0.0.1` sull'host e va raggiunto tramite una VPN (es. Tailscale) o un reverse proxy con autenticazione davanti.
+- Nginx inietta il token server-side in ogni richiesta a `/v1/` (`proxy_set_header Authorization "Bearer ..."`), quindi il browser non lo gestisce mai e SSE/EventSource funzionano senza header personalizzati.
 
 Per eseguire comandi CLI dentro il container:
 
@@ -143,7 +150,7 @@ uv run pytest -q                                                       # suite o
 uv run pytest tests/integration/test_office_smoke.py --alpaca-paper -m integration -q -s   # opt-in: LLM veri, broker finto
 ```
 
-Lo smoke test richiede `OMNIROUTE_API_KEY` e legge dati live con `OFFICE_SMOKE_LIVE_DATA=1`. Lint: `uv run ruff check execution tools workflows storage bootstrap.py interface agents data analysis`.
+Lo smoke test richiede `LLM_API_KEY` e legge dati live con `OFFICE_SMOKE_LIVE_DATA=1`. Lint: `uv run ruff check execution tools workflows storage bootstrap.py interface agents data analysis`.
 
 ## Struttura
 
@@ -165,6 +172,6 @@ Lo smoke test richiede `OMNIROUTE_API_KEY` e legge dati live con `OFFICE_SMOKE_L
 
 ## Avvertenze
 
-- È un sistema sperimentale collegato a un conto **paper**. Nessuna informazione paper/live è esposta agli agenti, ma non collegarlo a un conto reale senza una revisione dei prompt e dei limiti del Risk Gate.
+- È un sistema sperimentale. Opera sul conto a cui puntano `ALPACA_TRADING_URL` e le chiavi, senza distinguere tra conto paper e reale; prima di usarlo con capitale vero rivedi prompt e limiti del Risk Gate.
 - Gli LLM possono sbagliare: il Risk Gate blocca solo ciò che viola i limiti numerici, non valuta la qualità della tesi.
 - Ogni ciclo reale consuma token dell'endpoint LLM (tipicamente 30 s – 4 min per ticker).

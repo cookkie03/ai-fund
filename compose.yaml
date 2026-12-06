@@ -9,12 +9,12 @@ services:
     environment:
       TRADING_AGENT_DB: /app/data/trading-agent.db
       TRADING_AGENT_API_HOST: 0.0.0.0
+      TRADING_AGENT_API_TOKEN: ${TRADING_AGENT_API_TOKEN:?set TRADING_AGENT_API_TOKEN in .env}
       TRADING_AGENT_ACCOUNT_LABEL: ${TRADING_AGENT_ACCOUNT_LABEL:-default}
-      OFFICE_LLM_ENDPOINT: ${DOCKER_OFFICE_LLM_ENDPOINT:-http://omniroute:20128/v1}
     ports:
       - "127.0.0.1:8765:8765"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/v1/health')"]
+      test: ["CMD", "python3", "-c", "import os, urllib.request; token = os.environ.get('TRADING_AGENT_API_TOKEN'); req = urllib.request.Request('http://127.0.0.1:8765/v1/health'); (token and req.add_header('Authorization', 'Bearer ' + token)); urllib.request.urlopen(req)"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -23,13 +23,14 @@ services:
       - trading-agent-data:/app/data
     networks:
       - default
-      - omniroute
     restart: unless-stopped
 
   cockpit:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+    environment:
+      TRADING_AGENT_API_TOKEN: ${TRADING_AGENT_API_TOKEN}
     ports:
       - "127.0.0.1:${COCKPIT_PUBLIC_PORT:-3000}:80"
     depends_on:
@@ -41,9 +42,6 @@ services:
 
 networks:
   default:
-  omniroute:
-    name: omniroute_default
-    external: true
 
 volumes:
   trading-agent-data:
