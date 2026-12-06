@@ -38,6 +38,7 @@ nohup.out
 *.db.lock
 frontend/tsconfig.tsbuildinfo
 data/
+!frontend/src/app/data/
 secrets.env
 secrets.meta.json
 
