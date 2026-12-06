@@ -80,12 +80,8 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       onError: () => setSeedLocal({ text, nonce: Date.now() }),
     })
   }
-  const stop = useMutation({
-    mutationFn: async () => {
-      if (currentId === null) return
-      await client.command("bridge_stop", { conversation_id: currentId })
-    },
-  })
+  // useCommand reports a refusal or an unreachable Runtime, so a Stop that didn't work never goes unnoticed.
+  const stop = useCommand("bridge_stop", { invalidate: [["bridge"]] })
 
   const label = contextLabel(pageContext)
   const context = label && dropped !== label && variant !== "page" ? label : null
@@ -146,7 +142,7 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
       unavailable={availability === "unavailable" ? endpoint ?? "its conversations" : null}
       unreachable={unreachable}
       running={turn ? (turn.status === "tool" && turn.tool ? `Using ${turn.tool}` : "Thinking…") : null}
-      onStop={() => stop.mutate()}
+      onStop={() => { if (currentId !== null) stop.mutate({ conversation_id: currentId }) }}
       context={context}
       onRemoveContext={() => setDropped(label)}
       agents={AGENTS}
