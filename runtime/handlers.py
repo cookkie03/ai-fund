@@ -307,27 +307,32 @@ def handle_resume(ctx: RuntimeContext, cmd: Resume, actor: str) -> CommandResult
     return CommandResult(ok=True, data={"halted": False})
 
 
-def handle_reconcile_broker(ctx: RuntimeContext, cmd: ReconcileBroker, actor: str) -> CommandResult:
-    changed = ctx.office.order_flow.sync_broker_orders()
+def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
+    """Sync broker orders and write a portfolio snapshot (equity, cash, positions).
 
-    env = ctx.office.get_env()
-    reader = getattr(ctx.office, "broker_reader", None) or getattr(env, "broker_reader", None)
+    Shared by the manual ``reconcile_broker`` command and ``PortfolioSyncJob``,
+    so the cockpit always shows the broker's current portfolio.
+    """
+    changed = office.order_flow.sync_broker_orders()
+
+    env = office.get_env()
+    reader = getattr(office, "broker_reader", None) or getattr(env, "broker_reader", None)
     acc = reader.get_account() if reader else {}
     positions = reader.get_positions() if reader else ()
 
     equity = float(acc.get("equity", 0.0) if isinstance(acc, dict) else getattr(acc, "equity", 0.0))
     cash = float(acc.get("cash", 0.0) if isinstance(acc, dict) else getattr(acc, "cash", 0.0))
 
-    now_ts = ctx.office.get_now_iso()
-    with ctx.office.db.transaction():
-        ctx.office.db.insert_portfolio_snapshot(
+    now_ts = office.get_now_iso()
+    with office.db.transaction():
+        office.db.insert_portfolio_snapshot(
             equity=equity,
             cash=cash,
             positions=positions,
             ts=now_ts,
         )
 
-        ctx.event_log.append(
+        event_log.append(
             type="portfolio.synced",
             subject="portfolio",
             payload={
@@ -338,14 +343,17 @@ def handle_reconcile_broker(ctx: RuntimeContext, cmd: ReconcileBroker, actor: st
             },
             actor=actor,
         )
-        ctx.event_log.append(
+        event_log.append(
             type="portfolio.updated",
             subject="portfolio",
             payload={"reason": "reconcile", "ts": now_ts, "equity": equity, "cash": cash},
             actor=actor,
         )
+    return {"orders_synced": len(changed), "portfolio_synced": True}
 
-    return CommandResult(ok=True, data={"orders_synced": len(changed), "portfolio_synced": True})
+
+def handle_reconcile_broker(ctx: RuntimeContext, cmd: ReconcileBroker, actor: str) -> CommandResult:
+    return CommandResult(ok=True, data=sync_portfolio(ctx.office, ctx.event_log, actor))
 
 
 def handle_refresh_data(ctx: RuntimeContext, cmd: RefreshData, actor: str) -> CommandResult:

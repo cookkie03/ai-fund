@@ -701,6 +701,38 @@ class ReleaseQueuedOrdersJob(Job):
             logger.exception("Error executing ReleaseQueuedOrdersJob")
 
 
+class PortfolioSyncJob(Job):
+    """Broker orders and portfolio snapshot kept current for the cockpit.
+
+    Every 5 minutes during US market hours, every 30 minutes otherwise.
+    """
+
+    name = "portfolio_sync"
+
+    def __init__(self, runtime: Runtime) -> None:
+        self.runtime = runtime
+
+    def next_run(self, now: datetime) -> datetime | None:
+        from data.adaptive import is_market_open
+
+        now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
+        last = _get_last_run(self.runtime, self.name)
+        if last is None:
+            return now_dt
+        interval = timedelta(minutes=5 if is_market_open(now_dt) else 30)
+        target = last + interval
+        return target if target > now_dt else now_dt
+
+    def run(self, now: datetime) -> None:
+        _record_job_run(self.runtime, self.name, now)
+        try:
+            from runtime.handlers import sync_portfolio
+
+            sync_portfolio(self.runtime.office, self.runtime.event_log, "system:portfolio_sync")
+        except Exception:
+            logger.exception("Error executing PortfolioSyncJob")
+
+
 class PriceAlertJob(Job):
     """Price alerts evaluated at each bar close of ``market.bar_timeframe`` (issue #21 / slice S9).
 

@@ -48,6 +48,18 @@ def openbb_credential_configured(
     return bool(value)
 
 
+
+def _draft_float(draft: dict[str, Any], *keys: str) -> float | None:
+    """First numeric value among ``keys`` (order drafts store entry/stop/quantity)."""
+    for key in keys:
+        value = draft.get(key)
+        if value is not None:
+            try:
+                return float(value)
+            except (TypeError, ValueError):
+                continue
+    return None
+
 class HealthDTO(BaseModel):
     account_label: str = "default"
     runtime_version: str = "0.1.0"
@@ -542,14 +554,10 @@ class ReadModel:
                         id=int(r["id"]),
                         ticker=str(r["ticker"]),
                         side=str(r["side"]),
-                        qty=float(draft_data.get("qty") or 0.0),
+                        qty=float(draft_data.get("qty") or draft_data.get("quantity") or 0.0),
                         order_type=str(draft_data.get("order_type") or "bracket"),
-                        limit_price=float(draft_data["limit_price"])
-                        if draft_data.get("limit_price") is not None
-                        else None,
-                        stop_loss=float(draft_data["stop_loss"])
-                        if draft_data.get("stop_loss") is not None
-                        else None,
+                        limit_price=_draft_float(draft_data, "limit_price", "entry"),
+                        stop_loss=_draft_float(draft_data, "stop_loss", "stop"),
                         take_profit=float(draft_data["take_profit"])
                         if draft_data.get("take_profit") is not None
                         else None,
@@ -598,14 +606,10 @@ class ReadModel:
                 id=int(row["id"]),
                 ticker=str(row["ticker"]),
                 side=str(row["side"]),
-                qty=float(draft_data.get("qty") or 0.0),
+                qty=float(draft_data.get("qty") or draft_data.get("quantity") or 0.0),
                 order_type=str(draft_data.get("order_type") or "bracket"),
-                limit_price=float(draft_data["limit_price"])
-                if draft_data.get("limit_price") is not None
-                else None,
-                stop_loss=float(draft_data["stop_loss"])
-                if draft_data.get("stop_loss") is not None
-                else None,
+                limit_price=_draft_float(draft_data, "limit_price", "entry"),
+                stop_loss=_draft_float(draft_data, "stop_loss", "stop"),
                 take_profit=float(draft_data["take_profit"])
                 if draft_data.get("take_profit") is not None
                 else None,

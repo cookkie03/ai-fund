@@ -174,36 +174,44 @@ class SafeBrokerReader:
             positions = []
         res: list[dict[str, Any]] = []
         for p in positions:
-            if isinstance(p, dict):
-                qty = p.get("qty")
-                if qty is None:
-                    qty = p.get("quantity", 0)
-                res.append(
-                    {
-                        "symbol": str(p.get("symbol", "")).upper(),
-                        "qty": float(qty),
-                        "market_value": float(p.get("market_value", 0.0) or 0.0),
-                        "cost_basis": float(p.get("cost_basis", 0.0) or 0.0),
-                    }
-                )
-            else:
-                qty = getattr(p, "qty", None)
-                if qty is None:
-                    qty = getattr(p, "quantity", 0)
-                res.append(
-                    {
-                        "symbol": str(getattr(p, "symbol", "")).upper(),
-                        "qty": float(qty),
-                        "market_value": float(getattr(p, "market_value", 0.0) or 0.0),
-                        "cost_basis": float(getattr(p, "cost_basis", 0.0) or 0.0),
-                    }
-                )
+            get = p.get if isinstance(p, dict) else (lambda k, d=None, _p=p: getattr(_p, k, d))
+            qty = get("qty")
+            if qty is None:
+                qty = get("quantity", 0)
+            qty_f = float(qty or 0)
+            entry = _opt_float(get("avg_entry_price", get("average_entry_price")))
+            price = _opt_float(get("current_price"))
+            market_value = _opt_float(get("market_value"))
+            if market_value is None and price is not None:
+                market_value = price * qty_f
+            cost_basis = _opt_float(get("cost_basis"))
+            if not cost_basis and entry is not None:
+                cost_basis = entry * qty_f
+            unrealized = _opt_float(get("unrealized_pl", get("unrealized_profit_loss")))
+            res.append(
+                {
+                    "symbol": str(get("symbol", "")).upper(),
+                    "qty": qty_f,
+                    "market_value": market_value or 0.0,
+                    "cost_basis": cost_basis or 0.0,
+                    "avg_entry_price": entry,
+                    "current_price": price,
+                    "unrealized_pl": unrealized,
+                }
+            )
         return res
 
     def get_orders(self, query: Any = None) -> list[Any]:
         if hasattr(self._inner, "get_orders"):
             return list(self._inner.get_orders(query))
         return []
+
+
+def _opt_float(value: Any) -> float | None:
+    try:
+        return None if value is None else float(value)
+    except (TypeError, ValueError):
+        return None
 
 
 class CacheMarketDataAdapter:

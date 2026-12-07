@@ -102,6 +102,7 @@ from runtime.jobs import (
     MacroAlertJob,
     MarketAnalystFixedJob,
     NewsIngestionJob,
+    PortfolioSyncJob,
     PriceAlertJob,
     ReleaseQueuedOrdersJob,
     RetentionJob,
@@ -263,6 +264,7 @@ class Runtime:
 
         self.scheduler = Scheduler(runtime=self, clock=office.clock)
         self.scheduler.register_job(DataRefreshJob(self))
+        self.scheduler.register_job(PortfolioSyncJob(self))
         self.scheduler.register_job(RetentionJob(self))
         self.scheduler.register_job(MarketAnalystFixedJob(self))
         self.scheduler.register_job(ExpirePendingOrdersJob(self))
