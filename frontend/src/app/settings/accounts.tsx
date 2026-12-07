@@ -1,5 +1,5 @@
 /** Settings → Accounts: list, create and edit trading accounts. */
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState, type ReactNode } from "react"
 import { Edit2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
@@ -14,20 +14,25 @@ import {
   useAccounts,
   useVendors,
   type Account,
+  type Vendor,
 } from "@/features/accounts/hooks"
 import {
   useCreateAccount,
   useDeleteAccount,
+  useDeleteCustomKey,
   useDeleteLLMEndpoint,
   useDeleteVendorCredential,
   usePatchAccount,
   useRestartAccount,
   useTestAccount,
+  useUpsertCustomKey,
   useUpsertLLMEndpoint,
   useUpsertVendorCredential,
 } from "@/features/accounts/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/ds/ui/accordion"
+import { ScrollArea } from "@/ds/ui/scroll-area"
 import { cn } from "cn"
 
 const STATUS: Record<Account["status"], { label: string; tone: Parameters<typeof ToneBadge>[0]["tone"] }> = {
@@ -230,7 +235,7 @@ function AccountSheet({
   onOpenChange,
 }: {
   account: Account
-  vendors: { vendor: string; fields: string[]; commands: number }[]
+  vendors: Vendor[]
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
@@ -239,6 +244,8 @@ function AccountSheet({
   const delLLM = useDeleteLLMEndpoint()
   const upsertVendor = useUpsertVendorCredential()
   const delVendor = useDeleteVendorCredential()
+  const upsertCustomKey = useUpsertCustomKey()
+  const delCustomKey = useDeleteCustomKey()
   const restartAcct = useRestartAccount()
   const testAcct = useTestAccount()
 
@@ -253,7 +260,35 @@ function AccountSheet({
   const [llmKey, setLLMKey] = useState("")
   const [llmDefault, setLLMDefault] = useState(false)
   const [vendorValues, setVendorValues] = useState<Record<string, string>>({})
+  const [vendorSearch, setVendorSearch] = useState("")
+  // Custom keys: local draft values keyed by name, plus the add-form fields.
+  const [customKeyValues, setCustomKeyValues] = useState<Record<string, string>>({})
+  const [newKeyName, setNewKeyName] = useState("")
+  const [newKeyValue, setNewKeyValue] = useState("")
+  const [customKeyError, setCustomKeyError] = useState("")
   const [busy, setBusy] = useState(false)
+
+  // Custom key name validation (matches the server contract).
+  const CUSTOM_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
+  const RESERVED_KEY_PREFIXES = ["ALPACA_", "LLM_", "TRADING_AGENT_", "OPENBB_"]
+  const validateCustomKeyName = (name: string): string | null => {
+    const n = (name || "").trim()
+    if (!CUSTOM_KEY_RE.test(n)) return "Invalid name: start with a letter, then letters, digits or underscores (max 64 chars)."
+    if (RESERVED_KEY_PREFIXES.some((p) => n.toUpperCase().startsWith(p))) return "Reserved name: must not start with ALPACA_, LLM_, TRADING_AGENT_ or OPENBB_."
+    return null
+  }
+
+  // Vendors that match the search (by vendor name or any of their field names).
+  const filteredVendors = useMemo(() => {
+    const s = vendorSearch.toLowerCase()
+    const out: Vendor[] = []
+    for (const v of vendors) {
+      const matchVendor = v.vendor.toLowerCase().includes(s)
+      const fields = matchVendor ? v.fields : v.fields.filter((f) => f.name.toLowerCase().includes(s))
+      if (fields.length > 0) out.push({ ...v, fields })
+    }
+    return out
+  }, [vendors, vendorSearch])
 
   useEffect(() => {
     if (open) {
@@ -261,6 +296,11 @@ function AccountSheet({
       setBrokerUrl(account.broker?.url ?? "")
       setBrokerKey("")
       setBrokerSecret("")
+      setVendorValues({})
+      setCustomKeyValues({})
+      setNewKeyName("")
+      setNewKeyValue("")
+      setCustomKeyError("")
     }
   }, [open, account])
 
@@ -319,12 +359,35 @@ function AccountSheet({
     upsertVendor.mutate({ id: account.id, field, payload: { value } })
     setVendorValues((v) => { const n = { ...v }; delete n[field]; return n })
   }
-  const removeVendor = (field: string) => delVendor.mutate({ id: account.id, field })
+  const removeVendor = (field: string) => {
+    delVendor.mutate({ id: account.id, field })
+  }
+
+  // ---- Custom keys ----
+  const setCustomKeyValue = (name: string, value: string) => setCustomKeyValues((v) => ({ ...v, [name]: value }))
+  const saveCustomKey = (name: string) => {
+    const value = customKeyValues[name]
+    if (value === "") return
+    setBusy(true)
+    upsertCustomKey.mutate({ id: account.id, name, payload: { value } })
+    setCustomKeyValues((v) => { const n = { ...v }; delete n[name]; return n })
+  }
+  const removeCustomKey = (name: string) => {
+    delCustomKey.mutate({ id: account.id, name })
+  }
+  const addCustomKey = async () => {
+    const err = validateCustomKeyName(newKeyName)
+    if (err || !newKeyName.trim() || !newKeyValue.trim()) { setCustomKeyError(err || "Nome e valore richiesti."); return }
+    setCustomKeyError("")
+    setBusy(true)
+    upsertCustomKey.mutate({ id: account.id, name: newKeyName.trim(), payload: { value: newKeyValue } })
+    setNewKeyName(""); setNewKeyValue(""); setCustomKeyValues({})
+  }
 
   return (
     <Surface open={open} onOpenChange={onOpenChange} wide title={`Edit account · ${account.name}`} description="Keys and secrets are write-only: leave them empty to keep the current values."
       footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button><Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</Button></>}>
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-5 px-4">
         <Field>
           <FieldLabel htmlFor="sheet-acct-name">Name</FieldLabel>
           <Input id="sheet-acct-name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -405,32 +468,126 @@ function AccountSheet({
         </section>
 
         <section className="flex flex-col gap-3">
-          <div className="flex items-center gap-2"><h3 className="text-sm font-medium">Vendor credentials</h3></div>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-medium">Vendor credentials</h3>
+            <Input
+              className="ml-auto w-44 text-xs"
+              placeholder="Search vendors or fields…"
+              value={vendorSearch}
+              onChange={(e) => setVendorSearch(e.target.value)}
+            />
+          </div>
           {vendors.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No data vendors need credentials.</p>
+            <p className="text-xs text-muted-foreground">No data vendors expose credentials.</p>
           ) : (
-            <div className="flex flex-col gap-2">
-              {vendors.map((v) => (
-                <div key={v.vendor} className="flex flex-col gap-2">
-                  <span className="text-xs font-medium text-muted-foreground">{v.vendor}</span>
-                  <div className="grid gap-2 md:grid-cols-[1fr_auto_auto]">
-                    {v.fields.map((f) => {
-                      const cred = account.vendor_credentials.find((c) => c.field === f)
-                      const last4 = cred?.last4 ? `•••• ${cred.last4}` : "—"
-                      const set = cred?.last4 != null
-                      return (
-                        <Field key={f} className="col-span-2 md:col-span-1">
-                          <div className="flex items-center gap-2"><FieldLabel className="text-xs">{f}</FieldLabel><span className="ml-auto text-xs text-muted-foreground">{set ? last4 : "not set"}</span></div>
-                          <Input type="password" autoComplete="off" spellCheck={false} value={vendorValues[f] ?? ""} onChange={(e) => setVendor(f, e.target.value)} placeholder={set ? "leave empty to keep" : "required"} />
-                          <div className="flex justify-end gap-1"><Button variant="outline" size="xs" disabled={!vendorValues[f]} onClick={() => saveVendor(f)}>Save</Button>{set && <Button variant="outline" size="xs" onClick={() => removeVendor(f)}>Remove</Button>}</div>
-                        </Field>
-                      )
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <ScrollArea className="h-[320px] flex flex-col gap-1">
+              <Accordion>
+                {filteredVendors.map((v) => (
+                  <AccordionItem key={v.vendor} value={v.vendor}>
+                    <AccordionTrigger className="text-xs font-medium">
+                      {v.vendor} ({v.fields.length} field{v.fields.length === 1 ? "" : "s"} · {v.commands} commands)
+                    </AccordionTrigger>
+                    <AccordionContent className="px-2">
+                      <div className="grid gap-2 md:grid-cols-[1fr_auto_auto]">
+                        {v.fields.map((f) => {
+                          const cred = account.vendor_credentials.find((c) => c.field === f.name)
+                          const last4 = cred?.last4 ? `•••• ${cred.last4}` : "—"
+                          const set = cred?.last4 != null
+                          return (
+                            <Field key={f.name} className="col-span-2 md:col-span-1">
+                              <div className="flex items-center gap-2">
+                                <FieldLabel className="text-xs">
+                                  {f.name}{f.required ? <span className="text-xs text-destructive ml-1">*</span> : ""}
+                                </FieldLabel>
+                                <span className="ml-auto text-xs text-muted-foreground">{set ? last4 : "not set"}</span>
+                              </div>
+                              <Input
+                                type="password"
+                                autoComplete="off"
+                                spellCheck={false}
+                                value={vendorValues[f.name] ?? ""}
+                                onChange={(e) => setVendor(f.name, e.target.value)}
+                                placeholder={set ? "leave empty to keep" : f.required ? "required" : "optional"}
+                              />
+                              <div className="flex justify-end gap-1">
+                                <Button
+                                  variant="outline"
+                                  size="xs"
+                                  disabled={!vendorValues[f.name]}
+                                  onClick={() => saveVendor(f.name)}
+                                >
+                                  {set ? "Replace" : "Save"}
+                                </Button>
+                                {set && <Button variant="outline" size="xs" onClick={() => removeVendor(f.name)}>Delete</Button>}
+                              </div>
+                            </Field>
+                          )
+                        })}
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
+              </Accordion>
+            </ScrollArea>
           )}
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2"><h3 className="text-sm font-medium">Custom keys</h3></div>
+          <p className="text-xs text-muted-foreground">
+            Free-name secret keys exposed to the account runtime under their own name (never logged). Names:
+            <code className="font-mono text-xs">[A-Za-z][A-Za-z0-9_]{'{'}0,63{'}'}</code>, cannot start with
+            <code className="font-mono text-xs">ALPACA_</code>, <code className="font-mono text-xs">LLM_</code>,
+            <code className="font-mono text-xs">TRADING_AGENT_</code> or <code className="font-mono text-xs">OPENBB_</code>.
+          </p>
+          <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
+            <Field>
+              <FieldLabel className="text-xs">Name</FieldLabel>
+              <Input value={newKeyName} onChange={(e) => setNewKeyName(e.target.value)} placeholder="e.g. my_feed" />
+            </Field>
+            <Field>
+              <FieldLabel className="text-xs">Value</FieldLabel>
+              <Input type="password" autoComplete="off" spellCheck={false} value={newKeyValue} onChange={(e) => setNewKeyValue(e.target.value)} placeholder="value" />
+            </Field>
+            <Button onClick={addCustomKey} disabled={busy || !newKeyName.trim() || !newKeyValue.trim() || !!customKeyError}>
+              {busy ? "Adding…" : "Add key"}
+            </Button>
+          </div>
+          {customKeyError && <p className="text-xs text-destructive">{customKeyError}</p>}
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead><TableHead className="w-32">Last4</TableHead><TableHead>Value</TableHead><TableHead className="w-48" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {account.custom_keys.map((ck) => (
+                  <TableRow key={ck.name}>
+                    <TableCell><span className="font-medium">{ck.name}</span></TableCell>
+                    <TableCell><span className="text-xs font-mono text-muted-foreground">{ck.last4 ? `•••• ${ck.last4}` : "—"}</span></TableCell>
+                    <TableCell>
+                      <Input
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={customKeyValues[ck.name] ?? ""}
+                        onChange={(e) => setCustomKeyValue(ck.name, e.target.value)}
+                        placeholder="leave empty to keep"
+                      />
+                    </TableCell>
+                    <TableCell className="text-right flex gap-1">
+                      <Button variant="outline" size="xs" disabled={!customKeyValues[ck.name]} onClick={() => saveCustomKey(ck.name)}>Replace</Button>
+                      <Button variant="outline" size="xs" onClick={() => removeCustomKey(ck.name)}>Delete</Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {account.custom_keys.length === 0 && (
+                  <TableRow><TableCell colSpan={4} className="text-xs text-muted-foreground text-center py-2">No custom keys yet.</TableCell></TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
         </section>
 
         {account.pending_restart && (

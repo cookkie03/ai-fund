@@ -51,6 +51,7 @@ ACCOUNT_ENV_PREFIXES = ("OPENBB_",)
 SECRET_KIND_BROKER = "broker"
 SECRET_KIND_LLM = "llm"
 SECRET_KIND_VENDOR = "vendor"
+SECRET_KIND_CUSTOM = "custom"
 
 
 def _now() -> str:
@@ -546,6 +547,11 @@ class ControlStore:
                 for e in endpoints
             ],
             "vendor_credentials": vendor_creds,
+            "custom_keys": [
+                {"name": r["name"], "last4": r["last4"]}
+                for r in vendor_rows
+                if r["kind"] == SECRET_KIND_CUSTOM
+            ],
             "created_at": acc.created_at,
         }
 
@@ -609,6 +615,16 @@ def account_env_mapping(
             value = store.get_secret(account.id, SECRET_KIND_VENDOR, r["name"])
             if value:
                 env_map["OPENBB_" + r["name"].upper()] = value
+
+    # Custom keys are exposed to the account runtime env under their own name
+    # (never prefixed, never logged). Name validation at the API level guarantees
+    # they cannot collide with the ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*
+    # account-scoped keys set above.
+    for r in vendor_rows:
+        if r["kind"] == SECRET_KIND_CUSTOM and r["set"]:
+            value = store.get_secret(account.id, SECRET_KIND_CUSTOM, r["name"])
+            if value:
+                env_map[r["name"]] = value
 
     env_map["TRADING_AGENT_DB"] = account.db_path
     env_map["TRADING_AGENT_ACCOUNT_LABEL"] = account.name

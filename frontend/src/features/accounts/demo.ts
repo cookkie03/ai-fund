@@ -4,10 +4,33 @@
 // Mirrors the shapes in docs/accounts-contract.md. Every figure here is invented.
 
 import type { RuntimeTarget } from "@/lib/runtime/provider";
-import type { Account, CreateAccount, LLMEndpoint, PatchAccount, TestResult, UpsertLLMEndpoint, UpsertVendorCredential, Vendor, VendorCredential } from "./types";
+import type {
+  Account,
+  CreateAccount,
+  CustomKey,
+  LLMEndpoint,
+  PatchAccount,
+  TestResult,
+  UpsertLLMEndpoint,
+  UpsertVendorCredential,
+  Vendor,
+  VendorCredential,
+  VendorField,
+} from "./types";
 
 const iso = (ts: number) => new Date(ts).toISOString();
 const NOW = Date.now();
+
+const vendorField = (name: string, required = false): VendorField => ({ name, required });
+
+const vendors: Vendor[] = [
+  { vendor: "fmp", fields: [vendorField("fmp_api_key", true)], commands: 12 },
+  { vendor: "fred", fields: [vendorField("fred_api_key")], commands: 6 },
+  { vendor: "nasdaq", fields: [vendorField("nasdaq_api_key")], commands: 4 },
+  { vendor: "tiingo", fields: [vendorField("tiingo_token")], commands: 9 },
+  { vendor: "yahoo", fields: [], commands: 8 },
+  { vendor: "other", fields: [vendorField("custom_data_key")], commands: 0 },
+];
 
 let accounts: Account[] = [
   {
@@ -23,6 +46,7 @@ let accounts: Account[] = [
       { name: "openrouter", base_url: "https://openrouter.ai/api/v1", model: "openrouter/free", key_last4: "b902", is_default: true },
     ],
     vendor_credentials: [{ field: "fmp_api_key", vendor: "fmp", last4: "a1b2" }],
+    custom_keys: [{ name: "my_custom_key", last4: "1234" }],
     created_at: iso(NOW - 10 * 24 * 60 * 60 * 1000),
   },
   {
@@ -36,13 +60,9 @@ let accounts: Account[] = [
     broker: { kind: "alpaca", url: "https://api.alpaca.markets", key_last4: "K9m2", secret_set: false },
     llm_endpoints: [],
     vendor_credentials: [],
+    custom_keys: [],
     created_at: iso(NOW - 5 * 24 * 60 * 60 * 1000),
   },
-];
-
-const vendors: Vendor[] = [
-  { vendor: "fmp", fields: ["fmp_api_key"], commands: 12 },
-  { vendor: "yahoo", fields: [], commands: 8 },
 ];
 
 export function demoAccounts(): Account[] {
@@ -81,6 +101,7 @@ export function demoCreateAccount(payload: CreateAccount): Account {
       : null,
     llm_endpoints: [],
     vendor_credentials: [],
+    custom_keys: [],
     created_at: iso(Date.now()),
   };
   accounts.push(account);
@@ -166,7 +187,7 @@ export function demoUpsertVendorCredential(id: string, field: string, payload: U
   const i = find(id);
   if (i === -1) throw new Error("Account not found");
   const next: Account = { ...accounts[i] };
-  const vendor = vendors.find((v) => v.fields.includes(field));
+  const vendor = vendors.find((v) => v.fields.some((f) => f.name === field));
   const existing = next.vendor_credentials.findIndex((c) => c.field === field);
   const credential: VendorCredential = { field, vendor: vendor?.vendor ?? "unknown", last4: last4(payload.value) ?? null };
   if (existing === -1) next.vendor_credentials.push(credential);
@@ -181,6 +202,29 @@ export function demoDeleteVendorCredential(id: string, field: string): Account {
   if (i === -1) throw new Error("Account not found");
   const next: Account = { ...accounts[i] };
   next.vendor_credentials = next.vendor_credentials.filter((c) => c.field !== field);
+  next.pending_restart = true;
+  accounts[i] = next;
+  return next;
+}
+
+export function demoUpsertCustomKey(id: string, name: string, payload: UpsertVendorCredential): Account {
+  const i = find(id);
+  if (i === -1) throw new Error("Account not found");
+  const next: Account = { ...accounts[i] };
+  const existing = next.custom_keys.findIndex((c) => c.name === name);
+  const key: CustomKey = { name, last4: last4(payload.value) ?? null };
+  if (existing === -1) next.custom_keys.push(key);
+  else next.custom_keys[existing] = key;
+  next.pending_restart = true;
+  accounts[i] = next;
+  return next;
+}
+
+export function demoDeleteCustomKey(id: string, name: string): Account {
+  const i = find(id);
+  if (i === -1) throw new Error("Account not found");
+  const next: Account = { ...accounts[i] };
+  next.custom_keys = next.custom_keys.filter((c) => c.name !== name);
   next.pending_restart = true;
   accounts[i] = next;
   return next;

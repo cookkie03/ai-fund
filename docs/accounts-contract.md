@@ -20,6 +20,7 @@ only `*_last4` / `*_set`.
     {"name": "openrouter", "base_url": "https://openrouter.ai/api/v1", "model": "openrouter/free", "key_last4": "b902", "is_default": true}
   ],
   "vendor_credentials": [{"field": "fmp_api_key", "vendor": "fmp", "last4": "a1b2"}],
+  "custom_keys": [{"name": "my_key", "last4": "1234"}],
   "created_at": "ISO-8601 UTC"
 }
 ```
@@ -42,12 +43,15 @@ account's existing runtime API lives: e.g. `GET /acct/acc_1/v1/health`,
 | DELETE | `/v1/accounts/{id}/llm_endpoints/{name}` | – | `Account` |
 | PUT | `/v1/accounts/{id}/vendor_credentials/{field}` | `{value}` | `Account` |
 | DELETE | `/v1/accounts/{id}/vendor_credentials/{field}` | – | `Account` |
+| PUT | `/v1/accounts/{id}/custom_keys/{name}` | `{value}` | `Account` |
+| DELETE | `/v1/accounts/{id}/custom_keys/{name}` | – | `Account` |
 | POST | `/v1/accounts/{id}/restart` | – | `Account` (after the runtime was rebuilt, or with status error/needs_setup) |
 | POST | `/v1/accounts/{id}/test` | `{target: "broker" \| "llm:<name>" \| "vendor:<vendor>"}` | `{ok: bool, detail: string}` |
-| GET | `/v1/accounts/vendors` | – | `[{vendor, fields: [credential field names], commands: int}]` — OpenBB vendors that need credentials, from the existing OpenBB catalog |
+| GET | `/v1/accounts/vendors` | – | `[{vendor, fields: [{name, required: bool}], commands: int}]` — ALL OpenBB credential fields grouped by vendor (from the OpenBB catalog at runtime), plus a group `vendor: "other"` for fields not mapped to any vendor |
 
-Errors: 404 unknown account/endpoint, 409 duplicate account name, 422 validation
-(`detail` string). Account names: 1-60 chars, unique.
+Errors: 404 unknown account/endpoint, 409 duplicate account name or custom-key name reserved
+(ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*), 422 validation (`detail` string).
+Account names: 1-60 chars, unique. Custom key names: `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
 
 Legacy: the old un-prefixed runtime routes (`/v1/health`, `/v1/read/...`, `/v1/events`,
 `/v1/commands/...`) keep working and point to the FIRST running account (CLI compatibility).

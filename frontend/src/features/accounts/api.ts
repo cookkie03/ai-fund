@@ -117,4 +117,22 @@ export class AccountsClient extends RuntimeClient {
       credentials: "same-origin",
     });
   }
+
+  /** PUT /v1/accounts/{id}/custom_keys/{name} → Account */
+  async upsertCustomKey(id: string, name: string, payload: UpsertVendorCredential): Promise<Account> {
+    return this.request<Account>(`/v1/accounts/${encodeURIComponent(id)}/custom_keys/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  /** DELETE /v1/accounts/{id}/custom_keys/{name} → Account */
+  async deleteCustomKey(id: string, name: string): Promise<Account> {
+    return this.request<Account>(`/v1/accounts/${encodeURIComponent(id)}/custom_keys/${encodeURIComponent(name)}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    });
+  }
 }

@@ -14,6 +14,7 @@ export type Account = {
   broker: { kind: string; url: string | null; key_last4: string | null; secret_set: boolean } | null;
   llm_endpoints: LLMEndpoint[];
   vendor_credentials: VendorCredential[];
+  custom_keys: CustomKey[];
   created_at: string;
 };
 
@@ -31,9 +32,19 @@ export type VendorCredential = {
   last4: string | null;
 };
 
+export type CustomKey = {
+  name: string;
+  last4: string | null;
+};
+
+export type VendorField = {
+  name: string;
+  required: boolean;
+};
+
 export type Vendor = {
   vendor: string;
-  fields: string[];
+  fields: VendorField[];
   commands: number;
 };
 

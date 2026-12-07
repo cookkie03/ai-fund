@@ -165,6 +165,27 @@ class VendorCredentialUpsert(BaseModel):
     value: str
 
 
+class CustomKeyUpsert(BaseModel):
+    value: str
+
+
+# Custom key names must be a valid identifier and must not collide with the
+# account-scoped env prefixes (ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*).
+RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", "TRADING_AGENT_", "OPENBB_")
+_CUSTOM_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
+
+
+def _validate_custom_key_name(name: str) -> str:
+    """Return the validated custom key name, or raise 422/409 per the contract."""
+    fname = (name or "").strip()
+    if not _CUSTOM_KEY_RE.match(fname):
+        raise HTTPException(status_code=422, detail="Invalid custom key name")
+    for prefix in RESERVED_KEY_PREFIXES:
+        if fname.upper().startswith(prefix):
+            raise HTTPException(status_code=409, detail=f"Custom key name reserved: {fname}")
+    return fname
+
+
 class TestTarget(BaseModel):
     target: str
 
@@ -997,6 +1018,7 @@ def create_app(
     from storage.control import (
         ACCOUNT_ID_PREFIX,
         SECRET_KIND_BROKER,
+        SECRET_KIND_CUSTOM,
         SECRET_KIND_LLM,
         SECRET_KIND_VENDOR,
         ControlStore,
@@ -1150,6 +1172,27 @@ def create_app(
         store.delete_secret(account_id, SECRET_KIND_VENDOR, field)
         return _account_status(account_id)  # type: ignore[return-value]
 
+    @app.put("/v1/accounts/{account_id}/custom_keys/{name}", dependencies=[Depends(verify_auth)])
+    def upsert_custom_key_route(account_id: str, name: str, payload: CustomKeyUpsert) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        key = _validate_custom_key_name(name)
+        if not payload.value or not payload.value.strip():
+            raise HTTPException(status_code=422, detail="custom key value cannot be empty")
+        try:
+            store.set_secret(account_id, SECRET_KIND_CUSTOM, key, payload.value.strip())
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.delete("/v1/accounts/{account_id}/custom_keys/{name}", dependencies=[Depends(verify_auth)])
+    def delete_custom_key_route(account_id: str, name: str) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        key = _validate_custom_key_name(name)
+        store.delete_secret(account_id, SECRET_KIND_CUSTOM, key)
+        return _account_status(account_id)  # type: ignore[return-value]
+
     @app.post("/v1/accounts/{account_id}/restart", dependencies=[Depends(verify_auth)])
     def restart_account_route(account_id: str) -> dict[str, Any]:
         if store.get_account(account_id) is None:
@@ -1179,18 +1222,63 @@ def create_app(
         try:
             from openbb import obb
 
-            from data.openbb_catalog import load_openbb_catalog
+            from data.openbb_catalog import _provider_for_credential, load_openbb_catalog
             catalog = load_openbb_catalog(obb)
+
+            # Every credential field OpenBB exposes, with whether it is required.
+            field_required: dict[str, bool] = {}
+            credentials_obj = getattr(getattr(obb, "user", None), "credentials", None)
+            if credentials_obj is not None:
+                fields = getattr(credentials_obj, "model_fields", None)
+                if fields is None:
+                    fields = getattr(credentials_obj, "__fields__", {})
+                for name in fields:
+                    fi = fields[name]
+                    if hasattr(fi, "is_required"):
+                        required = bool(fi.is_required())
+                    else:
+                        required = bool(getattr(fi, "required", True))
+                    field_required[name] = required
+
+            all_providers = sorted((getattr(obb.coverage, "providers", {}) or {}).keys())
+
+            # Map each credential field to its vendor (longest provider-prefix match).
+            field_to_vendor: dict[str, str] = {}
+            for name in field_required:
+                owner = _provider_for_credential(name, all_providers)
+                if owner is not None:
+                    field_to_vendor[name] = owner
+            mapped = set(field_to_vendor)
+
+            # One group per vendor that has credential fields.
+            vendor_credentials = {v.name: set(v.credentials) for v in catalog.vendors}
             for v in catalog.vendors:
-                if v.credentials:
+                vfields = vendor_credentials.get(v.name, set())
+                if not vfields:
+                    continue
+                fields = [
+                    {"name": name, "required": field_required.get(name, True)}
+                    for name in sorted(vfields)
+                    if name in field_required
+                ]
+                if fields:
                     out.append({
                         "vendor": v.name,
-                        "fields": list(v.credentials),
+                        "fields": fields,
                         "commands": len(v.commands),
                     })
+
+            # Group "other": credential fields not mapped to any vendor.
+            other = [
+                {"name": name, "required": field_required[name]}
+                for name in sorted(field_required)
+                if name not in mapped
+            ]
+            if other:
+                out.append({"vendor": "other", "fields": other, "commands": 0})
         except Exception:
             logger.exception("OpenBB vendor catalog unavailable")
-            raise HTTPException(status_code=503, detail="OpenBB vendor catalog unavailable")
+            raise HTTPException(status_code=503, detail="OpenBB vendor catalog unavailable") from None
         return out
 
     # Last: the SPA catch-all must come after every API route.

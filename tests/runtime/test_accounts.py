@@ -12,6 +12,7 @@ from runtime.supervisor import Supervisor
 from storage.control import (
     ACCOUNT_ID_PREFIX,
     SECRET_KIND_BROKER,
+    SECRET_KIND_CUSTOM,
     SECRET_KIND_LLM,
     SECRET_KIND_VENDOR,
     ControlStore,
@@ -415,6 +416,90 @@ def test_test_endpoint_llm_ok(tmp_path, monkeypatch):
         out = client.post(f"/v1/accounts/{acc.id}/test", json={"target": "llm:openrouter"})
     assert out.status_code == 200
     assert out.json()["ok"] is True
+
+
+# ---------------------------------------------------------------------------
+# Custom keys (self-service, per-account credentials)
+# ---------------------------------------------------------------------------
+
+def test_custom_key_encryption_at_rest(tmp_path):
+    store = _make_store(tmp_path)
+    acc = store.create_account("Prova", "alpaca", "https://paper-api.alpaca.markets",
+                               str(account_db_path("acc_1", tmp_path / "data")))
+    store.set_secret(acc.id, SECRET_KIND_CUSTOM, "my_key", "SUPER-CUSTOM-KEY-1234")
+
+    raw = (tmp_path / "data" / "control.db").read_bytes()
+    assert b"SUPER-CUSTOM-KEY-1234" not in raw
+
+    assert store.get_secret(acc.id, SECRET_KIND_CUSTOM, "my_key") == "SUPER-CUSTOM-KEY-1234"
+    rows = [r for r in store.list_secret_last4(acc.id) if r["kind"] == SECRET_KIND_CUSTOM]
+    assert len(rows) == 1
+    assert rows[0]["name"] == "my_key"
+    assert rows[0]["last4"] == "1234"
+
+
+def test_custom_key_put_delete_returns_account(tmp_path):
+    app, store, sup, acc = _app_with_accounts(tmp_path)
+    from fastapi.testclient import TestClient
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
+
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/my_key", json={"value": "SUPER-CUSTOM-KEY-1234"})
+    assert resp.status_code == 200
+    data = resp.json()
+    assert {"name": "my_key", "last4": "1234"} in data["custom_keys"]
+    # The full value is never returned.
+    assert "SUPER-CUSTOM-KEY-1234" not in resp.text
+
+    # Replace updates last4.
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/my_key", json={"value": "OTHER-KEY-9999"})
+    assert resp.status_code == 200
+    assert {"name": "my_key", "last4": "9999"} in resp.json()["custom_keys"]
+
+    # Delete removes it and returns the account.
+    resp = client.delete(f"/v1/accounts/{acc.id}/custom_keys/my_key")
+    assert resp.status_code == 200
+    assert resp.json()["custom_keys"] == []
+
+
+def test_custom_key_name_validation(tmp_path):
+    app, store, sup, acc = _app_with_accounts(tmp_path)
+    from fastapi.testclient import TestClient
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
+
+    # Bad names: must start with a letter, then letters/digits/underscores, max 64 chars.
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/1bad", json={"value": "x"})
+    assert resp.status_code == 422
+    long_name = "a" * 65
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/{long_name}", json={"value": "x"})
+    assert resp.status_code == 422
+    # Empty value.
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/ok_name", json={"value": ""})
+    assert resp.status_code == 422
+
+    # Reserved account-key prefixes -> 409.
+    for reserved in ("ALPACA_FOO", "llm_bar", "OpenBb_baz", "TRADING_AGENT_X"):
+        resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/{reserved}", json={"value": "x"})
+        assert resp.status_code == 409, f"{reserved}: {resp.status_code} {resp.text}"
+
+    # Valid names are accepted.
+    resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/my_key1", json={"value": "VALUE-1234"})
+    assert resp.status_code == 200
+    assert {"name": "my_key1", "last4": "1234"} in resp.json()["custom_keys"]
+
+
+def test_custom_keys_env_mapping(tmp_path, monkeypatch):
+    store = _make_store(tmp_path)
+    acc = store.create_account("Prova", "alpaca", "https://paper-api.alpaca.markets",
+                               str(account_db_path("acc_1", tmp_path / "data")))
+    store.set_secret(acc.id, SECRET_KIND_CUSTOM, "MY_KEY", "CUSTOM-VALUE-1234")
+
+    # A leftover process env value must not leak; the account's custom key wins.
+    monkeypatch.setenv("MY_KEY", "PROCESS-LEAK")
+    env = account_env_mapping(acc, store)
+    assert env["MY_KEY"] == "CUSTOM-VALUE-1234"
+    assert "PROCESS-LEAK" not in env.values()
+    # Custom keys are not prefixed with OPENBB_.
+    assert "OPENBB_MY_KEY" not in env
 
 
 class _FakeBroker:

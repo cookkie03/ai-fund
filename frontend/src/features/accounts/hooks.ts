@@ -12,6 +12,7 @@ import { AccountsClient } from "./api";
 import type {
   Account,
   CreateAccount,
+  CustomKey,
   PatchAccount,
   TestResult,
   UpsertLLMEndpoint,
@@ -220,9 +221,47 @@ export function useDeleteVendorCredential() {
   });
 }
 
+export function useUpsertCustomKey() {
+  const qc = useQueryClient();
+  const { client, demo } = useRuntime();
+  return useMutation({
+    mutationFn: async ({ id, name, payload }: { id: string; name: string; payload: UpsertVendorCredential }) => {
+      if (demo) {
+        const { demoUpsertCustomKey } = await import("./demo");
+        return demoUpsertCustomKey(id, name, payload);
+      }
+      return clientOf(client.onUnauthorized).upsertCustomKey(id, name, payload);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+      toast.success("Custom key saved");
+    },
+    onError: (e) => toast.error(commandFailure(e, "upsert_custom_key")),
+  });
+}
+
+export function useDeleteCustomKey() {
+  const qc = useQueryClient();
+  const { client, demo } = useRuntime();
+  return useMutation({
+    mutationFn: async ({ id, name }: { id: string; name: string }) => {
+      if (demo) {
+        const { demoDeleteCustomKey } = await import("./demo");
+        return demoDeleteCustomKey(id, name);
+      }
+      return clientOf(client.onUnauthorized).deleteCustomKey(id, name);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["accounts"] });
+      toast.success("Custom key removed");
+    },
+    onError: (e) => toast.error(commandFailure(e, "delete_custom_key")),
+  });
+}
+
 function commandFailure(err: unknown, _name?: string): string {
   if (err instanceof Error) return err.message;
   return String(err);
 }
 
-export type { Account, TestResult, Vendor };
+export type { Account, CustomKey, TestResult, Vendor };
