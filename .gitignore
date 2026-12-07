@@ -1,0 +1,47 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# MemPalace per-project files (issue #185)
+mempalace.yaml
+entities.json
+
+# Claude Code local transcripts
+docs/claude-chats/
+
+# Telegram bridge local state
+telegram-claude/sessions.sqlite3
+telegram-claude/__pycache__/
+.agents/
+.claude
+.codex
+.qwen
+.hermes
+.impeccable
+.serena
+graphify_out
+graphify-out/
+nohup.out
+*.db
+*.db-shm
+*.db-wal
+*.db.lock
+frontend/tsconfig.tsbuildinfo
+data/
+!frontend/src/app/data/
+secrets.env
+secrets.meta.json
+
+# Local wiki source archive; never publish it.
+/raw/
+/archieve/
