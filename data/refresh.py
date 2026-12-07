@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from .adaptive import AdaptiveScheduler
 from .cache import DataCache
 
 
@@ -166,39 +167,46 @@ MARKET_KINDS: tuple[str, ...] = (
 )
 
 
+def discover_tickers(cache: DataCache) -> list[str]:
+    """Watchlist plus portfolio tickers known to the office DB."""
+    db_tickers: set[str] = set()
+    for w in cache.db.list_watchlist():
+        t = w.get("ticker", "").strip().upper()
+        if t:
+            db_tickers.add(t)
+
+    snapshot = cache.db.latest_portfolio_snapshot()
+    if snapshot and snapshot.get("positions_json"):
+        try:
+            positions = json.loads(snapshot["positions_json"])
+            for p in positions:
+                if isinstance(p, dict):
+                    sym = p.get("ticker") or p.get("symbol")
+                    if sym:
+                        db_tickers.add(str(sym).strip().upper())
+        except Exception:
+            pass
+    return sorted(db_tickers)
+
+
 def refresh_watchlist_and_portfolio(
     cache: DataCache,
     tickers: Sequence[str] | Iterable[str] | None = None,
     force: bool = False,
     kinds: Sequence[str] | None = None,
+    scheduler: AdaptiveScheduler | None = None,
 ) -> dict[str, Any]:
-    """Pre-fetch financial data for watchlist and portfolio tickers according to TTLs.
+    """Pre-fetch financial data for watchlist and portfolio tickers.
 
-    Used by the 'data refresh' CLI command and scheduled daily/weekly jobs.
+    Without a scheduler each kind follows its cache TTL. With an adaptive
+    scheduler only the items it reports due are fetched (and paused vendors are
+    skipped); ``force`` fetches everything regardless.
     If tickers is None, discovers tickers from watchlist and portfolio snapshots in OfficeDB.
     """
     if tickers is not None:
         target_tickers = sorted(set(t.strip().upper() for t in tickers if t and t.strip()))
     else:
-        # Discover from watchlist and portfolio in db
-        db_tickers: set[str] = set()
-        for w in cache.db.list_watchlist():
-            t = w.get("ticker", "").strip().upper()
-            if t:
-                db_tickers.add(t)
-
-        snapshot = cache.db.latest_portfolio_snapshot()
-        if snapshot and snapshot.get("positions_json"):
-            try:
-                positions = json.loads(snapshot["positions_json"])
-                for p in positions:
-                    if isinstance(p, dict):
-                        sym = p.get("ticker") or p.get("symbol")
-                        if sym:
-                            db_tickers.add(str(sym).strip().upper())
-            except Exception:
-                pass
-        target_tickers = sorted(db_tickers)
+        target_tickers = discover_tickers(cache)
 
     selected_ticker_kinds = [
         k for k in TICKER_KINDS if kinds is None or k in kinds
@@ -210,8 +218,25 @@ def refresh_watchlist_and_portfolio(
     refreshed = 0
     stale = 0
     skipped = 0
+    not_due = 0
     errors: list[dict[str, Any]] = []
     results: dict[str, dict[str, str]] = {}
+
+    def fetch(kind: str, key: str | None) -> Any:
+        """One extraction: adaptive when a scheduler is given, TTL otherwise."""
+        if scheduler is None:
+            return cache.get(kind, key=key, force=force)
+        scheduler.mark_attempt(kind, key)
+        try:
+            cached = cache.get(kind, key=key, force=True)
+        except Exception as exc:
+            scheduler.record_result(kind, exc)
+            raise
+        scheduler.record_result(kind, None)
+        return cached
+
+    def due(kind: str, key: str | None) -> bool:
+        return scheduler is None or force or scheduler.is_due(kind, key)
 
     for ticker in target_tickers:
         results[ticker] = {}
@@ -219,8 +244,12 @@ def refresh_watchlist_and_portfolio(
             if kind not in cache.providers:
                 skipped += 1
                 continue
+            if not due(kind, ticker):
+                not_due += 1
+                results[ticker][kind] = "not_due"
+                continue
             try:
-                cached = cache.get(kind, key=ticker, force=force)
+                cached = fetch(kind, ticker)
                 if cached.stale:
                     stale += 1
                     results[ticker][kind] = "stale"
@@ -235,8 +264,11 @@ def refresh_watchlist_and_portfolio(
         if kind not in cache.providers:
             skipped += 1
             continue
+        if not due(kind, None):
+            not_due += 1
+            continue
         try:
-            cached = cache.get(kind, key=None, force=force)
+            cached = fetch(kind, None)
             if cached.stale:
                 stale += 1
             else:
@@ -249,6 +281,7 @@ def refresh_watchlist_and_portfolio(
         "refreshed": refreshed,
         "stale": stale,
         "skipped": skipped,
+        "not_due": not_due,
         "errors": errors,
         "results": results,
     }

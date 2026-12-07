@@ -751,7 +751,7 @@ class Office:
         return run_retention_job(self.db, today=t, policy=policy)
 
     def refresh_data(
-        self, force: bool = False, kinds: list[str] | None = None
+        self, force: bool = False, kinds: list[str] | None = None, scheduler: Any = None
     ) -> dict[str, Any] | None:
         """Execute periodic pre-fetch of watchlist and portfolio data (US 89)."""
         from data.refresh import refresh_watchlist_and_portfolio
@@ -759,7 +759,9 @@ class Office:
         cache = getattr(self, "data_cache", None)
         if cache is None:
             return None
-        return refresh_watchlist_and_portfolio(cache=cache, force=force, kinds=kinds)
+        return refresh_watchlist_and_portfolio(
+            cache=cache, force=force, kinds=kinds, scheduler=scheduler
+        )
 
     def stop(self) -> None:
         """Signal scheduler loop to stop."""

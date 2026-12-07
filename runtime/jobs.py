@@ -132,29 +132,77 @@ class Job(ABC):
         ...
 
 
+_BAR_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "1d": 1440}
+
+
 class DataRefreshJob(Job):
-    """Hourly market and portfolio data pre-fetch."""
+    """Adaptive market and portfolio data extraction.
+
+    Sleeps until the earliest due item of the adaptive scheduler (at least one
+    minute after the last run, at most ``interval_hours`` so a changed
+    watchlist is picked up), then fetches only what is due.
+    """
 
     name = "data_refresh"
 
     def __init__(self, runtime: Runtime, interval_hours: float = 1.0) -> None:
         self.runtime = runtime
         self.interval = timedelta(hours=interval_hours)
+        self._scheduler: Any = None
+        self._next: datetime | None = None
+
+    def _adaptive(self) -> Any:
+        if self._scheduler is None:
+            cache = getattr(self.runtime.office, "data_cache", None)
+            if cache is None:
+                return None
+            from data.adaptive import AdaptiveScheduler
+
+            settings = getattr(self.runtime.office, "settings", None)
+            timeframe = getattr(getattr(settings, "market", None), "bar_timeframe", "1h")
+            self._scheduler = AdaptiveScheduler(
+                cache.db.connection, bar_interval=timedelta(minutes=_BAR_MINUTES.get(timeframe, 60))
+            )
+        return self._scheduler
+
+    def _compute_next(self, now: datetime) -> datetime | None:
+        scheduler = self._adaptive()
+        cache = getattr(self.runtime.office, "data_cache", None)
+        if scheduler is None or cache is None:
+            return None
+        from data.refresh import MARKET_KINDS, TICKER_KINDS, discover_tickers
+
+        try:
+            return scheduler.earliest_due(
+                discover_tickers(cache),
+                [k for k in TICKER_KINDS if k in cache.providers],
+                [k for k in MARKET_KINDS if k in cache.providers],
+                now,
+            )
+        except Exception:
+            logger.exception("Adaptive scheduler could not compute the next extraction")
+            return None
 
     def next_run(self, now: datetime) -> datetime | None:
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
         last = _get_last_run(self.runtime, self.name)
         if last is None:
             return now_dt
+        if self._next is None:
+            self._next = self._compute_next(now_dt)
         target = last + self.interval
+        if self._next is not None:
+            target = min(target, max(self._next, last + timedelta(minutes=1)))
         return target if target > now_dt else now_dt
 
     def run(self, now: datetime) -> None:
         _record_job_run(self.runtime, self.name, now)
         try:
-            self.runtime.office.refresh_data(force=False)
+            self.runtime.office.refresh_data(force=False, scheduler=self._adaptive())
         except Exception:
             logger.exception("Error executing DataRefreshJob")
+        self._next = self._compute_next(now if now.tzinfo else now.replace(tzinfo=UTC))
+
 
 class NewsIngestionJob(Job):
     name = "news_ingestion"

@@ -1337,6 +1337,29 @@ class ReadModel:
             results.append(entry)
         return results
 
+    @staticmethod
+    def _extractors_schedule(
+        conn: Any, cache: Any, kind: str, now: datetime, entry: dict[str, Any]
+    ) -> None:
+        """Adaptive next due (earliest over the tracked tickers) and vendor pause."""
+        try:
+            from data.adaptive import AdaptiveScheduler
+            from data.refresh import MARKET_KINDS, discover_tickers
+
+            scheduler = AdaptiveScheduler(conn, clock=lambda: now)
+            if kind in MARKET_KINDS:
+                due = scheduler.next_due(kind, None, now)
+            else:
+                due = scheduler.earliest_due(discover_tickers(cache), [kind], [], now)
+            if due is not None:
+                entry["next_due"] = due.isoformat().replace("+00:00", "Z")
+            paused = scheduler.backoff.paused_until(kind, now)
+            if paused is not None:
+                entry["paused_until"] = paused.isoformat().replace("+00:00", "Z")
+                entry["last_error"] = scheduler.backoff.last_error(kind)
+        except Exception:
+            pass
+
     def _extractors_kind_entry(
         self, cache: Any, kind: str, now: datetime,
     ) -> dict[str, Any]:
@@ -1398,11 +1421,7 @@ class ReadModel:
                 last_ts = row["last_ts"]
                 if last_ts:
                     entry["last_fetch"] = str(last_ts)
-                    try:
-                        ts_str = str(last_ts).replace("Z", "+00:00")
-                        entry["next_due"] = (datetime.fromisoformat(ts_str) + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
-                    except Exception:
-                        pass
+            self._extractors_schedule(conn, cache, kind, now, entry)
         finally:
             if self.db_path != ":memory:":
                 conn.close()
@@ -1791,7 +1810,6 @@ class ReadModel:
                 conn.close()
 
     def briefing(self, since: str | None = None) -> dict[str, Any]:
-        from datetime import timedelta
 
         conn = self._get_connection()
         try:
