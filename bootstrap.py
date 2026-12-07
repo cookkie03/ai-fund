@@ -28,6 +28,7 @@ from config.office_settings import (
 )
 from config.settings_store import get_nested
 from data.cache import DataCache
+from data.symbols import SymbolResolver
 from execution.order_flow import BracketBroker, OrderFlow
 from execution.trade_manager import TradeManager
 from prompts.loader import load_prompt
@@ -563,8 +564,17 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
 
         openbb_credentials = _openbb_credentials(env_map)
 
+        # One symbol resolver shared by every OpenBB provider for this account,
+        # persisted in the office DB so learned spellings survive restarts.
+        symbol_resolver = SymbolResolver(conn=db.connection)
+
         def make_provider(vendor_name: str) -> OpenBBProvider:
-            return OpenBBProvider(client=obb, provider=vendor_name, credentials=openbb_credentials)
+            return OpenBBProvider(
+                client=obb,
+                provider=vendor_name,
+                credentials=openbb_credentials,
+                symbol_resolver=symbol_resolver,
+            )
 
         # Prezzi OHLCV (default yfinance, keyless).
         prov = make_provider(vendor_prices)
@@ -619,7 +629,10 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             from data.refresh import adapt_news_provider
 
             news_prov = OpenBBProvider(
-                client=_obb, provider=vendor_news, credentials=_openbb_credentials(env_map)
+                client=_obb,
+                provider=vendor_news,
+                credentials=_openbb_credentials(env_map),
+                symbol_resolver=symbol_resolver,
             )
             providers["news"] = adapt_news_provider(news_prov)
             logger.info("provider news: openbb:%s", vendor_news)

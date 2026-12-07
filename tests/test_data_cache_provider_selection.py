@@ -37,7 +37,7 @@ class _FakeProvider:
 
     constructed: list[str] = []
 
-    def __init__(self, client: Any = None, clock: Any = None, provider: str = "yfinance", credentials: Any = None):
+    def __init__(self, client: Any = None, clock: Any = None, provider: str = "yfinance", credentials: Any = None, symbol_resolver: Any = None):
         _FakeProvider.constructed.append(provider)
         self.provider = provider
 

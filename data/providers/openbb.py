@@ -20,6 +20,7 @@ from typing import Any
 
 from ..models import FundamentalObservation, PriceBar
 from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
+from ..symbols import SymbolResolver
 
 logger = logging.getLogger(__name__)
 
@@ -38,6 +39,7 @@ class OpenBBProvider:
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         provider: str = "yfinance",
         credentials: Mapping[str, str] | None = None,
+        symbol_resolver: SymbolResolver | None = None,
     ) -> None:
         self._client = client if client is not None else _load_openbb_client()
         self._clock = clock
@@ -47,9 +49,57 @@ class OpenBBProvider:
         # Vendor OpenBB usato di default quando il metodo non ne riceve uno
         # esplicito (è il valore configurato nelle impostazioni dell'ufficio).
         self._provider = provider
+        # Symbol resolver: discovers per-vendor spellings, remembers what works.
+        # Defaults to an in-memory resolver so existing constructors/tests keep working.
+        self._symbol_resolver = symbol_resolver or SymbolResolver(conn=None, clock=clock)
 
     def _resolve_provider(self, provider: str | None) -> str:
         return provider or self._provider
+
+    def _run_symbol(
+        self,
+        route: str,
+        provider: str,
+        symbol: str,
+        **params: Any,
+    ) -> list[dict[str, Any]]:
+        """Try resolver spellings in order; return records of the first working spelling.
+
+        A spelling ``works`` when the gateway call does not raise and returns at
+        least one record.  The working spelling is remembered via the symbol
+        resolver so subsequent calls for the same (vendor, canonical symbol) go
+        straight to it.  Every dict record's ``symbol`` field is overwritten with
+        the canonical symbol before returning, so data is always stored under the
+        canonical symbol.
+
+        If no spelling works, the 24h failure backoff is recorded and the last
+        gateway error is re-raised (or ``[]`` when no error occurred).
+        """
+        canonical = symbol.strip().upper()
+        spellings = self._symbol_resolver.resolve(provider, canonical)
+        last_error: OpenBBGatewayError | None = None
+        for spelling in spellings:
+            try:
+                records = self._gateway.run(route, provider, symbol=spelling, **params)
+            except OpenBBGatewayError as exc:
+                last_error = exc
+                continue
+            if records:
+                if spelling != canonical:
+                    self._symbol_resolver.remember(provider, canonical, spelling)
+                for row in records:
+                    if isinstance(row, dict):
+                        row["symbol"] = canonical
+                return records
+            # No records and no error: keep trying the remaining variants.
+        # No spelling worked. Record the 24h backoff only after a real scan of
+        # several spellings: a canonical-only call (no separator, or inside an
+        # active backoff) must not push the next scan further away.
+        if len(spellings) > 1:
+            self._symbol_resolver.forget_failure(provider, canonical)
+        if last_error is not None:
+            raise last_error
+        return []
 
     def get_ohlcv_history(
         self,
@@ -74,7 +124,7 @@ class OpenBBProvider:
             raise ValueError("start must be earlier than end")
 
         try:
-            records = self._gateway.run(
+            records = self._run_symbol(
                 "equity.price.historical",
                 provider,
                 symbol=symbol,
@@ -122,7 +172,7 @@ class OpenBBProvider:
             raise ValueError("symbol must not be blank")
 
         try:
-            records = self._gateway.run(
+            records = self._run_symbol(
                 "equity.fundamental.metrics",
                 provider,
                 symbol=symbol,
@@ -164,13 +214,10 @@ class OpenBBProvider:
         provider: str | None = None,
     ) -> tuple[Any, ...]:
         provider = self._resolve_provider(provider)
+        symbol = symbol.strip().upper() if symbol else None
         try:
             if symbol:
-                records = self._gateway.run(
-                    "news.company",
-                    provider,
-                    symbol=symbol.upper().strip(),
-                )
+                records = self._run_symbol("news.company", provider, symbol=symbol)
             else:
                 records = self._gateway.run("news.world", provider)
         except OpenBBGatewayError as exc:
@@ -530,7 +577,7 @@ class OpenBBProvider:
         symbol = symbol.strip().upper()
         now_iso = self._clock().isoformat().replace("+00:00", "Z")
         try:
-            records = self._gateway.run(
+            records = self._run_symbol(
                 "equity.ownership.insider_trading", provider, symbol=symbol, limit=50
             )
         except OpenBBGatewayError as exc:
@@ -555,7 +602,7 @@ class OpenBBProvider:
         provider = provider or self._provider
         symbol = symbol.strip().upper()
         try:
-            records = self._gateway.run("equity.fundamental.metrics", provider, symbol=symbol)
+            records = self._run_symbol("equity.fundamental.metrics", provider, symbol=symbol)
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB ratios unavailable for %s: %s", symbol, exc)
             return {"source": f"openbb:{provider}", "data": {}}
@@ -569,7 +616,7 @@ class OpenBBProvider:
         provider = provider or self._provider
         symbol = symbol.strip().upper()
         try:
-            records = self._gateway.run("equity.estimates.consensus", provider, symbol=symbol)
+            records = self._run_symbol("equity.estimates.consensus", provider, symbol=symbol)
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB ratings unavailable for %s: %s", symbol, exc)
             return {"source": f"openbb:{provider}", "data": {}}
@@ -580,7 +627,7 @@ class OpenBBProvider:
         provider = provider or self._provider
         symbol = symbol.strip().upper()
         try:
-            records = self._gateway.run("equity.profile", provider, symbol=symbol)
+            records = self._run_symbol("equity.profile", provider, symbol=symbol)
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB securities unavailable for %s: %s", symbol, exc)
             return {"symbol": symbol, "name": symbol, "sector": "", "industry": "", "source": f"openbb:{provider}"}
