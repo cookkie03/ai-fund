@@ -84,7 +84,7 @@ export class AccountsClient extends RuntimeClient {
 
   /** PUT /v1/accounts/{id}/llm_endpoints/{name} → Account */
   async upsertLLMEndpoint(id: string, name: string, payload: UpsertLLMEndpoint): Promise<Account> {
-    return this.request<Account>(`${seg(id, name)}`, {
+    return this.request<Account>(`${seg(id)}/llm_endpoints/${encodeURIComponent(name)}`, {
       method: "PUT",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
@@ -94,7 +94,7 @@ export class AccountsClient extends RuntimeClient {
 
   /** DELETE /v1/accounts/{id}/llm_endpoints/{name} → Account */
   async deleteLLMEndpoint(id: string, name: string): Promise<Account> {
-    return this.request<Account>(`${seg(id, name)}`, {
+    return this.request<Account>(`${seg(id)}/llm_endpoints/${encodeURIComponent(name)}`, {
       method: "DELETE",
       credentials: "same-origin",
     });

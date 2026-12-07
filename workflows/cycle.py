@@ -249,6 +249,18 @@ class CycleRunner:
                 f"Budget giornaliero di {agent_name} esaurito: {spent:.2f} su {float(limit):.2f} USD"
             )
 
+    def _mark_not_executed(self, reasons: str) -> None:
+        """An accepted decision whose order never left must not look 'accepted' next time."""
+        now = self.get_now_iso()
+        self.db.connection.execute(
+            "UPDATE proposals SET status = 'deferred' WHERE cycle_id = ? AND status IN ('pending', 'accepted')",
+            (self.cycle_id,),
+        )
+        self.db.write_dossier_section(self.ticker, "status", "monitoring", "risk_gate", now)
+        self.db.write_dossier_section(self.ticker, "risk", {
+            "verdict": "declined", "rationale": reasons, "guardrails": [],
+        }, "risk_gate", now)
+
     def _situation_header(self) -> str:
         """Where and when the agent is: the models otherwise assume their training date."""
         now = self.get_now()
@@ -275,6 +287,8 @@ class CycleRunner:
         chat_id = self.db.get_or_create_chat(coordinator, self.ticker)
         if coordinator.startswith("ticker:"):
             todo = (
+                f"in questo ciclo #{self.cycle_id} non hai ancora inviato nessuna proposta (tesi e "
+                "proposte dei cicli precedenti non contano): "
                 "interroga gli specialisti con send_message oppure, se hai già i contributi, "
                 "registra la tesi con write_thesis e invia la proposta con submit_proposal"
             )
@@ -717,6 +731,7 @@ class CycleRunner:
                                     cycle_id=self.cycle_id,
                                     ts=self.get_now_iso(),
                                 )
+                                self._mark_not_executed(reasons_str)
                                 self._close_cycle("rimando")
                                 return "rimando"
 
