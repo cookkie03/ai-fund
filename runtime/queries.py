@@ -1269,6 +1269,105 @@ class ReadModel:
             for r in db.list_backup_records(limit=100)
         ]
 
+    def extractors(self) -> list[dict[str, Any]]:
+        """Return extractor status per kind: vendor, last fetch, next due, rows,
+        paused-until, last error.
+        
+        Used by the Settings data page "Extractors" table.
+        """
+        office = getattr(self._runtime, "office", None)
+        if office is None:
+            return []
+        try:
+            cache = office.data_cache
+        except AttributeError:
+            cache = None
+        
+        kinds = [
+            "prices_ohlcv", "news", "fundamentals", "ratios", "ratings",
+            "securities", "earnings", "insider", "macro_series",
+            "sector_performance", "econ_calendar",
+        ]
+        
+        results = []
+        now = datetime.now(UTC)
+        for kind in kinds:
+            entry = self._extractors_kind_entry(cache, kind, now)
+            results.append(entry)
+        return results
+
+    def _extractors_kind_entry(
+        self, cache: Any, kind: str, now: datetime,
+    ) -> dict[str, Any]:
+        """Build one extractor table entry for a kind."""
+        entry: dict[str, Any] = {
+            "kind": kind,
+            "vendor": "",
+            "last_fetch": None,
+            "next_due": None,
+            "rows": 0,
+            "paused_until": None,
+            "last_error": None,
+        }
+        
+        if cache is None:
+            return entry
+        
+        provider = cache.providers.get(kind)
+        if provider is not None:
+            # Try to extract vendor/source info from provider
+            try:
+                src = getattr(provider, "_provider", None) or getattr(provider, "_credentials", None)
+                if isinstance(src, str):
+                    entry["vendor"] = f"openbb:{src}"
+                elif hasattr(provider, "__self__"):
+                    entry["vendor"] = type(provider.__self__).__name__
+            except Exception:
+                pass
+        
+        # Read last fetch / row counts from DB
+        conn = self._get_connection()
+        try:
+            if kind == "macro_series":
+                row = conn.execute(
+                    "SELECT COUNT(*) as cnt, MAX(fetched_at) as last_ts FROM macro_series WHERE stale = 0"
+                ).fetchone()
+            elif kind == "sector_performance":
+                row = conn.execute(
+                    "SELECT COUNT(*) as cnt, MAX(fetched_at) as last_ts FROM sector_performance WHERE stale = 0"
+                ).fetchone()
+            elif kind == "econ_calendar":
+                row = conn.execute(
+                    "SELECT COUNT(*) as cnt, MAX(fetched_at) as last_ts FROM econ_calendar WHERE stale = 0"
+                ).fetchone()
+            elif kind in ("prices_ohlcv", "fundamentals", "ratios", "ratings",
+                          "earnings", "insider", "securities"):
+                row = conn.execute(
+                    f"SELECT COUNT(*) as cnt, MAX(fetched_at) as last_ts FROM {kind} WHERE stale = 0"
+                ).fetchone()
+            elif kind == "news":
+                row = conn.execute(
+                    "SELECT COUNT(*) as cnt, MAX(fetched_at) as last_ts FROM news WHERE stale = 0"
+                ).fetchone()
+            else:
+                row = None
+            
+            if row:
+                entry["rows"] = int(row["cnt"] or 0)
+                last_ts = row["last_ts"]
+                if last_ts:
+                    entry["last_fetch"] = str(last_ts)
+                    try:
+                        ts_str = str(last_ts).replace("Z", "+00:00")
+                        entry["next_due"] = (datetime.fromisoformat(ts_str) + timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+                    except Exception:
+                        pass
+        finally:
+            if self.db_path != ":memory:":
+                conn.close()
+        
+        return entry
+
     def news_items(
         self,
         ticker: str | None = None,

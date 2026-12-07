@@ -8,6 +8,7 @@ import {
   fetchAgentConfigs,
   fetchAlerts,
   fetchBackups,
+  fetchExtractors,
   fetchPrompt,
   fetchPromptHistory,
   fetchRiskGateHistory,
@@ -60,6 +61,11 @@ export function useRuntimeHealth() {
 export function useBackups() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["cfg", "backups", target.id], queryFn: () => fetchBackups(client), refetchInterval: 300_000 });
+}
+
+export function useExtractors() {
+  const { client, target } = useRuntime();
+  return useQuery({ queryKey: ["cfg", "extractors", target.id], queryFn: () => fetchExtractors(client), refetchInterval: 60_000 });
 }
 
 export function useAlerts() {

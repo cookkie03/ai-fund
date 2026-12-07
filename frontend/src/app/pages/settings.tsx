@@ -25,7 +25,7 @@ import { sourced } from "@/app/data/read"
 import { RiskGateSection } from "@/app/settings/risk"
 import { DraftBar, DraftProvider, PendingRestart, ReviewDialog, SettingsGroup, useDraft } from "@/app/settings/draft"
 import { backupDb, commandFailure, lineDiff, restorePrompt, updatePrompt } from "@/features/settings/api"
-import { useAgentConfigs, useBackups, usePrompt, usePromptHistory, useRefreshCfg, useRuntimeHealth, useSettings } from "@/features/settings/hooks"
+import { useAgentConfigs, useBackups, useExtractors, usePrompt, usePromptHistory, useRefreshCfg, useRuntimeHealth, useSettings } from "@/features/settings/hooks"
 import type { DiffLine, SettingItem } from "@/features/settings/types"
 import AccountsSection from "@/app/settings/accounts"
 import { useRuntime } from "@/lib/runtime/provider"
@@ -317,7 +317,42 @@ function DataSection({ loading }: { loading: boolean }) {
           <Table><TableBody>{backups.map((b) => <TableRow key={b.name}><TableCell className="font-mono text-xs">{b.name}</TableCell><TableCell className="text-muted-foreground">{fmtDateTime(b.ts)}</TableCell><TableCell className="text-right tabular-nums">{mb(b.size_bytes)}</TableCell></TableRow>)}</TableBody></Table>
         </section>
       )}
+      <ExtractorsSection />
     </div>
+  )
+}
+
+/** Extractors: per kind, vendor, last fetch, next due, rows and any pause/error. */
+function ExtractorsSection() {
+  const q = useExtractors()
+  const data = sourced(q.data)
+  const rows = data?.rows ?? []
+  if (q.isPending && !data) return <Skeleton className="h-32" />
+  if (!data) return <NotExposed title="Extractors are not exposed yet" text={q.data?.source === "unavailable" ? q.data.note : "The Runtime did not answer."} />
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="px-3 text-sm font-medium text-muted-foreground">Extractors</h3>
+      {rows.length === 0 ? <p className="px-3 text-sm text-muted-foreground">No extractor data yet.</p> : (
+        <Table>
+          <TableHeader><TableRow><TableHead>Kind</TableHead><TableHead>Vendor</TableHead><TableHead>Last fetch</TableHead><TableHead>Next due</TableHead><TableHead className="text-right">Rows</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.kind}>
+                <TableCell className="font-mono text-xs">{r.kind}</TableCell>
+                <TableCell className="text-muted-foreground">{r.vendor || "—"}</TableCell>
+                <TableCell className="text-muted-foreground tabular-nums">{r.last_fetch ? fmtAge(parseTs(r.last_fetch)) : "—"}</TableCell>
+                <TableCell className="text-muted-foreground tabular-nums">{r.next_due ? fmtAge(parseTs(r.next_due)) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.rows}</TableCell>
+                <TableCell>
+                  {r.paused_until ? <ToneBadge tone="warning">Paused</ToneBadge> : r.last_error ? <ToneBadge tone="destructive">Error</ToneBadge> : <ToneBadge tone="outline">OK</ToneBadge>}
+                  {r.last_error && <span className="ml-2 text-xs text-destructive">{r.last_error}</span>}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
   )
 }
 
