@@ -9,9 +9,9 @@ con i tool.
 1. **Primo turno**
    - Se il messaggio di apertura lo chiede, registra una lezione di una riga con `write_lesson`.
    - Leggi `read_dossier` (tesi precedenti, note del collega senior) e `read_state`.
-   - Scrivi con `send_message` a ciascuno di `sentiment_analyst`, `technical_analyst`,
+   - Scrivi con `send_message` a ciascuno di `market_analyst`, `sentiment_analyst`, `technical_analyst`,
      `fundamental_analyst` e `risk_analyst` (un messaggio per ciascuno, `ticker_or_theme` = il ticker),
-     dicendo cosa ti serve: sentiment e notizie; trend, livelli e ATR; fondamentali e valutazione;
+     dicendo cosa ti serve: contesto di mercato e settore; sentiment e notizie; trend, livelli e ATR; fondamentali e valutazione;
      tesi contraria e rischi.
    - Poi termina il turno: le risposte arrivano nei turni successivi.
 2. **Turni successivi**

@@ -531,6 +531,21 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
     return DataCache(db=db, providers=providers)
 
 
+def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettings:
+    """Settings saved from the cockpit (settings_versions) win over the defaults at every start.
+
+    Without this, a model or budget chosen in Settings applied live and was lost at the next
+    restart.
+    """
+    try:
+        from config.settings_store import SettingsStore
+
+        return SettingsStore(db, defaults).active_settings()
+    except Exception:
+        logger.exception("impostazioni salvate non applicabili, uso i default")
+        return defaults
+
+
 def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, BrokerReader]:
     """Lazily initialize Alpaca broker and bracket adapter."""
     api_key = env.get("ALPACA_API_KEY", "")
@@ -588,7 +603,7 @@ def build_office(
     if settings is None:
         toml_path = Path("config/office.toml")
         if toml_path.is_file():
-            settings = load_office_settings(toml_path)
+            settings = load_office_settings(toml_path, env=env_map)
         else:
             settings = OfficeSettings()
 
@@ -597,6 +612,7 @@ def build_office(
     if resolved_path != Path(":memory:"):
         resolved_path.parent.mkdir(parents=True, exist_ok=True)
     db = OfficeDB(resolved_path)
+    settings = _with_saved_settings(db, settings)
 
     # 2. RegistryWriter
     registry = RegistryWriter(db)

@@ -1377,3 +1377,61 @@ def test_office_fixed_market_analyst_activations(db, broker, env, order_flow, fi
     # Calling again does not duplicate tasks
     second_run = office.ensure_fixed_market_analyst_activations(fixed_now)
     assert len(second_run) == 0
+
+
+def test_silent_ticker_agent_is_nudged_then_proposes(db, broker, env, order_flow, fixed_now):
+    """A coordinator that answers with prose ("shall I proceed?") is reminded instead of closing the cycle."""
+    script = {
+        ("ticker:AAPL", 0): StepResult(content="Vuoi che proceda con l'analisi?", done=True),
+        ("ticker:AAPL", 1): StepResult(
+            tool_calls=[ToolCall(id="p", name="submit_proposal", args={"ticker": "AAPL", "direction": "hold", "conviction": 0.5, "reason": "Review"})],
+            done=True,
+        ),
+        ("portfolio_manager", 0): StepResult(
+            tool_calls=[
+                ToolCall(id="s", name="schedule_next_check", args={"ticker": "AAPL", "when": "2026-06-03T10:00:00Z", "note": "next"}),
+                ToolCall(id="d", name="decide_proposal", args={"proposal_id": 1, "action": "defer", "when": "2026-06-03T10:00:00Z", "reason": "Wait"}),
+            ],
+            done=True,
+        ),
+    }
+    backend = ScriptedBackend(script)
+    office = Office(db=db, backend=backend, env_factory=lambda cid: env, order_flow=order_flow,
+                    clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.MANUAL, reason="Review", data={})
+
+    assert office.deliver(task) == "deferred"
+
+    ticker_chat = db.get_or_create_chat("ticker:AAPL", "AAPL")
+    texts = [m["text"] for m in db.list_messages(ticker_chat)]
+    assert any(t.startswith("Nessuno risponderà a domande") for t in texts)
+    first_context = next(c for c in backend.calls if c.agent.name == "ticker:AAPL").chat_context
+    assert "Data e ora correnti: 2026-06-01 10:00 UTC" in (first_context[0].content or "")
+
+
+def test_coordinator_nudges_are_bounded(db, broker, env, order_flow, fixed_now):
+    """After two reminders without action the cycle still ends as Rimando (no endless loop)."""
+    backend = ScriptedBackend(lambda agent, ctx, tools: StepResult(content="Attendo istruzioni.", done=True))
+    office = Office(db=db, backend=backend, env_factory=lambda cid: env, order_flow=order_flow,
+                    clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.MANUAL, reason="Review", data={})
+
+    assert office.deliver(task) == "rimando"
+    coordinator_calls = [c for c in backend.calls if c.agent.name in ("ticker:AAPL", "portfolio_manager")]
+    assert len(coordinator_calls) == 3  # first turn + two reminders
+
+
+def test_saved_settings_survive_restart(tmp_path):
+    """A model chosen in Settings is applied again when the office is rebuilt."""
+    from bootstrap import _with_saved_settings
+    from config.settings_store import SettingsStore
+
+    office_db = OfficeDB(tmp_path / "office.db")
+    defaults = OfficeSettings()
+    agent = next(iter(defaults.agents))
+    with office_db.transaction():
+        SettingsStore(office_db, defaults).update({f"agents.{agent}.model": "deepseek/x"}, "test", "tester")
+
+    assert _with_saved_settings(office_db, defaults).get_agent(agent).model == "deepseek/x"

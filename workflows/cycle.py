@@ -36,7 +36,10 @@ logger = logging.getLogger(__name__)
 _MAX_TOOL_TURNS = 12
 _MAX_COORDINATOR_NUDGES = 2
 
+# Market is part of the desk (canvas: Analyst Research = Market + Sentiment): it answers when
+# the ticker agent or the PM writes to it in a ticker cycle.
 _ANALYST_AGENTS = (
+    "market_analyst",
     "sentiment_analyst",
     "technical_analyst",
     "fundamental_analyst",
