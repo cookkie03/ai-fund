@@ -192,3 +192,14 @@ def test_adapt_news_siblings_none_behaviour_unchanged() -> None:
 
     assert prov.calls == ["CANON"]
     assert items == []
+
+
+def test_same_cik_other_root_is_not_a_sibling() -> None:
+    """An issuer's unrelated product (other root, same CIK) is excluded."""
+    rows = [
+        {"symbol": "QRS", "cik": "42"},
+        {"symbol": "QRS-PA", "cik": "42"},
+        {"symbol": "ZZNB", "cik": "42"},
+    ]
+    sib = IssuerSiblings(conn=None, loader=lambda: rows)
+    assert sib.siblings("QRS") == ["QRS-PA"]

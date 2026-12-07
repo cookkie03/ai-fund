@@ -22,7 +22,7 @@ _CLASS_SEPARATORS = (".", "-", "/", " ")
 _STATE_KEY = "symbol.resolver.v1"
 
 # Key in system_state for persisting the per-symbol issuer sibling map.
-_SIBLINGS_STATE_KEY = "issuer.siblings.v1"
+_SIBLINGS_STATE_KEY = "issuer.siblings.v2"
 
 # The in-memory SEC issuer map is refreshed after this many days.
 _SEC_MAP_REFRESH_DAYS = 7
@@ -87,6 +87,29 @@ def symbol_variants(symbol: str) -> list[str]:
         variants.append(no_sep)
 
     return variants
+
+
+def _root(symbol: str) -> str:
+    """Leading part of a symbol before any class/series separator."""
+    for i, ch in enumerate(symbol):
+        if ch in _CLASS_SEPARATORS:
+            return symbol[:i]
+    return symbol
+
+
+def _same_root(a: str, b: str) -> bool:
+    """True when two symbols share their root: a common prefix of at least
+    three characters, or the whole shorter root when it is shorter than that."""
+    ra, rb = _root(a.strip().upper()), _root(b.strip().upper())
+    need = min(3, len(ra), len(rb))
+    if need == 0:
+        return False
+    common = 0
+    for x, y in zip(ra, rb, strict=False):
+        if x != y:
+            break
+        common += 1
+    return common >= need
 
 
 class SymbolResolver:
@@ -450,6 +473,10 @@ class IssuerSiblings:
             if str(r.get("cik", "")).strip() != cik:
                 continue
             if sec_sym in variant_set:
+                continue
+            # Same CIK is not enough: an issuer may also file unrelated products
+            # (notes, ETNs) under other roots. A share class keeps the root.
+            if not _same_root(canonical, sec_sym):
                 continue
             rewritten = self._rewrite_to_canonical_style(
                 sec_sym, canonical_base, used_sep
