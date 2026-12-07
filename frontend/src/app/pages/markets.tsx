@@ -18,7 +18,7 @@ import { Delta } from "@/ds/identity/delta"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
-import { useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist } from "@/lib/runtime/hooks"
+import { useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { usePositions } from "@/features/portfolio/hooks"
 import { useProposals } from "@/features/dossier/hooks"
@@ -39,6 +39,7 @@ export function MarketsPage() {
   const [params, setParams] = useSearchParams()
   const { connection } = useRuntime()
   const watch = useWatchlist()
+  const watchActivity = useWatchlistActivity(12)
   const symbols = useMemo(() => (watch.data ?? []).map((w) => w.ticker.toUpperCase()), [watch.data])
   const bars = useWatchBars(symbols)
   const positions = usePositions()
@@ -55,7 +56,7 @@ export function MarketsPage() {
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [dock, setDock] = useState("open")
   const [scope, setScope] = useState<"this" | "all">("all")
-  const remove = useCommand("remove_watchlist", { success: "Removed from the watchlist: the agents stop following it", invalidate: [["watchlist"]] })
+  const remove = useCommand("remove_watchlist", { success: "Removed from the watchlist: the agents stop following it", invalidate: [["watchlist"], ["watchlist_activity"]] })
 
   const selected = (params.get("t") ?? symbols[0] ?? "").toUpperCase()
   const select = (t: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("t", t); return n }, { replace: true })
@@ -92,10 +93,10 @@ export function MarketsPage() {
           const t = w.ticker.toUpperCase(), q = quote(t)
           return (
             <div key={t} className={cn("group relative flex items-center rounded-lg hover:bg-muted", t === selected && "bg-muted")}>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 p-2 text-left" title={`Why: ${w.note ?? "no reason given"} · added by ${resolveActor(w.added_by).name}`} onClick={() => select(t)}>
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2 p-2 text-left" title={`Why: ${w.note ?? "no reason given"} · added by ${addedByLabel(w.added_by)}`} onClick={() => select(t)}>
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="flex items-center gap-1.5 overflow-hidden"><span className="font-medium">{t}</span>{held.has(t) && <Badge variant="outline">Held</Badge>}{waiting.has(t) && <ToneBadge tone="warning">Proposal</ToneBadge>}</span>
-                  <span className="truncate text-xs text-muted-foreground">{w.note ?? ""}</span>
+                  <span className="truncate text-xs text-muted-foreground">{addedByLabel(w.added_by)} · {w.note ?? "no reason given"}</span>
                 </span>
                 <span className="flex flex-col items-end tabular-nums"><span className="text-sm">{q.last !== null ? fmtPrice(q.last) : "—"}</span>{q.chg !== null && <Delta value={q.chg} className="text-xs" />}</span>
               </button>
@@ -112,6 +113,19 @@ export function MarketsPage() {
             </div>
           )
         })}
+        {(watchActivity.data ?? []).length > 0 && (
+          <div className="mt-3 border-t pt-3">
+            <div className="mb-1.5 flex items-baseline justify-between px-2"><span className="text-xs font-medium">Recent activity</span><span className="text-[11px] text-muted-foreground">who · why</span></div>
+            <div className="flex flex-col gap-2">
+              {(watchActivity.data ?? []).map((a) => (
+                <div key={a.id} className="flex flex-col gap-0.5 rounded-lg px-2 py-1.5 text-xs hover:bg-muted">
+                  <span className="flex items-baseline gap-1.5"><span className={cn("font-medium", a.action === "remove" ? "text-destructive" : "text-success")}>{a.action === "remove" ? "Removed" : "Added"}</span><span className="font-medium">{a.ticker ?? "—"}</span><span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{fmtWhen(a.ts)}</span></span>
+                  <span className="text-muted-foreground"><span className="font-medium text-foreground">{addedByLabel(a.actor)}</span>{a.reason ? ` · ${a.reason}` : ""}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   )
@@ -245,10 +259,15 @@ function MarketsActivity({ symbol }: { symbol: string }) {
   )
 }
 
+function addedByLabel(actor: string): string {
+  if (actor === "system:seed") return "Starter"
+  return resolveActor(actor).name
+}
+
 function AddWatch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [t, setT] = useState("")
   const [why, setWhy] = useState("")
-  const add = useCommand("add_watchlist", { success: "Added: the agents start following it", invalidate: [["watchlist"]] })
+  const add = useCommand("add_watchlist", { success: "Added: the agents start following it", invalidate: [["watchlist"], ["watchlist_activity"]] })
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">

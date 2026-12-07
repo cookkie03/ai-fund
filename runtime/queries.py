@@ -935,6 +935,47 @@ class ReadModel:
             if self.db_path != ":memory:":
                 conn.close()
 
+    def watchlist_activity(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Recent add/remove events with actor and the reason the change was made."""
+        cap = max(1, min(int(limit), 200))
+        conn = self._get_connection()
+        try:
+            rows = conn.execute(
+                """
+                SELECT id, ts, type, actor, subject, payload
+                FROM events
+                WHERE type IN ('watchlist.added', 'watchlist.removed', 'watchlist.changed')
+                ORDER BY id DESC
+                LIMIT ?
+                """,
+                (cap,),
+            ).fetchall()
+        finally:
+            if self.db_path != ":memory:":
+                conn.close()
+        result: list[dict[str, Any]] = []
+        for r in rows:
+            try:
+                payload = json.loads(r["payload"]) if r["payload"] else {}
+            except (TypeError, ValueError):
+                payload = {}
+            reason = payload.get("reason") or payload.get("note")
+            ticker = payload.get("ticker") or (
+                r["subject"].split(":", 1)[1] if r["subject"] and ":" in r["subject"] else None
+            )
+            result.append(
+                {
+                    "id": r["id"],
+                    "ts": r["ts"],
+                    "action": payload.get("action")
+                    or ("remove" if r["type"] == "watchlist.removed" else "add"),
+                    "ticker": ticker,
+                    "reason": reason,
+                    "actor": r["actor"],
+                }
+            )
+        return result
+
     def annotations(self, ticker: str, include_struck: bool = False) -> list[dict[str, Any]]:
         conn = self._get_connection()
         try:

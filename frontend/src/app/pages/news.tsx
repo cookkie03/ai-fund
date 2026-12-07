@@ -24,10 +24,11 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
-import { okData, unavailableNote } from "@/app/data/read"
+import { okData, sourced, unavailableNote } from "@/app/data/read"
 import { useBridge } from "@/features/bridge/state"
 import { useCalendar, useNewsFeed, useNewsFilters, useNewsHead, useNewsItem, useNewsLive, useNewsSources } from "@/features/news/hooks"
 import { IMPORTANCE_LABEL, SCOPE_LABEL, SOURCE_STATUS_LABEL, USAGE_VERB, dayKey, dayLabel, fmtClock, fmtFull, hostOf, providerLabel, safeUrl } from "@/features/news/labels"
+import { useSettings } from "@/features/settings/hooks"
 import type { NewsItem, NewsScope } from "@/features/news/types"
 import { useCommand } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
@@ -71,6 +72,9 @@ function Feed() {
   const newest = parseTs(items[0]?.published_ts) ?? 0
   const fresh = (okData(head.data)?.items ?? []).filter((n) => (parseTs(n.published_ts) ?? 0) > newest).length
   const sources = okData(useNewsSources().data) ?? []
+  const settings = sourced(useSettings().data)
+  const intervalValue = Number(settings?.sections.flatMap((s) => s.items).find((i) => i.key === "news.interval_minutes")?.value ?? 15)
+  const interval = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 15
   const [q, setQ] = useState(filters.q)
   useEffect(() => { const t = setTimeout(() => q !== filters.q && setFilter("q", q), 300); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
   const current = items.find((n) => n.id === selected) ?? null
@@ -98,14 +102,14 @@ function Feed() {
       ) : unavailable ? (
         <Empty className="border py-8"><EmptyHeader><EmptyTitle>The feed is not exposed yet</EmptyTitle><EmptyDescription>{unavailable}</EmptyDescription></EmptyHeader></Empty>
       ) : items.length === 0 ? (
-        <Empty className="border py-8"><EmptyHeader><EmptyTitle>{active ? "No stories match" : "No news yet"}</EmptyTitle><EmptyDescription>{active ? "Try another filter." : "Stories arrive as the sources are fetched."}</EmptyDescription></EmptyHeader></Empty>
+        <Empty className="border py-8"><EmptyHeader><EmptyTitle>{active ? "No stories match" : "No news yet"}</EmptyTitle><EmptyDescription>{active ? "Try another filter." : `News is fetched every ${interval} minutes for your watchlist and open positions: add a symbol on Markets to widen the net.`}</EmptyDescription></EmptyHeader></Empty>
       ) : (
         <div className="flex flex-col gap-0.5">
           {items.map((n) => {
             const used = n.usage.reads + n.usage.citations + n.usage.forwards
             return (
               <button key={n.id} type="button" onClick={() => select(n.id, { push: true })} className={cn("flex flex-col gap-1 rounded-lg px-3 py-3 text-left hover:bg-muted", n.id === selected && "bg-muted")}>
-                <span className="flex items-center gap-2 text-xs text-muted-foreground"><span className="truncate">{n.source}</span><span>·</span><span className="tabular-nums">{fmtAge(parseTs(n.published_ts))}</span>{n.in_portfolio && <ToneBadge tone="secondary">Held</ToneBadge>}</span>
+                <span className="flex items-center gap-2 text-xs text-muted-foreground"><span className="truncate">{n.source}</span><ToneBadge tone="outline">{providerLabel(n.provider)}</ToneBadge><span>·</span><span className="tabular-nums">{fmtAge(parseTs(n.published_ts))}</span>{n.in_portfolio && <ToneBadge tone="secondary">Held</ToneBadge>}</span>
                 <span className="text-sm font-medium">{n.headline}</span>
                 {(n.tickers.length > 0 || used > 0) && (
                   <span className="flex flex-wrap items-center gap-1">

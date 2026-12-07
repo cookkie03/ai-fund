@@ -29,6 +29,7 @@ from execution.order_draft import (
     build_order_draft,
     default_k_entry,
 )
+from runtime.watchlist import add_to_watchlist, remove_from_watchlist
 from storage.office_db import OfficeDB
 from tools import schemas
 from workflows.scheduling import clamp_schedule_date
@@ -739,6 +740,180 @@ class AgentEnvironment:
                 chat_id=chat_id,
             )
         )
+
+        # Watchlist tools: available to every office agent (not the read-only subagent).
+        if role != "subagent":
+            def _watchlist_symbols(
+                ticker: str | None, tickers: list[str] | None
+            ) -> list[str]:
+                syms: list[str] = []
+                if ticker:
+                    syms.append(ticker.upper().strip())
+                if tickers:
+                    syms.extend(t.upper().strip() for t in tickers if t.strip())
+                # Preserve order, drop blanks and duplicates.
+                return list(dict.fromkeys(sym for sym in syms if sym))
+
+            def handle_watchlist_get() -> list[dict[str, Any]]:
+                return self.db.list_watchlist()
+
+            tools.append(
+                make_tool(
+                    name="watchlist_get",
+                    description="Read current watchlist tickers with who added them and why.",
+                    input_model=schemas.WatchlistGetInput,
+                    handler=handle_watchlist_get,
+                    agent_name=agent_name,
+                    chat_id=chat_id,
+                )
+            )
+
+            def handle_watchlist_add(
+                ticker: str | None = None,
+                tickers: list[str] | None = None,
+                reason: str = "",
+            ) -> list[dict[str, Any]]:
+                syms = _watchlist_symbols(ticker, tickers)
+                if not syms:
+                    raise ValueError("At least one ticker is required")
+                if not reason or not reason.strip():
+                    raise ValueError("Reason is required when adding to the watchlist")
+                with self.db.transaction():
+                    for sym in syms:
+                        add_to_watchlist(
+                            self.db,
+                            self.db.event_log,
+                            sym,
+                            reason=reason,
+                            actor=agent_name,
+                            added_ts=self._now_iso(),
+                        )
+                return self.db.list_watchlist()
+
+            tools.append(
+                make_tool(
+                    name="watchlist_add",
+                    description=(
+                        "Add one or more tickers to the watchlist with a required reason. "
+                        "The reason is shown in the UI and event log."
+                    ),
+                    input_model=schemas.WatchlistAddInput,
+                    handler=handle_watchlist_add,
+                    agent_name=agent_name,
+                    chat_id=chat_id,
+                )
+            )
+
+            def handle_watchlist_remove(
+                ticker: str | None = None,
+                tickers: list[str] | None = None,
+                reason: str = "",
+            ) -> list[dict[str, Any]]:
+                syms = _watchlist_symbols(ticker, tickers)
+                if not syms:
+                    raise ValueError("At least one ticker is required")
+                if not reason or not reason.strip():
+                    raise ValueError("Reason is required when removing from the watchlist")
+                with self.db.transaction():
+                    for sym in syms:
+                        remove_from_watchlist(
+                            self.db,
+                            self.db.event_log,
+                            sym,
+                            reason=reason,
+                            actor=agent_name,
+                        )
+                return self.db.list_watchlist()
+
+            tools.append(
+                make_tool(
+                    name="watchlist_remove",
+                    description=(
+                        "Remove one or more tickers from the watchlist with a required reason. "
+                        "Refuses to remove tickers with open positions."
+                    ),
+                    input_model=schemas.WatchlistRemoveInput,
+                    handler=handle_watchlist_remove,
+                    agent_name=agent_name,
+                    chat_id=chat_id,
+                )
+            )
+
+            # Thin backward-compatible alias: new prompts use add/remove; the old
+            # action tool stays for existing callers, plus its "set" wipe action.
+            def handle_watchlist_set(
+                action: str = "add",
+                ticker: str | None = None,
+                tickers: list[str] | None = None,
+                note: str = "",
+            ) -> list[dict[str, Any]]:
+                syms = _watchlist_symbols(ticker, tickers)
+                act = (action or "add").strip().lower()
+                reason = (note or "").strip()
+
+                if act == "set":
+                    target = set(syms)
+                    current = {str(w["ticker"]) for w in self.db.list_watchlist()}
+                    with self.db.transaction():
+                        for sym in sorted(current - target):
+                            remove_from_watchlist(
+                                self.db,
+                                self.db.event_log,
+                                sym,
+                                reason=reason or "Watchlist set",
+                                actor=agent_name,
+                            )
+                        for sym in sorted(target):
+                            add_to_watchlist(
+                                self.db,
+                                self.db.event_log,
+                                sym,
+                                reason=reason or "Watchlist set",
+                                actor=agent_name,
+                                added_ts=self._now_iso(),
+                            )
+                    return self.db.list_watchlist()
+
+                if act not in ("add", "remove"):
+                    raise ValueError(f"Invalid action: {action}")
+                if not syms:
+                    raise ValueError("At least one ticker is required")
+                if act == "remove":
+                    with self.db.transaction():
+                        for sym in syms:
+                            remove_from_watchlist(
+                                self.db,
+                                self.db.event_log,
+                                sym,
+                                reason=reason or "Removed from the watchlist",
+                                actor=agent_name,
+                            )
+                else:
+                    with self.db.transaction():
+                        for sym in syms:
+                            add_to_watchlist(
+                                self.db,
+                                self.db.event_log,
+                                sym,
+                                reason=reason or "Added to the watchlist",
+                                actor=agent_name,
+                                added_ts=self._now_iso(),
+                            )
+                return self.db.list_watchlist()
+
+            tools.append(
+                make_tool(
+                    name="watchlist_set",
+                    description=(
+                        "Backward-compatible watchlist action tool. Prefer watchlist_add or "
+                        "watchlist_remove; action='set' replaces the whole watchlist."
+                    ),
+                    input_model=schemas.WatchlistSetInput,
+                    handler=handle_watchlist_set,
+                    agent_name=agent_name,
+                    chat_id=chat_id,
+                )
+            )
 
         # Subagent tools can NEVER send messages or create orders
         if role != "subagent":
@@ -1778,62 +1953,6 @@ class AgentEnvironment:
                     ),
                     input_model=schemas.DeferInput,
                     handler=handle_defer,
-                    agent_name=agent_name,
-                    chat_id=chat_id,
-                )
-            )
-
-            def handle_watchlist_get() -> list[dict[str, Any]]:
-                return self.db.list_watchlist()
-
-            tools.append(
-                make_tool(
-                    name="watchlist_get",
-                    description="Read current watchlist tickers.",
-                    input_model=schemas.WatchlistGetInput,
-                    handler=handle_watchlist_get,
-                    agent_name=agent_name,
-                    chat_id=chat_id,
-                )
-            )
-
-            def handle_watchlist_set(
-                action: str = "add",
-                ticker: str | None = None,
-                tickers: list[str] | None = None,
-                note: str = "",
-            ) -> list[dict[str, Any]]:
-                act = action.lower().strip()
-                syms = []
-                if ticker:
-                    syms.append(ticker.upper().strip())
-                if tickers:
-                    syms.extend([t.upper().strip() for t in tickers if t.strip()])
-
-                if act == "add":
-                    for sym in syms:
-                        self.db.add_watchlist(sym, note=note, added_ts=self._now_iso(), added_by=agent_name)
-                elif act == "remove":
-                    for sym in syms:
-                        self.db.remove_watchlist(sym)
-                elif act == "set":
-                    # clear and reset
-                    current = self.db.list_watchlist()
-                    for item in current:
-                        self.db.remove_watchlist(item["ticker"])
-                    for sym in syms:
-                        self.db.add_watchlist(sym, note=note, added_ts=self._now_iso(), added_by=agent_name)
-                else:
-                    raise ValueError(f"Invalid watchlist action: {action}")
-
-                return self.db.list_watchlist()
-
-            tools.append(
-                make_tool(
-                    name="watchlist_set",
-                    description="Add, remove, or set tickers in the watchlist.",
-                    input_model=schemas.WatchlistSetInput,
-                    handler=handle_watchlist_set,
                     agent_name=agent_name,
                     chat_id=chat_id,
                 )

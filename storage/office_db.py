@@ -624,6 +624,17 @@ _MIGRATIONS: list[tuple[int, str, str]] = [
         );
         """,
     ),
+    (
+        13,
+        "013_news_url_unique",
+        """
+        DELETE FROM news
+        WHERE url IS NOT NULL
+          AND id NOT IN (SELECT MIN(id) FROM news WHERE url IS NOT NULL GROUP BY url);
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_news_url_unique
+            ON news(url) WHERE url IS NOT NULL;
+        """,
+    ),
 ]
 
 
@@ -1248,7 +1259,10 @@ class OfficeDB:
             """
             INSERT INTO watchlist (ticker, added_ts, note, added_by)
             VALUES (?, ?, ?, ?)
-            ON CONFLICT(ticker) DO UPDATE SET note = excluded.note
+            ON CONFLICT(ticker) DO UPDATE SET
+                note = excluded.note,
+                added_by = excluded.added_by,
+                added_ts = excluded.added_ts
             """,
             (ticker, added_ts, note, added_by),
         )
@@ -1260,6 +1274,55 @@ class OfficeDB:
     def list_watchlist(self) -> list[dict]:
         rows = self._connection.execute("SELECT * FROM watchlist ORDER BY ticker").fetchall()
         return [dict(r) for r in rows]
+
+    def watchlist_count(self) -> int:
+        row = self._connection.execute("SELECT COUNT(*) FROM watchlist").fetchone()
+        return int(row[0]) if row else 0
+
+    def get_watchlist_activity(self, limit: int = 50) -> list[dict]:
+        """Get recent watchlist events from the event log."""
+        rows = self._connection.execute(
+            """
+            SELECT id, ts, type, actor, subject, payload
+            FROM events
+            WHERE type IN ('watchlist.added', 'watchlist.removed', 'watchlist.changed')
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        result = []
+        for r in rows:
+            payload = json.loads(r["payload"]) if r["payload"] else {}
+            reason = payload.get("reason") or payload.get("note")
+            result.append({
+                "id": r["id"],
+                "ts": r["ts"],
+                "action": payload.get("action"),
+                "ticker": payload.get("ticker"),
+                "reason": reason,
+                "note": reason,
+                "actor": r["actor"],
+            })
+        return result
+
+    # Briefing state (key/value) can be used for flags
+    def set_flag(self, key: str, value: str = "1", ts: str | None = None) -> None:
+        ts = ts or utc_now_iso()
+        self._connection.execute(
+            """
+            INSERT INTO briefing_state (key, value, updated_ts)
+            VALUES (?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_ts = excluded.updated_ts
+            """,
+            (key, value, ts),
+        )
+
+    def get_flag(self, key: str) -> str | None:
+        row = self._connection.execute(
+            "SELECT value FROM briefing_state WHERE key = ?", (key,)
+        ).fetchone()
+        return str(row["value"]) if row else None
 
     # --- Blobs ---
 
@@ -1905,13 +1968,24 @@ class OfficeDB:
         themes_json = themes if isinstance(themes, str) else json.dumps(themes)
         with self.transaction():
             if url:
-                existing = self._connection.execute("SELECT id FROM news WHERE url = ?", (url,)).fetchone()
+                existing = self._connection.execute(
+                    "SELECT id, tickers_json FROM news WHERE url = ?", (url,)
+                ).fetchone()
                 if existing:
+                    merged_tickers = tickers_json
+                    try:
+                        old = json.loads(existing["tickers_json"] or "[]")
+                        new = json.loads(tickers_json or "[]")
+                        merged_tickers = json.dumps(sorted({str(t) for t in [*old, *new] if t}))
+                    except Exception:
+                        pass
                     self._connection.execute(
-                        "UPDATE news SET headline = ?, summary = COALESCE(?, summary), full_text = COALESCE(?, full_text), has_full_text = MAX(?, has_full_text) WHERE id = ?",
-                        (headline, summary, full_text, has_full_text, existing[0])
+                        "UPDATE news SET headline = ?, summary = COALESCE(?, summary), "
+                        "full_text = COALESCE(?, full_text), has_full_text = MAX(?, has_full_text), "
+                        "tickers_json = ? WHERE id = ?",
+                        (headline, summary, full_text, has_full_text, merged_tickers, existing["id"])
                     )
-                    return int(existing[0])
+                    return int(existing["id"])
             cursor = self._connection.execute(
                 """
                 INSERT INTO news (headline, summary, full_text, url, source_id, source, provider, published_ts, fetched_ts, tickers_json, themes_json, image_url, has_full_text, published_at, fetched_at)

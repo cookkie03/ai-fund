@@ -75,7 +75,7 @@ function keysFor(type: string): string[][] {
   if (type === "position.changed") return [["portfolio"], ["trades"], ["pf"]];
   if (type === "risk_limits.updated") return [["pf", "risk"], ["inbox"]];
   if (type.startsWith("annotation.")) return [["annotations"]];
-  if (type === "watchlist.changed") return [["watchlist"]];
+  if (type === "watchlist.changed" || type === "watchlist.added" || type === "watchlist.removed") return [["watchlist"], ["watchlist_activity"]];
   if (type === "halt.changed") return [["health"], ["orders"], ["pf", "summary"]];
   if (type === "inbox.changed") return [["inbox"]];
   if (type === "portfolio.synced") return [["portfolio"], ["equity"], ["pf"]];

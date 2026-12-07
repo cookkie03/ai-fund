@@ -112,6 +112,15 @@ export type WatchlistItem = {
   note: string | null;
 };
 
+export type WatchlistActivityItem = {
+  id: number;
+  ts: string;
+  action: string;
+  ticker: string | null;
+  reason: string | null;
+  actor: string;
+};
+
 export type InboxItem = { id: number; ts: string; kind: string; text: string; read: boolean };
 
 export type Bar = { time: number; open: number; high: number; low: number; close: number; volume: number };

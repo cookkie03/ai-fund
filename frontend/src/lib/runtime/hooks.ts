@@ -29,6 +29,11 @@ export function useWatchlist() {
   return useQuery({ queryKey: ["watchlist", target.id], queryFn: client.watchlist });
 }
 
+export function useWatchlistActivity(limit = 20) {
+  const { client, target } = useRuntime();
+  return useQuery({ queryKey: ["watchlist_activity", target.id, limit], queryFn: () => client.watchlistActivity(limit) });
+}
+
 export function useInbox() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["inbox", target.id], queryFn: () => client.inbox(false, 50), refetchInterval: 60_000 });

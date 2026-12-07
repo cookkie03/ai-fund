@@ -41,6 +41,7 @@ from runtime.commands import (
     UpdateRiskLimits,
     UpsertAnnotation,
 )
+from runtime.watchlist import add_to_watchlist, remove_from_watchlist
 from workflows.scheduling import TaskSource
 
 logger = logging.getLogger(__name__)
@@ -194,33 +195,30 @@ def handle_decide_proposal(ctx: RuntimeContext, cmd: DecideProposal, actor: str)
 
 def handle_add_watchlist(ctx: RuntimeContext, cmd: AddWatchlist, actor: str) -> CommandResult:
     ticker = cmd.ticker.upper().strip()
-    note = cmd.note or ""
-    with ctx.office.db.transaction():
-        ctx.office.db.add_watchlist(ticker, note=note, added_by=actor)
-
-        ctx.event_log.append(
-            type="watchlist.changed",
-            subject=f"ticker:{ticker}",
-            payload={"action": "add", "ticker": ticker, "note": note},
-            actor=actor,
-        )
-
+    note = (cmd.note or "").strip() or f"Added by {actor}"
+    ticker = add_to_watchlist(
+        ctx.office.db,
+        ctx.event_log,
+        ticker,
+        reason=note,
+        actor=actor,
+        added_ts=ctx.office.get_now_iso(),
+    )
     return CommandResult(ok=True, data={"ticker": ticker})
 
 
 def handle_remove_watchlist(ctx: RuntimeContext, cmd: RemoveWatchlist, actor: str) -> CommandResult:
     ticker = cmd.ticker.upper().strip()
-    with ctx.office.db.transaction():
-        ok = ctx.office.db.remove_watchlist(ticker)
-
-        if ok:
-            ctx.event_log.append(
-                type="watchlist.changed",
-                subject=f"ticker:{ticker}",
-                payload={"action": "remove", "ticker": ticker},
-                actor=actor,
-            )
-
+    try:
+        ok = remove_from_watchlist(
+            ctx.office.db,
+            ctx.event_log,
+            ticker,
+            reason=f"Removed by {actor}",
+            actor=actor,
+        )
+    except ValueError as exc:
+        return CommandResult(ok=False, reasons=[str(exc)], data={"ticker": ticker})
     return CommandResult(ok=ok, data={"ticker": ticker})
 
 
@@ -541,7 +539,8 @@ def handle_remove_news_source(ctx: RuntimeContext, cmd: RemoveNewsSource, actor:
 
 def handle_refresh_news(ctx: RuntimeContext, cmd: RefreshNews, actor: str) -> CommandResult:
     from runtime.jobs import NewsIngestionJob
-    job = NewsIngestionJob(ctx.runtime)
+    interval = getattr(ctx.office.settings.news, "interval_minutes", 15)
+    job = NewsIngestionJob(ctx.runtime, interval_minutes=interval)
     job.run(datetime.now(UTC))
     return CommandResult(ok=True, data={"refreshed": True})
 

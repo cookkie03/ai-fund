@@ -13,6 +13,7 @@ import type {
   PortfolioSnapshot,
   TickerState,
   Trade,
+  WatchlistActivityItem,
   WatchlistItem,
 } from "./types";
 
@@ -92,6 +93,8 @@ export class RuntimeClient {
   cycle = (id: number) => this.read<Cycle>("cycle", { id });
   tickerState = (ticker: string) => this.read<TickerState>("ticker_state", { ticker });
   watchlist = () => this.read<WatchlistItem[]>("watchlist");
+  watchlistActivity = (limit = 20) =>
+    this.read<WatchlistActivityItem[]>("watchlist_activity", { limit });
   inbox = (unreadOnly = false, limit = 50) => this.read<InboxItem[]>("inbox", { unread_only: unreadOnly, limit });
   bars = (ticker: string, timeframe?: string | null, limit = 500) => this.read<Bar[]>("bars", { ticker, timeframe, limit });
   indicators = (ticker: string, names: string[], timeframe?: string | null, limit = 500) =>

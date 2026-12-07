@@ -153,6 +153,12 @@ class AlertsConfig(BaseModel):
     calendar: CalendarAlertConfig = Field(default_factory=CalendarAlertConfig)
 
 
+class NewsConfig(BaseModel):
+    """News ingestion settings."""
+
+    interval_minutes: int = Field(default=15, ge=5, le=240)
+
+
 _AGENT_ALIASES: dict[str, str] = {
     "pm": "portfolio_manager",
     "portfolio_manager": "portfolio_manager",
@@ -188,7 +194,7 @@ class OfficeSettings(BaseModel):
     scheduled_task_min_days: int = 1
     scheduled_task_max_days: int = 60
     alerts: AlertsConfig = Field(default_factory=AlertsConfig)
-    alerts: AlertsConfig = Field(default_factory=AlertsConfig)
+    news: NewsConfig = Field(default_factory=NewsConfig)
 
     def get_agent(self, name: str) -> AgentConfig:
         """Retrieve agent config by standard name or common alias."""

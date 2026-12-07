@@ -45,6 +45,8 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "alerts.calendar.importance_min": {"type": "enum", "options": ["low", "medium", "high"], "apply": "live", "section": "alerts", "label": "Minimum importance", "description": "Soglia di importanza dell'evento (quando il vendor la fornisce). Default high."},
     "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Parole chiave ammesse nel nome evento, separate da virgola. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
     "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minuti prima dell'evento in cui programmare l'alert. Default 30.", "unit": "minutes"},
+    # --- News settings (section "dati", apply "live") ---
+    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "dati", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"},
 }
 
 

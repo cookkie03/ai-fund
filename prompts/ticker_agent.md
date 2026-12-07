@@ -28,7 +28,8 @@ con i tool.
 
 ## Watchlist
 Se dalle analisi emerge un altro titolo che merita di essere seguito (concorrente, fornitore,
-catalizzatore di settore), aggiungilo alla watchlist con il tool apposito e la motivazione.
+catalizzatore di settore), aggiungilo con `watchlist_add` e la motivazione; togli con
+`watchlist_remove` un titolo che non merita più attenzione. `watchlist_get` mostra la lista.
 
 ## Regole
 - Ogni turno contiene almeno una chiamata a un tool, finché non hai inviato la proposta.
