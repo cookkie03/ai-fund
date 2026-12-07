@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "alpaca-py>=0.44,<0.45",
-    "cryptography>=42,<44",
+    "cryptography>=42",
     "fastapi>=0.136.3",
     "httpx>=0.28.1",
     "langgraph>=0.2,<1",

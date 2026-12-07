@@ -12,7 +12,7 @@ gateway.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -34,10 +34,12 @@ class OpenBBProvider:
         client: Any | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
         provider: str = "yfinance",
+        credentials: Mapping[str, str] | None = None,
     ) -> None:
         self._client = client if client is not None else _load_openbb_client()
         self._clock = clock
-        self._gateway = OpenBBGateway(self._client)
+        # ``credentials``: chiavi OpenBB del conto, applicate a ogni chiamata.
+        self._gateway = OpenBBGateway(self._client, credentials=credentials)
         # Vendor OpenBB usato di default quando il metodo non ne riceve uno
         # esplicito (è il valore configurato nelle impostazioni dell'ufficio).
         self._provider = provider

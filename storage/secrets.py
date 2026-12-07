@@ -87,6 +87,14 @@ class SecretsManager:
             pass
 
     def get(self, name: str, env: Mapping[str, str] | None = None) -> str | None:
+        """Valore di un segreto.
+
+        Con ``env`` esplicito (l'env di un conto) legge SOLO quello: il vecchio
+        store globale non deve mai entrare nei conti. Senza ``env`` vale il
+        comportamento storico (store, poi variabili di processo).
+        """
+        if env is not None:
+            return env.get(name) or None
         vals = self.load_env_file()
         if name in vals and vals[name]:
             return vals[name]

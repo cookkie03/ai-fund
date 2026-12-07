@@ -37,7 +37,7 @@ class _FakeProvider:
 
     constructed: list[str] = []
 
-    def __init__(self, client: Any = None, clock: Any = None, provider: str = "yfinance"):
+    def __init__(self, client: Any = None, clock: Any = None, provider: str = "yfinance", credentials: Any = None):
         _FakeProvider.constructed.append(provider)
         self.provider = provider
 
@@ -184,7 +184,7 @@ def test_vendor_choice_saved_from_cockpit_wins_over_defaults(monkeypatch, tmp_pa
 
     monkeypatch.setattr("config.settings_store.SettingsStore", FakeStore)
     monkeypatch.setattr("data.providers.openbb.OpenBBProvider", FakeProvider)
-    monkeypatch.setattr(bootstrap, "_apply_openbb_credentials", lambda gateway, env=None: None)
+    monkeypatch.setattr(bootstrap, "_openbb_credentials", lambda env=None: {})
 
     bootstrap._lazy_init_data_cache(db=OfficeDB(tmp_path / "t.db"), env={})
 

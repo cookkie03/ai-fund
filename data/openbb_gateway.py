@@ -31,8 +31,13 @@ class OpenBBGateway:
 
     _credential_lock = threading.RLock()
 
-    def __init__(self, obb: Any) -> None:
+    def __init__(self, obb: Any, credentials: Mapping[str, str] | None = None) -> None:
         self._obb = obb
+        # Credenziali del conto che possiede questo gateway. Se impostate, prima
+        # di ogni chiamata sostituiscono TUTTO obb.user.credentials (i campi non
+        # presenti tornano a None), così un conto non vede mai le chiavi di un
+        # altro né quelle caricate da ~/.openbb_platform.
+        self._credentials = dict(credentials) if credentials is not None else None
 
     # --- credenziali -----------------------------------------------------
 
@@ -66,7 +71,7 @@ class OpenBBGateway:
         può sovrascrivere ``obb.user.credentials`` nel frattempo.
         """
         with self._credential_lock:
-            self.apply_credentials(credentials)
+            self._replace_all_credentials(credentials)
             return self._run_unlocked(route, provider, **params)
 
     def run(
@@ -81,7 +86,21 @@ class OpenBBGateway:
         ``run_with_credentials``.
         """
         with self._credential_lock:
+            if self._credentials is not None:
+                self._replace_all_credentials(self._credentials)
             return self._run_unlocked(route, provider, **params)
+
+    def _replace_all_credentials(self, mapping: Mapping[str, str]) -> None:
+        """Imposta ``mapping`` e azzera ogni altro campo di credenziale (sotto lock)."""
+        credentials = self._obb.user.credentials
+        fields = getattr(type(credentials), "model_fields", None)
+        names = list(fields) if isinstance(fields, dict) else [
+            n for n in vars(credentials) if not n.startswith("_")
+        ]
+        for name in names:
+            if name not in mapping:
+                setattr(credentials, name, None)
+        self.apply_credentials(mapping)
 
     # --- esecuzione comandi ----------------------------------------------
 

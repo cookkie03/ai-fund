@@ -501,6 +501,40 @@ def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
     assert res_c == [{"provider": "fmp", "ok": True}]
 
 
+def test_account_gateways_never_see_each_others_keys():
+    """Real path: each account's gateway replaces the whole credential set per call."""
+    from data.openbb_gateway import OpenBBGateway
+
+    obb = _FakeObb()
+    obb.user.credentials.fred_api_key = "LEFTOVER-FROM-OPENBB-PLATFORM"
+    captor = _CapturingCommand(obb)
+    gw_a = OpenBBGateway(obb, credentials={"fmp_api_key": "KEY-A"})
+    gw_b = OpenBBGateway(obb, credentials={})
+    for gw in (gw_a, gw_b):
+        gw._resolve_command = lambda route: captor  # type: ignore[method-assign]
+
+    gw_a.run("economy.calendar", "fmp")
+    gw_b.run("economy.calendar", "fred")
+    gw_a.run("economy.calendar", "fmp")
+    assert captor.seen == [
+        {"fmp_api_key": "KEY-A", "fred_api_key": None},
+        {"fmp_api_key": None, "fred_api_key": None},
+        {"fmp_api_key": "KEY-A", "fred_api_key": None},
+    ]
+
+
+def test_secrets_lookup_with_account_env_ignores_global_store(tmp_path, monkeypatch):
+    """A key left in the old global secrets store never reaches an account."""
+    from storage.secrets import SecretsManager
+
+    manager = SecretsManager(secrets_path=tmp_path / "secrets.env")
+    manager.set("LLM_API_KEY", "OLD-GLOBAL", actor="test", reason="test")
+    monkeypatch.setenv("LLM_API_KEY", "PROCESS-ENV")
+    assert manager.get("LLM_API_KEY", env={"LLM_API_KEY": "ACCOUNT"}) == "ACCOUNT"
+    assert manager.get("LLM_API_KEY", env={}) is None
+    assert manager.get("LLM_API_KEY") == "OLD-GLOBAL"
+
+
 # ---------------------------------------------------------------------------
 # Supervisor: error status on start exception
 # ---------------------------------------------------------------------------

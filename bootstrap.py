@@ -391,29 +391,29 @@ class AlpacaBracketAdapter:
             return True
 
 
-def _apply_openbb_credentials(gateway: Any, env: Mapping[str, str] | None = None) -> None:
-    """Applica al gateway tutte le credenziali OpenBB presenti nello store.
+def _openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Credenziali OpenBB del conto: ``OPENBB_<CAMPO_MAIUSCOLO>`` dall'env del conto.
 
-    Per ogni vendor del catalogo legge i segreti ``OPENBB_<CAMPO_MAIUSCOLO>``
-    (es. ``OPENBB_FMP_API_KEY``). Questa è l'unica funzione che effettua la
-    lookup dei segreti OpenBB, così da poterla sostituire in seguito con
-    credenziali per account. Non espone mai i valori.
+    Considera tutti i campi di ``obb.user.credentials``. Con un ``env``
+    esplicito (il conto) legge solo quello, mai lo store globale dei segreti.
+    Non espone mai i valori.
     """
     from openbb import obb
 
-    from data.openbb_catalog import load_openbb_catalog
     from storage.secrets import SecretsManager
 
-    catalog = load_openbb_catalog(obb)
+    credentials = obb.user.credentials
+    fields = getattr(type(credentials), "model_fields", None)
+    names = list(fields) if isinstance(fields, dict) else [
+        n for n in vars(credentials) if not n.startswith("_")
+    ]
     manager = SecretsManager()
     mapping: dict[str, str] = {}
-    for vendor in catalog.vendors:
-        for field in vendor.credentials:
-            value = manager.get("OPENBB_" + field.upper(), env=env)
-            if value:
-                mapping[field] = value
-    if mapping:
-        gateway.apply_credentials(mapping)
+    for field in names:
+        value = manager.get("OPENBB_" + field.upper(), env=env)
+        if value:
+            mapping[field] = value
+    return mapping
 
 
 def _make_earnings_fetcher(method: Any) -> Any:
@@ -469,15 +469,13 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
     try:
         from openbb import obb
 
-        from data.openbb_gateway import OpenBBGateway
         from data.providers.openbb import OpenBBProvider
         from data.refresh import adapt_fundamentals_provider, adapt_market_data_provider
 
-        gateway = OpenBBGateway(obb)
-        _apply_openbb_credentials(gateway, env=env_map)
+        openbb_credentials = _openbb_credentials(env_map)
 
         def make_provider(vendor_name: str) -> OpenBBProvider:
-            return OpenBBProvider(client=obb, provider=vendor_name)
+            return OpenBBProvider(client=obb, provider=vendor_name, credentials=openbb_credentials)
 
         # Prezzi OHLCV (default yfinance, keyless).
         prov = make_provider(vendor_prices)
@@ -504,13 +502,12 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         try:
             from openbb import obb as _obb
 
-            from data.openbb_gateway import OpenBBGateway as _OBG
             from data.providers.openbb import OpenBBProvider
             from data.refresh import adapt_news_provider
 
-            news_gateway = _OBG(_obb)
-            _apply_openbb_credentials(news_gateway, env=env_map)
-            news_prov = OpenBBProvider(client=_obb, provider=vendor_news)
+            news_prov = OpenBBProvider(
+                client=_obb, provider=vendor_news, credentials=_openbb_credentials(env_map)
+            )
             providers["news"] = adapt_news_provider(news_prov)
             logger.info("provider news: openbb:%s", vendor_news)
         except Exception as exc:
