@@ -277,6 +277,20 @@ class Office:
             extras.append(f"Esito decisione precedente: {act} ({stat}) - {rsn}")
         else:
             extras.append("Esito decisione precedente: nessuna decisione precedente registrata.")
+        last_cycle = self.db.connection.execute(
+            "SELECT outcome, closed_ts FROM cycles WHERE ticker = ? AND status = 'closed' "
+            "ORDER BY id DESC LIMIT 1", (ticker,),
+        ).fetchone()
+        if last_cycle and last_cycle["outcome"]:
+            # What actually happened matters more than what was decided: an accepted proposal
+            # whose order never left (Risk Gate, missing draft) ends the cycle as Rimando.
+            extras.append(
+                f"Esito del ciclo precedente: {last_cycle['outcome']} ({last_cycle['closed_ts']})."
+            )
+        extras.append(
+            "Questo è un nuovo ciclo: l'analisi precedente è contesto, non lavoro già fatto. "
+            "Aggiorna la tesi con i dati di oggi."
+        )
 
         extras.append("Puoi formulare una lezione di una riga sulla decisione precedente.")
 
