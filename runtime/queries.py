@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field
 
-from config.office_settings import OfficeSettings
+from config.office_settings import OfficeSettings, resolve_agent_llm
 from config.settings_store import SETTINGS_SCHEMA, SettingsStore, get_nested
 from execution.risk_limits import (
     BOUNDS,
@@ -1102,6 +1102,106 @@ class ReadModel:
                 "overridden": k in overridden_keys,
             })
 
+        # --- Per-agent LLM settings (section "agenti") ---
+        if office:
+            env_map = getattr(self._runtime, "env", None) or {}
+            agent_meta = {
+                "model": {
+                    "label": "Modello",
+                    "description": "Modello LLM dell'agente. 'default' usa l'endpoint predefinito del conto.",
+                    "type": "string",
+                },
+                "endpoint": {
+                    "label": "Endpoint",
+                    "description": "Endpoint LLM dell'agente. 'default' usa l'endpoint predefinito del conto.",
+                    "type": "string",
+                },
+                "effort": {
+                    "label": "Sforzo",
+                    "description": "Livello di ragionamento dell'agente.",
+                    "type": "enum",
+                    "options": ["low", "medium", "high"],
+                },
+                "daily_budget_usd": {
+                    "label": "Budget giornaliero (USD)",
+                    "description": "Budget massimo in dollari al giorno per le chiamate LLM dell'agente.",
+                    "type": "float",
+                    "unit": "$",
+                },
+            }
+            for agent_name, cfg in office.settings.agents.items():
+                resolved_model, resolved_endpoint = resolve_agent_llm(
+                    office.settings, agent_name, env_map
+                )
+                agent_items = {
+                    f"agents.{agent_name}.model": {
+                        "key": f"agents.{agent_name}.model",
+                        "label": agent_meta["model"]["label"],
+                        "description": agent_meta["model"]["description"],
+                        "type": "string",
+                        "value": cfg.model or "default",
+                        "default": "default",
+                        "min": None,
+                        "max": None,
+                        "options": None,
+                        "unit": None,
+                        "apply": "restart",
+                        "capital": False,
+                        "overridden": f"agents.{agent_name}.model" in overridden_keys,
+                        "resolved": f"{resolved_model} @ {resolved_endpoint}" if resolved_model and resolved_endpoint else resolved_model or resolved_endpoint or "—",
+                    },
+                    f"agents.{agent_name}.endpoint": {
+                        "key": f"agents.{agent_name}.endpoint",
+                        "label": agent_meta["endpoint"]["label"],
+                        "description": agent_meta["endpoint"]["description"],
+                        "type": "string",
+                        "value": cfg.endpoint or "default",
+                        "default": "default",
+                        "min": None,
+                        "max": None,
+                        "options": None,
+                        "unit": None,
+                        "apply": "restart",
+                        "capital": False,
+                        "overridden": f"agents.{agent_name}.endpoint" in overridden_keys,
+                        "resolved": f"{resolved_model} @ {resolved_endpoint}" if resolved_model and resolved_endpoint else resolved_model or resolved_endpoint or "—",
+                    },
+                    f"agents.{agent_name}.effort": {
+                        "key": f"agents.{agent_name}.effort",
+                        "label": agent_meta["effort"]["label"],
+                        "description": agent_meta["effort"]["description"],
+                        "type": "enum",
+                        "value": cfg.effort,
+                        "default": cfg.effort,
+                        "min": None,
+                        "max": None,
+                        "options": ["low", "medium", "high"],
+                        "unit": None,
+                        "apply": "live",
+                        "capital": False,
+                        "overridden": f"agents.{agent_name}.effort" in overridden_keys,
+                        "resolved": None,
+                    },
+                    f"agents.{agent_name}.daily_budget_usd": {
+                        "key": f"agents.{agent_name}.daily_budget_usd",
+                        "label": agent_meta["daily_budget_usd"]["label"],
+                        "description": agent_meta["daily_budget_usd"]["description"],
+                        "type": "float",
+                        "value": cfg.daily_budget if cfg.daily_budget is not None else "",
+                        "default": "",
+                        "min": None,
+                        "max": None,
+                        "options": None,
+                        "unit": "$",
+                        "apply": "live",
+                        "capital": False,
+                        "overridden": f"agents.{agent_name}.daily_budget_usd" in overridden_keys,
+                        "resolved": None,
+                    },
+                }
+                for _key, item in agent_items.items():
+                    sections_map["agenti"]["items"].append(item)
+
         return {
             "version": int(row["version"]) if row else 0,
             "updated_ts": row.get("ts") if row else None,
@@ -1156,6 +1256,7 @@ class ReadModel:
         office = getattr(self._runtime, "office", None)
         settings = office.settings if office else OfficeSettings()
         db = office.db if office else None
+        env_map = getattr(self._runtime, "env", None) or {}
         today_str = datetime.now(UTC).strftime("%Y-%m-%d")
         out = []
         for agent_name, cfg in settings.agents.items():
@@ -1180,11 +1281,15 @@ class ReadModel:
                 except Exception:
                     pass
 
+            resolved_model, resolved_endpoint = resolve_agent_llm(settings, agent_name, env_map)
+
             out.append({
                 "agent": agent_name,
                 "role": agent_name,
                 "model": cfg.model,
                 "endpoint": cfg.endpoint,
+                "resolved_model": resolved_model,
+                "resolved_endpoint": resolved_endpoint,
                 "effort": cfg.effort,
                 "daily_budget_usd": cfg.daily_budget,
                 "today_cost": today_cost,

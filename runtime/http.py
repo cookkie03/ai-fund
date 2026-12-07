@@ -486,6 +486,20 @@ def create_app(
         rt = _resolve_runtime(request)
         res = await asyncio.to_thread(rt.execute, cmd, actor, command_id)
 
+        # LLM-relevant setting changes must restart the account runtime.
+        if (
+            res.ok
+            and isinstance(cmd, UpdateSettings)
+            and supervisor is not None
+        ):
+            account_id = request.path_params.get("account_id")
+            if account_id and any(
+                k.startswith("agents.") and k.endswith((".model", ".endpoint"))
+                for k in cmd.changes
+            ):
+                store.bump_config_version(account_id)
+                supervisor.restart_if_running(account_id)
+
         if isinstance(cmd, RefreshData):
             return JSONResponse(status_code=202, content=res.model_dump())
         return JSONResponse(status_code=200, content=res.model_dump())
@@ -1054,8 +1068,8 @@ def create_app(
         if ar is not None:
             snap["status"] = ar.status
             snap["status_detail"] = ar.status_detail
-            # A stopped/incomplete account that is now complete is ready to (re)start.
-            snap["pending_restart"] = bool(ar.pending_restart) or (
+            # pending_restart is true while a config change awaits a restart.
+            snap["pending_restart"] = bool(ar.pending_restart) or supervisor.pending_restart_for(account_id) or (
                 ar.status != "running" and not missing
             )
         else:
@@ -1158,6 +1172,11 @@ def create_app(
         )
         if payload.api_key is not None and payload.api_key.strip():
             store.set_secret(account_id, SECRET_KIND_LLM, endpoint_name, payload.api_key)
+        # LLM resolution changed: restart the account runtime automatically,
+        # but only if it is currently running.  A stopped / needs_setup account
+        # is not started here; it picks the change up on its next start.
+        if supervisor is not None:
+            supervisor.restart_if_running(account_id)
         return _account_status(account_id)  # type: ignore[return-value]
 
     @app.delete("/v1/accounts/{account_id}/llm_endpoints/{name}", dependencies=[Depends(verify_auth)])
@@ -1165,6 +1184,10 @@ def create_app(
         if store.get_account(account_id) is None:
             raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
         store.delete_llm_endpoint(account_id, name)
+        # LLM resolution changed: restart the account runtime automatically,
+        # but only if it is currently running.
+        if supervisor is not None:
+            supervisor.restart_if_running(account_id)
         return _account_status(account_id)  # type: ignore[return-value]
 
     @app.put("/v1/accounts/{account_id}/vendor_credentials/{field}", dependencies=[Depends(verify_auth)])

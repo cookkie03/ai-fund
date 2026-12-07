@@ -138,6 +138,8 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
     assert account is not None
     assert account.name == "Principale"
     assert account.db_path == str((data_dir / "trading-agent.db").resolve())
+    # Refresh: upsert_llm_endpoint and set_secret bumped config_version during migration.
+    account = store.get_account(account.id)
 
     # Secrets imported once.
     assert store.get_secret(account.id, SECRET_KIND_BROKER, "api_key") == "MIG-KEY"

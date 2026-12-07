@@ -55,6 +55,8 @@ export type SettingItem = {
   apply: ApplyMode;
   capital: boolean;
   overridden: boolean;
+  /** Human-readable resolved value (e.g. "openrouter/free @ https://..."). Set for agents.<id>.model|endpoint. */
+  resolved: string | null;
 };
 
 export type SettingsSection = { id: string; title: string; items: SettingItem[] };
@@ -83,6 +85,10 @@ export type AgentConfig = {
   role: string | null;
   model: string | null;
   endpoint: string | null;
+  /** Resolved model after applying the "default" sentinel against the account default endpoint. */
+  resolved_model: string | null;
+  /** Resolved endpoint after applying the "default" sentinel against the account default endpoint. */
+  resolved_endpoint: string | null;
   effort: string | null;
   daily_budget_usd: number | null;
   today_cost: number | null;

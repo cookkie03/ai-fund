@@ -25,6 +25,7 @@ from agents.fake_backend import ScriptedBackend
 from config.office_settings import (
     OfficeSettings,
     load_office_settings,
+    resolve_agent_llm,
 )
 from config.settings_store import get_nested
 from data.cache import DataCache
@@ -710,9 +711,19 @@ def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, Bro
     return AlpacaBracketAdapter(client), SafeBrokerReader(AlpacaBroker(client))
 
 
-def build_agent_spec(agent_name: str, settings: OfficeSettings) -> AgentSpec:
-    """Build a fully-populated AgentSpec for an agent using load_prompt."""
+def build_agent_spec(
+    agent_name: str,
+    settings: OfficeSettings,
+    env: Mapping[str, str] | None = None,
+) -> AgentSpec:
+    """Build a fully-populated AgentSpec for an agent using load_prompt.
+
+    ``model``/``endpoint`` equal to ``"default"`` (or empty) resolve to the
+    account default endpoint's model/base_url via ``resolve_agent_llm``;
+    explicit values are kept unchanged.
+    """
     cfg = settings.get_agent(agent_name)
+    resolved_model, resolved_endpoint = resolve_agent_llm(settings, agent_name, env)
     db = getattr(settings, "db", None)
     try:
         prompt_text, prompt_hash = load_prompt(agent_name, db=db)
@@ -721,8 +732,8 @@ def build_agent_spec(agent_name: str, settings: OfficeSettings) -> AgentSpec:
     return AgentSpec(
         name=agent_name,
         role=agent_name,
-        model=cfg.model,
-        endpoint=cfg.endpoint,
+        model=resolved_model,
+        endpoint=resolved_endpoint,
         effort=cfg.effort,
         api_key_env=cfg.api_key_env,
         system_prompt=prompt_text,
@@ -768,13 +779,12 @@ def build_office(
     for agent_name in settings.agents:
         api_key = settings.resolve_api_key(agent_name, env_map)
         agent_backends[agent_name] = OpenAICompatibleBackend(api_key=api_key)
-        spec = build_agent_spec(agent_name, settings)
+        spec = build_agent_spec(agent_name, settings, env_map)
         agent_specs[agent_name] = spec
-        cfg = settings.get_agent(agent_name)
         db.register_agent(
             name=agent_name,
             role=agent_name,
-            config={"model": cfg.model, "endpoint": cfg.endpoint, "effort": cfg.effort},
+            config={"model": spec.model, "endpoint": spec.endpoint, "effort": spec.effort},
             prompt_hash=spec.prompt_hash,
         )
 

@@ -187,6 +187,18 @@ class Supervisor:
                 logger.exception("Impossibile riavviare il conto %s: %s", account_id, detail)
             return self._runtimes[account_id]
 
+    def restart_if_running(self, account_id: str) -> _AccountRuntime | None:
+        """Riavvia il conto solo se il suo runtime è attivo (status ``running``).
+
+        Un conto ``stopped`` / ``needs_setup`` non viene avviato da queste
+        modifiche: riprende il cambiamento al suo prossimo avvio.
+        """
+        with self._lock:
+            ar = self._runtimes.get(account_id)
+            if ar is None or ar.status != "running":
+                return None
+            return self.restart(account_id)
+
     def _stop_account_runtime(self, ar: _AccountRuntime) -> None:
         """Ferma scheduler e Runtime di un conto, rilasciando il lock del DB."""
         if ar.scheduler_thread is not None:

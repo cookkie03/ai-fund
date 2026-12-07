@@ -158,6 +158,7 @@ export function SettingRow({ item, label }: { item: SettingItem; label?: string 
         <Control item={item} text={t} onText={(v) => set(item.key, v)} invalid={!!parsed.error} disabled={!connection.reachable} />
         <span className="flex min-h-5 flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           {parsed.error ? <span className="text-destructive">{parsed.error}</span> : changed ? <span className="inline-flex items-center gap-1 tabular-nums">now {fmtValue(item, item.value)}<ArrowRightIcon className="size-3" /><span className="text-foreground">{fmtValue(item, parsed.value)}</span></span> : <span className="tabular-nums">{custom ? `Custom · default ${fmtValue(item, item.default)}` : "Default"}</span>}
+          {item.resolved && <span className="text-xs text-muted-foreground">→ {item.resolved}</span>}
           <span className="ml-auto flex items-center">
             {drafted && <Button variant="ghost" size="xs" onClick={() => discard([item.key])}><Undo2Icon />Undo</Button>}
             {custom && item.default !== null && connection.reachable && <Button variant="ghost" size="xs" onClick={() => set(item.key, toText(item.default))}><RotateCcwIcon />Default</Button>}

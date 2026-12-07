@@ -72,38 +72,38 @@ llm_logs_days = 180                         # Prompt e risposte completi 180 gio
 # ------------------------------------------------------------------------------
 
 [agents.portfolio_manager]
-model = "openrouter/free"
+model = "default"
 effort = "high"
 
 [agents.bridge]
-model = "openrouter/free"
+model = "default"
 effort = "high"
 daily_budget = 10.0
 
 [agents.ticker_agent]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.market_analyst]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.sentiment_analyst]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.technical_analyst]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.fundamental_analyst]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.risk_analyst]
-model = "openrouter/free"
+model = "default"
 effort = "medium"
 
 [agents.subagent]
-model = "openrouter/free"
+model = "default"
 effort = "low"

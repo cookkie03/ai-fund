@@ -218,7 +218,7 @@ class BridgeRunner:
 
             from bootstrap import build_agent_spec
 
-            spec = build_agent_spec("bridge", self.runtime.office.settings)
+            spec = build_agent_spec("bridge", self.runtime.office.settings, self.runtime.env)
 
             # 4. Load conversation messages for context
             db_messages = db.list_bridge_messages(conversation_id, limit=50)

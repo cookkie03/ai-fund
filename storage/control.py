@@ -320,6 +320,19 @@ class ControlStore:
                     conn.commit()
         return self.get_account(account_id)  # type: ignore[return-value]
 
+    def bump_config_version(self, account_id: str) -> None:
+        """Bump ``config_version`` so the supervisor restarts the account runtime."""
+        with self._lock:
+            with self._connect() as conn:
+                row = conn.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone()
+                if not row:
+                    raise ValueError(f"Unknown account: {account_id!r}")
+                conn.execute(
+                    "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                    (account_id,),
+                )
+                conn.commit()
+
     def delete_account(self, account_id: str) -> None:
         with self._lock:
             with self._connect() as conn:
@@ -352,6 +365,12 @@ class ControlStore:
                     """,
                     (account_id, kind, name, enc, _now()),
                 )
+                # LLM key changes alter LLM resolution: bump config_version.
+                if kind == SECRET_KIND_LLM:
+                    conn.execute(
+                        "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                        (account_id,),
+                    )
                 conn.commit()
         return {"name": name, "last4": _last4(value)}
 
@@ -460,6 +479,11 @@ class ControlStore:
                                 "UPDATE llm_endpoints SET is_default = 1 WHERE account_id = ? AND name = ?",
                                 (account_id, any_row["name"]),
                             )
+                # LLM resolution changed: bump config_version so the supervisor restarts.
+                conn.execute(
+                    "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                    (account_id,),
+                )
                 conn.commit()
 
     def delete_llm_endpoint(self, account_id: str, name: str) -> None:
@@ -484,6 +508,11 @@ class ControlStore:
                             "UPDATE llm_endpoints SET is_default = 1 WHERE account_id = ? AND name = ?",
                             (account_id, any_row["name"]),
                         )
+                # LLM resolution changed: bump config_version so the supervisor restarts.
+                conn.execute(
+                    "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                    (account_id,),
+                )
                 conn.commit()
 
     def list_llm_endpoints(self, account_id: str) -> list[dict[str, Any]]:

@@ -84,6 +84,7 @@ function normItem(r: Row): SettingItem {
     apply: r.apply === "restart" ? "restart" : "live",
     capital: r.capital === true,
     overridden: r.overridden === true,
+    resolved: str(r.resolved) ?? null,
   };
 }
 
@@ -119,6 +120,8 @@ export function fetchAgentConfigs(client: RuntimeClient): Promise<Sourced<AgentC
       role: str(a.role),
       model: str(a.model),
       endpoint: str(a.endpoint),
+      resolved_model: str(a.resolved_model),
+      resolved_endpoint: str(a.resolved_endpoint),
       effort: str(a.effort),
       daily_budget_usd: num(a.daily_budget_usd),
       today_cost: num(a.today_cost),

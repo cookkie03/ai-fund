@@ -163,11 +163,16 @@ def test_llm_base_url_env_override(monkeypatch):
 
 
 def test_llm_model_env_override(monkeypatch):
-    from config.office_settings import load_office_settings
+    from config.office_settings import load_office_settings, resolve_agent_llm
 
     monkeypatch.setenv("LLM_MODEL", "openrouter/free")
     settings = load_office_settings("config/office.toml")
-    assert all(a.model == "openrouter/free" for a in settings.agents.values())
+    # TOML now sets model="default"; load_office_settings no longer overrides with LLM_MODEL.
+    assert all(a.model == "default" for a in settings.agents.values())
+    # Resolution via resolve_agent_llm applies the default endpoint's model.
+    for agent_name in settings.agents:
+        resolved_model, _ = resolve_agent_llm(settings, agent_name)
+        assert resolved_model == "openrouter/free"
 
 
 def test_check_config_valid_with_llm_base_url(monkeypatch):

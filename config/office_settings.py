@@ -18,7 +18,7 @@ class AgentConfig(BaseModel):
     """Configuration for a single agent runtime."""
 
     endpoint: str = ""
-    model: str = "my-combo"
+    model: str = "default"
     effort: EffortLevel = "medium"
     api_key_env: str | None = "LLM_API_KEY"
     system_prompt_path: str | None = None
@@ -248,19 +248,55 @@ def load_office_settings(
     model = env_map.get("LLM_MODEL", "").strip()
     if base_url or model:
         # LLM_BASE_URL applies to every agent unless a per-agent endpoint is set
-        # in office.toml. LLM_MODEL overrides the model for every agent.
+        # in office.toml.  LLM_MODEL no longer overrides per-agent models here:
+        # "default" / explicit models are resolved by resolve_agent_llm() in
+        # build_office using the account default endpoint (LLM_MODEL / LLM_BASE_URL).
         agents = {}
         for name, cfg in settings.agents.items():
             update: dict[str, str] = {}
             if base_url and not cfg.endpoint:
                 update["endpoint"] = base_url
-            if model:
-                update["model"] = model
             if update:
                 agents[name] = cfg.model_copy(update=update)
         if agents:
             settings = settings.model_copy(update={"agents": agents})
     return settings
+
+
+def resolve_agent_llm(
+    settings: OfficeSettings,
+    agent_name: str,
+    env: Mapping[str, str] | None = None,
+) -> tuple[str, str]:
+    """Resolve an agent's LLM model and endpoint.
+
+    ``model`` equal to ``"default"`` (case-insensitive) or empty means: use the
+    account default endpoint's model (``LLM_MODEL`` from ``env``). ``endpoint``
+    equal to ``"default"`` (case-insensitive) or empty means: use the account
+    default endpoint's base_url (``LLM_BASE_URL`` from ``env``).
+
+    Explicit (non-default, non-empty) values are kept unchanged.  The resolved
+    endpoint's API key is read from ``LLM_API_KEY`` via ``api_key_env`` (which
+    defaults to ``LLM_API_KEY``), so a ``Default`` endpoint uses the default
+    endpoint's key automatically.
+
+    Returns ``(resolved_model, resolved_endpoint)``.
+    """
+    env_map = os.environ if env is None else env
+    cfg = settings.get_agent(agent_name)
+
+    default_model = env_map.get("LLM_MODEL", "").strip()
+    default_base_url = env_map.get("LLM_BASE_URL", "").strip()
+
+    resolved_model = cfg.model
+    if not resolved_model or resolved_model.lower() == "default":
+        resolved_model = default_model or resolved_model
+
+    resolved_endpoint = cfg.endpoint
+    if not resolved_endpoint or resolved_endpoint.lower() == "default":
+        resolved_endpoint = default_base_url or resolved_endpoint
+
+    return resolved_model, resolved_endpoint
 
 
 def check_config(
