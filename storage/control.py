@@ -11,6 +11,7 @@ Secret values are never logged or returned: callers only ever see
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sqlite3
@@ -607,6 +608,21 @@ def account_env_mapping(
         api_key = store.get_secret(account.id, SECRET_KIND_LLM, default_llm["name"])
         if api_key:
             env_map["LLM_API_KEY"] = api_key
+
+    # The other endpoints are fallbacks, tried in order when the default one fails
+    # (credit, rate limit, outage). Same secrecy as LLM_API_KEY: never logged.
+    fallbacks = []
+    for ep in store.list_llm_endpoints(account.id):
+        if ep["is_default"]:
+            continue
+        fallbacks.append({
+            "name": ep["name"],
+            "base_url": ep["base_url"],
+            "model": ep["model"] or "",
+            "api_key": store.get_secret(account.id, SECRET_KIND_LLM, ep["name"]) or "",
+        })
+    if fallbacks:
+        env_map["LLM_FALLBACKS"] = json.dumps(fallbacks)
 
     # Vendor credentials as OPENBB_<FIELD_UPPER>.
     vendor_rows = store.list_secret_last4(account.id)

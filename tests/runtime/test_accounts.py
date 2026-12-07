@@ -668,3 +668,20 @@ def test_spa_catch_all_never_shadows_account_routes(tmp_path):
     assert client.get("/acct/nope/v1/health").status_code in (404, 503)
     assert "spa" in client.get("/settings/accounts").text
 
+
+
+def test_env_mapping_lists_non_default_endpoints_as_fallbacks(tmp_path):
+    import json
+
+    store = _make_store(tmp_path)
+    acc = store.create_account("Fb", "alpaca", "https://paper-api.alpaca.markets",
+                               str(account_db_path("acc_1", tmp_path / "data")))
+    store.upsert_llm_endpoint(acc.id, "openrouter", "https://openrouter.ai/api/v1", "a", is_default=True)
+    store.upsert_llm_endpoint(acc.id, "tunnel", "https://tunnel.example/v1", "b", is_default=False)
+    store.set_secret(acc.id, SECRET_KIND_LLM, "tunnel", "TUNNEL-KEY")
+
+    env = account_env_mapping(acc, store)
+    assert env["LLM_BASE_URL"] == "https://openrouter.ai/api/v1"
+    assert json.loads(env["LLM_FALLBACKS"]) == [
+        {"name": "tunnel", "base_url": "https://tunnel.example/v1", "model": "b", "api_key": "TUNNEL-KEY"}
+    ]
