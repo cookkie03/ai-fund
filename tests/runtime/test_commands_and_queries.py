@@ -99,6 +99,40 @@ def test_command_watchlist_add_and_remove(runtime: Runtime):
     assert not any(it.ticker == "NVDA" for it in items_after)
 
 
+def test_seed_watchlist_runs_once_and_respects_emptied_list(runtime: Runtime):
+    """Seed inserts starter watchlist once; a user who empties it is respected (no re-seed)."""
+    db = runtime.office.db
+
+    # No flag and empty watchlist -> seed happens on start
+    # (_seed_watchlist_if_needed is called by Runtime.start(); call it directly here)
+    runtime._seed_watchlist_if_needed()
+    items = db.list_watchlist()
+    assert {it["ticker"] for it in items} == {
+        "NVDA", "MSFT", "AAPL", "GOOGL", "AMZN", "META", "AVGO", "TSLA", "BRK.B", "JPM"
+    }
+    assert all(it["added_by"] == "system:seed" for it in items)
+    assert all(it["note"] == "Starter watchlist" for it in items)
+
+    # Flag is set -> second call does not duplicate
+    before_count = db.watchlist_count()
+    runtime._seed_watchlist_if_needed()
+    assert db.watchlist_count() == before_count
+
+    # User empties the watchlist on purpose -> flag survives, no re-seed
+    for it in items:
+        db.remove_watchlist(it["ticker"])
+    assert db.watchlist_count() == 0
+    runtime._seed_watchlist_if_needed()
+    assert db.watchlist_count() == 0  # respected: not re-seeded
+
+    # Events were emitted for the seed
+    events = db.connection.execute(
+        "SELECT type, actor, payload FROM events WHERE type = 'watchlist.added'"
+    ).fetchall()
+    seed_events = [e for e in events if e["actor"] == "system:seed"]
+    assert len(seed_events) == 10
+
+
 def test_command_approve_order_requires_confirm(runtime: Runtime):
     # Without confirm=True, Pydantic validation fails
     with pytest.raises(ValidationError):

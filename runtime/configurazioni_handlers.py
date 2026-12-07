@@ -26,6 +26,26 @@ from storage.secrets import KNOWN_SECRETS, SecretsManager
 logger = logging.getLogger(__name__)
 
 
+def _apply_live_news_interval(ctx: Any) -> None:
+    """Keep the registered ingestion job in step with a live settings change."""
+    runtime = getattr(ctx, "runtime", None)
+    scheduler = getattr(runtime, "scheduler", None)
+    if scheduler is None:
+        return
+    from datetime import timedelta
+
+    minutes = int(getattr(ctx.office.settings.news, "interval_minutes", 15))
+    updated = False
+    for job in getattr(scheduler, "jobs", []):
+        if getattr(job, "name", "") == "news_ingestion":
+            job.interval = timedelta(minutes=minutes)
+            updated = True
+    if updated:
+        wake = getattr(scheduler, "wake", None)
+        if callable(wake):
+            wake()
+
+
 def handle_update_settings(ctx: Any, cmd: UpdateSettings, actor: str) -> CommandResult:
     store = SettingsStore(ctx.office.db, ctx.office.settings)
     if cmd.dry_run:
@@ -42,6 +62,7 @@ def handle_update_settings(ctx: Any, cmd: UpdateSettings, actor: str) -> Command
         with ctx.office.db.transaction():
             res = store.update(cmd.changes, cmd.reason, actor)
             ctx.office.settings = store.active_settings()
+        _apply_live_news_interval(ctx)
         return CommandResult(ok=True, data=res)
     except SettingsValidationError as exc:
         return CommandResult(ok=False, reasons=exc.reasons)
@@ -57,6 +78,7 @@ def handle_restore_settings(ctx: Any, cmd: RestoreSettings, actor: str) -> Comma
         with ctx.office.db.transaction():
             res = store.restore(cmd.version, cmd.reason, actor)
             ctx.office.settings = store.active_settings()
+        _apply_live_news_interval(ctx)
         return CommandResult(ok=True, data=res)
     except SettingsValidationError as exc:
         return CommandResult(ok=False, reasons=exc.reasons)

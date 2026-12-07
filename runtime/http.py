@@ -834,6 +834,8 @@ def create_app(
             return state or {}
         elif norm == "watchlist":
             return [w.model_dump() for w in rt.read.watchlist()]
+        elif norm == "watchlist_activity":
+            return rt.read.watchlist_activity(int(q.get("limit", 50)))
         elif norm == "inbox":
             unread_only = q.get("unread_only", "false").lower() in ("true", "1")
             limit = int(q.get("limit", 50))

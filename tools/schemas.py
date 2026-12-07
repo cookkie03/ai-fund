@@ -282,7 +282,7 @@ class WatchlistGetInput(BaseModel):
 
 
 class WatchlistSetInput(BaseModel):
-    """Input for modifying the watchlist."""
+    """Backward-compatible alias for the old single action tool."""
 
     action: Literal["add", "remove", "set"] = Field(
         default="add",
@@ -291,6 +291,22 @@ class WatchlistSetInput(BaseModel):
     ticker: str | None = Field(default=None, description="Single ticker symbol")
     tickers: list[str] | None = Field(default=None, description="List of ticker symbols")
     note: str = Field(default="", description="Optional note for the ticker(s)")
+
+
+class WatchlistAddInput(BaseModel):
+    """Input for adding one or more tickers to the watchlist."""
+
+    ticker: str | None = Field(default=None, description="Single ticker symbol")
+    tickers: list[str] | None = Field(default=None, description="List of ticker symbols")
+    reason: str = Field(min_length=1, description="Why the ticker deserves attention (shown in the UI)")
+
+
+class WatchlistRemoveInput(BaseModel):
+    """Input for removing one or more tickers from the watchlist."""
+
+    ticker: str | None = Field(default=None, description="Single ticker symbol")
+    tickers: list[str] | None = Field(default=None, description="List of ticker symbols")
+    reason: str = Field(min_length=1, description="Why the ticker no longer deserves attention")
 
 
 class ScheduleNextCheckInput(BaseModel):

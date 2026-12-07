@@ -879,6 +879,14 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
     }
     case "watchlist":
       return watchlistRead();
+    case "watchlist_activity":
+      return [
+        { id: 12, ts: iso(NOW - 18 * MIN), action: "add", ticker: "COST", reason: "Defensive staples with steady membership renewals.", actor: "portfolio_manager" },
+        { id: 11, ts: iso(NOW - 2 * HOUR), action: "remove", ticker: "PYPL", reason: "Thesis invalidated: checkout share keeps shrinking.", actor: "portfolio_manager" },
+        { id: 10, ts: iso(NOW - 6 * HOUR), action: "add", ticker: "LLY", reason: "Supply expansion should ease the weight-loss bottleneck.", actor: "fundamental_analyst" },
+        { id: 9, ts: iso(NOW - 2 * DAY), action: "add", ticker: "JPM", reason: "Rates stay higher for longer; net interest income holds.", actor: "market_analyst" },
+        { id: 8, ts: iso(NOW - 3 * DAY), action: "add", ticker: "NVDA", reason: "Starter watchlist", actor: "system:seed" },
+      ].slice(0, Number(params.limit ?? 20));
     case "inbox":
       return inbox;
     case "bars":

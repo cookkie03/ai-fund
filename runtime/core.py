@@ -101,6 +101,7 @@ from runtime.jobs import (
     ExpirePendingOrdersJob,
     MacroAlertJob,
     MarketAnalystFixedJob,
+    NewsIngestionJob,
     PriceAlertJob,
     ReleaseQueuedOrdersJob,
     RetentionJob,
@@ -269,6 +270,9 @@ class Runtime:
         self.scheduler.register_job(PriceAlertJob(self))
         self.scheduler.register_job(EarningsAlertJob(self))
         self.scheduler.register_job(MacroAlertJob(self))
+        # News ingestion job
+        news_interval = getattr(office.settings.news, "interval_minutes", 15)
+        self.scheduler.register_job(NewsIngestionJob(self, interval_minutes=news_interval))
         self.scheduler.bind_events()
 
         from runtime.bridge_runner import BridgeRunner
@@ -287,6 +291,39 @@ class Runtime:
             self.office.refresh_data(force=False, kinds=["portfolio"])
         except Exception:
             logger.exception("Portfolio refresh failed during reconciliation")
+
+    def _seed_watchlist_if_needed(self) -> None:
+        """Seed the starter watchlist once per install.
+
+        The persisted flag survives a later empty watchlist, so a user who clears
+        the starter names on purpose is respected.
+        """
+        from runtime.watchlist import add_to_watchlist
+
+        flag_key = "watchlist.seeded"
+        if self.office.db.get_flag(flag_key):
+            return
+
+        now_iso = self.office.get_now_iso()
+        # An existing watchlist predates the flag: treat it as already seeded.
+        if self.office.db.list_watchlist():
+            self.office.db.set_flag(flag_key, "1", now_iso)
+            return
+
+        default_tickers = [
+            "NVDA", "MSFT", "AAPL", "GOOGL", "AMZN", "META", "AVGO", "TSLA", "BRK.B", "JPM"
+        ]
+        with self.office.db.transaction():
+            for ticker in default_tickers:
+                add_to_watchlist(
+                    self.office.db,
+                    self.event_log,
+                    ticker,
+                    reason="Starter watchlist",
+                    actor="system:seed",
+                    added_ts=now_iso,
+                )
+            self.office.db.set_flag(flag_key, "1", now_iso)
 
     def start(self) -> None:
         """Acquire single-writer process lock and start internal services."""
@@ -307,6 +344,7 @@ class Runtime:
                 ) from err
 
         self._running = True
+        self._seed_watchlist_if_needed()
         self.reconcile_broker()
         if self.broker_stream is not None:
             try:

@@ -111,4 +111,6 @@ export const EVENT_TYPES = [
   "trade.opened",
   "trade.closed",
   "watchlist.changed",
+  "watchlist.added",
+  "watchlist.removed",
 ] as const;

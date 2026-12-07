@@ -380,6 +380,144 @@ def test_alpaca_news_pagination():
     assert items[1].headline == "Apple expands services"
 
 
+class _FakeNewsItem:
+    def __init__(self, headline, source, url, created_at, symbols):
+        self.headline = headline
+        self.source = source
+        self.url = url
+        self.created_at = created_at
+        self.symbols = symbols
+
+
+class _FakeAlpacaNewsProvider:
+    """Fake Alpaca news provider for testing the ingestion job."""
+
+    def __init__(self, items_by_symbol: dict[str, list[_FakeNewsItem]] | None = None, fail: bool = False):
+        self.items_by_symbol = items_by_symbol or {}
+        self.fail = fail
+        self.calls: list[tuple] = []
+
+    def get_news(self, symbol, start, end, limit=200):
+        self.calls.append((symbol, start, end, limit))
+        if self.fail:
+            raise RuntimeError("Alpaca news feed is down")
+        syms = symbol.split(",") if isinstance(symbol, str) else list(symbol)
+        out: list[_FakeNewsItem] = []
+        for s in syms:
+            out.extend(self.items_by_symbol.get(s.upper(), []))
+        return out
+
+
+def test_news_ingestion_job_inserts_deduplicated_with_tickers(tmp_path):
+    """NewsIngestionJob.run inserts news items with tickers and dedupes by URL."""
+    from runtime.jobs import NewsIngestionJob
+
+    db_path = tmp_path / "ingest_run.db"
+    db = OfficeDB(db_path)
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+
+    # Add watchlist tickers (positions also count, but watchlist is enough)
+    db.add_watchlist("NVDA", note="chip leader", added_by="user")
+    db.add_watchlist("AAPL", note="tech", added_by="user")
+
+    now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
+    dt = now
+
+    items = [
+        _FakeNewsItem("Apple chip news", "Bloomberg", "https://example.com/apple1", dt, ["AAPL"]),
+        _FakeNewsItem("Nvidia surge", "Reuters", "https://example.com/nvda1", dt, ["NVDA"]),
+    ]
+    fake_prov = _FakeAlpacaNewsProvider({"AAPL": items[:1], "NVDA": items[1:]})
+    job = NewsIngestionJob(rt, interval_minutes=15, news_provider=fake_prov)
+    job.run(now)
+
+    # Default source was seeded
+    sources = db.list_news_sources()
+    assert any(s["name"] == "Alpaca News" and s["provider"] == "alpaca" and s["enabled"] for s in sources)
+
+    # News was inserted with provider alpaca and tickers
+    rows = db.connection.execute(
+        "SELECT headline, provider, tickers_json FROM news WHERE provider = 'alpaca'"
+    ).fetchall()
+    assert len(rows) == 2
+    headlines = {r["headline"] for r in rows}
+    assert headlines == {"Apple chip news", "Nvidia surge"}
+    for r in rows:
+        tickers = __import__("json").loads(r["tickers_json"] or "[]")
+        assert len(tickers) > 0
+
+    # news.ingested event emitted
+    events = db.connection.execute(
+        "SELECT type, actor FROM events WHERE type = 'news.ingested'"
+    ).fetchall()
+    assert len(events) == 1
+    assert events[0]["actor"] == "scheduler"
+
+
+def test_news_ingestion_job_deduplicates_by_url(tmp_path):
+    """Running the job twice with the same URL does not duplicate rows."""
+    from runtime.jobs import NewsIngestionJob
+
+    db_path = tmp_path / "ingest_dedup.db"
+    db = OfficeDB(db_path)
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+    db.add_watchlist("AAPL", note="tech", added_by="user")
+
+    now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
+    item = _FakeNewsItem("Same story", "Reuters", "https://example.com/same", now, ["AAPL"])
+    fake_prov = _FakeAlpacaNewsProvider({"AAPL": [item]})
+    job = NewsIngestionJob(rt, interval_minutes=15, news_provider=fake_prov)
+
+    job.run(now)
+    count1 = db.connection.execute("SELECT COUNT(*) FROM news").fetchone()[0]
+
+    job.run(now)
+    count2 = db.connection.execute("SELECT COUNT(*) FROM news").fetchone()[0]
+
+    assert count1 == count2 == 1
+
+
+def test_news_ingestion_job_marks_failing_source_unavailable_without_raising(tmp_path):
+    """A failing news source is marked unavailable; the scheduler keeps running."""
+    from runtime.jobs import NewsIngestionJob
+
+    db_path = tmp_path / "ingest_fail.db"
+    db = OfficeDB(db_path)
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+    db.add_watchlist("AAPL", note="tech", added_by="user")
+
+    now = datetime(2026, 11, 24, 12, 0, 0, tzinfo=UTC)
+    fake_prov = _FakeAlpacaNewsProvider(fail=True)
+    job = NewsIngestionJob(rt, interval_minutes=15, news_provider=fake_prov)
+
+    # Does not raise
+    job.run(now)
+
+    # Source marked unavailable
+    sources = db.list_news_sources()
+    alpaca = next(s for s in sources if s["provider"] == "alpaca")
+    assert alpaca["status"] == "unavailable"
+    assert alpaca["last_error"] is not None and len(alpaca["last_error"]) > 0
+
+
+def test_news_ingestion_job_is_registered(tmp_path):
+    """NewsIngestionJob is registered in the runtime scheduler."""
+    from runtime.jobs import NewsIngestionJob
+
+    db_path = tmp_path / "ingest_reg.db"
+    db = OfficeDB(db_path)
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+
+    names = [j.name for j in rt.scheduler.jobs]
+    assert "news_ingestion" in names
+    job = next(j for j in rt.scheduler.jobs if j.name == "news_ingestion")
+    assert isinstance(job, NewsIngestionJob)
+
+
 def test_rss_malformed_xml_raises(tmp_path, monkeypatch):
     import httpx
 

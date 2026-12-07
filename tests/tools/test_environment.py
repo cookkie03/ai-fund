@@ -768,27 +768,47 @@ def test_pm_watchlist_tools(test_setup):
     env: AgentEnvironment = test_setup["env"]
     tools = _get_tool_map(env.tools_for("pm", chat_id=1))
 
-    # Add to watchlist
-    tools["watchlist_set"].execute(
+    # Add to watchlist with reason
+    tools["watchlist_add"].execute(
         ToolCall(
             id="1",
-            name="watchlist_set",
-            args={"action": "add", "ticker": "NVDA", "note": "AI leader"},
+            name="watchlist_add",
+            args={"ticker": "NVDA", "reason": "AI leader"},
         )
     )
     wl = tools["watchlist_get"].execute(ToolCall(id="2", name="watchlist_get", args={}))
     assert any(item["ticker"] == "NVDA" for item in wl)
 
-    # Remove
-    tools["watchlist_set"].execute(
+    # Remove with reason
+    tools["watchlist_remove"].execute(
         ToolCall(
             id="3",
-            name="watchlist_set",
-            args={"action": "remove", "ticker": "NVDA"},
+            name="watchlist_remove",
+            args={"ticker": "NVDA", "reason": "No longer relevant"},
         )
     )
     wl_after = tools["watchlist_get"].execute(ToolCall(id="4", name="watchlist_get", args={}))
     assert not any(item["ticker"] == "NVDA" for item in wl_after)
+
+
+def test_watchlist_add_requires_reason(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+    tools = _get_tool_map(env.tools_for("pm", chat_id=1))
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        tools["watchlist_add"].execute(
+            ToolCall(id="1", name="watchlist_add", args={"ticker": "NVDA", "reason": ""})
+        )
+
+
+def test_watchlist_remove_requires_reason(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+    tools = _get_tool_map(env.tools_for("pm", chat_id=1))
+    from pydantic import ValidationError
+    with pytest.raises(ValidationError):
+        tools["watchlist_remove"].execute(
+            ToolCall(id="1", name="watchlist_remove", args={"ticker": "NVDA", "reason": ""})
+        )
 
 
 # -----------------------------------------------------------------------------
