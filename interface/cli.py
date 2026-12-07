@@ -43,31 +43,92 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
 
     import uvicorn
 
-    from runtime.core import Runtime
+    from bootstrap import resolve_db_path
     from runtime.http import create_app
 
     host = getattr(args, "host", None) or os.environ.get("TRADING_AGENT_API_HOST", "0.0.0.0")
     port = int(getattr(args, "port", None) or os.environ.get("TRADING_AGENT_API_PORT", "8765"))
     token = getattr(args, "token", None) or os.environ.get("TRADING_AGENT_API_TOKEN") or read_internal_token()
 
-    from bootstrap import resolve_db_path
+    # Backwards-compatible single-runtime path (used by the CLI test hook).
+    if runtime_factory is not None:
+        from runtime.core import Runtime
 
-    # Early process lock check before building office or touching DB
-    resolved_db_path = resolve_db_path()
-    lock_file = None
-    if resolved_db_path != Path(":memory:"):
-        lock_path = resolved_db_path.with_suffix(".db.lock")
-        lock_path.parent.mkdir(parents=True, exist_ok=True)
-        try:
+        # Early process lock check before building office or touching DB
+        resolved_db_path = resolve_db_path()
+        lock_file = None
+        if resolved_db_path != Path(":memory:"):
+            lock_path = resolved_db_path.with_suffix(".db.lock")
+            lock_path.parent.mkdir(parents=True, exist_ok=True)
             lock_file = open(lock_path, "w")
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            if lock_file is not None:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
                 lock_file.close()
-            out.write(
-                f"Errore: un altro processo Runtime è già attivo sul database: {resolved_db_path}\n"
-            )
-            return 1
+                out.write(
+                    f"Errore: un altro processo Runtime è già attivo sul database: {resolved_db_path}\n"
+                )
+                return 1
+
+        rt: Runtime = runtime_factory()
+        out.write(
+            f"Starting Trading Agent Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
+        )
+        out.flush()
+        app = create_app(rt, token=token, host=host)
+
+        config = uvicorn.Config(app, host=host, port=port, log_level="warning")
+        server = uvicorn.Server(config)
+
+        def _stop_all() -> None:
+            server.should_exit = True
+            rt.scheduler.stop()
+            rt.stop()
+
+        if hasattr(rt.office, "_stop_event"):
+            def _watch_stop() -> None:
+                rt.office._stop_event.wait()
+                server.should_exit = True
+
+            watch_thread = threading.Thread(target=_watch_stop, daemon=True)
+            watch_thread.start()
+
+        rt.start()
+        scheduler_thread = threading.Thread(target=rt.scheduler.run, daemon=True)
+        scheduler_thread.start()
+
+        try:
+            server.run()
+        except KeyboardInterrupt:
+            out.write("\nStopping Agent Office...\n")
+        finally:
+            _stop_all()
+            scheduler_thread.join(timeout=1.0)
+            if lock_file is not None:
+                try:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                    lock_file.close()
+                except Exception:
+                    pass
+        return 0
+
+    # Multi-account path: build the supervisor and start every configured account.
+    from runtime.supervisor import Supervisor
+    from storage.auth import data_dir
+    from storage.control import ControlStore
+
+    dd = Path(data_dir())
+
+    # Process lock on the control database so a single instance runs per data dir.
+    lock_path = dd / "control.db.lock"
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    lock_file = open(lock_path, "w")
+    try:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        lock_file.close()
+        out.write(f"Errore: un altro processo è già attivo sulla directory dati: {dd}\n")
+        return 1
 
     out.write(
         f"Starting Trading Agent Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
@@ -75,38 +136,25 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
     out.flush()
 
     try:
-        rt: Runtime = runtime_factory() if runtime_factory is not None else Runtime.from_settings()
-        if lock_file is not None:
-            rt._lock_file = lock_file
+        store = ControlStore(dd)
+        supervisor = Supervisor(store)
+        supervisor.start_all()  # migration + avvio conti configurati
     except Exception:
-        if lock_file is not None:
-            try:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
-                lock_file.close()
-            except Exception:
-                pass
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            lock_file.close()
+        except Exception:
+            pass
         raise
-    app = create_app(rt, token=token, host=host)
+
+    app = create_app(supervisor=supervisor, token=token, host=host, data_dir=dd)
 
     config = uvicorn.Config(app, host=host, port=port, log_level="warning")
     server = uvicorn.Server(config)
 
     def _stop_all() -> None:
         server.should_exit = True
-        rt.scheduler.stop()
-        rt.stop()
-
-    if hasattr(rt.office, "_stop_event"):
-        def _watch_stop() -> None:
-            rt.office._stop_event.wait()
-            server.should_exit = True
-
-        watch_thread = threading.Thread(target=_watch_stop, daemon=True)
-        watch_thread.start()
-
-    rt.start()
-    scheduler_thread = threading.Thread(target=rt.scheduler.run, daemon=True)
-    scheduler_thread.start()
+        supervisor.stop_all()
 
     try:
         server.run()
@@ -114,7 +162,11 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
         out.write("\nStopping Agent Office...\n")
     finally:
         _stop_all()
-        scheduler_thread.join(timeout=1.0)
+        try:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+            lock_file.close()
+        except Exception:
+            pass
 
     return 0
 

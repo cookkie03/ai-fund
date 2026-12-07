@@ -391,7 +391,7 @@ class AlpacaBracketAdapter:
             return True
 
 
-def _apply_openbb_credentials(gateway: Any) -> None:
+def _apply_openbb_credentials(gateway: Any, env: Mapping[str, str] | None = None) -> None:
     """Applica al gateway tutte le credenziali OpenBB presenti nello store.
 
     Per ogni vendor del catalogo legge i segreti ``OPENBB_<CAMPO_MAIUSCOLO>``
@@ -409,7 +409,7 @@ def _apply_openbb_credentials(gateway: Any) -> None:
     mapping: dict[str, str] = {}
     for vendor in catalog.vendors:
         for field in vendor.credentials:
-            value = manager.get("OPENBB_" + field.upper())
+            value = manager.get("OPENBB_" + field.upper(), env=env)
             if value:
                 mapping[field] = value
     if mapping:
@@ -472,7 +472,7 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         from data.refresh import adapt_fundamentals_provider, adapt_market_data_provider
 
         gateway = OpenBBGateway(obb)
-        _apply_openbb_credentials(gateway)
+        _apply_openbb_credentials(gateway, env=env_map)
 
         def make_provider(vendor_name: str) -> OpenBBProvider:
             return OpenBBProvider(client=obb, provider=vendor_name)
@@ -505,7 +505,7 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             from data.refresh import adapt_news_provider
 
             news_gateway = _OBG(_obb)
-            _apply_openbb_credentials(news_gateway)
+            _apply_openbb_credentials(news_gateway, env=env_map)
             news_prov = OpenBBProvider(client=_obb, provider=vendor_news)
             providers["news"] = adapt_news_provider(news_prov)
             logger.info("provider news: openbb:%s", vendor_news)

@@ -166,14 +166,16 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
     ok = True
     detail = "Connessione riuscita (mock/simulata)"
 
+    env = getattr(ctx, "env", None) or os.environ
+
     if target == "llm":
-        key = manager.get("LLM_API_KEY")
+        key = manager.get("LLM_API_KEY", env=env)
         if not key:
             ok = False
             detail = "LLM_API_KEY non impostata"
         else:
             detail = "Chiave LLM configurata"
-            base_url = os.environ.get("LLM_BASE_URL", "").strip()
+            base_url = env.get("LLM_BASE_URL", "").strip()
             if base_url:
                 try:
                     import httpx
@@ -190,8 +192,8 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
                 except Exception:  # network may be unavailable; key presence is the gate
                     detail = "Chiave LLM configurata, endpoint non raggiungibile"
     elif target == "alpaca":
-        k1 = manager.get("ALPACA_API_KEY")
-        k2 = manager.get("ALPACA_SECRET_KEY")
+        k1 = manager.get("ALPACA_API_KEY", env=env)
+        k2 = manager.get("ALPACA_SECRET_KEY", env=env)
         if not k1 or not k2:
             ok = False
             detail = "Coppia chiavi Alpaca incompleta"

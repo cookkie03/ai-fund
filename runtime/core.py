@@ -6,8 +6,8 @@ import fcntl
 import json
 import logging
 import threading
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -117,6 +117,7 @@ class RuntimeContext:
     event_log: EventLog
     event_bus: EventBus
     runtime: Runtime
+    env: Mapping[str, str] = field(default_factory=dict)
 
 
 _HANDLER_MAP = {
@@ -169,6 +170,7 @@ class Runtime:
         cls,
         settings: Any = None,
         env: Any = None,
+        account_label: str | None = None,
     ) -> Runtime:
         from bootstrap import build_office
         from brokers.alpaca import get_alpaca_credentials
@@ -203,7 +205,7 @@ class Runtime:
                 on_reconnect=_reconcile,
             )
 
-        rt = cls(office=office, broker_stream=stream)
+        rt = cls(office=office, broker_stream=stream, account_label=account_label, env=env)
         rt.broker_configured = broker_configured
         return rt
 
@@ -212,6 +214,7 @@ class Runtime:
         office: Office,
         broker_stream: Any | None = None,
         account_label: str | None = None,
+        env: Mapping[str, str] | None = None,
     ) -> None:
         import os
 
@@ -219,8 +222,13 @@ class Runtime:
         self.broker_stream = broker_stream
         # One Runtime per broker account: the label tells clients which account this is.
         self.account_label = (
-            account_label or os.environ.get("TRADING_AGENT_ACCOUNT_LABEL", "").strip() or "default"
+            account_label
+            or os.environ.get("TRADING_AGENT_ACCOUNT_LABEL", "").strip()
+            or "default"
         )
+        # Account-scoped environment (threaded from the supervisor so per-account
+        # credentials never leak from os.environ).
+        self.env = dict(env or {})
         self.bus = EventBus()
         self.event_log = EventLog(db=office.db, bus=self.bus)
         office.db.event_log = self.event_log
@@ -239,6 +247,7 @@ class Runtime:
             event_log=self.event_log,
             event_bus=self.bus,
             runtime=self,
+            env=self.env,
         )
 
         self._lock_file: Any = None

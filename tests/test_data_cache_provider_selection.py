@@ -72,7 +72,7 @@ def _patch_openbb(monkeypatch: pytest.MonkeyPatch, vendors: dict[str, str]) -> N
     monkeypatch.setattr("data.openbb_catalog.load_openbb_catalog", lambda obb: _FakeCatalog())
 
     class _FakeSecrets:
-        def get(self, name: str) -> str | None:
+        def get(self, name: str, env=None) -> str | None:
             return None
 
     monkeypatch.setattr("storage.secrets.SecretsManager", _FakeSecrets)
@@ -184,7 +184,7 @@ def test_vendor_choice_saved_from_cockpit_wins_over_defaults(monkeypatch, tmp_pa
 
     monkeypatch.setattr("config.settings_store.SettingsStore", FakeStore)
     monkeypatch.setattr("data.providers.openbb.OpenBBProvider", FakeProvider)
-    monkeypatch.setattr(bootstrap, "_apply_openbb_credentials", lambda gateway: None)
+    monkeypatch.setattr(bootstrap, "_apply_openbb_credentials", lambda gateway, env=None: None)
 
     bootstrap._lazy_init_data_cache(db=OfficeDB(tmp_path / "t.db"), env={})
 

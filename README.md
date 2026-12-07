@@ -128,15 +128,17 @@ docker compose up -d --build
 
 Poi apri `http://localhost:3000` (o la porta di `COCKPIT_PUBLIC_PORT`, legata a `127.0.0.1` sull'host). Al primo avvio il cockpit chiede di creare la password; dopo, chiede di accedere.
 
-- **Dati**: tutto nel volume Docker `trading-agent-data`, montato su `/data` (`trading-agent.db`, `control.db`, segreti, token interno).
+- **Dati**: tutto nel volume Docker `trading-agent-data`, montato su `/data` (`trading-agent.db`, `control.db`, segreti, token interno, una cartella `accounts/` con un DB SQLite per conto).
 - **Accesso**: password con sessione nel browser (cookie HttpOnly, SameSite=Strict, Secure dietro HTTPS). Nel DB c'è solo l'hash.
+- **Configurazione dei conti**: i conti si configurano dal browser in **Settings → Accounts** (broker, endpoint LLM, credenziali vendor). Non è necessario un `.env` per ogni conto: un solo container, un solo processo.
+- **`.env` e primo avvio**: il `.env` (o le variabili d'ambiente) viene letto **una sola volta**, al primo avvio, solo per adottare l'eventuale `trading-agent.db` esistente come conto "Principale" (vedi [ADR 0007 punto 10, emendato](docs/adr/0007-zero-config-multi-conto.md)). Dopo la migrazione l'ambiente non viene più letto per quei valori.
 - **Password dimenticata**: crea un file vuoto `reset-password` nel volume e riavvia; il cockpit chiede una password nuova.
   ```bash
   docker compose exec engine touch /data/reset-password && docker compose restart engine
   ```
 - **CLI**: usa un token interno generato al primo avvio in `/data/internal-token`; non va configurato.
 - **Healthcheck**: `GET /healthz`, senza autenticazione.
-- Le chiavi di broker e LLM si leggono ancora dal `.env`, se presente, finché i conti non si configurano dal browser ([ADR 0007](docs/adr/0007-zero-config-multi-conto.md)).
+- Ogni conto ha il suo database (`/data/accounts/<id>/office.db`), il suo lock, il suo broker e i suoi endpoint LLM; il supervisore (`runtime/supervisor.py`) tiene un `Runtime` per conto e le API per-conto sono sotto `/acct/{id}/v1/…` (oltre alle rotte legacy `/v1/…` che puntano al primo conto in esecuzione).
 
 Per eseguire comandi CLI dentro il container:
 

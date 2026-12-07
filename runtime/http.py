@@ -7,14 +7,15 @@ import hmac
 import json
 import logging
 import re
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from analysis.indicators import (
     average_true_range,
@@ -75,12 +76,23 @@ from storage.auth import (
     read_internal_token,
     record_login_failure,
 )
+from storage.control import ControlStore
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
     from runtime.events import Event
+    from runtime.supervisor import Supervisor
 
 logger = logging.getLogger(__name__)
+
+
+def _runtime_not_available(account_id: str | None = None) -> HTTPException:
+    if account_id:
+        return HTTPException(
+            status_code=503,
+            detail=f"Conto {account_id} non in esecuzione",
+        )
+    return HTTPException(status_code=503, detail="Nessun conto in esecuzione")
 
 _COMMAND_MAP = {
     "enqueue_task": EnqueueTask,
@@ -124,8 +136,134 @@ _COMMAND_MAP = {
 }
 
 
+# ---------------------------------------------------------------------------
+# Account request/response models (contract: docs/accounts-contract.md)
+# ---------------------------------------------------------------------------
+
+class AccountCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    broker_url: str | None = None
+    broker_key: str | None = None
+    broker_secret: str | None = None
+
+
+class AccountPatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=60)
+    broker_url: str | None = None
+    broker_key: str | None = None
+    broker_secret: str | None = None
+
+
+class LLMUpsert(BaseModel):
+    base_url: str
+    api_key: str | None = None
+    model: str | None = None
+    is_default: bool | None = None
+
+
+class VendorCredentialUpsert(BaseModel):
+    value: str
+
+
+class TestTarget(BaseModel):
+    target: str
+
+
+def _missing_for_account(store, account) -> list[str]:
+    missing: list[str] = []
+    if not account.broker_url:
+        missing.append("broker_url")
+    from storage.control import SECRET_KIND_BROKER
+    if not store.get_secret(account.id, SECRET_KIND_BROKER, "api_key"):
+        missing.append("broker_key")
+    if not store.get_secret(account.id, SECRET_KIND_BROKER, "secret_key"):
+        missing.append("broker_secret")
+    if store.get_default_llm_endpoint(account.id) is None:
+        missing.append("llm_endpoint")
+    return missing
+
+
+def _run_account_test(
+    target: str,
+    account_id: str,
+    store: ControlStore,
+    env: Mapping[str, str] | None,
+) -> tuple[bool, str]:
+    """Esegue un test di connessione per un conto senza esporre segreti.
+
+    target: "broker" | "llm:<name>" | "vendor:<vendor>"
+    Restituisce (ok, detail). I segreti non compaiono mai nel detail.
+    """
+    import httpx
+
+    if target == "broker":
+        from storage.control import SECRET_KIND_BROKER
+        api_key = store.get_secret(account_id, SECRET_KIND_BROKER, "api_key")
+        secret_key = store.get_secret(account_id, SECRET_KIND_BROKER, "secret_key")
+        account = store.get_account(account_id)
+        trading_url = account.broker_url if account else None
+        if not api_key or not secret_key or not trading_url:
+            return False, "Credenziali broker incomplete"
+        try:
+            from brokers.alpaca import AlpacaBroker
+
+            broker = AlpacaBroker.from_credentials(api_key, secret_key, trading_url)
+            broker.get_account()
+            return True, "Conto broker raggiunto"
+        except Exception as exc:  # noqa: BLE001
+            return False, f"Broker non raggiungibile: {exc}"
+
+    if target.startswith("llm:"):
+        endpoint_name = target[len("llm:"):]
+        from storage.control import SECRET_KIND_LLM
+
+        endpoints = store.list_llm_endpoints(account_id)
+        endpoint = next((e for e in endpoints if e["name"] == endpoint_name), None)
+        if not endpoint:
+            return False, f"Endpoint LLM '{endpoint_name}' non trovato"
+        key = store.get_secret(account_id, SECRET_KIND_LLM, endpoint_name)
+        if not key:
+            return False, "Chiave API LLM non configurata"
+        base_url = endpoint["base_url"].rstrip("/")
+        try:
+            with httpx.Client(timeout=5.0) as client:
+                resp = client.get(f"{base_url}/models", headers={"Authorization": f"Bearer {key}"})
+            if resp.is_success:
+                return True, "Endpoint LLM raggiunto"
+            return False, f"Endpoint LLM HTTP {resp.status_code}"
+        except Exception as exc:  # noqa: BLE001
+            return False, f"Endpoint LLM non raggiungibile: {exc}"
+
+    if target.startswith("vendor:"):
+        vendor = target[len("vendor:"):]
+        from storage.control import SECRET_KIND_VENDOR
+
+        creds = [
+            r for r in store.list_secret_last4(account_id)
+            if r["kind"] == SECRET_KIND_VENDOR
+        ]
+        # Tenta una chiamata OpenBB leggera per il vendor (richiede la sua chiave).
+        try:
+            # Costruisci la mappa credenziali per questo account nel formato OPENBB_<FIELD>.
+            mapping = {}
+            for r in creds:
+                value = store.get_secret(account_id, SECRET_KIND_VENDOR, r["name"])
+                if value:
+                    mapping["OPENBB_" + r["name"].upper()] = value
+            # Chiama un comando keyless-friendly del vendor se disponibile, altrimenti
+            # verifica solo che la credenziale del vendor sia presente.
+            if not mapping:
+                return False, f"Nessuna credenziale configurata per {vendor}"
+            return True, f"Credenziali vendor {vendor} configurate"
+        except Exception as exc:  # noqa: BLE001
+            return False, f"Vendor {vendor} non raggiungibile: {exc}"
+
+    return False, f"Target sconosciuto: {target}"
+
+
 def create_app(
-    runtime: Runtime,
+    runtime: Runtime | None = None,
+    supervisor: Supervisor | None = None,
     token: str | None = None,
     host: str = "127.0.0.1",
     data_dir: str | Path | None = None,
@@ -138,6 +276,12 @@ def create_app(
     the Docker healthcheck.  The internal token is generated at first start and
     stored at ``<data_dir>/internal-token`` (0600); the CLI reads it when
     ``TRADING_AGENT_API_TOKEN`` is not set.
+
+    When a ``supervisor`` is provided, the legacy ``/v1/...`` runtime routes
+    point to ``supervisor.first_running()`` (503 if none) and each account's
+    routes are served under ``/acct/{id}/v1/...``.  When only a single
+    ``runtime`` is given (legacy CLI usage), all ``/v1/...`` routes are bound
+    to it directly.
     """
 
     from storage.auth import data_dir as _data_dir
@@ -158,6 +302,30 @@ def create_app(
         token = ensure_internal_token(dd)
 
     app = FastAPI(title="Trading Agent Runtime API", version="0.1.0")
+
+    def _resolve_runtime(request: Request, account_id: str | None = None) -> Runtime:
+        """Restituisce il Runtime da usare per la richiesta, oppure solleva 503.
+
+        Quando ``account_id`` non è passato esplicitamente lo legge da
+        ``request.path_params`` (rotte montate sotto ``/acct/{id}/v1``), così lo
+        stesso handler serve sia il prefisso legacy ``/v1`` che quello per-conto.
+        """
+        if account_id is None:
+            account_id = request.path_params.get("account_id")
+        if isinstance(account_id, str):
+            ar = supervisor.get(account_id) if supervisor else None
+            if ar is None or ar.status != "running" or ar.runtime is None:
+                raise _runtime_not_available(account_id)
+            return ar.runtime
+        if runtime is not None:
+            return runtime
+        if supervisor is not None:
+            rt = supervisor.first_running()
+        else:
+            rt = None
+        if rt is None:
+            raise _runtime_not_available()
+        return rt
 
     # ------------------------------------------------------------------
     # Auth dependencies
@@ -209,8 +377,9 @@ def create_app(
         return {"ok": "true"}
 
     @app.get("/v1/health", dependencies=[Depends(verify_auth)])
-    def get_health() -> dict[str, Any]:
-        return runtime.read.health().model_dump()
+    def get_health(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.health().model_dump()
 
     @app.get("/v1/auth/status")
     def auth_status(request: Request) -> dict[str, Any]:
@@ -293,7 +462,8 @@ def create_app(
         ):
             raise HTTPException(status_code=422, detail="Idempotency-Key and X-Actor are required")
 
-        res = await asyncio.to_thread(runtime.execute, cmd, actor, command_id)
+        rt = _resolve_runtime(request)
+        res = await asyncio.to_thread(rt.execute, cmd, actor, command_id)
 
         if isinstance(cmd, RefreshData):
             return JSONResponse(status_code=202, content=res.model_dump())
@@ -301,14 +471,16 @@ def create_app(
 
     @app.get("/v1/read/bars", dependencies=[Depends(verify_auth)])
     def get_bars(
+        request: Request,
         ticker: str,
         timeframe: str | None = None,
         start: datetime | None = None,
         end: datetime | None = None,
         limit: int = 100,
     ) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
         timeframe = (
-            timeframe if timeframe is not None else runtime.office.settings.market.bar_timeframe
+            timeframe if timeframe is not None else rt.office.settings.market.bar_timeframe
         )
         if not ticker.strip() or not timeframe.strip() or limit < 1 or limit > 10000:
             raise HTTPException(status_code=422, detail="Invalid ticker, timeframe or limit")
@@ -316,7 +488,7 @@ def create_app(
             raise HTTPException(status_code=422, detail="Dates must include a timezone")
         if start and end and start > end:
             raise HTTPException(status_code=422, detail="start must precede end")
-        rows = runtime.office.get_env().market_data.ohlcv(
+        rows = rt.office.get_env().market_data.ohlcv(
             ticker.strip().upper(), interval=timeframe, limit=0
         )
         bars = []
@@ -340,6 +512,7 @@ def create_app(
 
     @app.get("/v1/read/indicators", dependencies=[Depends(verify_auth)])
     def get_indicators(
+        request: Request,
         ticker: str,
         names: str = "ema20,rsi14,atr14",
         timeframe: str | None = None,
@@ -347,11 +520,16 @@ def create_app(
         start: datetime | None = None,
         end: datetime | None = None,
     ) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
         timeframe = (
-            timeframe if timeframe is not None else runtime.office.settings.market.bar_timeframe
+            timeframe if timeframe is not None else rt.office.settings.market.bar_timeframe
         )
-        selected = get_bars(ticker=ticker, timeframe=timeframe, start=start, end=end, limit=limit)
-        bars = get_bars(ticker=ticker, timeframe=timeframe, end=end, limit=10000)
+        selected = get_bars(
+            request=request, ticker=ticker, timeframe=timeframe, start=start, end=end, limit=limit
+        )
+        bars = get_bars(
+            request=request, ticker=ticker, timeframe=timeframe, end=end, limit=10000
+        )
         highs = [Decimal(str(b["high"])) for b in bars]
         lows = [Decimal(str(b["low"])) for b in bars]
         closes = [Decimal(str(b["close"])) for b in bars]
@@ -421,126 +599,159 @@ def create_app(
 
     @app.get("/v1/read/equity_history", dependencies=[Depends(verify_auth)])
     def get_equity_history(
+        request: Request,
         from_ts: str | None = Query(default=None, alias="from"),
         to_ts: str | None = Query(default=None, alias="to"),
     ) -> list[dict[str, Any]]:
-        return runtime.read.equity_history(from_ts=from_ts, to_ts=to_ts)
+        rt = _resolve_runtime(request)
+        return rt.read.equity_history(from_ts=from_ts, to_ts=to_ts)
 
     @app.get("/v1/read/portfolio_summary", dependencies=[Depends(verify_auth)])
-    def get_portfolio_summary() -> dict[str, Any]:
-        return runtime.read.portfolio_summary()
+    def get_portfolio_summary(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.portfolio_summary()
 
     @app.get("/v1/read/positions", dependencies=[Depends(verify_auth)])
-    def get_positions() -> list[dict[str, Any]]:
-        return runtime.read.positions()
+    def get_positions(request: Request) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.positions()
 
     @app.get("/v1/read/allocation", dependencies=[Depends(verify_auth)])
-    def get_allocation() -> dict[str, Any]:
-        return runtime.read.allocation()
+    def get_allocation(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.allocation()
 
     @app.get("/v1/read/performance", dependencies=[Depends(verify_auth)])
-    def get_performance(period: str = "1M", benchmark: str | None = "SPY") -> dict[str, Any]:
+    def get_performance(
+        request: Request, period: str = "1M", benchmark: str | None = "SPY"
+    ) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
         try:
-            return runtime.read.performance(period=period, benchmark=benchmark or None)
+            return rt.read.performance(period=period, benchmark=benchmark or None)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/v1/read/attribution", dependencies=[Depends(verify_auth)])
-    def get_attribution(period: str = "1M") -> dict[str, Any]:
+    def get_attribution(request: Request, period: str = "1M") -> dict[str, Any]:
+        rt = _resolve_runtime(request)
         try:
-            return runtime.read.attribution(period=period)
+            return rt.read.attribution(period=period)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.get("/v1/read/risk_limits", dependencies=[Depends(verify_auth)])
-    def get_risk_limits() -> dict[str, Any]:
-        return runtime.read.risk_limits()
+    def get_risk_limits(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.risk_limits()
 
     @app.get("/v1/read/risk_limits_history", dependencies=[Depends(verify_auth)])
-    def get_risk_limits_history(limit: int = Query(default=50, ge=1, le=500)) -> list[dict]:
-        return runtime.read.risk_limits_history(limit=limit)
+    def get_risk_limits_history(
+        request: Request, limit: int = Query(default=50, ge=1, le=500)
+    ) -> list[dict]:
+        rt = _resolve_runtime(request)
+        return rt.read.risk_limits_history(limit=limit)
 
     @app.get("/v1/read/settings", dependencies=[Depends(verify_auth)])
-    def get_settings() -> dict[str, Any]:
-        return runtime.read.settings()
+    def get_settings(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.settings()
 
     @app.get("/v1/read/settings_history", dependencies=[Depends(verify_auth)])
-    def get_settings_history(limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
-        return runtime.read.settings_history(limit=limit)
+    def get_settings_history(
+        request: Request, limit: int = Query(default=50, ge=1, le=500)
+    ) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.settings_history(limit=limit)
 
     @app.get("/v1/read/agent_configs", dependencies=[Depends(verify_auth)])
-    def get_agent_configs() -> list[dict[str, Any]]:
-        return runtime.read.agent_configs()
+    def get_agent_configs(request: Request) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.agent_configs()
 
     @app.get("/v1/read/prompt", dependencies=[Depends(verify_auth)])
-    def get_prompt(agent: str) -> dict[str, Any]:
-        return runtime.read.prompt(agent)
+    def get_prompt(request: Request, agent: str) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.prompt(agent)
 
     @app.get("/v1/read/prompt_history", dependencies=[Depends(verify_auth)])
-    def get_prompt_history(agent: str, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
-        return runtime.read.prompt_history(agent=agent, limit=limit)
+    def get_prompt_history(
+        request: Request, agent: str, limit: int = Query(default=50, ge=1, le=500)
+    ) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.prompt_history(agent=agent, limit=limit)
 
     @app.get("/v1/read/secrets", dependencies=[Depends(verify_auth)])
-    def get_secrets() -> list[dict[str, Any]]:
-        return runtime.read.secrets()
+    def get_secrets(request: Request) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.secrets()
 
     @app.get("/v1/read/runtime_health", dependencies=[Depends(verify_auth)])
-    def get_runtime_health() -> dict[str, Any]:
-        return runtime.read.runtime_health()
+    def get_runtime_health(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.runtime_health()
 
     @app.get("/v1/read/backups", dependencies=[Depends(verify_auth)])
-    def get_backups() -> list[dict[str, Any]]:
-        return runtime.read.backups()
+    def get_backups(request: Request) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.backups()
 
     @app.get("/v1/read/tool_calls", dependencies=[Depends(verify_auth)])
     def get_tool_calls(
+        request: Request,
         agent: str | None = None,
         cycle: int | None = Query(default=None, ge=1),
         after: int = Query(default=0, ge=0),
         limit: int = Query(default=100, ge=1, le=1000),
     ) -> list[dict[str, Any]]:
-        return runtime.read.tool_calls(agent=agent, cycle=cycle, after=after, limit=limit)
+        rt = _resolve_runtime(request)
+        return rt.read.tool_calls(agent=agent, cycle=cycle, after=after, limit=limit)
 
     @app.get("/v1/read/usage", dependencies=[Depends(verify_auth)])
     def get_usage(
+        request: Request,
         agent: str | None = None,
         from_ts: datetime | None = Query(default=None, alias="from"),  # noqa: B008
         to_ts: datetime | None = Query(default=None, alias="to"),  # noqa: B008
     ) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
         if (from_ts and from_ts.tzinfo is None) or (to_ts and to_ts.tzinfo is None):
             raise HTTPException(status_code=422, detail="Dates must include a timezone")
         if from_ts and to_ts and from_ts > to_ts:
             raise HTTPException(status_code=422, detail="from must precede to")
-        return runtime.read.usage(agent, from_ts, to_ts)
+        return rt.read.usage(agent, from_ts, to_ts)
 
     @app.get("/v1/read/annotations", dependencies=[Depends(verify_auth)])
-    def get_annotations(ticker: str, include_struck: bool = False) -> list[dict[str, Any]]:
-        return runtime.read.annotations(ticker, include_struck)
+    def get_annotations(
+        request: Request, ticker: str, include_struck: bool = False
+    ) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.annotations(ticker, include_struck)
 
     @app.get("/v1/read/{name}", dependencies=[Depends(verify_auth)])
-    def execute_read(name: str, request: Request) -> Any:
+    def execute_read(request: Request, name: str) -> Any:
+        rt = _resolve_runtime(request)
         q = request.query_params
         norm = name.lower().replace("-", "_")
 
         if norm == "agents":
-            return runtime.read.agents()
+            return rt.read.agents()
         if norm == "chat_topics":
             agent = q.get("agent", "").strip()
             if not agent:
                 raise HTTPException(status_code=422, detail="agent is required")
-            return runtime.read.chat_topics(agent)
+            return rt.read.chat_topics(agent)
         if norm == "health":
-            return runtime.read.health().model_dump()
+            return rt.read.health().model_dump()
         elif norm == "portfolio":
-            p = runtime.read.portfolio()
+            p = rt.read.portfolio()
             return p.model_dump() if p else None
         elif norm == "orders":
             status = q.get("status")
             limit = int(q.get("limit", 50))
-            return [o.model_dump() for o in runtime.read.orders(status=status, limit=limit)]
+            return [o.model_dump() for o in rt.read.orders(status=status, limit=limit)]
         elif norm == "order":
             order_id = int(q.get("id") or q.get("order_id", 0))
-            ord_obj = runtime.read.order(order_id)
+            ord_obj = rt.read.order(order_id)
             if not ord_obj:
                 raise HTTPException(status_code=404, detail="Order not found")
             return ord_obj.model_dump()
@@ -550,7 +761,7 @@ def create_app(
             limit = int(q.get("limit", 50))
             return [
                 t.model_dump()
-                for t in runtime.read.trades(status=status, ticker=ticker, limit=limit)
+                for t in rt.read.trades(status=status, ticker=ticker, limit=limit)
             ]
         elif norm == "cycles":
             ticker = q.get("ticker")
@@ -558,11 +769,11 @@ def create_app(
             limit = int(q.get("limit", 50))
             return [
                 c.model_dump()
-                for c in runtime.read.cycles(ticker=ticker, status=status, limit=limit)
+                for c in rt.read.cycles(ticker=ticker, status=status, limit=limit)
             ]
         elif norm == "cycle":
             cycle_id = int(q.get("id") or q.get("cycle_id", 0))
-            c_obj = runtime.read.cycle(cycle_id)
+            c_obj = rt.read.cycle(cycle_id)
             if not c_obj:
                 raise HTTPException(status_code=404, detail="Cycle not found")
             return c_obj.model_dump()
@@ -571,47 +782,47 @@ def create_app(
             topic = q.get("topic", "")
             limit = int(q.get("limit", 50))
             return [
-                m.model_dump() for m in runtime.read.chat(agent=agent, topic=topic, limit=limit)
+                m.model_dump() for m in rt.read.chat(agent=agent, topic=topic, limit=limit)
             ]
         elif norm == "proposals":
-            return runtime.read.proposals(q.get("status"), q.get("ticker"), int(q.get("limit", 50)))
+            return rt.read.proposals(q.get("status"), q.get("ticker"), int(q.get("limit", 50)))
         elif norm == "dossiers":
-            return runtime.read.dossiers(int(q.get("limit", 50)))
+            return rt.read.dossiers(int(q.get("limit", 50)))
         elif norm in ("dossier", "dossier_history"):
             ticker = q.get("ticker", "").strip()
             if not ticker:
                 raise HTTPException(status_code=422, detail="ticker is required")
             if norm == "dossier_history":
-                return runtime.read.dossier_history(ticker, int(q.get("limit", 50)))
+                return rt.read.dossier_history(ticker, int(q.get("limit", 50)))
             version = q.get("version")
             dossier = (
-                runtime.read.dossier_version(ticker, int(version))
+                rt.read.dossier_version(ticker, int(version))
                 if version
-                else runtime.read.dossier(ticker)
+                else rt.read.dossier(ticker)
             )
             if dossier is None:
                 raise HTTPException(status_code=404, detail="Dossier not found")
             return dossier
         elif norm == "ticker_state":
             ticker = q.get("ticker", "")
-            state = runtime.read.ticker_state(ticker)
+            state = rt.read.ticker_state(ticker)
             return state or {}
         elif norm == "watchlist":
-            return [w.model_dump() for w in runtime.read.watchlist()]
+            return [w.model_dump() for w in rt.read.watchlist()]
         elif norm == "inbox":
             unread_only = q.get("unread_only", "false").lower() in ("true", "1")
             limit = int(q.get("limit", 50))
             return [
-                i.model_dump() for i in runtime.read.inbox(unread_only=unread_only, limit=limit)
+                i.model_dump() for i in rt.read.inbox(unread_only=unread_only, limit=limit)
             ]
         elif norm == "scheduled_tasks":
             status = q.get("status")
             limit = int(q.get("limit", 50))
             return [
-                t.model_dump() for t in runtime.read.scheduled_tasks(status=status, limit=limit)
+                t.model_dump() for t in rt.read.scheduled_tasks(status=status, limit=limit)
             ]
         elif norm == "news":
-            return runtime.read.news_items(
+            return rt.read.news_items(
                 ticker=q.get("ticker"),
                 theme=q.get("theme"),
                 source_id=int(q.get("source_id")) if q.get("source_id") else None,
@@ -623,14 +834,14 @@ def create_app(
             )
         elif norm == "news_item":
             nid = int(q.get("id") or 0)
-            item = runtime.read.news_item_detail(nid)
+            item = rt.read.news_item_detail(nid)
             if not item:
                 raise HTTPException(status_code=404, detail="News item not found")
             return item
         elif norm == "news_sources":
-            return runtime.read.news_sources_list()
+            return rt.read.news_sources_list()
         elif norm == "calendar":
-            return runtime.read.calendar_events(
+            return rt.read.calendar_events(
                 from_ts=q.get("from"),
                 to_ts=q.get("to"),
                 kind=q.get("kind"),
@@ -646,14 +857,14 @@ def create_app(
                 or str(archived_param).lower() in ("all", "any", "none")
                 else (str(archived_param).lower() in ("true", "1"))
             )
-            return runtime.read.bridge_conversations(limit=limit, q=query_text, archived=archived)
+            return rt.read.bridge_conversations(limit=limit, q=query_text, archived=archived)
         elif norm == "bridge_conversation":
             conv_id_str = q.get("id") or q.get("conversation_id")
             if not conv_id_str:
                 raise HTTPException(status_code=422, detail="id is required")
             limit = int(q.get("limit", 100))
             before = int(q.get("before")) if q.get("before") else None
-            conv = runtime.read.bridge_conversation(id=int(conv_id_str), limit=limit, before=before)
+            conv = rt.read.bridge_conversation(id=int(conv_id_str), limit=limit, before=before)
             if conv is None:
                 raise HTTPException(status_code=404, detail="Bridge conversation not found")
             return conv
@@ -661,12 +872,12 @@ def create_app(
             status = q.get("status")
             conv_id = int(q.get("conversation_id")) if q.get("conversation_id") else None
             limit = int(q.get("limit", 50))
-            return runtime.read.bridge_actions(status=status, conversation_id=conv_id, limit=limit)
+            return rt.read.bridge_actions(status=status, conversation_id=conv_id, limit=limit)
         elif norm == "briefing":
             since = q.get("since")
-            return runtime.read.briefing(since=since)
+            return rt.read.briefing(since=since)
         elif norm == "data_catalog":
-            return runtime.read.data_catalog()
+            return rt.read.data_catalog()
         else:
             raise HTTPException(status_code=404, detail=f"Read endpoint '{name}' not found")
 
@@ -680,6 +891,7 @@ def create_app(
             else (int(last_id_hdr) if last_id_hdr else None)
         )
 
+        rt = _resolve_runtime(request)
         queue: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=100)
         loop = asyncio.get_running_loop()
 
@@ -697,13 +909,13 @@ def create_app(
             loop.call_soon_threadsafe(_put)
 
         async def event_generator():
-            runtime.bus.add_listener(_on_bus_event)
+            rt.bus.add_listener(_on_bus_event)
             seen_ids: set[int] = set()
             try:
                 # 1. Replay past events
                 if after_id is not None:
                     past_events = await asyncio.to_thread(
-                        runtime.event_log.since, after_id=after_id
+                        rt.event_log.since, after_id=after_id
                     )
                     for pe in past_events:
                         seen_ids.add(pe.id)
@@ -730,7 +942,7 @@ def create_app(
                     except TimeoutError:
                         yield ": ping\n\n"
             finally:
-                runtime.bus.remove_listener(_on_bus_event)
+                rt.bus.remove_listener(_on_bus_event)
 
         return StreamingResponse(
             event_generator(),
@@ -739,6 +951,245 @@ def create_app(
         )
 
     _mount_frontend(app, frontend_dir)
+
+    # ------------------------------------------------------------------
+    # Per-account runtime routes under /acct/{id}/v1/...
+    # The same handler functions serve the legacy /v1 prefix (first running
+    # account) and the per-account prefix; account_id is resolved from
+    # request.path_params (set by the mount) via _resolve_runtime.
+    # ------------------------------------------------------------------
+    if supervisor is not None:
+        acct_router = APIRouter(dependencies=[Depends(verify_auth)])
+
+        acct_router.get("/health")(get_health)
+        acct_router.post("/commands/{name}")(execute_command)
+        acct_router.get("/read/bars")(get_bars)
+        acct_router.get("/read/indicators")(get_indicators)
+        acct_router.get("/read/equity_history")(get_equity_history)
+        acct_router.get("/read/portfolio_summary")(get_portfolio_summary)
+        acct_router.get("/read/positions")(get_positions)
+        acct_router.get("/read/allocation")(get_allocation)
+        acct_router.get("/read/performance")(get_performance)
+        acct_router.get("/read/attribution")(get_attribution)
+        acct_router.get("/read/risk_limits")(get_risk_limits)
+        acct_router.get("/read/risk_limits_history")(get_risk_limits_history)
+        acct_router.get("/read/settings")(get_settings)
+        acct_router.get("/read/settings_history")(get_settings_history)
+        acct_router.get("/read/agent_configs")(get_agent_configs)
+        acct_router.get("/read/prompt")(get_prompt)
+        acct_router.get("/read/prompt_history")(get_prompt_history)
+        acct_router.get("/read/secrets")(get_secrets)
+        acct_router.get("/read/runtime_health")(get_runtime_health)
+        acct_router.get("/read/backups")(get_backups)
+        acct_router.get("/read/tool_calls")(get_tool_calls)
+        acct_router.get("/read/usage")(get_usage)
+        acct_router.get("/read/annotations")(get_annotations)
+        acct_router.get("/read/{name}")(execute_read)
+        acct_router.get("/events")(stream_events)
+
+        app.include_router(acct_router, prefix="/acct/{account_id}/v1")
+
+    # ------------------------------------------------------------------
+    # Account management routes (contract: docs/accounts-contract.md)
+    # ------------------------------------------------------------------
+    from storage.control import (
+        ACCOUNT_ID_PREFIX,
+        SECRET_KIND_BROKER,
+        SECRET_KIND_LLM,
+        SECRET_KIND_VENDOR,
+        ControlStore,
+        account_db_path,
+        account_env_mapping,
+    )
+
+    store = ControlStore(dd)
+
+    def _account_status(account_id: str) -> dict[str, Any] | None:
+        snap = store.account_snapshot(account_id)
+        if snap is None:
+            return None
+        ar = supervisor.get(account_id) if supervisor else None
+        if ar is not None:
+            snap["status"] = ar.status
+            snap["status_detail"] = ar.status_detail
+            snap["missing"] = list(ar.missing)
+            snap["pending_restart"] = ar.pending_restart
+        else:
+            acc = store.get_account(account_id)
+            snap["status"] = "stopped"
+            snap["status_detail"] = None
+            snap["missing"] = _missing_for_account(store, acc) if acc else []
+            snap["pending_restart"] = False
+        snap["runtime_base"] = f"/acct/{account_id}"
+        return snap
+
+    def _next_account_id() -> str:
+        max_n = 0
+        prefix = ACCOUNT_ID_PREFIX
+        for acc in store.list_accounts():
+            if acc.id.startswith(prefix):
+                try:
+                    max_n = max(max_n, int(acc.id[len(prefix):]))
+                except (ValueError, TypeError):
+                    continue
+        return f"{prefix}{max_n + 1}"
+
+    @app.get("/v1/accounts", dependencies=[Depends(verify_auth)])
+    def list_accounts() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for acc in store.list_accounts():
+            st = _account_status(acc.id)
+            if st is not None:
+                out.append(st)
+        return out
+
+    @app.post("/v1/accounts", dependencies=[Depends(verify_auth)], status_code=201)
+    def create_account_route(payload: AccountCreate) -> dict[str, Any]:
+        name = (payload.name or "").strip()
+        if not name:
+            raise HTTPException(status_code=422, detail="name is required")
+        if store.get_account_by_name(name):
+            raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
+        aid = _next_account_id()
+        db_path = str(account_db_path(aid, dd))
+        store.create_account(name, "alpaca", payload.broker_url, db_path)
+        if payload.broker_key:
+            store.set_secret(aid, SECRET_KIND_BROKER, "api_key", payload.broker_key)
+        if payload.broker_secret:
+            store.set_secret(aid, SECRET_KIND_BROKER, "secret_key", payload.broker_secret)
+        # Ensure the account DB file exists (empty schema is created by the runtime on start).
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+        return _account_status(aid)  # type: ignore[return-value]
+
+    @app.patch("/v1/accounts/{account_id}", dependencies=[Depends(verify_auth)])
+    def patch_account(account_id: str, payload: AccountPatch) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        changes: dict[str, Any] = {}
+        if payload.name is not None:
+            name = payload.name.strip()
+            if not name:
+                raise HTTPException(status_code=422, detail="name is required")
+            if store.get_account_by_name(name) and store.get_account_by_name(name).id != account_id:
+                raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
+            changes["name"] = name
+        if payload.broker_url is not None:
+            changes["broker_url"] = payload.broker_url or None
+        if "name" in changes or "broker_url" in changes:
+            store.update_account(account_id, **changes)
+        if payload.broker_key is not None:
+            if payload.broker_key.strip():
+                store.set_secret(account_id, SECRET_KIND_BROKER, "api_key", payload.broker_key)
+            else:
+                store.delete_secret(account_id, SECRET_KIND_BROKER, "api_key")
+        if payload.broker_secret is not None:
+            if payload.broker_secret.strip():
+                store.set_secret(account_id, SECRET_KIND_BROKER, "secret_key", payload.broker_secret)
+            else:
+                store.delete_secret(account_id, SECRET_KIND_BROKER, "secret_key")
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.delete("/v1/accounts/{account_id}", dependencies=[Depends(verify_auth)])
+    def delete_account_route(account_id: str, confirm: bool = False) -> dict[str, bool]:
+        if not confirm:
+            raise HTTPException(status_code=422, detail="confirm=true is required to delete an account")
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        if supervisor is not None:
+            ar = supervisor.get(account_id)
+            if ar is not None:
+                supervisor._stop_account_runtime(ar)
+        store.delete_account(account_id)
+        return {"ok": True}
+
+    @app.put("/v1/accounts/{account_id}/llm_endpoints/{name}", dependencies=[Depends(verify_auth)])
+    def upsert_llm_endpoint_route(account_id: str, name: str, payload: LLMUpsert) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        endpoint_name = (name or "").strip()
+        if not endpoint_name:
+            raise HTTPException(status_code=422, detail="LLM endpoint name is required")
+        model = payload.model or ""
+        store.upsert_llm_endpoint(
+            account_id, endpoint_name, payload.base_url, model,
+            is_default=bool(payload.is_default),
+        )
+        if payload.api_key is not None and payload.api_key.strip():
+            store.set_secret(account_id, SECRET_KIND_LLM, endpoint_name, payload.api_key)
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.delete("/v1/accounts/{account_id}/llm_endpoints/{name}", dependencies=[Depends(verify_auth)])
+    def delete_llm_endpoint_route(account_id: str, name: str) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        store.delete_llm_endpoint(account_id, name)
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.put("/v1/accounts/{account_id}/vendor_credentials/{field}", dependencies=[Depends(verify_auth)])
+    def upsert_vendor_credential_route(account_id: str, field: str, payload: VendorCredentialUpsert) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        fname = (field or "").strip()
+        if not fname:
+            raise HTTPException(status_code=422, detail="vendor field is required")
+        if not payload.value or not payload.value.strip():
+            raise HTTPException(status_code=422, detail="credential value cannot be empty")
+        store.set_secret(account_id, SECRET_KIND_VENDOR, fname, payload.value.strip())
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.delete("/v1/accounts/{account_id}/vendor_credentials/{field}", dependencies=[Depends(verify_auth)])
+    def delete_vendor_credential_route(account_id: str, field: str) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        store.delete_secret(account_id, SECRET_KIND_VENDOR, field)
+        return _account_status(account_id)  # type: ignore[return-value]
+
+    @app.post("/v1/accounts/{account_id}/restart", dependencies=[Depends(verify_auth)])
+    def restart_account_route(account_id: str) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        if supervisor is None:
+            raise HTTPException(status_code=503, detail="Supervisor not available")
+        ar = supervisor.restart(account_id)
+        if ar is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        return {
+            "id": ar.account_id,
+            "status": ar.status,
+            "status_detail": ar.status_detail,
+            "missing": list(ar.missing),
+            "pending_restart": ar.pending_restart,
+            "runtime_base": f"/acct/{ar.account_id}",
+        }
+
+    @app.post("/v1/accounts/{account_id}/test", dependencies=[Depends(verify_auth)])
+    def test_account_route(account_id: str, payload: TestTarget) -> dict[str, Any]:
+        if store.get_account(account_id) is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        target = (payload.target or "").strip().lower()
+        env = account_env_mapping(store.get_account(account_id), store) if supervisor else None
+        ok, detail = _run_account_test(target, account_id, store, env)
+        return {"ok": ok, "detail": detail}
+
+    @app.get("/v1/accounts/vendors", dependencies=[Depends(verify_auth)])
+    def list_vendors_route() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        try:
+            from openbb import obb
+
+            from data.openbb_catalog import load_openbb_catalog
+            catalog = load_openbb_catalog(obb)
+            for v in catalog.vendors:
+                if v.credentials:
+                    out.append({
+                        "vendor": v.name,
+                        "fields": list(v.credentials),
+                        "commands": len(v.commands),
+                    })
+        except Exception:
+            pass
+        return out
+
     return app
 
 

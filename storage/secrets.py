@@ -86,11 +86,12 @@ class SecretsManager:
         except Exception:
             pass
 
-    def get(self, name: str) -> str | None:
+    def get(self, name: str, env: Mapping[str, str] | None = None) -> str | None:
         vals = self.load_env_file()
         if name in vals and vals[name]:
             return vals[name]
-        return os.environ.get(name)
+        env_map = os.environ if env is None else env
+        return env_map.get(name)
 
     def set(self, name: str, value: str, actor: str, reason: str) -> dict[str, Any]:
         if name not in KNOWN_SECRETS:
@@ -136,14 +137,15 @@ class SecretsManager:
             del meta[name]
             self.save_meta(meta)
 
-    def list_secrets(self) -> list[dict[str, Any]]:
+    def list_secrets(self, env: Mapping[str, str] | None = None) -> list[dict[str, Any]]:
         vals = self.load_env_file()
         meta = self.load_meta()
+        env_map = os.environ if env is None else env
         out = []
         for name, info in KNOWN_SECRETS.items():
             val = vals.get(name)
-            source = "store" if val else ("env" if os.environ.get(name) else "none")
-            effective_val = val or os.environ.get(name)
+            source = "store" if val else ("env" if env_map.get(name) else "none")
+            effective_val = val or env_map.get(name)
             last4 = meta.get(name, {}).get("last4")
             if not last4 and effective_val and len(effective_val) >= 4:
                 last4 = effective_val[-4:]

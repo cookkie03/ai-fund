@@ -167,16 +167,23 @@ class OfficeSettings(BaseModel):
         return env_map.get(cfg.api_key_env)
 
 
-def load_office_settings(path: str | Path = "config/office.toml") -> OfficeSettings:
-    """Load and validate office settings from a TOML file."""
+def load_office_settings(
+    path: str | Path = "config/office.toml",
+    env: Mapping[str, str] | None = None,
+) -> OfficeSettings:
+    """Load and validate office settings from a TOML file.
+
+    ``env`` defaults to ``os.environ``; an account-scoped env mapping can be
+    passed so each account sees its own LLM endpoint (no cross-account leak).
+    """
     p = Path(path)
     if not p.is_file():
         raise FileNotFoundError(f"Office settings file not found: {p}")
     data = tomllib.loads(p.read_text(encoding="utf-8"))
     settings = OfficeSettings.model_validate(data)
-    env = os.environ
-    base_url = env.get("LLM_BASE_URL", "").strip()
-    model = env.get("LLM_MODEL", "").strip()
+    env_map = os.environ if env is None else env
+    base_url = env_map.get("LLM_BASE_URL", "").strip()
+    model = env_map.get("LLM_MODEL", "").strip()
     if base_url or model:
         # LLM_BASE_URL applies to every agent unless a per-agent endpoint is set
         # in office.toml. LLM_MODEL overrides the model for every agent.

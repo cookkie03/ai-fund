@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import subprocess
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -28,7 +29,9 @@ if TYPE_CHECKING:
     from runtime.core import Runtime
 
 
-def openbb_credential_configured(field: str) -> bool:
+def openbb_credential_configured(
+    field: str, env: Mapping[str, str] | None = None
+) -> bool:
     """Restituisce True se la credenziale OpenBB ``field`` è impostata.
 
     Cerca il segreto ``OPENBB_<CAMPO_MAIUSCOLO>`` (es. ``OPENBB_FMP_API_KEY``)
@@ -37,7 +40,7 @@ def openbb_credential_configured(field: str) -> bool:
     Restituisce solo un booleano, mai il valore.
     """
     manager = SecretsManager()
-    value = manager.get("OPENBB_" + field.upper())
+    value = manager.get("OPENBB_" + field.upper(), env=env)
     return bool(value)
 
 

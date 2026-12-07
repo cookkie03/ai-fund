@@ -1,16 +1,13 @@
-"""Gateway unico verso OpenBB.
+"""Gateway unico verso OpenBB con credenziali per account e isolamento in un singolo processo.
 
-Applica le credenziali, esegue qualunque comando del catalogo tramite stringa
-di rotta (es. ``"equity.price.historical"``) con un provider esplicito e
-restituisce solo dati plain (liste di dizionari) con le date normalizzate a
-UTC consapevole del fuso orario.
-
-Non restituisce mai risultati vuoti in silenzio: rotte sconosciute o provider
-che non servono quella rotta generano un errore esplicito.
+Il gateway applica le credenziali del proprio conto immediatamente prima di ogni
+chiamata, sotto un lock di modulo, ed esegue la chiamata dentro lo stesso lock,
+così che due conti nello stesso processo non vedano mai le chiavi dell'altro.
 """
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Mapping
 from datetime import UTC, date, datetime, time
 from typing import Any
@@ -25,7 +22,14 @@ class OpenBBGateway:
 
     ``obb`` è il singleton importato da ``openbb`` e viene iniettato così da
     poterlo sostituire con un falso nei test.
+
+    Le credenziali per account vengono passate a ``run`` (o applicate
+    preventivamente con ``apply_credentials``) e scritte su
+    ``obb.user.credentials`` sotto un lock di module, garantendo che in un
+    singolo processo con più conti ogni chiamata veda solo le proprie chiavi.
     """
+
+    _credential_lock = threading.RLock()
 
     def __init__(self, obb: Any) -> None:
         self._obb = obb
@@ -35,19 +39,35 @@ class OpenBBGateway:
     def apply_credentials(self, mapping: Mapping[str, str]) -> None:
         """Applica una mappa ``{campo_credenziale: valore}`` a ``obb.user.credentials``.
 
-        È l'unico punto in cui le credenziali vengono scritte su OpenBB, così
-        da poterla sostituire in seguito con credenziali per account.
-        Campi sconosciuti generano un errore esplicito.
+        È l'unico punto in cui le credenziali vengono scritte su OpenBB. Viene
+        eseguita sotto il lock di module per non sovrapporre credenziali di
+        conti diversi nello stesso processo.
         """
         credentials = self._obb.user.credentials
-        for field, value in mapping.items():
-            if not hasattr(credentials, field):
-                raise OpenBBGatewayError(
-                    f"Campo di credenziale OpenBB sconosciuto: {field!r}"
-                )
-            setattr(credentials, field, value)
+        with self._credential_lock:
+            for field, value in mapping.items():
+                if not hasattr(credentials, field):
+                    raise OpenBBGatewayError(
+                        f"Campo di credenziale OpenBB sconosciuto: {field!r}"
+                    )
+                setattr(credentials, field, value)
 
-    # --- esecuzione comandi ----------------------------------------------
+    def run_with_credentials(
+        self,
+        credentials: Mapping[str, str],
+        route: str,
+        provider: str,
+        **params: Any,
+    ) -> list[dict[str, Any]]:
+        """Applica le credenziali del conto ed esegue il comando OpenBB sotto lock.
+
+        Le credenziali vengono applicate subito prima della chiamata e la
+        chiamata stessa avviene dentro lo stesso lock, così nessun altro conto
+        può sovrascrivere ``obb.user.credentials`` nel frattempo.
+        """
+        with self._credential_lock:
+            self.apply_credentials(credentials)
+            return self._run_unlocked(route, provider, **params)
 
     def run(
         self,
@@ -55,16 +75,23 @@ class OpenBBGateway:
         provider: str,
         **params: Any,
     ) -> list[dict[str, Any]]:
-        """Esegue un comando OpenBB per rotta e provider.
+        """Esegue un comando OpenBB usando le credenziali già applicate.
 
-        Restituisce una lista di dizionari plain con le date normalizzate a
-        UTC consapevole del fuso orario.
-
-        Solleva ``OpenBBGatewayError`` se:
-        - la rotta non esiste nel catalogo,
-        - il provider non serve quella rotta,
-        - l'esecuzione fallisce (nessun risultato vuoto in silenzio).
+        Mantenuta per compatibilità; le nuove chiamate per-conto usano
+        ``run_with_credentials``.
         """
+        with self._credential_lock:
+            return self._run_unlocked(route, provider, **params)
+
+    # --- esecuzione comandi ----------------------------------------------
+
+    def _run_unlocked(
+        self,
+        route: str,
+        provider: str,
+        **params: Any,
+    ) -> list[dict[str, Any]]:
+        """Esegue il comando OpenBB presupponendo di essere già dentro il lock."""
         route_clean = route.lstrip(".")
         if not route_clean:
             raise OpenBBGatewayError("Route vuota")
@@ -87,9 +114,6 @@ class OpenBBGateway:
         try:
             response = callable_cmd(provider=provider, **params)
         except TypeError as exc:
-            # Alcuni comandi espongono `provider` come argomento posizionale
-            # o con nome diverso in versioni diverse del provider: riprova
-            # passando provider nei kwargs (già fatto) oppure segnala.
             raise OpenBBGatewayError(
                 f"Impossibile eseguire {route_clean!r} con provider {provider!r}: {exc}"
             ) from exc
