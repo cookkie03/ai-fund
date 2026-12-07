@@ -34,6 +34,7 @@ from workflows.scheduling import (
 logger = logging.getLogger(__name__)
 
 _MAX_TOOL_TURNS = 12
+_MAX_COORDINATOR_NUDGES = 2
 
 _ANALYST_AGENTS = (
     "sentiment_analyst",
@@ -136,6 +137,7 @@ class CycleRunner:
                 has_ticker_agent = False
 
         self.has_ticker_agent = has_ticker_agent
+        self._nudges = 0
         if self.has_ticker_agent:
             pm_row = self.db.connection.execute("SELECT COALESCE(MAX(id), 0) AS m FROM messages WHERE chat_id = ?", (pm_chat_id,)).fetchone()
             self._last_seen_message_id[pm_chat_id] = int(pm_row["m"]) if pm_row else 0
@@ -205,7 +207,9 @@ class CycleRunner:
 
     def _build_chat_context(self, agent_name: str, chat_id: int) -> list[ChatMessage]:
         rows = self.db.list_messages(chat_id)
-        context: list[ChatMessage] = []
+        context: list[ChatMessage] = [
+            ChatMessage(role="system", content=self._situation_header(), name="system")
+        ]
         for r in rows:
             author = r["author"]
             text = r["text"]
@@ -217,6 +221,47 @@ class CycleRunner:
                 role = "user"
             context.append(ChatMessage(role=role, content=text, name=author))
         return context
+
+    def _situation_header(self) -> str:
+        """Where and when the agent is: the models otherwise assume their training date."""
+        now = self.get_now()
+        return (
+            f"Data e ora correnti: {now.strftime('%Y-%m-%d %H:%M')} UTC ({now.strftime('%A')}). "
+            f"Ciclo #{self.cycle_id} sul ticker {self.ticker}. "
+            "Lavori in autonomia: nessun umano risponde in questa chat, quindi non fare domande "
+            "e agisci con i tool."
+        )
+
+    def _coordinator(self) -> str:
+        return f"ticker:{self.ticker}" if self.has_ticker_agent else "portfolio_manager"
+
+    def _nudge_coordinator(self) -> bool:
+        """Wake the coordinator that stopped talking without a proposal or a decision.
+
+        Models sometimes end a turn with prose ("shall I proceed?") as if a human were there.
+        Instead of closing the cycle as Rimando at once, remind it twice that it must act.
+        """
+        if self._nudges >= _MAX_COORDINATOR_NUDGES:
+            return False
+        self._nudges += 1
+        coordinator = self._coordinator()
+        chat_id = self.db.get_or_create_chat(coordinator, self.ticker)
+        if coordinator.startswith("ticker:"):
+            todo = (
+                "interroga gli specialisti con send_message oppure, se hai già i contributi, "
+                "registra la tesi con write_thesis e invia la proposta con submit_proposal"
+            )
+        else:
+            todo = "interroga gli Analyst con send_message oppure decidi con accept_order o defer"
+        self.db.append_message(
+            chat_id=chat_id,
+            author="system",
+            text=f"Nessuno risponderà a domande: prosegui ora, {todo}.",
+            kind="original",
+            cycle_id=self.cycle_id,
+            ts=self.get_now_iso(),
+        )
+        return True
 
     def _pending_analyst_replies(self, outgoing: Sequence[Any] = ()) -> list[str]:
         """Analysts the PM has written to in this cycle that have not yet taken their turn."""
@@ -676,6 +721,8 @@ class CycleRunner:
 
             # If no agent has unread messages and PM hasn't decided, finish
             if not agents_to_step:
+                if self._nudge_coordinator():
+                    continue
                 # Nobody has unread messages -> default Rimando to prevent hanging
                 self._ensure_future_scheduled_task()
                 self._close_cycle("rimando")
