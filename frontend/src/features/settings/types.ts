@@ -7,6 +7,39 @@ export type SettingType = "int" | "float" | "string" | "enum" | "time" | "bool";
 export type ApplyMode = "live" | "restart";
 export type SettingValue = string | number | boolean | null;
 
+/** Una soglia numerica esposta dal Risk Gate per una regola. */
+export type RiskGateThreshold = {
+  key: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit: "fraction" | "days" | "count" | "ratio";
+};
+
+/** Una regola del Risk Gate con il suo flag enabled e le soglie. */
+export type RiskGateRule = {
+  key: string;
+  label: string;
+  description: string;
+  enabled: boolean;
+  locked: boolean;
+  thresholds: RiskGateThreshold[];
+};
+
+/** `GET /v1/read/risk_gate_rules` */
+export type RiskGateRulesRead = { rules: RiskGateRule[]; version: number };
+
+/** Una riga della cronologia dei limiti di rischio. */
+export type RiskGateChange = {
+  version: number;
+  ts: string;
+  actor: string;
+  reason: string;
+  before: Record<string, number | boolean>;
+  after: Record<string, number | boolean>;
+};
+
 /** One editable key, `GET /v1/read/settings` → `sections[].items[]`. */
 export type SettingItem = {
   key: string;
@@ -110,6 +143,16 @@ export type RuntimeHealth = {
 
 /** `GET /v1/read/backups` */
 export type Backup = { name: string; ts: string; size_bytes: number | null };
+
+/** One automatic alert row from the scheduled tasks log. */
+export type Alert = {
+  id: number;
+  source: string;
+  ticker: string;
+  reason: string;
+  when: string;
+  status: string;
+};
 
 // ---------- commands ----------
 

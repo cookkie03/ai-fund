@@ -170,3 +170,38 @@ def test_office_build_risk_gate_context_uses_active_version(tmp_path):
     with db.transaction():
         store.update({"max_open_positions": 7}, "meno posizioni", "luca")
     assert office.build_risk_gate_context().limits.max_open_positions == 7
+
+
+def test_defaults_include_all_rule_flags_enabled(store):
+    active = store.active()
+    for key in ("rule.no_short.enabled", "rule.earnings_embargo.enabled", "rule.risk_reward.enabled"):
+        assert active.limits[key] is True
+
+
+def test_old_version_without_flags_reads_as_enabled(db, store):
+    # Versione 1 senza alcun flag enabled: si legge come tutte abilitate.
+    with db.transaction():
+        store.update({"max_position_fraction": 0.12}, "soglia", "luca")
+    active = store.active()
+    assert active.limits["rule.no_short.enabled"] is True
+    assert active.limits["rule.risk_reward.enabled"] is True
+    # Il valore soglia invece è stato applicato.
+    assert active.limits["max_position_fraction"] == 0.12
+
+
+def test_rule_flag_must_be_bool(db, store):
+    with pytest.raises(LimitsValidationError) as exc:
+        with db.transaction():
+            store.update({"rule.no_short.enabled": "sì", "max_position_fraction": 0.11}, "x", "luca")
+    assert any("rule.no_short.enabled" in r for r in exc.value.reasons)
+    # Nulla scritto.
+    assert store.active().version == 0
+
+
+def test_rule_flag_can_be_toggled_off_and_on(db, store):
+    with db.transaction():
+        store.update({"rule.no_short.enabled": False}, "spengo no short", "luca")
+    assert store.active().limits["rule.no_short.enabled"] is False
+    with db.transaction():
+        store.update({"rule.no_short.enabled": True}, "riaccendo no short", "luca")
+    assert store.active().limits["rule.no_short.enabled"] is True

@@ -651,6 +651,10 @@ def create_app(
         rt = _resolve_runtime(request)
         return rt.read.risk_limits_history(limit=limit)
 
+    @app.get("/v1/read/risk_gate_rules", dependencies=[Depends(verify_auth)])
+    def get_risk_gate_rules() -> dict[str, Any]:
+        return runtime.read.risk_gate_rules()
+
     @app.get("/v1/read/settings", dependencies=[Depends(verify_auth)])
     def get_settings(request: Request) -> dict[str, Any]:
         rt = _resolve_runtime(request)

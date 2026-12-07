@@ -3,6 +3,8 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
 from execution.risk_gate import (
     GateOrder,
     GuardResult,
@@ -412,3 +414,58 @@ def test_run_risk_gate_configurable_limits():
     result = run_risk_gate(order, ctx)
 
     assert result.allowed is True
+
+
+# ---------------------------------------------------------------------------
+# Guard attiva/disattivata
+# ---------------------------------------------------------------------------
+
+_GUARD_KEYS = [
+    ("rule.no_short.enabled", guard_no_short, {"side": "sell"}),
+    ("rule.earnings_embargo.enabled", guard_earnings_date, {}),
+    ("rule.max_open_positions.enabled", guard_max_open_positions, {}),
+    ("rule.risk_per_trade.enabled", guard_risk_per_trade, {}),
+    ("rule.position_size.enabled", guard_position_size, {}),
+    ("rule.sector_exposure.enabled", guard_sector_exposure, {}),
+    ("rule.cash_reserve.enabled", guard_cash_reserve, {}),
+    ("rule.risk_reward.enabled", guard_risk_reward, {}),
+]
+
+
+@pytest.mark.parametrize("key,guard,order_overrides", _GUARD_KEYS)
+def test_guard_disabled_passes_with_disabled(key, guard, order_overrides):
+    """Una guardia spenta restituisce ok=True con reason "disabled" e non blocca."""
+    order = make_order(**order_overrides)
+    ctx = make_context(enabled={key: False})
+    res = guard(order, ctx)
+    assert res.ok is True
+    assert res.reason == "disabled"
+
+
+@pytest.mark.parametrize("key,guard,order_overrides", _GUARD_KEYS)
+def test_guard_missing_flag_reads_as_enabled(key, guard, order_overrides):
+    """Senza il flag (vecchie versioni) la guardia si comporta come abilitata."""
+    order = make_order(**order_overrides)
+    ctx = make_context()  # enabled vuoto -> tutte abilitate
+    res = guard(order, ctx)
+    assert res.reason != "disabled"
+
+
+def test_guard_system_halt_always_on_cannot_be_disabled():
+    """system_halt non ha flag: anche se nel contesto appare come spento resta attiva."""
+    order = make_order()
+    ctx = make_context(halted=True, enabled={"rule.system_halt.enabled": False})
+    res = guard_system_halt(order, ctx)
+    assert res.ok is False
+    assert "halted" in (res.reason or "")
+
+
+def test_disabled_guard_does_not_block_run_risk_gate():
+    order = make_order(side="sell")  # no_short bloccherebbe una sell senza posizione
+    ctx = make_context(
+        position_quantities={"AAPL": Decimal("0")},
+        enabled={"rule.no_short.enabled": False},
+    )
+    result = run_risk_gate(order, ctx)
+    assert result.allowed is True
+    assert "disabled" not in result.reasons

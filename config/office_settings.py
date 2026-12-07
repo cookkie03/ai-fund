@@ -92,9 +92,11 @@ class DataVendorConfig(BaseModel):
     """Vendor OpenBB per tipo di dato.
 
     ``yfinance`` è il default keyless per prezzi e fondamentali. I calendari
-    non hanno un vendor keyless che li serva (verificato per introspezione su
-    OpenBB): il default ``fmp`` serve sia ``economy.calendar`` che
-    ``equity.calendar.earnings`` ma richiede la credenziale ``fmp_api_key``.
+    usano l'estensione OpenBB ``nasdaq`` (keyless): ``macro_calendar`` accetta
+    più vendor separati da virgola, uniti e deduplicati (default ``nasdaq``,
+    USA + 19 paesi). ``fred`` è selezionabile ma il suo ``economy.calendar``
+    interroga ogni release una per una e impiega minuti anche per un giorno.
+    ``earnings_calendar`` default ``nasdaq``.
     Le notizie restano su Alpaca + RSS a meno che non si scelga un vendor
     OpenBB (default ``alpaca``).
     """
@@ -102,7 +104,8 @@ class DataVendorConfig(BaseModel):
     prices: str = "yfinance"
     fundamentals: str = "yfinance"
     news: str = "alpaca"
-    calendar: str = "fmp"
+    macro_calendar: str = "nasdaq"
+    earnings_calendar: str = "nasdaq"
 
 
 class DataConfig(BaseModel):
@@ -111,6 +114,43 @@ class DataConfig(BaseModel):
 
 class MarketConfig(BaseModel):
     bar_timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "1h"
+
+
+class PriceAlertConfig(BaseModel):
+    """Price alert thresholds evaluated at each bar close (issue #21 / slice S9)."""
+
+    enabled: bool = True
+    atr_k: float = 2.0  # movement >= k·ATR(14) since previous close
+    volume_multiplier: float = 2.0  # volume >= m× average volume same time-of-day over N sessions
+    volume_sessions: int = 20
+    level_distance_d: float = 0.5  # price within d·ATR of stop/tp/thesis level
+    gap_g: float = 1.0  # opening gap >= g·ATR
+    cooldown_hours: int = 3
+
+
+class EarningsAlertConfig(BaseModel):
+    """Earnings alert for held positions."""
+
+    enabled: bool = True
+    window_days: int = 3  # within N trading days
+
+
+class CalendarAlertConfig(BaseModel):
+    """Macro calendar alert: one task per matching event scheduled before it fires."""
+
+    enabled: bool = True
+    countries: str = "United States"  # comma-separated allowlist
+    importance_min: str = "high"  # low | medium | high
+    keywords: str = "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM"
+    lead_minutes: int = 30
+
+
+class AlertsConfig(BaseModel):
+    """All alert rules, grouped by kind."""
+
+    price: PriceAlertConfig = Field(default_factory=PriceAlertConfig)
+    earnings: EarningsAlertConfig = Field(default_factory=EarningsAlertConfig)
+    calendar: CalendarAlertConfig = Field(default_factory=CalendarAlertConfig)
 
 
 _AGENT_ALIASES: dict[str, str] = {
@@ -147,6 +187,8 @@ class OfficeSettings(BaseModel):
     approval_mode: ApprovalMode = "auto"
     scheduled_task_min_days: int = 1
     scheduled_task_max_days: int = 60
+    alerts: AlertsConfig = Field(default_factory=AlertsConfig)
+    alerts: AlertsConfig = Field(default_factory=AlertsConfig)
 
     def get_agent(self, name: str) -> AgentConfig:
         """Retrieve agent config by standard name or common alias."""

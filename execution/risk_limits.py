@@ -3,6 +3,11 @@
 `office.toml` resta il default iniziale (versione 0, virtuale). Ogni modifica dal cockpit crea una
 nuova versione in `risk_limits_versions` con attore, motivo, prima e dopo. Il Risk Gate legge la
 versione attiva a ogni valutazione tramite `active_gate_limits`, mai una copia presa all'avvio.
+
+Oltre alle soglie numeriche (`LIMIT_FIELDS`), ogni versione conserva un flag `enabled` per guardia
+(chiavi `rule.<nome>.enabled`, raccolte in `RULE_FIELDS`). Le versioni prive di flag si leggono come
+abilitate (manca il flag = enabled). `guard_system_halt` non ha flag: è sempre accesa (arresto di
+emergenza).
 """
 
 from __future__ import annotations
@@ -39,6 +44,94 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "earnings_embargo_days": (0, 10),
 }
 
+# Chiave API -> chiave letta su RiskGateContext.enabled. Una per guardia; system_halt è esclusa
+# (sempre accesa, lucchetto in UI).
+RULE_FIELDS: dict[str, str] = {
+    "rule.no_short.enabled": "rule.no_short.enabled",
+    "rule.earnings_embargo.enabled": "rule.earnings_embargo.enabled",
+    "rule.max_open_positions.enabled": "rule.max_open_positions.enabled",
+    "rule.risk_per_trade.enabled": "rule.risk_per_trade.enabled",
+    "rule.position_size.enabled": "rule.position_size.enabled",
+    "rule.sector_exposure.enabled": "rule.sector_exposure.enabled",
+    "rule.cash_reserve.enabled": "rule.cash_reserve.enabled",
+    "rule.risk_reward.enabled": "rule.risk_reward.enabled",
+}
+
+
+def rule_defaults() -> dict[str, bool]:
+    """Ogni guardia parte abilitata; le versioni senza flag si leggono come enabled."""
+    return {key: True for key in RULE_FIELDS}
+
+# Descrizione leggibile di ogni regola, con le soglie che la compongono (vuoto per le regole pure
+# attiva/disattiva). `locked` impedisce di spegnerla (system_halt).
+RULE_METADATA: dict[str, dict[str, Any]] = {
+    "rule.no_short.enabled": {
+        "label": "No short",
+        "description": "Blocks short sales: a sell needs an open position with enough shares.",
+        "thresholds": [],
+        "locked": False,
+    },
+    "rule.earnings_embargo.enabled": {
+        "label": "Earnings embargo",
+        "description": "Blocks new buys in the trading days before an earnings release.",
+        "thresholds": ["earnings_embargo_days"],
+        "locked": False,
+    },
+    "rule.max_open_positions.enabled": {
+        "label": "Max open positions",
+        "description": "Caps how many positions can be open at the same time.",
+        "thresholds": ["max_open_positions"],
+        "locked": False,
+    },
+    "rule.risk_per_trade.enabled": {
+        "label": "Risk per trade",
+        "description": "Maximum loss accepted on a single trade, as a share of equity.",
+        "thresholds": ["max_risk_per_trade_fraction"],
+        "locked": False,
+    },
+    "rule.position_size.enabled": {
+        "label": "Max position size",
+        "description": "Maximum weight of a single position, as a share of equity.",
+        "thresholds": ["max_position_fraction"],
+        "locked": False,
+    },
+    "rule.sector_exposure.enabled": {
+        "label": "Max sector exposure",
+        "description": "Maximum exposure to a single sector, as a share of equity.",
+        "thresholds": ["max_sector_fraction"],
+        "locked": False,
+    },
+    "rule.cash_reserve.enabled": {
+        "label": "Cash reserve",
+        "description": "Minimum cash left after the order, as a share of equity.",
+        "thresholds": ["min_cash_reserve_fraction"],
+        "locked": False,
+    },
+    "rule.risk_reward.enabled": {
+        "label": "Risk / reward",
+        "description": "Minimum ratio between potential gain and risk on a trade.",
+        "thresholds": ["min_risk_reward_ratio"],
+        "locked": False,
+    },
+    "rule.system_halt.enabled": {
+        "label": "System halt",
+        "description": "Emergency stop: blocks every order while active. Always on, cannot be disabled.",
+        "thresholds": [],
+        "locked": True,
+    },
+}
+
+# Passo e unità di misura per ogni soglia numerica, usati dal frontend per gli input.
+THRESHOLD_META: dict[str, dict[str, Any]] = {
+    "max_risk_per_trade_fraction": {"step": 0.001, "unit": "fraction"},
+    "max_position_fraction": {"step": 0.001, "unit": "fraction"},
+    "max_sector_fraction": {"step": 0.001, "unit": "fraction"},
+    "max_open_positions": {"step": 1, "unit": "count"},
+    "min_cash_reserve_fraction": {"step": 0.001, "unit": "fraction"},
+    "min_risk_reward_ratio": {"step": 0.1, "unit": "ratio"},
+    "earnings_embargo_days": {"step": 1, "unit": "days"},
+}
+
 
 class LimitsValidationError(ValueError):
     """Valori fuori dai bounds o campi sconosciuti; `reasons` elenca ogni violazione."""
@@ -53,24 +146,33 @@ class ActiveLimits:
     version: int
     updated_ts: str | None
     updated_by: str | None
-    limits: dict[str, float | int]
+    limits: dict[str, Any]
 
 
-def defaults_from_settings(settings_limits: Any) -> dict[str, float | int]:
-    return {name: typ(getattr(settings_limits, name)) for name, (_, typ) in LIMIT_FIELDS.items()}
+def defaults_from_settings(settings_limits: Any) -> dict[str, Any]:
+    """Soglie numeriche da office.toml, più i flag di tutte le regole (default enabled)."""
+    limits = {name: typ(getattr(settings_limits, name)) for name, (_, typ) in LIMIT_FIELDS.items()}
+    limits.update(rule_defaults())
+    return limits
 
 
 def bounds_payload() -> dict[str, dict[str, float]]:
     return {name: {"min": lo, "max": hi} for name, (lo, hi) in BOUNDS.items()}
 
 
-def validate_partial(partial: dict[str, Any]) -> dict[str, float | int]:
-    """Valida e normalizza un aggiornamento parziale; solleva LimitsValidationError."""
+def validate_partial(partial: dict[str, Any]) -> dict[str, Any]:
+    """Valida e normalizza un aggiornamento parziale (soglie o flag enabled); solleva LimitsValidationError."""
     reasons: list[str] = []
-    clean: dict[str, float | int] = {}
+    clean: dict[str, Any] = {}
     if not partial:
         raise LimitsValidationError(["Nessun limite da modificare"])
     for name, raw in partial.items():
+        if name in RULE_FIELDS:
+            if not isinstance(raw, bool):
+                reasons.append(f"{name}: deve essere true/false ({raw!r})")
+                continue
+            clean[name] = raw
+            continue
         if name not in LIMIT_FIELDS:
             reasons.append(f"Limite sconosciuto: {name}")
             continue
@@ -198,6 +300,17 @@ def gate_limits_from(limits: dict[str, float | int]) -> RiskGateLimits:
     return RiskGateLimits(**kwargs)
 
 
+def enabled_from(limits: dict[str, Any]) -> dict[str, bool]:
+    """Flag enabled per guardia dal dizionario limiti (manca il flag = enabled)."""
+    return {key: bool(limits.get(key, True)) for key in RULE_FIELDS}
+
+
 def active_gate_limits(db: OfficeDB, settings_limits: Any) -> RiskGateLimits:
     """Limiti da passare al Risk Gate: versione attiva nel DB, altrimenti default di office.toml."""
     return RiskLimitsStore(db, defaults_from_settings(settings_limits)).gate_limits()
+
+
+def active_gate_enabled(db: OfficeDB, settings_limits: Any) -> dict[str, bool]:
+    """Flag `rule.<nome>.enabled` attivi per il contesto del Risk Gate."""
+    store = RiskLimitsStore(db, defaults_from_settings(settings_limits))
+    return enabled_from(store.active().limits)

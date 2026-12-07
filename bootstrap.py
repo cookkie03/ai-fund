@@ -457,12 +457,14 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         vendor_prices = str(get_nested(active, "data.vendor.prices") or "yfinance")
         vendor_fundamentals = str(get_nested(active, "data.vendor.fundamentals") or "yfinance")
         vendor_news = str(get_nested(active, "data.vendor.news") or "alpaca")
-        vendor_calendar = str(get_nested(active, "data.vendor.calendar") or "fmp")
+        vendor_macro = str(get_nested(active, "data.vendor.macro_calendar") or "nasdaq")
+        vendor_earnings = str(get_nested(active, "data.vendor.earnings_calendar") or "nasdaq")
     except Exception:
         vendor_prices = "yfinance"
         vendor_fundamentals = "yfinance"
         vendor_news = "alpaca"
-        vendor_calendar = "fmp"
+        vendor_macro = "nasdaq"
+        vendor_earnings = "nasdaq"
 
     try:
         from openbb import obb
@@ -487,11 +489,13 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         providers["fundamentals"] = adapt_fundamentals_provider(fund_prov)
         logger.info("provider fondamentali: openbb:%s", vendor_fundamentals)
 
-        # Calendari macro e utili (default fmp; serve credenziale fmp_api_key).
-        cal_prov = make_provider(vendor_calendar)
-        providers["econ_calendar"] = cal_prov.get_econ_calendar
-        providers["earnings"] = _make_earnings_fetcher(cal_prov.get_earnings_calendar)
-        logger.info("provider calendari: openbb:%s", vendor_calendar)
+        # Calendari macro (default nasdaq) e utili (default nasdaq),
+        # entrambi senza chiavi a pagamento.
+        providers["econ_calendar"] = make_provider(vendor_macro).get_econ_calendar
+        providers["earnings"] = _make_earnings_fetcher(
+            make_provider(vendor_earnings).get_earnings_calendar
+        )
+        logger.info("provider calendari: macro openbb:%s, utili openbb:%s", vendor_macro, vendor_earnings)
     except Exception as exc:
         logger.warning("provider OpenBB non disponibile: %s", exc)
 

@@ -23,6 +23,7 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { PATH, settingsPath } from "@/app/routes"
 import { sourced } from "@/app/data/read"
+import { RiskGateSection } from "@/app/settings/risk"
 import { DraftBar, DraftProvider, PendingRestart, ReviewDialog, SettingsGroup, useDraft } from "@/app/settings/draft"
 import { backupDb, commandFailure, isBrokerKey, lineDiff, restorePrompt, setSecret, testConnection, testTargetFor, updatePrompt } from "@/features/settings/api"
 import { useAgentConfigs, useBackups, usePrompt, usePromptHistory, useRefreshCfg, useRuntimeHealth, useSecrets, useSettings } from "@/features/settings/hooks"
@@ -30,26 +31,28 @@ import type { DiffLine, SecretStatus, SettingItem } from "@/features/settings/ty
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtAge, fmtDateTime, fmtVolume, parseTs } from "@/lib/format"
 import { cn } from "cn"
+import { AlertsSection } from "@/app/settings/alerts"
 
-type SectionId = "agents" | "keys" | "accounts" | "market" | "alerts" | "notifications" | "data" | "health"
+type SectionId = "agents" | "keys" | "accounts" | "market" | "alerts" | "notifications" | "data" | "health" | "risk"
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; summary: string }[] = [
   { id: "agents", label: "Agents", icon: UsersRoundIcon, summary: "Model, endpoint, effort, budget and prompt of each agent" },
   { id: "keys", label: "Providers and keys", icon: KeyRoundIcon, summary: "Write-only keys and connection tests" },
   { id: "accounts", label: "Accounts", icon: WalletIcon, summary: "Broker accounts and who approves orders" },
   { id: "market", label: "Market and schedules", icon: Clock3Icon, summary: "Session hours, timeframe and cycle cadence" },
   { id: "alerts", label: "Alert rules", icon: SirenIcon, summary: "Price, news and risk rules" },
+  { id: "risk", label: "Risk gate", icon: ShieldCheckIcon, summary: "Turn each risk gate rule on or off and set its thresholds, per account" },
   { id: "notifications", label: "Notifications", icon: BellIcon, summary: "Where each severity reaches you, quiet hours" },
   { id: "data", label: "Data and storage", icon: DatabaseIcon, summary: "Retention, database size and backups" },
   { id: "health", label: "Runtime health", icon: ActivityIcon, summary: "Version, jobs, recent errors, connections" },
 ]
 const ELSEWHERE: { label: string; page: string; to: string; icon: LucideIcon }[] = [
-  { label: "Risk limits", page: "Portfolio", to: `${PATH.portfolio}?tab=risk`, icon: ShieldCheckIcon },
+  { label: "Risk limits", page: "Portfolio", to: `${PATH.settings}/risk`, icon: ShieldCheckIcon },
   { label: "News sources", page: "News", to: `${PATH.news}?tab=sources`, icon: NewspaperIcon },
   { label: "Watchlist", page: "Markets", to: PATH.markets, icon: ListChecksIcon },
   { label: "Costs", page: "Agents", to: `${PATH.agents}?tab=costs`, icon: WalletCardsIcon },
 ]
 const isSection = (s: string | undefined): s is SectionId => SECTIONS.some((x) => x.id === s)
-const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") ? "agents" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
+const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") ? "agents" : key.startsWith("alerts.") ? "alerts" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
 
 /** Settings (DECISIONS §19): one draft across sections, applied with a reason; what has a page of its own is linked, not repeated. */
 export function SettingsPage() {
@@ -136,7 +139,8 @@ function Section({ id, loading }: { id: SectionId; loading: boolean }) {
   if (id === "market") return <KeyedGroups section="market" loading={loading} />
   if (id === "data") return <DataSection loading={loading} />
   if (id === "health") return <HealthSection />
-  if (id === "alerts") return <NotExposed title="Alert rules are not exposed yet" text="Price, news and risk rules are set here once the Runtime exposes them. Until then the agents' own alerts reach you in the bell." />
+  if (id === "risk") return <RiskGateSection />
+  if (id === "alerts") return <AlertsSection />
   return <NotExposed title="Notification settings are not exposed yet" text="Per severity Bell, Bell and phone, or Off, plus quiet hours, are set here once the Runtime exposes them." />
 }
 

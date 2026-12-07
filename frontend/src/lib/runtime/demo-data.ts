@@ -705,6 +705,26 @@ const SETTINGS_SECTIONS = [
     ],
   },
   {
+    id: "alerts",
+    title: "Alert rules",
+    items: [
+      { key: "alerts.price.enabled", label: "Price alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.atr_k", label: "Price alert ATR multiplier (k)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_multiplier", label: "Volume multiplier (m)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×media", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_sessions", label: "Volume sessions (N)", type: "int", value: 20, default: 20, min: 1, max: 252, options: null, unit: "sedute", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.level_distance_d", label: "Level distance (d)", type: "float", value: 0.5, default: 0.5, min: 0, max: 5, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.gap_g", label: "Opening gap (g)", type: "float", value: 1, default: 1, min: 0, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.cooldown_hours", label: "Cooldown (ore)", type: "int", value: 3, default: 3, min: 0, max: 168, options: null, unit: "ore", apply: "live", capital: false, overridden: false },
+      { key: "alerts.earnings.enabled", label: "Earnings alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.earnings.window_days", label: "Earnings window (giorni)", type: "int", value: 3, default: 3, min: 1, max: 30, options: null, unit: "giorni", apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.enabled", label: "Macro calendar alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.countries", label: "Paesi", type: "string", value: "United States", default: "United States", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.importance_min", label: "Importanza minima", type: "enum", value: "high", default: "high", min: null, max: null, options: ["low", "medium", "high"], unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.keywords", label: "Keyword allowlist", type: "string", value: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", default: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.lead_minutes", label: "Preavviso (minuti)", type: "int", value: 30, default: 30, min: 1, max: 1440, options: null, unit: "minuti", apply: "live", capital: false, overridden: false },
+    ],
+  },
+  {
     id: "approval",
     title: "Approval",
     items: [
@@ -979,6 +999,25 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         { name: "office-2026-12-04.db", ts: iso(NOW - 2 * DAY), size_bytes: 4_760_000 },
         { name: "office-2026-12-03.db", ts: iso(NOW - 3 * DAY), size_bytes: 4_690_000 },
       ];
+    case "risk_gate_rules": {
+      const thresholds = (key: string, value: number, min: number, max: number, step: number, unit: "fraction" | "days" | "count" | "ratio") => ({
+        key, value, min, max, step, unit,
+      });
+      return {
+        version: 3,
+        rules: [
+          { key: "rule.no_short.enabled", label: "No short", description: "Blocks sells without an open position to cover.", enabled: true, locked: false, thresholds: [] },
+          { key: "rule.earnings_embargo.enabled", label: "Earnings embargo", description: "Blocks new entries within the embargo window before earnings.", enabled: true, locked: false, thresholds: [thresholds("earnings_embargo_days", 2, 0, 10, 1, "days")] },
+          { key: "rule.max_open_positions.enabled", label: "Max open positions", description: "Caps the number of concurrent open positions.", enabled: true, locked: false, thresholds: [thresholds("max_open_positions", 30, 1, 100, 1, "count")] },
+          { key: "rule.risk_per_trade.enabled", label: "Risk per trade", description: "Maximum loss accepted on a single trade.", enabled: true, locked: false, thresholds: [thresholds("max_risk_per_trade_fraction", 0.01, 0.001, 0.05, 0.001, "fraction")] },
+          { key: "rule.position_size.enabled", label: "Max position size", description: "Largest share of equity in one position.", enabled: true, locked: false, thresholds: [thresholds("max_position_fraction", 0.1, 0.01, 0.25, 0.001, "fraction")] },
+          { key: "rule.sector_exposure.enabled", label: "Max sector exposure", description: "Maximum exposure to a single sector.", enabled: true, locked: false, thresholds: [thresholds("max_sector_fraction", 0.3, 0.05, 0.6, 0.001, "fraction")] },
+          { key: "rule.cash_reserve.enabled", label: "Cash reserve", description: "Minimum cash reserve after an order executes.", enabled: true, locked: false, thresholds: [thresholds("min_cash_reserve_fraction", 0.05, 0, 0.5, 0.001, "fraction")] },
+          { key: "rule.risk_reward.enabled", label: "Risk / reward", description: "Minimum reward-to-risk ratio per trade.", enabled: true, locked: false, thresholds: [thresholds("min_risk_reward_ratio", 1.5, 1, 10, 0.1, "ratio")] },
+          { key: "rule.system_halt.enabled", label: "System halt", description: "Emergency stop: blocks all orders. Always on, cannot be switched off.", enabled: true, locked: true, thresholds: [] },
+        ],
+      };
+    }
     case "risk_limits":
       return {
         version: 3, updated_ts: iso(NOW - 6 * DAY), updated_by: "luca",
@@ -1042,6 +1081,14 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "scheduled_tasks": {
+      const base = [
+        { id: 1, agent: "portfolio_manager", chat: "NVDA", when_ts: iso(NOW - 12 * MIN), source: "alert_price", reason: "Price alert on NVDA: move 4.20 >= 2·ATR", status: "delivered", data: { ticker: "NVDA", conditions: ["move"] } },
+        { id: 2, agent: "portfolio_manager", chat: "MSFT", when_ts: iso(NOW - 3 * HOUR), source: "alert_earnings", reason: "Earnings in 2 trading days (2026-01-07 (before market))", status: "delivered", data: { ticker: "MSFT" } },
+        { id: 3, agent: "portfolio_manager", chat: "Macro", when_ts: iso(NOW + HOUR), source: "alert_calendar", reason: "Macro event 'US CPI (month over month)' in 30 minutes", status: "pending", data: { event_id: "ev-cpi", event_name: "US CPI" } },
+      ];
+      return base.filter((t) => !params.source || t.source === params.source).slice(0, Number(params.limit ?? 20));
+    }
     default:
       return [];
   }
