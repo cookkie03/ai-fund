@@ -56,6 +56,27 @@ class _FakeProvider:
     def get_news(self, symbol=None, start=None, end=None, provider=None):
         return [{"headline": "h", "url": "u", "provider": provider or self.provider}]
 
+    def get_macro_series(self, *args, **kwargs):
+        return []
+
+    def get_fx_rates(self, *args, **kwargs):
+        return []
+
+    def get_insider(self, *args, **kwargs):
+        return []
+
+    def get_ratios(self, *args, **kwargs):
+        return []
+
+    def get_ratings(self, *args, **kwargs):
+        return []
+
+    def get_securities(self, *args, **kwargs):
+        return []
+
+    def get_sector_performance(self, *args, **kwargs):
+        return []
+
 
 class _FakeSettings:
     def __init__(self, vendors: dict[str, str]):
@@ -99,7 +120,10 @@ def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         # News resta su Alpaca (nessuna chiave -> non registrata, nessun errore).
         assert "news" not in cache.providers
         # I vendor costruiti: yfinance, yfinance, nasdaq (macro), nasdaq (utili).
-        assert _FakeProvider.constructed == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
+        assert _FakeProvider.constructed[:4] == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
+        # The extractors set covers every DB area of the canvas, keyless by default.
+        for kind in ("macro_series", "insider", "ratios", "ratings", "securities", "sector_performance"):
+            assert kind in cache.providers, f"kind mancante: {kind}"
     finally:
         db.close()
 
@@ -124,7 +148,8 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
         # News: vendor OpenBB selezionato -> registrato.
         assert "news" in cache.providers
         # I vendor sono quelli impostati via settings (nessun env switch).
-        assert _FakeProvider.constructed == ["fmp", "sec", "fred", "fmp", "benzinga"]
+        assert _FakeProvider.constructed[:4] == ["fmp", "sec", "fred", "fmp"]
+        assert _FakeProvider.constructed[-1] == "benzinga"
     finally:
         db.close()
 
@@ -155,7 +180,7 @@ def test_no_data_prices_provider_env_switch(monkeypatch: pytest.MonkeyPatch, tmp
     db = OfficeDB(tmp_path / "x.db")
     try:
         _lazy_init_data_cache(db, {})
-        assert _FakeProvider.constructed == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
+        assert _FakeProvider.constructed[:4] == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
     finally:
         db.close()
 

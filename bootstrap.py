@@ -546,10 +546,10 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         from data.providers.openbb import OpenBBProvider
         from data.refresh import (
             adapt_fundamentals_provider,
-            adapt_market_data_provider,
             adapt_insider_provider,
-            adapt_ratios_provider,
+            adapt_market_data_provider,
             adapt_ratings_provider,
+            adapt_ratios_provider,
             adapt_securities_provider,
         )
 
