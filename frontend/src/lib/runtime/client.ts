@@ -49,8 +49,8 @@ export class RuntimeClient {
     let res: Response;
     try {
       res = await fetch(this.baseUrl + path, {
-        ...init,
         credentials: "include",
+        ...init,
         headers: { Accept: "application/json", ...init?.headers },
       });
     } catch {

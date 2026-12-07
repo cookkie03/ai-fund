@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, HomeIcon, LineChartIcon, MonitorIcon, MoonIcon, MoreHorizontalIcon, NewspaperIcon, PanelRightIcon, PauseIcon, PlayIcon, SearchIcon, SettingsIcon, SparklesIcon, SunIcon, UsersIcon, WalletIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, HomeIcon, LineChartIcon, MonitorIcon, MoonIcon, MoreHorizontalIcon, NewspaperIcon, PanelRightIcon, PauseIcon, PlayIcon, SearchIcon, SettingsIcon, SparklesIcon, SunIcon, UsersIcon, WalletIcon } from "lucide-react"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from "@/ds/ui/sidebar"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
@@ -11,8 +11,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/ds/ui/tooltip"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/ds/ui/dropdown-menu"
 import { AgentAvatar } from "@/ds/identity/agent-avatar"
 import { AfMark } from "@/ds/identity/af-mark"
+import { ToneBadge } from "@/ds/identity/status-badge"
 import { LogOutIcon } from "lucide-react"
 import { cn } from "cn"
+import { useRuntime } from "@/lib/runtime/provider"
+import { useAccounts, type Account } from "@/features/accounts/hooks"
 
 export type Section = "home" | "portfolio" | "decisions" | "agents" | "markets" | "news" | "assistant" | "settings"
 
@@ -55,6 +58,9 @@ export function AppSidebar({
               <AfMark className="size-8" />
               <span className="flex min-w-0 flex-col leading-tight"><span className="font-semibold">AI Fund</span><span className="truncate text-xs text-muted-foreground">{account}</span></span>
             </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <AccountSwitcher />
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
@@ -120,6 +126,81 @@ export function FreshnessBadge({ state, age, onClick }: Freshness & { onClick?: 
       <FreshDot state={state} />
       {freshnessLabel({ state, age })}
     </Badge>
+  )
+}
+
+/** Account switcher: lists every account from the backend, shows its status, and only lets you
+ * select accounts that are running (non-running ones are listed but disabled for data views). */
+function AccountSwitcher() {
+  const { targets, target, selectTarget } = useRuntime()
+  const q = useAccounts()
+  const accounts = q.data ?? []
+  const byId = new Map(accounts.map((a) => [a.id, a]))
+  const current = byId.get(target.id)
+
+  const STATUS: Record<Account["status"], { label: string; tone: Parameters<typeof ToneBadge>[0]["tone"] }> = {
+    running: { label: "Running", tone: "success" },
+    stopped: { label: "Stopped", tone: "muted" },
+    needs_setup: { label: "Needs setup", tone: "warning" },
+    error: { label: "Error", tone: "destructive" },
+  }
+
+  const statusText = (s: Account["status"] | undefined) => (s ? STATUS[s].label : "—")
+
+  if (q.isPending) {
+    return (
+      <SidebarMenuButton size="lg" disabled className="justify-between w-full">
+        <span className="flex min-w-0 flex-col leading-tight">
+          <span className="font-semibold truncate">{current?.name ?? "Account"}</span>
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" />
+      </SidebarMenuButton>
+    )
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <SidebarMenuButton size="lg" className="justify-between w-full">
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className="font-semibold truncate">{current?.name ?? "Account"}</span>
+              {current && <span className="text-xs text-muted-foreground truncate">{STATUS[current.status].label}</span>}
+            </span>
+            <ChevronDownIcon className="size-4 shrink-0" />
+          </SidebarMenuButton>
+        }
+      />
+      <DropdownMenuContent side="right" align="end" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Account</DropdownMenuLabel>
+          {targets.map((t) => {
+            const acct = byId.get(t.id)
+            const status = acct?.status
+            const running = status === "running"
+            const detail = acct?.status_detail ?? null
+            return (
+              <DropdownMenuItem
+                key={t.id}
+                disabled={!running}
+                onSelect={() => running && selectTarget(t.id)}
+                className={cn("gap-3", !running && "opacity-60")}
+              >
+                <span className="flex min-w-0 flex-col leading-tight">
+                  <span className="font-medium truncate">{t.label}</span>
+                  {status && (
+                    <span className="text-xs text-muted-foreground truncate">
+                      {STATUS[status].label}{detail ? ` · ${detail}` : ""}
+                    </span>
+                  )}
+                </span>
+                <Badge variant={running ? "secondary" : "outline"}>{statusText(status)}</Badge>
+              </DropdownMenuItem>
+            )
+          })}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 

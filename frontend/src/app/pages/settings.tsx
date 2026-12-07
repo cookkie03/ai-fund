@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
-import { ActivityIcon, BellIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, DatabaseIcon, KeyRoundIcon, ListChecksIcon, NewspaperIcon, ShieldCheckIcon, SirenIcon, UsersRoundIcon, WalletCardsIcon, WalletIcon, type LucideIcon } from "lucide-react"
+import { ActivityIcon, BellIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, DatabaseIcon, ListChecksIcon, NewspaperIcon, ShieldCheckIcon, SirenIcon, UsersRoundIcon, WalletCardsIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
 import { Alert, AlertDescription, AlertTitle } from "@/ds/ui/alert"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/ds/ui/card"
-import { Checkbox } from "@/ds/ui/checkbox"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ds/ui/empty"
 import { Field, FieldDescription, FieldLabel } from "@/ds/ui/field"
 import { Input } from "@/ds/ui/input"
@@ -24,17 +23,17 @@ import { PageAlerts } from "@/app/shell/page-alerts"
 import { PATH, settingsPath } from "@/app/routes"
 import { sourced } from "@/app/data/read"
 import { DraftBar, DraftProvider, PendingRestart, ReviewDialog, SettingsGroup, useDraft } from "@/app/settings/draft"
-import { backupDb, commandFailure, isBrokerKey, lineDiff, restorePrompt, setSecret, testConnection, testTargetFor, updatePrompt } from "@/features/settings/api"
-import { useAgentConfigs, useBackups, usePrompt, usePromptHistory, useRefreshCfg, useRuntimeHealth, useSecrets, useSettings } from "@/features/settings/hooks"
-import type { DiffLine, SecretStatus, SettingItem } from "@/features/settings/types"
+import { backupDb, commandFailure, lineDiff, restorePrompt, updatePrompt } from "@/features/settings/api"
+import { useAgentConfigs, useBackups, usePrompt, usePromptHistory, useRefreshCfg, useRuntimeHealth, useSettings } from "@/features/settings/hooks"
+import type { DiffLine, SettingItem } from "@/features/settings/types"
+import AccountsSection from "@/app/settings/accounts"
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtAge, fmtDateTime, fmtVolume, parseTs } from "@/lib/format"
 import { cn } from "cn"
 
-type SectionId = "agents" | "keys" | "accounts" | "market" | "alerts" | "notifications" | "data" | "health"
+type SectionId = "agents" | "accounts" | "market" | "alerts" | "notifications" | "data" | "health"
 const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; summary: string }[] = [
   { id: "agents", label: "Agents", icon: UsersRoundIcon, summary: "Model, endpoint, effort, budget and prompt of each agent" },
-  { id: "keys", label: "Providers and keys", icon: KeyRoundIcon, summary: "Write-only keys and connection tests" },
   { id: "accounts", label: "Accounts", icon: WalletIcon, summary: "Broker accounts and who approves orders" },
   { id: "market", label: "Market and schedules", icon: Clock3Icon, summary: "Session hours, timeframe and cycle cadence" },
   { id: "alerts", label: "Alert rules", icon: SirenIcon, summary: "Price, news and risk rules" },
@@ -99,14 +98,12 @@ export function SettingsPage() {
 function SectionNav({ current, list }: { current: SectionId | null; list?: boolean }) {
   const { changes, invalid } = useDraft()
   const health = sourced(useRuntimeHealth().data)
-  const secrets = sourced(useSecrets().data) ?? []
   const counts = useMemo(() => {
     const out: Partial<Record<SectionId, number>> = {}
     for (const { item } of [...changes, ...invalid]) out[sectionOfKey(item.key)] = (out[sectionOfKey(item.key)] ?? 0) + 1
     return out
   }, [changes, invalid])
   const unhealthy = !!health && (!health.broker.ok || !health.llm.ok || health.jobs.some((j) => j.last_status === "error"))
-  const missingKey = secrets.some((s) => !s.set)
   return (
     <nav aria-label="Settings sections" className={cn("flex flex-col gap-1", !list && "sticky top-0")}>
       {SECTIONS.map((s) => (
@@ -115,7 +112,6 @@ function SectionNav({ current, list }: { current: SectionId | null; list?: boole
           <span className="flex min-w-0 flex-1 flex-col"><span>{s.label}</span>{list && <span className="text-xs text-muted-foreground">{s.summary}</span>}</span>
           {counts[s.id] ? <Badge variant="secondary">{counts[s.id]}</Badge> : null}
           {s.id === "health" && unhealthy && <span className="size-2 rounded-full bg-warning" aria-label="Something needs attention" />}
-          {s.id === "keys" && missingKey && <span className="size-2 rounded-full bg-warning" aria-label="A key is missing" />}
           {list && <ChevronRightIcon className="size-4 text-muted-foreground" />}
         </Link>
       ))}
@@ -131,7 +127,6 @@ function SectionNav({ current, list }: { current: SectionId | null; list?: boole
 
 function Section({ id, loading }: { id: SectionId; loading: boolean }) {
   if (id === "agents") return <AgentsSection loading={loading} />
-  if (id === "keys") return <KeysSection />
   if (id === "accounts") return <AccountsSection />
   if (id === "market") return <KeyedGroups section="market" loading={loading} />
   if (id === "data") return <DataSection loading={loading} />
@@ -286,98 +281,7 @@ function PromptEditor({ agent, current, open, onOpenChange }: { agent: string; c
   )
 }
 
-/** Keys (ST4): write-only; Test and Replace; a missing key in warning. */
-function KeysSection() {
-  const q = useSecrets()
-  const secrets = sourced(q.data) ?? []
-  const { client, connection } = useRuntime()
-  const refresh = useRefreshCfg()
-  const [replacing, setReplacing] = useState<SecretStatus | null>(null)
-  const [testing, setTesting] = useState<string | null>(null)
-  if (q.isPending) return <Skeleton className="h-48" />
-  if (q.data?.source === "unavailable") return <NotExposed title="Keys are not exposed yet" text={q.data.note} />
-  const test = async (s: SecretStatus) => {
-    const target = testTargetFor(s.name)
-    if (!target) return
-    setTesting(s.name)
-    try {
-      const r = await testConnection(client, target)
-      if (r.ok && r.data.ok) toast.success(`${s.label}: connected`, { description: r.data.detail ?? undefined })
-      else toast.error(`${s.label}: test failed`, { description: (r.ok ? r.data.detail : r.reasons.join(" · ")) ?? undefined })
-    } catch (e) {
-      toast.error(commandFailure(e, "test_connection"))
-    } finally { setTesting(null); refresh("secrets") }
-  }
-  return (
-    <div className="flex flex-col gap-3">
-      <p className="text-sm text-muted-foreground">Keys are write-only: you can replace one, never read it back. Only the last 4 characters are shown.</p>
-      <Table>
-        <TableHeader><TableRow><TableHead>Provider</TableHead><TableHead>Key</TableHead><TableHead>Last test</TableHead><TableHead className="w-44" /></TableRow></TableHeader>
-        <TableBody>
-          {secrets.map((s) => (
-            <TableRow key={s.name}>
-              <TableCell><span className="flex flex-col"><span className="font-medium">{s.label}</span><span className="font-mono text-xs text-muted-foreground">{s.name}</span></span></TableCell>
-              <TableCell>{s.set ? <span className="flex flex-col"><span className="font-mono text-sm">•••• {s.last4 ?? ""}</span><span className="text-xs text-muted-foreground">{s.source === "env" ? "From the environment" : s.updated_ts ? `Set ${fmtAge(parseTs(s.updated_ts))} ago` : "Stored"}</span></span> : <ToneBadge tone="warning">Missing</ToneBadge>}</TableCell>
-              <TableCell>{s.test ? <span className="flex flex-col"><span className={cn("text-sm", !s.test.ok && "text-destructive")}>{s.test.ok ? "Connected" : "Failed"}</span><span className="text-xs text-muted-foreground">{s.test.detail}{s.test.ts ? ` · ${fmtAge(parseTs(s.test.ts))}` : ""}</span></span> : <span className="text-muted-foreground">—</span>}</TableCell>
-              <TableCell className="text-right"><span className="flex justify-end gap-1">{testTargetFor(s.name) && <Button variant="outline" size="xs" disabled={!connection.reachable || !s.set || testing === s.name} onClick={() => test(s)}>{testing === s.name ? "Testing…" : "Test"}</Button>}<Button variant="outline" size="xs" disabled={!connection.reachable} onClick={() => setReplacing(s)}>{s.set ? "Replace" : "Set"}</Button></span></TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-      <ReplaceKeyDialog secret={replacing} onClose={() => setReplacing(null)} />
-    </div>
-  )
-}
-
-function ReplaceKeyDialog({ secret, onClose }: { secret: SecretStatus | null; onClose: () => void }) {
-  const { client } = useRuntime()
-  const refresh = useRefreshCfg()
-  const [value, setValue] = useState("")
-  const [reason, setReason] = useState("")
-  const [confirm, setConfirm] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const broker = !!secret && isBrokerKey(secret.name)
-  const close = () => { setValue(""); setReason(""); setConfirm(false); onClose() }
-  const save = async () => {
-    if (!secret) return
-    setBusy(true)
-    try {
-      // The key leaves through this one call and is cleared from state right after; it never enters a query cache.
-      const r = await setSecret(client, { name: secret.name, value, reason: reason.trim(), confirm: broker ? confirm : false })
-      setValue("")
-      if (!r.ok) { toast.error("The Runtime refused the key", { description: r.reasons.join(" · ") }); return }
-      toast.success(`${secret.label} saved`, { description: r.data.test ? (r.data.test.ok ? "Connection test passed" : `Connection test failed: ${r.data.test.detail ?? ""}`) : undefined })
-      close()
-    } catch (e) {
-      setValue("")
-      toast.error(commandFailure(e, "set_secret"))
-    } finally { setBusy(false); refresh("secrets", "health") }
-  }
-  return (
-    <Surface open={!!secret} onOpenChange={(o) => !o && close()} title={`${secret?.set ? "Replace" : "Set"} ${secret?.label ?? "key"}`} description="Write-only: once saved it can't be read back, only replaced."
-      footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={!value.trim() || reason.trim().length < 5 || (broker && !confirm) || busy} onClick={save}>Save key</Button></>}>
-      <div className="flex flex-col gap-4">
-        <Field><FieldLabel htmlFor="secret-value">New key</FieldLabel><Input id="secret-value" type="password" autoComplete="off" spellCheck={false} value={value} onChange={(e) => setValue(e.target.value)} /></Field>
-        <Field><FieldLabel htmlFor="secret-reason">Reason</FieldLabel><Input id="secret-reason" value={reason} placeholder="e.g. Rotated after the quarterly review" onChange={(e) => setReason(e.target.value)} /></Field>
-        {broker && <label className="flex items-start gap-3 rounded-lg border p-3 text-sm"><Checkbox checked={confirm} onCheckedChange={(v) => setConfirm(v === true)} className="mt-0.5" /><span><span className="font-medium">I confirm a broker key change.</span> <span className="text-muted-foreground">Orders go through the account this key opens.</span></span></label>}
-      </div>
-    </Surface>
-  )
-}
-
-/** Accounts (ST5): one broker account for now; who approves orders is a capital setting. */
-function AccountsSection() {
-  const { health } = useRuntime()
-  const { settings } = useDraft()
-  const approval = (settings?.sections ?? []).flatMap((s) => s.items).filter((i) => i.key === "approval_mode")
-  return (
-    <div className="flex flex-col gap-6">
-      <Card size="sm"><CardHeader><CardDescription>Broker account</CardDescription><CardTitle className="text-base">{health?.account_label ?? "—"}</CardTitle><span className="text-xs text-muted-foreground">{health ? `${health.broker_configured ? "Configured" : "Not configured"} · stream ${health.broker_stream_connected ? "connected" : "disconnected"}. ` : ""}Naming accounts and adding more need the Runtime (not exposed yet).</span></CardHeader></Card>
-      <SettingsGroup title="Order approval" items={approval} />
-    </div>
-  )
-}
-
+/** Accounts (ST5): rendered by the imported AccountsSection from accounts.tsx. */
 function DataSection({ loading }: { loading: boolean }) {
   const health = sourced(useRuntimeHealth().data)
   const backupsQ = useBackups()
