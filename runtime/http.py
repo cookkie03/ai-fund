@@ -1019,6 +1019,8 @@ def create_app(
         acct_router.get("/read/tool_calls")(get_tool_calls)
         acct_router.get("/read/usage")(get_usage)
         acct_router.get("/read/annotations")(get_annotations)
+        acct_router.get("/read/broker_orders")(get_broker_orders)
+        acct_router.get("/read/extractors")(get_extractors)
         acct_router.get("/read/{name}")(execute_read)
         acct_router.get("/events")(stream_events)
 
