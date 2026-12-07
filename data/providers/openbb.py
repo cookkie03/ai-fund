@@ -298,23 +298,29 @@ class OpenBBProvider:
     # FRED is used first when the account holds a fred_api_key; otherwise the
     # keyless fallbacks (OECD / Federal Reserve / IMF) are tried in order and a
     # failing vendor is skipped. The real source is recorded in ``source``.
-    MACRO_BASKET: tuple[tuple[str, str | None, tuple[tuple[str, str, dict[str, Any]], ...]], ...] = (
-        # US CPI YoY
-        ("CPI", "CPIAUCSL", ()),
-        # Core CPI (excluding food and energy)
-        ("CORE_CPI", "CPILFESL", ()),
-        # Unemployment rate
-        ("UNRATE", "UNRATE", (("economy.unemployment", "oecd", {}),)),
-        # Effective federal funds rate
-        ("FEDFUNDS", "FEDFUNDS", (("fixedincome.rate.effr", "federal_reserve", {}),)),
-        # 3M / 2Y / 10Y / 30Y Treasury yields
-        ("DGS3M", "DGS3M", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
-        ("DGS2", "DGS2", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
-        ("DGS10", "DGS10", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
-        ("DGS30", "DGS30", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
-        # Real GDP growth
-        ("GDPC1", "GDPC1", ()),
+    # (our id, FRED series id, keyless fallbacks). Each keyless fallback is
+    # (route, provider, params, value field, scale): FRED reports percent while
+    # the Federal Reserve / OECD routes report decimals, so rates are scaled x100
+    # to keep one unit per series whatever the source; real GDP is stored in
+    # billions like FRED GDPC1.
+    _US = {"country": "united_states"}
+    MACRO_BASKET: tuple[
+        tuple[str, str | None, tuple[tuple[str, str, dict[str, Any], str, float], ...]], ...
+    ] = (
+        ("CPI", "CPIAUCSL", (("economy.cpi", "oecd", {**_US, "transform": "yoy"}, "value", 100.0),)),
+        ("CORE_CPI", "CPILFESL", (
+            ("economy.cpi", "oecd", {**_US, "transform": "yoy", "expenditure": "all_non_food_non_energy"}, "value", 100.0),
+        )),
+        ("UNRATE", "UNRATE", (("economy.unemployment", "oecd", dict(_US), "value", 100.0),)),
+        ("FEDFUNDS", "FEDFUNDS", (("fixedincome.rate.effr", "federal_reserve", {}, "rate", 100.0),)),
+        ("DGS3M", "DGS3MO", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "month_3", 100.0),)),
+        ("DGS2", "DGS2", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_2", 100.0),)),
+        ("DGS10", "DGS10", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_10", 100.0),)),
+        ("DGS30", "DGS30", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_30", 100.0),)),
+        ("GDPC1", "GDPC1", (("economy.gdp.real", "oecd", dict(_US), "value", 1e-9),)),
     )
+    # Keyless history window (daily routes return one row per day).
+    MACRO_HISTORY_DAYS = 3 * 365
 
     # FX pairs (yfinance, keyless) stored as macro series ids FX_<PAIR>.
     MACRO_FX: tuple[tuple[str, str], ...] = (
@@ -356,11 +362,14 @@ class OpenBBProvider:
         record: dict[str, Any],
         source: str,
         now_iso: str,
+        field: str = "value",
+        scale: float = 1.0,
     ) -> dict[str, Any] | None:
         """Build one macro_series row from an OpenBB record, NaN-safe."""
-        val = _to_float(record.get("value") if isinstance(record, dict) else getattr(record, "value", None))
+        val = _to_float(record.get(field) if isinstance(record, dict) else getattr(record, field, None))
         if val is None:
             return None
+        val = val * scale
         ts = record.get("date", now_iso[:10]) if isinstance(record, dict) else now_iso[:10]
         if isinstance(ts, datetime):
             ts = ts.isoformat().replace("+00:00", "Z")
@@ -390,6 +399,15 @@ class OpenBBProvider:
         now_iso = self._clock().isoformat().replace("+00:00", "Z")
         fred_available = self._fred_available()
 
+        start_date = (self._clock() - timedelta(days=self.MACRO_HISTORY_DAYS)).date().isoformat()
+        memo: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+
+        def run_keyless(route: str, prov: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+            key = (route, prov, repr(sorted(params.items())))
+            if key not in memo:  # treasury_rates serves four series in one call
+                memo[key] = self._gateway.run(route, prov, start_date=start_date, **params)
+            return memo[key]
+
         def fetch_one(sid: str) -> list[dict[str, Any]]:
             spec = next((s for s in self.MACRO_BASKET if s[0] == sid), None)
             if spec is None:
@@ -407,14 +425,14 @@ class OpenBBProvider:
                     if row is not None:
                         rows.append(row)
             else:
-                for route, prov, params in keyless:
+                for route, prov, params, field, scale in keyless:
                     try:
-                        records = self._gateway.run(route, prov, **params)
+                        records = run_keyless(route, prov, params)
                     except OpenBBGatewayError as exc:
                         logger.warning("OpenBB vendor %s skipped for %s: %s", prov, sid, exc)
                         continue
                     for record in records:
-                        row = self._series_row(sid, record, f"openbb:{prov}", now_iso)
+                        row = self._series_row(sid, record, f"openbb:{prov}", now_iso, field, scale)
                         if row is not None:
                             rows.append(row)
                     break  # first keyless vendor that answers
@@ -444,6 +462,11 @@ class OpenBBProvider:
                 )
         except Exception:
             logger.exception("10Y-2Y spread computation failed")
+        # FX rates ride along with the basket: one market-level extraction.
+        try:
+            items.extend(self.get_fx_rates())
+        except Exception:
+            logger.exception("FX rates unavailable")
         return items
 
     def get_fx_rates(self) -> list[dict[str, Any]]:
@@ -492,9 +515,10 @@ class OpenBBProvider:
         """
         provider = provider or self._provider
         symbol = symbol.strip().upper()
+        now_iso = self._clock().isoformat().replace("+00:00", "Z")
         try:
             records = self._gateway.run(
-                "equity.ownership.insider_trading", provider, symbol=symbol
+                "equity.ownership.insider_trading", provider, symbol=symbol, limit=50
             )
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB insider unavailable for %s: %s", symbol, exc)
@@ -522,15 +546,7 @@ class OpenBBProvider:
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB ratios unavailable for %s: %s", symbol, exc)
             return {"source": f"openbb:{provider}", "data": {}}
-        data: dict[str, str] = {}
-        for r in records:
-            if not isinstance(r, dict):
-                continue
-            metric = r.get("metric") or r.get("name") or str(r.get("symbol", ""))
-            val = _to_float(r.get("value"))
-            if metric and val is not None:
-                data[str(metric)] = str(val)
-        return {"source": f"openbb:{provider}", "data": data}
+        return {"source": f"openbb:{provider}", "data": _wide_record(records)}
 
     def get_ratings(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
         """Analyst consensus for ``symbol`` via yfinance ``equity.estimates.consensus``.
@@ -544,15 +560,7 @@ class OpenBBProvider:
         except OpenBBGatewayError as exc:
             logger.warning("OpenBB ratings unavailable for %s: %s", symbol, exc)
             return {"source": f"openbb:{provider}", "data": {}}
-        data: dict[str, str] = {}
-        for r in records:
-            if not isinstance(r, dict):
-                continue
-            metric = r.get("metric") or r.get("name") or str(r.get("symbol", ""))
-            val = _to_float(r.get("value"))
-            if metric and val is not None:
-                data[str(metric)] = str(val)
-        return {"source": f"openbb:{provider}", "data": data}
+        return {"source": f"openbb:{provider}", "data": _wide_record(records)}
 
     def get_securities(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
         """Identity for ``symbol`` via yfinance ``equity.profile``."""
@@ -570,7 +578,7 @@ class OpenBBProvider:
             "symbol": row.get("symbol", symbol),
             "name": row.get("name", row.get("symbol", symbol)),
             "sector": row.get("sector", ""),
-            "industry": row.get("industry", ""),
+            "industry": row.get("industry") or row.get("industry_category") or "",
             "source": f"openbb:{provider}",
         }
 
@@ -690,3 +698,22 @@ def _to_float(value: Any) -> float | None:
 
 def _split_vendors(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def _wide_record(records: Sequence[Any]) -> dict[str, Any]:
+    """Flatten a one-row OpenBB result (yfinance metrics/consensus) into
+    {field: value}: numbers NaN-safe, strings kept, None and ids dropped."""
+    data: dict[str, Any] = {}
+    for r in records:
+        if not isinstance(r, dict):
+            continue
+        for key, value in r.items():
+            if key in ("symbol", "currency") or value is None:
+                continue
+            if isinstance(value, str):
+                data[key] = value
+                continue
+            num = _to_float(value)
+            if num is not None:
+                data[key] = num
+    return data
