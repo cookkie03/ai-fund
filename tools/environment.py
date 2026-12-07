@@ -868,6 +868,23 @@ class AgentEnvironment:
                     ).fetchone()
                     if waiting:
                         raise ValueError(f"Await specialist reply: {waiting['agent']}")
+                    if direction in ("buy", "sell"):
+                        # Completeness gate (wiki: Investment State): a trade proposal needs the
+                        # technical levels and the bear case from this cycle.
+                        replied = {
+                            r["author"] for r in self.db.connection.execute(
+                                "SELECT DISTINCT author FROM messages WHERE cycle_id = ? "
+                                "AND author IN ('technical_analyst', 'risk_analyst')",
+                                (cycle_id,),
+                            )
+                        }
+                        missing = {"technical_analyst", "risk_analyst"} - replied
+                        if missing:
+                            raise ValueError(
+                                "Una proposta buy/sell richiede i contributi di questo ciclo di "
+                                f"{', '.join(sorted(missing))}: scrivigli con send_message e "
+                                "proponi dopo la loro risposta (hold è sempre ammesso)."
+                            )
                     existing = self.db.connection.execute(
                         "SELECT id FROM proposals WHERE cycle_id=? AND status IN ('pending','accepted') LIMIT 1", (cycle_id,)
                     ).fetchone()

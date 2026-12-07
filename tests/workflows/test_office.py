@@ -435,7 +435,7 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
 def test_ticker_agent_orchestrates_and_pm_defers_proposal(db, env, order_flow, fixed_now):
     script = {
         ("ticker:AAPL", 0): StepResult(tool_calls=[ToolCall(
-            id="p", name="submit_proposal", args={"ticker": "AAPL", "direction": "buy",
+            id="p", name="submit_proposal", args={"ticker": "AAPL", "direction": "hold",
                                                     "conviction": 0.8, "reason": "Opportunity"})], done=True),
         ("portfolio_manager", 0): StepResult(tool_calls=[ToolCall(
             id="d", name="decide_proposal", args={"proposal_id": 1, "action": "defer",
@@ -452,9 +452,12 @@ def test_ticker_agent_orchestrates_and_pm_defers_proposal(db, env, order_flow, f
 
 def test_ticker_agent_receives_specialist_reply_before_proposing(db, env, order_flow, fixed_now):
     script = {
-        ("ticker:AAPL", 0): StepResult(outgoing_messages=[OutgoingMessage(
-            to_agent="technical_analyst", chat="AAPL", text="Analyze")], done=True),
+        ("ticker:AAPL", 0): StepResult(outgoing_messages=[
+            OutgoingMessage(to_agent="technical_analyst", chat="AAPL", text="Analyze"),
+            OutgoingMessage(to_agent="risk_analyst", chat="AAPL", text="Bear case"),
+        ], done=True),
         ("technical_analyst", 0): StepResult(content="Technical view", done=True),
+        ("risk_analyst", 0): StepResult(content="Risk view", done=True),
         ("ticker:AAPL", 1): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
             "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Trend"})], done=True),
         ("portfolio_manager", 0): StepResult(tool_calls=[ToolCall(id="d", name="decide_proposal", args={
@@ -479,7 +482,7 @@ def test_parallel_ticker_cycles_keep_their_proposals_separate(tmp_path, env, ord
             ticker = agent.name.split(":")[-1] if agent.name.startswith("ticker:") else None
             if ticker:
                 return StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
-                    "ticker": ticker, "direction": "buy", "conviction": 0.5, "reason": ticker})], done=True)
+                    "ticker": ticker, "direction": "hold", "conviction": 0.5, "reason": ticker})], done=True)
             return StepResult(done=True)
 
     db_path = tmp_path / "parallel.db"
@@ -501,10 +504,22 @@ def test_parallel_ticker_cycles_keep_their_proposals_separate(tmp_path, env, ord
 
 
 
+# The ticker agent consults Technical and Risk before a buy/sell proposal (completeness gate).
+_DESK_REPLIES = {
+    ("ticker:AAPL", 0): StepResult(outgoing_messages=[
+        OutgoingMessage(to_agent="technical_analyst", chat="AAPL", text="Levels?"),
+        OutgoingMessage(to_agent="risk_analyst", chat="AAPL", text="Bear case?"),
+    ], done=True),
+    ("technical_analyst", 0): StepResult(content="Uptrend above SMA50", done=True),
+    ("risk_analyst", 0): StepResult(content="Risk acceptable", done=True),
+}
+
+
 def test_accepted_proposal_goes_through_risk_gate(db, broker, env, order_flow, fixed_now):
     db.set_ticker_state("AAPL", {"coefficients": {"risk_fraction": 0.003}})
     script = {
-        ("ticker:AAPL", 0): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
+        **_DESK_REPLIES,
+        ("ticker:AAPL", 1): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
             "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Opportunity"})], done=True),
         ("portfolio_manager", 0): StepResult(tool_calls=[ToolCall(id="d", name="decide_proposal", args={
             "proposal_id": 1, "action": "accept", "reason": "Approve"})], done=True),
@@ -523,7 +538,8 @@ def test_risk_gate_blocks_accepted_ticker_proposal(db, broker, env, order_flow, 
     settings.limits.max_risk_per_trade_fraction = 0.000001
     db.set_ticker_state("AAPL", {"coefficients": {"risk_fraction": 0.003}})
     script = {
-        ("ticker:AAPL", 0): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
+        **_DESK_REPLIES,
+        ("ticker:AAPL", 1): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
             "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Opportunity"})], done=True),
         ("portfolio_manager", 0): StepResult(tool_calls=[ToolCall(id="d", name="decide_proposal", args={
             "proposal_id": 1, "action": "accept", "reason": "Approve"})], done=True),
@@ -1460,3 +1476,49 @@ def test_agent_over_daily_budget_is_not_called(db, broker, env, order_flow, fixe
     assert office.deliver(task) == "rimando"
     assert not [c for c in backend.calls if c.agent.name == "ticker:AAPL"]
     assert any("Budget giornaliero" in r["text"] for r in db.connection.execute("SELECT text FROM inbox"))
+
+
+def test_accept_without_persisted_draft_reaches_risk_gate(db, broker, env, order_flow, fixed_now):
+    """The PM accepts after read_draft computed the draft on the fly: the draft is recomputed."""
+    script = {
+        ("portfolio_manager", 0): StepResult(
+            tool_calls=[
+                ToolCall(id="s", name="schedule_next_check", args={"ticker": "AAPL", "when": "2026-06-03T10:00:00Z"}),
+                ToolCall(id="a", name="accept_order", args={"ticker": "AAPL", "action": "buy", "reason": "Strong thesis"}),
+            ],
+            done=True,
+        )
+    }
+    office = Office(db=db, backend=ScriptedBackend(script), env_factory=env, order_flow=order_flow,
+                    clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.MANUAL, reason="Manual check")
+
+    office.deliver(task)
+    pm_chat = db.get_or_create_chat("portfolio_manager", "AAPL")
+    last = db.list_messages(pm_chat)[-1]["text"]
+    # The draft was computed and reached the Risk Gate (which judges the size), instead of
+    # stopping at "no valid draft in state".
+    assert "Nessuna bozza" not in last
+    assert "exceeds maximum allowed" in last
+
+
+def test_buy_proposal_without_desk_is_refused(db, env, order_flow, fixed_now):
+    """A ticker agent cannot propose a trade without this cycle's Technical and Risk contributions."""
+    script = {
+        ("ticker:AAPL", 0): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
+            "ticker": "AAPL", "direction": "buy", "conviction": 0.9, "reason": "Gut feeling"})], done=False),
+        ("ticker:AAPL", 1): StepResult(content="ok", done=True),
+        ("ticker:AAPL", 2): StepResult(content="ok", done=True),
+        ("ticker:AAPL", 3): StepResult(content="ok", done=True),
+    }
+    office = Office(db=db, backend=ScriptedBackend(script), env_factory=env,
+                    order_flow=order_flow, clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.AGENT, reason="Analyze")
+    office.deliver(task)
+    assert db.connection.execute("SELECT COUNT(*) FROM proposals").fetchone()[0] == 0
+    refused = db.connection.execute(
+        "SELECT error FROM tool_calls WHERE tool = 'submit_proposal'"
+    ).fetchone()
+    assert refused and "technical_analyst" in (refused["error"] or "")

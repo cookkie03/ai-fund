@@ -409,6 +409,14 @@ class CycleRunner:
     def _process_order_flow(self, action: str, state: dict[str, Any]) -> Outcome:
         draft_dict = state.get("draft")
         if not draft_dict:
+            # The draft is deterministic and computed on demand (read_draft): an accept that
+            # arrives before it was persisted must use the same computation, not give up.
+            try:
+                draft_dict = (self.env.current_draft(self.ticker) or {}).get("draft")
+            except Exception:
+                logger.exception("Bozza non calcolabile per %s", self.ticker)
+                draft_dict = None
+        if not draft_dict or draft_dict.get("side") != action:
             return Outcome(
                 status="deferred",
                 reasons=("Nessuna bozza dell'ordine valida presente nello stato",),
