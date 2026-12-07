@@ -93,6 +93,8 @@ class SettingsStore:
             try:
                 overrides = json.loads(row["after_json"])
                 for k, v in overrides.items():
+                    if k.startswith("agents.") and k.endswith(".daily_budget_usd"):
+                        k = k.removesuffix("_usd")  # rows saved before the key was mapped
                     set_nested(base, k, v)
             except Exception:
                 pass
@@ -117,6 +119,9 @@ class SettingsStore:
                 if len(parts) != 3 or parts[2] not in ("model", "endpoint", "effort", "daily_budget_usd"):
                     reasons.append(f"Impostazione agente non valida: {k}")
                     continue
+                if parts[2] == "daily_budget_usd":
+                    # The UI speaks USD; AgentConfig stores it as daily_budget.
+                    k = f"agents.{parts[1]}.daily_budget"
                 clean[k] = raw
                 continue
 

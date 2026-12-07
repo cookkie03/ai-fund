@@ -1141,7 +1141,7 @@ class ReadModel:
                 "model": cfg.model,
                 "endpoint": cfg.endpoint,
                 "effort": cfg.effort,
-                "daily_budget_usd": 50.0,
+                "daily_budget_usd": cfg.daily_budget,
                 "today_cost": today_cost,
                 "prompt_version": prompt_version,
                 "prompt_updated_ts": prompt_updated_ts,

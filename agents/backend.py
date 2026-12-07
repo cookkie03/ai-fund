@@ -258,6 +258,9 @@ class OpenAICompatibleBackend:
 
         if tools:
             payload["tools"] = self._format_tools(tools)
+        if "openrouter.ai" in url:
+            # OpenRouter reports the real cost only when asked: needed for the daily budgets.
+            payload["usage"] = {"include": True}
 
         headers: dict[str, str] = {"Content-Type": "application/json"}
         api_key = self._resolve_api_key(agent)
@@ -386,6 +389,7 @@ class OpenAICompatibleBackend:
                 prompt_tokens=raw_usage.get("prompt_tokens", 0),
                 completion_tokens=raw_usage.get("completion_tokens", 0),
                 total_tokens=raw_usage.get("total_tokens", 0),
+                cost=_float_or_none(raw_usage.get("cost")),
             )
 
         return StepResult(
@@ -395,3 +399,10 @@ class OpenAICompatibleBackend:
             done=done,
             usage=usage,
         )
+
+
+def _float_or_none(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None

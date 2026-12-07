@@ -1435,3 +1435,28 @@ def test_saved_settings_survive_restart(tmp_path):
         SettingsStore(office_db, defaults).update({f"agents.{agent}.model": "deepseek/x"}, "test", "tester")
 
     assert _with_saved_settings(office_db, defaults).get_agent(agent).model == "deepseek/x"
+
+
+def test_agent_over_daily_budget_is_not_called(db, broker, env, order_flow, fixed_now):
+    """A coordinator that spent its daily budget makes no LLM call and the cycle is Rimando."""
+    from config.office_settings import AgentConfig
+
+    settings = OfficeSettings()
+    agents = dict(settings.agents)
+    agents["ticker_agent"] = AgentConfig(model="m", daily_budget=1.0)
+    agents["portfolio_manager"] = AgentConfig(model="m", daily_budget=1.0)
+    settings = settings.model_copy(update={"agents": agents})
+    db.connection.execute(
+        "INSERT INTO llm_calls (ts, agent, chat_id, model, prompt_hash, tokens_in, tokens_out, cost, duration_ms) "
+        "VALUES (?, 'ticker:AAPL', 1, 'm', '', 0, 0, 1.5, 0)",
+        (fixed_now.isoformat(),),
+    )
+    backend = ScriptedBackend({("ticker:AAPL", 0): StepResult(content="x", done=True)})
+    office = Office(db=db, backend=backend, env_factory=lambda cid: env, order_flow=order_flow,
+                    settings=settings, clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.MANUAL, reason="Review", data={})
+
+    assert office.deliver(task) == "rimando"
+    assert not [c for c in backend.calls if c.agent.name == "ticker:AAPL"]
+    assert any("Budget giornaliero" in r["text"] for r in db.connection.execute("SELECT text FROM inbox"))

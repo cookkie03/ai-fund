@@ -36,6 +36,10 @@ logger = logging.getLogger(__name__)
 _MAX_TOOL_TURNS = 12
 _MAX_COORDINATOR_NUDGES = 2
 
+
+class DailyBudgetExceeded(RuntimeError):
+    """The agent spent its daily LLM budget: no call is made until tomorrow."""
+
 # Market is part of the desk (canvas: Analyst Research = Market + Sentiment): it answers when
 # the ticker agent or the PM writes to it in a ticker cycle.
 _ANALYST_AGENTS = (
@@ -224,6 +228,26 @@ class CycleRunner:
                 role = "user"
             context.append(ChatMessage(role=role, content=text, name=author))
         return context
+
+    def _check_daily_budget(self, agent_name: str) -> None:
+        """Stop an agent that already spent its daily budget (settings: agents.<id>.daily_budget)."""
+        try:
+            limit = self.settings.get_agent(agent_name).daily_budget
+        except KeyError:
+            return
+        if not limit:
+            return
+        day = self.get_now().strftime("%Y-%m-%d")
+        pattern = "ticker:%" if agent_name.startswith("ticker:") else agent_name
+        row = self.db.connection.execute(
+            "SELECT COALESCE(SUM(cost), 0) FROM llm_calls WHERE agent LIKE ? AND ts LIKE ?",
+            (pattern, f"{day}%"),
+        ).fetchone()
+        spent = float(row[0] or 0)
+        if spent >= float(limit):
+            raise DailyBudgetExceeded(
+                f"Budget giornaliero di {agent_name} esaurito: {spent:.2f} su {float(limit):.2f} USD"
+            )
 
     def _situation_header(self) -> str:
         """Where and when the agent is: the models otherwise assume their training date."""
@@ -478,6 +502,7 @@ class CycleRunner:
         while True:
             attempt += 1
             try:
+                self._check_daily_budget(agent_name)
                 chat_context = self._build_chat_context(agent_name, chat_id) + (extra_context or [])
                 tools = self.env.tools_for(agent_name, chat_id=chat_id, cycle_id=self.cycle_id)
                 agent_spec = self._get_agent_spec(agent_name)
@@ -508,6 +533,11 @@ class CycleRunner:
                         )
                     )
                 return result
+            except DailyBudgetExceeded as exc:
+                # No retry: a coordinator without budget ends the cycle as Rimando, a specialist
+                # is skipped and the cycle goes on without it.
+                self.db.add_inbox("warning", str(exc), ts=self.get_now_iso())
+                return None
             except Exception as exc:
                 if attempt <= 2:
                     self.sleep_fn(wait)
