@@ -1522,3 +1522,34 @@ def test_buy_proposal_without_desk_is_refused(db, env, order_flow, fixed_now):
         "SELECT error FROM tool_calls WHERE tool = 'submit_proposal'"
     ).fetchone()
     assert refused and "technical_analyst" in (refused["error"] or "")
+
+
+def test_closed_cycle_leaves_no_proposal_waiting(db, env, order_flow, fixed_now):
+    """Proposals still pending when the cycle closes follow its outcome, and a new
+    proposal for the same ticker supersedes older pending ones."""
+    next_cycle = (db.connection.execute("SELECT COALESCE(MAX(id), 0) FROM cycles").fetchone()[0]) + 1
+    db.connection.execute(
+        "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason, cycle_id) "
+        "VALUES ('AAPL', 'ticker:AAPL', 'pending', 'hold', 0.5, '2026-06-01T00:00:00Z', 'old', ?)",
+        (next_cycle,),
+    )
+    db.connection.commit()
+    script = {("portfolio_manager", 0): StepResult(content="Nothing to do", done=True)}
+    office = Office(db=db, backend=ScriptedBackend(script), env_factory=env,
+                    order_flow=order_flow, clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                         source=TaskSource.MANUAL, reason="Manual check")
+    office.deliver(task)
+    status = db.connection.execute("SELECT status FROM proposals").fetchone()[0]
+    assert status == "deferred"
+
+    # Supersede: a pending proposal from another cycle is closed by a new one.
+    db.connection.execute(
+        "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason, cycle_id) "
+        "VALUES ('AAPL', 'ticker:AAPL', 'pending', 'hold', 0.5, '2026-06-01T00:00:00Z', 'stale', 9999)"
+    )
+    db.connection.commit()
+    tools = {t.name: t for t in env.tools_for("ticker:AAPL", None)}
+    tools["submit_proposal"].fn(ticker="AAPL", direction="hold", conviction=0.4, reason="fresh look")
+    rows = dict(db.connection.execute("SELECT reason, status FROM proposals").fetchall())
+    assert rows["stale"] == "deferred" and rows["fresh look"] == "pending"

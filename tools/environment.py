@@ -1100,6 +1100,12 @@ class AgentEnvironment:
                     raise ValueError("Proposal reason is required")
                 now = self._now_iso()
                 with self.db.transaction():
+                    # A new proposal supersedes older ones still pending for this ticker.
+                    self.db.connection.execute(
+                        "UPDATE proposals SET status = 'deferred', decided_ts = ?, decided_by = 'superseded' "
+                        "WHERE ticker = ? AND status = 'pending' AND (cycle_id IS NOT ? OR cycle_id IS NULL)",
+                        (now, sym, cycle_id),
+                    )
                     cursor = self.db.connection.execute(
                         "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason, cycle_id) "
                         "VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)",

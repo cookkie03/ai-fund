@@ -676,6 +676,11 @@ def create_app(
     def get_risk_gate_rules() -> dict[str, Any]:
         return runtime.read.risk_gate_rules()
 
+    @app.get("/v1/read/broker_orders", dependencies=[Depends(verify_auth)])
+    def get_broker_orders(request: Request, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
+        rt = _resolve_runtime(request)
+        return rt.read.broker_orders(limit=limit)
+
     @app.get("/v1/read/extractors", dependencies=[Depends(verify_auth)])
     def get_extractors(request: Request) -> list[dict[str, Any]]:
         rt = _resolve_runtime(request)

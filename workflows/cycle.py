@@ -89,7 +89,16 @@ class CycleRunner:
         self._init_last_seen()
 
     def _close_cycle(self, outcome: str) -> None:
-        self.db.close_cycle(self.cycle_id, outcome=outcome, closed_ts=self.get_now_iso())
+        now = self.get_now_iso()
+        self.db.close_cycle(self.cycle_id, outcome=outcome, closed_ts=now)
+        # A closed cycle leaves no proposal waiting for the PM: the ones still
+        # pending follow the cycle outcome (accept_order does not touch them).
+        self.db.connection.execute(
+            "UPDATE proposals SET status = ?, decided_ts = COALESCE(decided_ts, ?), "
+            "decided_by = COALESCE(decided_by, 'portfolio_manager') "
+            "WHERE cycle_id = ? AND status = 'pending'",
+            ("accepted" if outcome == "accepted" else "deferred", now, self.cycle_id),
+        )
         if outcome == "rimando":
             self.db.write_dossier_section(self.ticker, "status", "monitoring", "system", self.get_now_iso())
         if self.event_log is not None:

@@ -195,3 +195,23 @@ export type ExitPreview = {
 };
 
 export type UpdateRiskLimitsPayload = { limits: Partial<RiskLimits>; reason: string; confirm: true };
+
+/** One order from the broker's own history (`GET /v1/read/broker_orders`); bracket legs flattened. */
+export type BrokerOrder = {
+  id: string;
+  parent_id: string | null;
+  client_order_id: string;
+  symbol: string | null;
+  side: string | null;
+  order_type: string | null;
+  status: string;
+  qty: number | null;
+  filled_qty: number | null;
+  limit_price: number | null;
+  stop_price: number | null;
+  avg_fill_price: number | null;
+  submitted_at: string | null;
+  filled_at: string | null;
+  /** Placed by this office (vs. the broker dashboard or an earlier install). */
+  ours: boolean;
+};

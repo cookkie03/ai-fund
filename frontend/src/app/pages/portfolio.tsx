@@ -20,8 +20,8 @@ import { AnimatedNumber } from "@/ds/motion"
 import { EquityChart } from "@/ds/blocks/charts"
 import { LimitBar } from "@/ds/blocks/risk"
 import { money } from "@/ds/blocks/stat-card"
-import { useAllocation, useAttribution, useBenchmark, useEquityCurve, usePerformance, usePortfolioTrades, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
-import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type PortfolioPosition } from "@/features/portfolio/types"
+import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePortfolioTrades, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
+import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type PortfolioPosition, type BrokerOrder } from "@/features/portfolio/types"
 import { fmtDay, fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
@@ -45,6 +45,13 @@ const LIMIT_LABEL: Record<LimitName, string> = {
 }
 const isFraction = (n: string) => n.endsWith("_fraction")
 
+function orderPrice(o: BrokerOrder): string {
+  if (o.avg_fill_price != null) return `$${o.avg_fill_price.toFixed(2)}`
+  if (o.limit_price != null) return `limit $${o.limit_price.toFixed(2)}`
+  if (o.stop_price != null) return `stop $${o.stop_price.toFixed(2)}`
+  return "market"
+}
+
 function toRef(p: PortfolioPosition): PositionRef {
   return { symbol: p.ticker, qty: p.qty, price: p.current_price, stop: p.stop_price, target: p.target_price }
 }
@@ -56,12 +63,13 @@ export function PortfolioPage() {
   const [period, setPeriod] = useState<Period>("1M")
   const [spy, setSpy] = useState(false)
   const [params, setParams] = useSearchParams()
-  const tab = ["positions", "performance", "risk"].includes(params.get("tab") ?? "") ? params.get("tab")! : "positions"
+  const tab = ["positions", "activity", "performance", "risk"].includes(params.get("tab") ?? "") ? params.get("tab")! : "positions"
   const setTab = (t: string) => setParams((p) => { const n = new URLSearchParams(p); if (t === "positions") n.delete("tab"); else n.set("tab", t); return n }, { replace: true })
   const [sell, setSell] = useState<PositionRef | null>(null)
   const [exits, setExits] = useState<PositionRef | null>(null)
   const summary = useSummary()
   const positions = usePositions()
+  const brokerOrders = useBrokerOrders()
   const allocation = useAllocation()
   const equity = useEquityCurve()
   const benchmark = useBenchmark(spy)
@@ -73,6 +81,7 @@ export function PortfolioPage() {
   const capitalOff = useCapitalOff()
 
   const s = sourced(summary.data)
+  const brokerRows = sourced(brokerOrders.data) ?? []
   const pos = sourced(positions.data) ?? []
   const p = sourced(perf.data)
   const lim = sourced(limits.data)
@@ -147,7 +156,7 @@ export function PortfolioPage() {
       </section>
 
       <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-        <TabsList><TabsTrigger value="positions">Positions</TabsTrigger><TabsTrigger value="performance">Performance</TabsTrigger><TabsTrigger value="risk">Risk</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="positions">Positions</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger><TabsTrigger value="performance">Performance</TabsTrigger><TabsTrigger value="risk">Risk</TabsTrigger></TabsList>
 
         <TabsContent value="positions" className="mt-4">
           <Card>
@@ -183,6 +192,39 @@ export function PortfolioPage() {
                     ))}
                   </TableBody>
                   <TableFooter><TableRow><TableCell className="pl-6" colSpan={5}>Unrealized P&L</TableCell><TableCell className="text-right"><Delta value={unrealized} kind="amount" /></TableCell><TableCell colSpan={2} /></TableRow></TableFooter>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="activity" className="mt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle>Broker activity</CardTitle>
+              <CardDescription>Every order on the broker account, newest first. Office marks the ones the agents placed; External ones came from the broker dashboard or an earlier install.</CardDescription>
+            </CardHeader>
+            <CardContent className="px-0">
+              {brokerOrders.isPending ? <Skeleton className="mx-6 h-40" /> : brokerRows.length === 0 ? (
+                <Empty className="py-10"><EmptyHeader><EmptyTitle>No broker orders</EmptyTitle><EmptyDescription>{unavailableNote(brokerOrders.data) ?? (brokerOrders.isError ? "The broker did not answer." : "Orders appear here once one is sent to the broker.")}</EmptyDescription></EmptyHeader></Empty>
+              ) : (
+                <Table>
+                  <TableHeader><TableRow><TableHead className="pl-6">Submitted</TableHead><TableHead>Instrument</TableHead><TableHead>Side</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Filled</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead><TableHead className="pr-6">Source</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {brokerRows.map((o) => (
+                      <TableRow key={o.id} className={o.parent_id ? "text-muted-foreground" : undefined}>
+                        <TableCell className="pl-6 tabular-nums">{o.parent_id ? "leg" : fmtWhen(o.submitted_at)}</TableCell>
+                        <TableCell className="font-medium">{o.symbol ?? "-"}</TableCell>
+                        <TableCell className="capitalize">{o.side ?? "-"}</TableCell>
+                        <TableCell className="capitalize">{(o.order_type ?? "-").replace("_", " ")}</TableCell>
+                        <TableCell className="text-right tabular-nums">{o.qty ?? "-"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{o.filled_qty ?? 0}</TableCell>
+                        <TableCell className="text-right tabular-nums">{orderPrice(o)}</TableCell>
+                        <TableCell className="capitalize">{o.status.replace("_", " ")}</TableCell>
+                        <TableCell className="pr-6">{o.ours ? "Office" : "External"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
                 </Table>
               )}
             </CardContent>

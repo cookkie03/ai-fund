@@ -7,6 +7,7 @@ import {
   fetchAllocation,
   fetchAttribution,
   fetchBenchmarkBars,
+  fetchBrokerOrders,
   fetchEquity,
   fetchPerformance,
   fetchPositions,
@@ -32,6 +33,11 @@ export function useSummary() {
 export function usePositions() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["pf", "positions", target.id], queryFn: () => fetchPositions(client), refetchInterval: 30_000 });
+}
+
+export function useBrokerOrders() {
+  const { client, target } = useRuntime();
+  return useQuery({ queryKey: ["pf", "broker_orders", target.id], queryFn: () => fetchBrokerOrders(client), refetchInterval: 60_000 });
 }
 
 export function useAllocation() {

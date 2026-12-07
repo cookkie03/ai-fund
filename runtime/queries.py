@@ -1314,6 +1314,60 @@ class ReadModel:
             for r in db.list_backup_records(limit=100)
         ]
 
+    def broker_orders(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Order history straight from the broker (legs flattened), newest first.
+
+        ``ours`` marks orders the office placed (client id known to ``orders``);
+        the rest were placed outside this office (dashboard, earlier installs).
+        """
+        office = getattr(self._runtime, "office", None)
+        flow = getattr(office, "order_flow", None)
+        broker = getattr(flow, "broker", None) or getattr(office, "broker_reader", None)
+        if broker is None or not hasattr(broker, "get_orders"):
+            return []
+        from brokers.models import OrderQuery
+
+        orders = broker.get_orders(OrderQuery(status="all", limit=max(1, min(int(limit), 500))))
+        conn = self._get_connection()
+        try:
+            known = {str(r[0]) for r in conn.execute("SELECT client_order_id FROM orders")}
+        finally:
+            if self.db_path != ":memory:":
+                conn.close()
+
+        def num(value: Any) -> float | None:
+            return None if value is None else float(value)
+
+        def ts(value: Any) -> str | None:
+            return value.isoformat().replace("+00:00", "Z") if value is not None else None
+
+        out: list[dict[str, Any]] = []
+
+        def add(o: Any, parent: str | None) -> None:
+            out.append({
+                "id": str(o.id),
+                "parent_id": parent,
+                "client_order_id": str(o.client_order_id),
+                "symbol": o.symbol,
+                "side": o.side,
+                "order_type": o.order_type,
+                "status": o.status,
+                "qty": num(o.quantity),
+                "filled_qty": num(o.filled_quantity),
+                "limit_price": num(o.limit_price),
+                "stop_price": num(o.stop_price),
+                "avg_fill_price": num(o.average_fill_price),
+                "submitted_at": ts(o.submitted_at),
+                "filled_at": ts(o.filled_at),
+                "ours": str(o.client_order_id) in known,
+            })
+            for leg in getattr(o, "legs", ()) or ():
+                add(leg, str(o.id))
+
+        for order in orders:
+            add(order, None)
+        return out
+
     def extractors(self) -> list[dict[str, Any]]:
         """Return extractor status per kind: vendor, last fetch, next due, rows,
         paused-until, last error.
@@ -1843,7 +1897,10 @@ class ReadModel:
                     change = val - base_eq
                     chg_frac = (change / base_eq) if base_eq > 0 else 0.0
                 else:
-                    change = float(port.realized_pnl_today + port.unrealized_pnl)
+                    summary = self.portfolio_summary()
+                    change = float(
+                        (summary.get("realized_pnl_today") or 0.0) + (summary.get("unrealized_pnl") or 0.0)
+                    )
                     base = val - change
                     chg_frac = (change / base) if base > 0 else 0.0
                 portfolio_data = {

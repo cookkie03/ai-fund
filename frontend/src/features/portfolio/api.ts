@@ -6,6 +6,7 @@ import type { Bar, CommandResult, EquityPoint, Order, PortfolioSnapshot, Trade }
 import type {
   Allocation,
   Attribution,
+  BrokerOrder,
   ClosePositionPayload,
   ClosePreview,
   EquityPointDD,
@@ -270,6 +271,30 @@ export function fetchPositions(client: RuntimeClient): Promise<Sourced<Portfolio
       data: derivePositions(await base(client, ["snapshot", "trades", "orders"])),
       note: "Positions from the broker; stop and target from the entry order. Sector and agent are unavailable until the Runtime exposes /v1/read/positions.",
     }),
+  );
+}
+
+export function fetchBrokerOrders(client: RuntimeClient, limit = 50): Promise<Sourced<BrokerOrder[]>> {
+  return exposed(
+    async () =>
+      list(await client.read<unknown>("broker_orders", { limit }), "orders").map((o) => ({
+        id: str(o.id) ?? "",
+        parent_id: str(o.parent_id),
+        client_order_id: str(o.client_order_id) ?? "",
+        symbol: str(o.symbol),
+        side: str(o.side),
+        order_type: str(o.order_type),
+        status: str(o.status) ?? "",
+        qty: num(o.qty),
+        filled_qty: num(o.filled_qty),
+        limit_price: num(o.limit_price),
+        stop_price: num(o.stop_price),
+        avg_fill_price: num(o.avg_fill_price),
+        submitted_at: str(o.submitted_at),
+        filled_at: str(o.filled_at),
+        ours: o.ours === true,
+      })),
+    unavailable("broker_orders", "The broker order history"),
   );
 }
 
