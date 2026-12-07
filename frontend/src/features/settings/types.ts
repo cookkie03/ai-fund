@@ -153,6 +153,10 @@ export type ExtractorRow = {
   rows: number;
   paused_until: string | null;
   last_error: string | null;
+  /** Tracked tickers (per-ticker kinds only). */
+  tickers: number | null;
+  /** Tracked tickers with no data yet for this kind. */
+  missing: string[];
 };
 
 /** `GET /v1/read/extractors` */

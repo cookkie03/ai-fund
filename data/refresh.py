@@ -276,6 +276,9 @@ def refresh_watchlist_and_portfolio(
         except Exception as exc:
             errors.append({"ticker": None, "kind": kind, "error": str(exc)})
 
+    if scheduler is not None:
+        scheduler.flush()
+
     return {
         "tickers": target_tickers,
         "refreshed": refreshed,

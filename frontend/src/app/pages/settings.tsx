@@ -29,7 +29,7 @@ import { useAgentConfigs, useBackups, useExtractors, usePrompt, usePromptHistory
 import type { DiffLine, SettingItem } from "@/features/settings/types"
 import AccountsSection from "@/app/settings/accounts"
 import { useRuntime } from "@/lib/runtime/provider"
-import { fmtAge, fmtDateTime, fmtVolume, parseTs } from "@/lib/format"
+import { fmtAge, fmtUntil, fmtDateTime, fmtVolume, parseTs } from "@/lib/format"
 import { cn } from "cn"
 import { AlertsSection } from "@/app/settings/alerts"
 
@@ -341,7 +341,14 @@ function ExtractorsSection() {
                 <TableCell className="font-mono text-xs">{r.kind}</TableCell>
                 <TableCell className="text-muted-foreground">{r.vendor || "—"}</TableCell>
                 <TableCell className="text-muted-foreground tabular-nums">{r.last_fetch ? fmtAge(parseTs(r.last_fetch)) : "—"}</TableCell>
-                <TableCell className="text-muted-foreground tabular-nums">{r.next_due ? fmtAge(parseTs(r.next_due)) : "—"}</TableCell>
+                <TableCell className="text-muted-foreground tabular-nums">
+                  {r.next_due ? fmtUntil(parseTs(r.next_due)) : "—"}
+                  {r.missing.length > 0 && (
+                    <span className="block text-xs" title={r.missing.join(", ")}>
+                      {r.missing.length} of {r.tickers ?? r.missing.length} without data: {r.missing.slice(0, 3).join(", ")}{r.missing.length > 3 ? "…" : ""}
+                    </span>
+                  )}
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{r.rows}</TableCell>
                 <TableCell>
                   {r.paused_until ? <ToneBadge tone="warning">Paused</ToneBadge> : r.last_error ? <ToneBadge tone="destructive">Error</ToneBadge> : <ToneBadge tone="outline">OK</ToneBadge>}

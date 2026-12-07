@@ -260,6 +260,8 @@ export function fetchExtractors(client: RuntimeClient): Promise<Sourced<Extracto
       rows: num(r.rows) ?? 0,
       paused_until: str(r.paused_until),
       last_error: str(r.last_error),
+      tickers: num(r.tickers),
+      missing: Array.isArray(r.missing) ? r.missing.map(String) : [],
     }))
     return { rows }
   })

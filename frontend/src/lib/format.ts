@@ -72,6 +72,19 @@ export function fmtAge(ms: number | null, now = Date.now()): string {
   return `${Math.floor(h / 24)} d`;
 }
 
+/** Time until a future moment: "in 23 h", "in 5 min"; a past or present moment is "due". */
+export function fmtUntil(ms: number | null, now = Date.now()): string {
+  if (ms === null) return "—";
+  const s = Math.round((ms - now) / 1000);
+  if (s <= 5) return "due";
+  if (s < 60) return `in ${s} s`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `in ${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 48) return `in ${h} h`;
+  return `in ${Math.floor(h / 24)} d`;
+}
+
 const dtf = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const tf = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const df = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short" });

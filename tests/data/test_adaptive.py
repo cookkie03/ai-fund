@@ -160,3 +160,17 @@ def test_data_refresh_job_sleeps_until_earliest_due(monkeypatch) -> None:
     assert job.next_run(last) == last + timedelta(minutes=1)
     job._next = last + timedelta(hours=5)  # watchlist re-checked at least hourly
     assert job.next_run(last) == last + timedelta(hours=1)
+
+
+def test_attempts_survive_restart_and_are_seen_by_readers(tmp_path) -> None:
+    db = OfficeDB(tmp_path / "x.db")
+    try:
+        job = AdaptiveScheduler(db.connection, clock=lambda: OPEN)
+        job.mark_attempt("insider", "BRK.B")
+        job.flush()
+        # A fresh instance (status endpoint, or the job after a restart) knows the retry time.
+        reader = AdaptiveScheduler(db.connection, clock=lambda: OPEN)
+        assert reader.next_due("insider", "BRK.B") == OPEN + timedelta(hours=12)
+        assert reader.is_due("insider", "AAPL")
+    finally:
+        db.close()

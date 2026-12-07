@@ -1409,7 +1409,12 @@ class ReadModel:
             if kind in MARKET_KINDS:
                 due = scheduler.next_due(kind, None, now)
             else:
-                due = scheduler.earliest_due(discover_tickers(cache), [kind], [], now)
+                from data.adaptive import last_fetch
+
+                tickers = discover_tickers(cache)
+                due = scheduler.earliest_due(tickers, [kind], [], now)
+                entry["tickers"] = len(tickers)
+                entry["missing"] = [t for t in tickers if last_fetch(conn, kind, t) is None]
             if due is not None:
                 entry["next_due"] = due.isoformat().replace("+00:00", "Z")
             paused = scheduler.backoff.paused_until(kind, now)
@@ -1431,6 +1436,8 @@ class ReadModel:
             "rows": 0,
             "paused_until": None,
             "last_error": None,
+            "tickers": None,
+            "missing": [],
         }
         
         if cache is None:

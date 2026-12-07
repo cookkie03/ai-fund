@@ -47,6 +47,7 @@ _NY = ZoneInfo("America/New_York")
 _OPEN, _CLOSE = time(9, 30), time(16, 0)
 _RATE_LIMIT = re.compile(r"\b(429|403)\b|rate.?limit|too many requests", re.IGNORECASE)
 _BACKOFF_KEY = "extractor.backoff."
+_ATTEMPTS_KEY = "extractor.attempts"
 
 
 def _utc(value: datetime) -> datetime:
@@ -286,7 +287,48 @@ class AdaptiveScheduler:
         self.clock = clock or (lambda: datetime.now(UTC))
         self.bar_interval = bar_interval
         self.backoff = VendorBackoff(conn)
-        self._attempts: dict[tuple[str, str | None], datetime] = {}
+        self._attempts: dict[tuple[str, str | None], datetime] = self._load_attempts()
+        self._dirty = False
+
+    def _load_attempts(self) -> dict[tuple[str, str | None], datetime]:
+        """Attempts saved by the refresh job, so every reader (job after a restart,
+        status endpoint) sees when a ticker without data will be retried."""
+        try:
+            row = self.conn.execute(
+                "SELECT value FROM system_state WHERE key = ?", (_ATTEMPTS_KEY,)
+            ).fetchone()
+            raw = json.loads(row[0]) if row and row[0] else {}
+        except (sqlite3.Error, TypeError, ValueError):
+            return {}
+        out: dict[tuple[str, str | None], datetime] = {}
+        for k, v in raw.items():
+            kind, _, key = str(k).partition("|")
+            ts = _parse_ts(v)
+            if ts is not None:
+                out[(kind, key or None)] = ts
+        return out
+
+    def flush(self, now: datetime | None = None) -> None:
+        """Persist the attempts (once per refresh run, not per item)."""
+        if not self._dirty:
+            return
+        now = _utc(now or self.clock())
+        horizon = now - timedelta(days=7)
+        payload = {
+            f"{kind}|{key or ''}": ts.isoformat()
+            for (kind, key), ts in self._attempts.items()
+            if ts >= horizon
+        }
+        try:
+            self.conn.execute(
+                "INSERT INTO system_state (key, value, updated_ts) VALUES (?, ?, ?) "
+                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_ts = excluded.updated_ts",
+                (_ATTEMPTS_KEY, json.dumps(payload), now.isoformat()),
+            )
+            self.conn.commit()
+            self._dirty = False
+        except sqlite3.Error:
+            pass
 
     def interval(self, kind: str, key: str | None, now: datetime) -> timedelta:
         base = self.bar_interval if kind == "prices_ohlcv" and self.bar_interval else None
@@ -308,6 +350,7 @@ class AdaptiveScheduler:
 
     def mark_attempt(self, kind: str, key: str | None, now: datetime | None = None) -> None:
         self._attempts[(kind, key)] = _utc(now or self.clock())
+        self._dirty = True
 
     def record_result(self, kind: str, error: BaseException | None, now: datetime | None = None) -> None:
         now = _utc(now or self.clock())
