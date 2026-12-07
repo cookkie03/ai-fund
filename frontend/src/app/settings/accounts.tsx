@@ -63,13 +63,17 @@ export default function AccountsSection() {
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
-        <Button onClick={() => setCreating(true)}>Add account</Button>
+        <Button className="self-start" onClick={() => setCreating(true)}>Add account</Button>
+        <CreateAccountDialog open={creating} onOpenChange={setCreating} />
       </div>
     )
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex justify-end">
+        <Button variant="outline" onClick={() => setCreating(true)}>Add account</Button>
+      </div>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {accounts.map((a) => (
           <AccountCard key={a.id} account={a} connection={connection} onEdit={() => setEditing(a.id)} onDelete={() => setDeleting({ id: a.id, name: a.name })} />

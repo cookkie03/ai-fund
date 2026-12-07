@@ -36,6 +36,7 @@ export class AccountsClient extends RuntimeClient {
     return this.request<Account>("/v1/accounts", {
       method: "POST",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
   }
@@ -45,6 +46,7 @@ export class AccountsClient extends RuntimeClient {
     return this.request<Account>(seg(id), {
       method: "PATCH",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
   }
@@ -70,6 +72,7 @@ export class AccountsClient extends RuntimeClient {
     return this.request<TestResult>(`${seg(id)}/test`, {
       method: "POST",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ target }),
     });
   }
@@ -84,6 +87,7 @@ export class AccountsClient extends RuntimeClient {
     return this.request<Account>(`${seg(id, name)}`, {
       method: "PUT",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
   }
@@ -101,6 +105,7 @@ export class AccountsClient extends RuntimeClient {
     return this.request<Account>(`/v1/accounts/${encodeURIComponent(id)}/vendor_credentials/${encodeURIComponent(field)}`, {
       method: "PUT",
       credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
   }

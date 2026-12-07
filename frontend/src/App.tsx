@@ -69,10 +69,11 @@ function PageRoutes() {
 /** The full cockpit shell: router, providers, sidebar layout, page routes. */
 function CockpitShell({ Shell, onUnauthorized, onLogout }: { Shell: typeof BrowserRouter | typeof HashRouter; onUnauthorized?: () => void; onLogout?: () => void }) {
   return (
-    <RuntimeProvider onUnauthorized={onUnauthorized}>
-      <TooltipProvider>
-        <MotionConfig reducedMotion="user">
-          <Shell>
+    // The router wraps the RuntimeProvider: it navigates to /settings/accounts when no account exists.
+    <Shell>
+      <RuntimeProvider onUnauthorized={onUnauthorized}>
+        <TooltipProvider>
+          <MotionConfig reducedMotion="user">
             <UiStateProvider>
               <BridgeProvider>
                 <PageMetaProvider>
@@ -82,11 +83,11 @@ function CockpitShell({ Shell, onUnauthorized, onLogout }: { Shell: typeof Brows
                 </PageMetaProvider>
               </BridgeProvider>
             </UiStateProvider>
-          </Shell>
-        </MotionConfig>
-      </TooltipProvider>
-      <Toaster position="bottom-right" />
-    </RuntimeProvider>
+          </MotionConfig>
+        </TooltipProvider>
+        <Toaster position="bottom-right" />
+      </RuntimeProvider>
+    </Shell>
   )
 }
 

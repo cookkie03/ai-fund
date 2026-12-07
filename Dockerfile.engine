@@ -42,6 +42,10 @@ COPY --from=frontend-builder /app/dist /app/frontend/dist
 
 RUN uv sync --locked --no-dev
 
+# Build OpenBB's extension package at image build time, not at the first import in the
+# running server (which takes tens of seconds and makes early catalog calls fail).
+RUN uv run --no-sync python -c "import openbb; openbb.build()"
+
 # Data volume: /data holds trading-agent.db, control.db, internal-token.
 # NOTE: the Python ``data/`` package lives under /app/data and is NOT part of
 # the volume, so it can never be shadowed by a stale volume mount.

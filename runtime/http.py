@@ -1011,17 +1011,21 @@ def create_app(
         if snap is None:
             return None
         ar = supervisor.get(account_id) if supervisor else None
+        acc = store.get_account(account_id)
+        # `missing` reflects the CURRENT configuration, not the one seen at start.
+        missing = _missing_for_account(store, acc) if acc else []
+        snap["missing"] = missing
         if ar is not None:
             snap["status"] = ar.status
             snap["status_detail"] = ar.status_detail
-            snap["missing"] = list(ar.missing)
-            snap["pending_restart"] = ar.pending_restart
+            # A stopped/incomplete account that is now complete is ready to (re)start.
+            snap["pending_restart"] = bool(ar.pending_restart) or (
+                ar.status != "running" and not missing
+            )
         else:
-            acc = store.get_account(account_id)
-            snap["status"] = "stopped"
+            snap["status"] = "needs_setup" if missing else "stopped"
             snap["status_detail"] = None
-            snap["missing"] = _missing_for_account(store, acc) if acc else []
-            snap["pending_restart"] = False
+            snap["pending_restart"] = not missing
         snap["runtime_base"] = f"/acct/{account_id}"
         return snap
 
@@ -1155,14 +1159,10 @@ def create_app(
         ar = supervisor.restart(account_id)
         if ar is None:
             raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
-        return {
-            "id": ar.account_id,
-            "status": ar.status,
-            "status_detail": ar.status_detail,
-            "missing": list(ar.missing),
-            "pending_restart": ar.pending_restart,
-            "runtime_base": f"/acct/{ar.account_id}",
-        }
+        snap = _account_status(ar.account_id)
+        if snap is None:
+            raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        return snap
 
     @app.post("/v1/accounts/{account_id}/test", dependencies=[Depends(verify_auth)])
     def test_account_route(account_id: str, payload: TestTarget) -> dict[str, Any]:
@@ -1189,7 +1189,8 @@ def create_app(
                         "commands": len(v.commands),
                     })
         except Exception:
-            pass
+            logger.exception("OpenBB vendor catalog unavailable")
+            raise HTTPException(status_code=503, detail="OpenBB vendor catalog unavailable")
         return out
 
     # Last: the SPA catch-all must come after every API route.
