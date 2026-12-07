@@ -58,6 +58,15 @@ TEST_INTERNAL_TOKEN = "test-internal-token"
 
 
 @pytest.fixture(autouse=True)
+def _no_built_frontend(tmp_path, monkeypatch):
+    """Tests do not depend on whether ``frontend/dist`` happens to be built locally.
+
+    Tests that need the SPA pass ``frontend_dir`` explicitly.
+    """
+    monkeypatch.setattr("runtime.http.default_frontend_dir", lambda: tmp_path / "no-frontend")
+
+
+@pytest.fixture(autouse=True)
 def _isolated_data_dir(tmp_path, monkeypatch):
     """Every test gets its own data dir (control.db, internal-token) and authenticated clients.
 

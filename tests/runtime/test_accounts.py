@@ -291,7 +291,13 @@ def _app_with_accounts(tmp_path, accounts_running=None, token="test-internal-tok
         sup._runtimes[acc.id] = ar
 
     from runtime.http import create_app
-    app = create_app(supervisor=sup, token=token, host="127.0.0.1", data_dir=data_dir)
+    # A built SPA is always present in production: test the routes with its catch-all mounted.
+    spa = tmp_path / "spa"
+    spa.mkdir(exist_ok=True)
+    (spa / "index.html").write_text("<!doctype html><title>spa</title>")
+    app = create_app(
+        supervisor=sup, token=token, host="127.0.0.1", data_dir=data_dir, frontend_dir=spa
+    )
     return app, store, sup, acc
 
 
@@ -565,3 +571,15 @@ def test_supervisor_error_status_on_start_exception(tmp_path, monkeypatch):
     # restart ricostruisce e, se il build fallisce di nuovo, resta in error.
     ar2 = sup.restart(acc.id)
     assert ar2.status == "error"
+
+
+def test_spa_catch_all_never_shadows_account_routes(tmp_path):
+    app, store, sup, acc = _app_with_accounts(tmp_path, accounts_running=True)
+    from fastapi.testclient import TestClient
+
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
+    assert client.get("/v1/accounts").headers["content-type"].startswith("application/json")
+    assert client.get(f"/acct/{acc.id}/v1/health").json()["account_label"] == "fake"
+    assert client.get("/acct/nope/v1/health").status_code in (404, 503)
+    assert "spa" in client.get("/settings/accounts").text
+

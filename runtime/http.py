@@ -954,8 +954,6 @@ def create_app(
             headers={"Cache-Control": "no-cache", "Connection": "keep-alive"},
         )
 
-    _mount_frontend(app, frontend_dir)
-
     # ------------------------------------------------------------------
     # Per-account runtime routes under /acct/{id}/v1/...
     # The same handler functions serve the legacy /v1 prefix (first running
@@ -1194,6 +1192,8 @@ def create_app(
             pass
         return out
 
+    # Last: the SPA catch-all must come after every API route.
+    _mount_frontend(app, frontend_dir)
     return app
 
 
@@ -1205,7 +1205,7 @@ def default_frontend_dir() -> Path:
 def _mount_frontend(app: FastAPI, frontend_dir: Path | None) -> None:
     """Serve the built cockpit at ``/`` with index.html fallback for client routes.
 
-    API (``/v1/*``) and ``/healthz`` are registered first and never shadowed. Without a build
+    API (``/v1/*``, ``/acct/*``) and ``/healthz`` are registered first and never shadowed. Without a build
     (local development with the Vite dev server) nothing is mounted.
     """
     root = (frontend_dir or default_frontend_dir()).resolve()
@@ -1215,7 +1215,7 @@ def _mount_frontend(app: FastAPI, frontend_dir: Path | None) -> None:
 
     @app.get("/{path:path}", include_in_schema=False)
     def serve_frontend(path: str) -> Response:
-        if path.startswith("v1/") or path == "v1" or path == "healthz":
+        if path.startswith(("v1/", "acct/")) or path in ("v1", "acct", "healthz"):
             raise HTTPException(status_code=404, detail="Not found")
         candidate = (root / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(root):
