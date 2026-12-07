@@ -6,6 +6,7 @@ import { useRuntime } from "@/lib/runtime/provider";
 import type { UpdateRiskGateRulesPayload } from "./api";
 import {
   fetchAgentConfigs,
+  fetchAlerts,
   fetchBackups,
   fetchPrompt,
   fetchPromptHistory,
@@ -59,6 +60,11 @@ export function useRuntimeHealth() {
 export function useBackups() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["cfg", "backups", target.id], queryFn: () => fetchBackups(client), refetchInterval: 300_000 });
+}
+
+export function useAlerts() {
+  const { client, target } = useRuntime();
+  return useQuery({ queryKey: ["cfg", "alerts", target.id], queryFn: () => fetchAlerts(client), refetchInterval: 60_000 });
 }
 
 /** Refetch Configurazioni reads after a command; the SSE events do the same when the backend emits them. */

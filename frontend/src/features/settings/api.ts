@@ -5,6 +5,7 @@ import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
 import type { CommandResult } from "@/lib/runtime/types";
 import type {
   AgentConfig,
+  Alert,
   Backup,
   ClearSecretPayload,
   DiffLine,
@@ -245,6 +246,23 @@ export function fetchRiskGateHistory(client: RuntimeClient, limit = 50): Promise
       after: (h.after && typeof h.after === "object" ? h.after : {}) as Record<string, number | boolean>,
     })),
   );
+}
+
+/** Last automatic alerts (alert_price, alert_earnings, alert_calendar). */
+export function fetchAlerts(client: RuntimeClient): Promise<Sourced<Alert[]>> {
+  return exposed("scheduled_tasks", "The automatic alerts", async () => {
+    const rows = arr(await client.read<unknown>("scheduled_tasks", { limit: 20 }));
+    return rows
+      .map((r) => ({
+        id: num(r.id) ?? 0,
+        source: str(r.source) ?? "",
+        ticker: str(r.chat) ?? "",
+        reason: str(r.reason) ?? "",
+        when: str(r.when_ts) ?? "",
+        status: str(r.status) ?? "",
+      }))
+      .filter((a) => a.source.startsWith("alert_"));
+  });
 }
 
 // ---------- commands ----------

@@ -30,6 +30,21 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "data.vendor.news": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor notizie", "description": "Vendor OpenBB per le notizie; lascia 'alpaca' per Alpaca + RSS (default)."},
     "data.vendor.macro_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario macro", "description": "Vendor OpenBB per il calendario macro, separati da virgola e uniti (default nasdaq, senza chiave; fred è supportato ma molto lento)."},
     "data.vendor.earnings_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario utili", "description": "Vendor OpenBB per il calendario utili (default nasdaq, senza chiave)."},
+    # --- Alert rules (section "alerts", apply "live") ---
+    "alerts.price.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Price alerts enabled", "description": "Valuta alert di prezzo a ogni chiusura di barra su posizioni e watchlist."},
+    "alerts.price.atr_k": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Price alert ATR multiplier (k)", "description": "Movimento >= k·ATR(14) dal close precedente. Default 2.", "unit": "×ATR"},
+    "alerts.price.volume_multiplier": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Volume multiplier (m)", "description": "Volume >= m× media volume stesso orario su N sedute. Default 2.", "unit": "×avg"},
+    "alerts.price.volume_sessions": {"type": "int", "min": 1, "max": 252, "apply": "live", "section": "alerts", "label": "Volume sessions (N)", "description": "Numero di sedute usate per la media volume stessa fascia oraria. Default 20.", "unit": "sessions"},
+    "alerts.price.level_distance_d": {"type": "float", "min": 0.0, "max": 5.0, "apply": "live", "section": "alerts", "label": "Level distance (d)", "description": "Prezzo entro d·ATR da stop loss, take profit o livello di tesi. Default 0,5.", "unit": "×ATR"},
+    "alerts.price.gap_g": {"type": "float", "min": 0.0, "max": 10.0, "apply": "live", "section": "alerts", "label": "Opening gap (g)", "description": "Gap in apertura >= g·ATR. Default 1.", "unit": "×ATR"},
+    "alerts.price.cooldown_hours": {"type": "int", "min": 0, "max": 168, "apply": "live", "section": "alerts", "label": "Cooldown (hours)", "description": "Ore minime tra due alert sullo stesso ticker. Default 3.", "unit": "hours"},
+    "alerts.earnings.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Earnings alerts enabled", "description": "Crea un alert per ogni posizione con utili entro N giorni di borsa."},
+    "alerts.earnings.window_days": {"type": "int", "min": 1, "max": 30, "apply": "live", "section": "alerts", "label": "Earnings window (trading days)", "description": "Giorni di borsa entro cui scatta l'avviso sugli utili. Default 3.", "unit": "trading days"},
+    "alerts.calendar.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Macro calendar alerts enabled", "description": "Crea un alert per ogni evento calendario in linea con i filtri, programmato prima dell'evento."},
+    "alerts.calendar.countries": {"type": "string", "apply": "live", "section": "alerts", "label": "Countries", "description": "Paesi ammessi, separati da virgola. Default United States.", "default": "United States"},
+    "alerts.calendar.importance_min": {"type": "enum", "options": ["low", "medium", "high"], "apply": "live", "section": "alerts", "label": "Minimum importance", "description": "Soglia di importanza dell'evento (quando il vendor la fornisce). Default high."},
+    "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Parole chiave ammesse nel nome evento, separate da virgola. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
+    "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minuti prima dell'evento in cui programmare l'alert. Default 30.", "unit": "minutes"},
 }
 
 

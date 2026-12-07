@@ -144,6 +144,16 @@ export type RuntimeHealth = {
 /** `GET /v1/read/backups` */
 export type Backup = { name: string; ts: string; size_bytes: number | null };
 
+/** One automatic alert row from the scheduled tasks log. */
+export type Alert = {
+  id: number;
+  source: string;
+  ticker: string;
+  reason: string;
+  when: string;
+  status: string;
+};
+
 // ---------- commands ----------
 
 export type SettingsChangePreview = { key: string; old: SettingValue; new: SettingValue; apply: ApplyMode; ok: boolean; reason: string | null };

@@ -293,3 +293,65 @@ def record_task_failure(task: ScheduledTask, now: datetime) -> ScheduledTask:
     delay_seconds = min(60 * (2**task.attempts), 3600)
     next_attempt = now + timedelta(seconds=delay_seconds)
     return replace(task, attempts=new_attempts, next_attempt_not_before=next_attempt)
+
+
+def ensure_next_check_task(
+    db: Any,
+    event_log: Any,
+    ticker: str,
+    next_check_date: str | date | datetime | None,
+    note: str | None = None,
+) -> int | None:
+    """Ensure a Scheduled task (source AGENT) exists for a ticker's next check date.
+
+    Dedupe: if a pending task already exists for this ticker on the same date, returns its id
+    without creating a duplicate. The task is scheduled for the start of the given date.
+    """
+    if next_check_date is None:
+        return None
+    if isinstance(next_check_date, datetime):
+        when_dt = next_check_date
+        if when_dt.tzinfo is None:
+            when_dt = when_dt.replace(tzinfo=UTC)
+    elif isinstance(next_check_date, date):
+        when_dt = datetime.combine(next_check_date, datetime.min.time(), tzinfo=UTC)
+    else:
+        try:
+            when_dt = datetime.fromisoformat(str(next_check_date).replace("Z", "+00:00"))
+            if when_dt.tzinfo is None:
+                when_dt = when_dt.replace(tzinfo=UTC)
+        except Exception:
+            return None
+    sym = ticker.upper().strip()
+    when_iso = when_dt.isoformat().replace("+00:00", "Z")
+    date_prefix = when_iso[:10]
+    # Dedupe: a pending task for this ticker on the same date already scheduled.
+    existing = db.connection.execute(
+        """
+        SELECT id FROM scheduled_tasks
+        WHERE UPPER(chat) = UPPER(?)
+          AND source = ?
+          AND SUBSTR(when_ts, 1, 10) = ?
+          AND status = 'pending'
+        LIMIT 1
+        """,
+        (sym, TaskSource.AGENT.value, date_prefix),
+    ).fetchone()
+    if existing:
+        return int(existing["id"])
+    task_id = db.enqueue_scheduled_task(
+        agent="portfolio_manager",
+        chat=sym,
+        when_ts=when_iso,
+        source=TaskSource.AGENT.value,
+        reason=(note or "").strip() or f"Next check on {sym}",
+        data={"ticker": sym, "next_check_date": date_prefix},
+    )
+    if event_log is not None:
+        event_log.append(
+            type="task.enqueued",
+            subject=f"task:{task_id}",
+            payload={"task_id": task_id, "ticker": sym, "source": TaskSource.AGENT.value, "reason": f"Next check on {sym}"},
+            actor="office",
+        )
+    return task_id

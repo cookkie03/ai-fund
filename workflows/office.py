@@ -8,7 +8,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Any
 
 from agents.backend import AgentBackend, AgentSpec, ChatMessage, OutgoingMessage, StepResult
@@ -24,6 +24,7 @@ from workflows.scheduling import (
     TaskSource,
     _add_trading_days,
     due_tasks,
+    ensure_next_check_task,
     make_external_alert_task,
     merge_tasks,
     record_task_failure,
@@ -422,6 +423,15 @@ class Office:
             data=task.data,
         )
         return task_id
+
+    def ensure_next_check_task(
+        self,
+        ticker: str,
+        next_check_date: str | date | datetime | None,
+        note: str | None = None,
+    ) -> int | None:
+        """Vedi :func:`workflows.scheduling.ensure_next_check_task`."""
+        return ensure_next_check_task(self.db, self.event_log, ticker, next_check_date, note)
 
     def deliver(self, scheduled_task: Any) -> Any:
         """Deliver a scheduled task. Opens a cycle or appends to an active cycle."""
