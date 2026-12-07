@@ -157,9 +157,15 @@ def test_llm_base_url_env_override(monkeypatch):
     from config.office_settings import load_office_settings
 
     monkeypatch.setenv("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+    from config.office_settings import resolve_agent_llm
+
     settings = load_office_settings("config/office.toml")
     assert settings.agents
-    assert all(a.endpoint == "https://openrouter.ai/api/v1" for a in settings.agents.values())
+    # The endpoint stays Default in the settings; resolution applies LLM_BASE_URL.
+    assert all(a.endpoint in ("", "default") for a in settings.agents.values())
+    for agent_name in settings.agents:
+        _, endpoint = resolve_agent_llm(settings, agent_name)
+        assert endpoint == "https://openrouter.ai/api/v1"
 
 
 def test_llm_model_env_override(monkeypatch):

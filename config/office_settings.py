@@ -244,22 +244,11 @@ def load_office_settings(
     data = tomllib.loads(p.read_text(encoding="utf-8"))
     settings = OfficeSettings.model_validate(data)
     env_map = os.environ if env is None else env
-    base_url = env_map.get("LLM_BASE_URL", "").strip()
-    model = env_map.get("LLM_MODEL", "").strip()
-    if base_url or model:
-        # LLM_BASE_URL applies to every agent unless a per-agent endpoint is set
-        # in office.toml.  LLM_MODEL no longer overrides per-agent models here:
-        # "default" / explicit models are resolved by resolve_agent_llm() in
-        # build_office using the account default endpoint (LLM_MODEL / LLM_BASE_URL).
-        agents = {}
-        for name, cfg in settings.agents.items():
-            update: dict[str, str] = {}
-            if base_url and not cfg.endpoint:
-                update["endpoint"] = base_url
-            if update:
-                agents[name] = cfg.model_copy(update=update)
-        if agents:
-            settings = settings.model_copy(update={"agents": agents})
+    # Agents keep their configured model/endpoint ("default" or empty included):
+    # resolve_agent_llm() maps Default to the account default endpoint
+    # (LLM_MODEL / LLM_BASE_URL) when the office is built, so the settings
+    # still show what was chosen and a default switch reaches every Default agent.
+    del env_map
     return settings
 
 
@@ -322,7 +311,8 @@ def check_config(
                 )
         # An endpoint is resolvable if LLM_BASE_URL is set or the agent carries
         # its own endpoint (set in office.toml or inherited from LLM_BASE_URL).
-        effective_endpoint = agent_cfg.endpoint or base_url
+        own = (agent_cfg.endpoint or "").strip()
+        effective_endpoint = base_url if not own or own.lower() == "default" else own
         if not effective_endpoint or not (
             effective_endpoint.startswith("http://") or effective_endpoint.startswith("https://")
         ):
