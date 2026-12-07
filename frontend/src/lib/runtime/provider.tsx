@@ -1,9 +1,13 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { RuntimeClient, RuntimeError } from "./client";
 import { DemoRuntimeClient } from "./demo-client";
 import { subscribeEvents, type StreamStatus } from "./sse";
 import type { Health, RuntimeEvent } from "./types";
+import { AccountsClient } from "@/features/accounts/api";
+import { demoTargets } from "@/features/accounts/demo";
+import type { AccountStatus } from "@/features/accounts/types";
 
 /** The public GitHub Pages build: synthetic data, no Runtime, no network. */
 export const DEMO = import.meta.env.VITE_DEMO === "1";
@@ -152,7 +156,45 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
 }
 
 export function RuntimeProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
-  const targets = useMemo(readTargets, []);
+  // --- Demo: synthetic targets, no network, no backend. ---
+  if (DEMO) {
+    const targets = useMemo(() => demoTargets(), []);
+    const [targetId, setTargetId] = useState(() => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved && targets.some((t) => t.id === saved)) return saved;
+      } catch {
+        /* storage unavailable */
+      }
+      return targets[0].id;
+    });
+    const target = targets.find((t) => t.id === targetId) ?? targets[0];
+
+    const selectTarget = useCallback((id: string) => {
+      setTargetId(id);
+      try {
+        localStorage.setItem(STORAGE_KEY, id);
+      } catch {
+        /* storage unavailable */
+      }
+      queryClient.clear();
+    }, []);
+
+    return (
+      <QueryClientProvider client={queryClient}>
+        <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget} onUnauthorized={onUnauthorized}>
+          {children}
+        </RuntimeSession>
+      </QueryClientProvider>
+    );
+  }
+
+  // --- Live: targets come from the backend accounts list (GET /v1/accounts). ---
+  // The list is rendered immediately from the local fallback so the shell stays usable, then
+  // replaced by the backend accounts once they load (or kept as-is on a 404 / older backend).
+  const [targets, setTargets] = useState<RuntimeTarget[]>(() => readTargets());
+  /** Last-known status per account id, used to never drive data views from a non-running account. */
+  const [statusById, setStatusById] = useState<Record<string, AccountStatus>>({});
   const [targetId, setTargetId] = useState(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -162,7 +204,58 @@ export function RuntimeProvider({ children, onUnauthorized }: { children: ReactN
     }
     return targets[0].id;
   });
-  const target = targets.find((t) => t.id === targetId) ?? targets[0];
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let alive = true;
+    const acct = new AccountsClient("", onUnauthorized);
+    (async () => {
+      try {
+        const fetched = await acct.list();
+        if (!alive) return;
+        if (fetched.length === 0) {
+          // No accounts: go to the empty-state page, keep a fallback target so the shell renders.
+          navigate("/settings/accounts", { replace: true });
+          return;
+        }
+        setTargets(fetched.map((a) => ({ id: a.id, url: a.runtime_base, label: a.name })));
+        setStatusById(Object.fromEntries(fetched.map((a) => [a.id, a.status])));
+      } catch {
+        // 404 = older backend without the accounts endpoint: keep the sync fallback targets.
+        // Any other error: also keep the fallback so the app stays usable.
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [onUnauthorized, navigate]);
+
+  // Re-resolve the selected account whenever the backend list changes. When the list is empty we
+  // keep the current target (the app is navigating to /settings/accounts). A non-running account
+  // is listed in the switcher but never drives data views: prefer a running account, falling back
+  // to the first target only when none is running.
+  useEffect(() => {
+    if (targets.length === 0) return;
+    const selectable = (t: RuntimeTarget) => {
+      const s = statusById[t.id];
+      // Unknown status (legacy local fallback) stays selectable.
+      return s === undefined || s === "running";
+    };
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && targets.some((t) => t.id === saved) && selectable(targets.find((t) => t.id === saved)!)) {
+        setTargetId(saved);
+        return;
+      }
+    } catch {
+      /* storage unavailable */
+    }
+    const running = targets.find(selectable);
+    setTargetId(running ? running.id : targets[0].id);
+  }, [targets, statusById]);
+
+  const target = targets.find((t) => t.id === targetId) ?? targets[0] ?? null;
+  if (!target) return null;
 
   const selectTarget = useCallback((id: string) => {
     setTargetId(id);

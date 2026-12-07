@@ -1,0 +1,490 @@
+/** Settings → Accounts: list, create and edit trading accounts. */
+import { useEffect, useState, type ReactNode } from "react"
+import { Edit2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react"
+import { Badge } from "@/ds/ui/badge"
+import { Button } from "@/ds/ui/button"
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/ds/ui/card"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ds/ui/empty"
+import { Field, FieldDescription, FieldLabel } from "@/ds/ui/field"
+import { Input } from "@/ds/ui/input"
+import { Skeleton } from "@/ds/ui/skeleton"
+import { Surface } from "@/ds/blocks/capital-dialogs"
+import { ToneBadge } from "@/ds/identity/status-badge"
+import {
+  useAccounts,
+  useVendors,
+  type Account,
+} from "@/features/accounts/hooks"
+import {
+  useCreateAccount,
+  useDeleteAccount,
+  useDeleteLLMEndpoint,
+  useDeleteVendorCredential,
+  usePatchAccount,
+  useRestartAccount,
+  useTestAccount,
+  useUpsertLLMEndpoint,
+  useUpsertVendorCredential,
+} from "@/features/accounts/hooks"
+import { useRuntime } from "@/lib/runtime/provider"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
+import { cn } from "cn"
+
+const STATUS: Record<Account["status"], { label: string; tone: Parameters<typeof ToneBadge>[0]["tone"] }> = {
+  running: { label: "Running", tone: "success" },
+  stopped: { label: "Stopped", tone: "muted" },
+  needs_setup: { label: "Needs setup", tone: "warning" },
+  error: { label: "Error", tone: "destructive" },
+}
+
+export default function AccountsSection() {
+  const q = useAccounts()
+  const vendorsQ = useVendors()
+  const accounts: Account[] = q.data ?? []
+  const vendors = vendorsQ.data ?? []
+  const { connection } = useRuntime()
+
+  const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null)
+  const [deleteName, setDeleteName] = useState("")
+
+  if (q.isPending) return <Skeleton className="h-64" />
+
+  if (accounts.length === 0) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Empty className="w-full max-w-2xl">
+          <EmptyHeader>
+            <EmptyTitle>Create your first account</EmptyTitle>
+            <EmptyDescription>
+              Add a broker account to connect the Runtime to your broker and LLM providers. Every
+              account gets its own runtime, database and settings.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+        <Button onClick={() => setCreating(true)}>Add account</Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {accounts.map((a) => (
+          <AccountCard key={a.id} account={a} connection={connection} onEdit={() => setEditing(a.id)} onDelete={() => setDeleting({ id: a.id, name: a.name })} />
+        ))}
+      </div>
+      <CreateAccountDialog open={creating} onOpenChange={setCreating} />
+      {editing !== null && (
+        <AccountSheet
+          account={accounts.find((a) => a.id === editing)!}
+          vendors={vendors}
+          open={editing !== null}
+          onOpenChange={(o) => { if (!o) setEditing(null) }}
+        />
+      )}
+      {deleting && (
+        <DeleteAccountDialog
+          name={deleting.name}
+          open={deleting !== null}
+          onOpenChange={(o) => { if (!o) { setDeleting(null); setDeleteName("") } }}
+          value={deleteName}
+          onValueChange={setDeleteName}
+          onConfirm={() => {
+            setDeleting(null)
+            setDeleteName("")
+          }}
+        />
+      )}
+      <SettingsGroup title="Order approval" items={[]} />
+    </div>
+  )
+}
+
+/** One account card: name, status, broker, restart + test. */
+function AccountCard({
+  account,
+  connection,
+  onEdit,
+  onDelete,
+}: {
+  account: Account
+  connection: { reachable: boolean }
+  onEdit: () => void
+  onDelete: () => void
+}) {
+  const s = STATUS[account.status]
+  const broker = account.broker
+  const last4 = broker?.key_last4 ? `•••• ${broker.key_last4}` : "—"
+  const restartAcct = useRestartAccount()
+  const testAcct = useTestAccount()
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <div className="flex items-start justify-between gap-2">
+          <CardTitle className="text-base font-semibold">{account.name}</CardTitle>
+          <ToneBadge tone={s.tone}>{s.label}</ToneBadge>
+        </div>
+        {account.status_detail && (
+          <span className="text-xs text-muted-foreground">{account.status_detail}</span>
+        )}
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        {account.missing.length > 0 && (
+          <span className="text-xs text-muted-foreground">Missing: {account.missing.join(", ")}</span>
+        )}
+        {broker ? (
+          <div className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Broker</span>
+            <div className="flex items-center gap-2">
+              <span className="flex min-w-0 flex-1 flex-col"><span className="font-mono text-xs truncate">{broker.url}</span><span className="text-xs text-muted-foreground">{broker.kind}</span></span>
+              <span className="text-xs font-mono text-muted-foreground">{last4}</span>
+            </div>
+          </div>
+        ) : (
+          <span className="text-xs text-muted-foreground">No broker configured</span>
+        )}
+      </CardContent>
+      <CardFooter className="flex items-center gap-2">
+        <Button variant={account.pending_restart ? "default" : "outline"} size="xs" onClick={() => restartAcct.mutate(account.id)} disabled={!connection.reachable || restartAcct.isPending}>
+          {account.pending_restart ? <><RefreshCwIcon className="size-3.5" /> Restarting…</> : <><RefreshCwIcon className="size-3.5" /> Restart account</>}
+        </Button>
+        <Button variant="outline" size="xs" onClick={() => testAcct.mutate({ id: account.id, target: "broker" })} disabled={!connection.reachable || testAcct.isPending}>Test broker</Button>
+        <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label={`Edit ${account.name}`}><Edit2Icon className="size-4" /></Button>
+          <Button variant="destructive" size="icon-sm" onClick={onDelete} aria-label={`Delete ${account.name}`}><Trash2Icon className="size-4" /></Button>
+        </div>
+      </CardFooter>
+    </Card>
+  )
+}
+
+/** Create account dialog. */
+function CreateAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const createAcct = useCreateAccount()
+  const [name, setName] = useState("")
+  const [url, setUrl] = useState("")
+  const [key, setKey] = useState("")
+  const [secret, setSecret] = useState("")
+  const [busy, setBusy] = useState(false)
+
+  const preset = (u: string) => { setUrl(u) }
+
+  const submit = async () => {
+    if (!name.trim() || !url.trim()) return
+    setBusy(true)
+    try {
+      await createAcct.mutateAsync({ name: name.trim(), broker_url: url, broker_key: key, broker_secret: secret })
+      setName(""); setUrl(""); setKey(""); setSecret("")
+      onOpenChange(false)
+    } catch {
+      /* error toasted by mutation */
+    } finally { setBusy(false) }
+  }
+
+  return (
+    <Surface open={open} onOpenChange={onOpenChange} title="Add account" description="The account name is shown in the account switcher and on its cards."
+      footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={busy || !name.trim() || !url.trim()} onClick={submit}>{busy ? "Creating…" : "Add account"}</Button></>}>
+      <div className="flex flex-col gap-4">
+        <Field>
+          <FieldLabel htmlFor="acct-name">Account name</FieldLabel>
+          <Input id="acct-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Main paper account" />
+          <FieldDescription>1–60 characters, must be unique.</FieldDescription>
+        </Field>
+        <Field>
+          <div className="flex flex-col gap-2">
+            <FieldLabel>Broker URL</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input id="acct-broker-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://paper-api.alpaca.markets" />
+              <Button variant="outline" size="sm" onClick={() => preset("https://paper-api.alpaca.markets")}>Paper</Button>
+              <Button variant="outline" size="sm" onClick={() => preset("https://api.alpaca.markets")}>Live</Button>
+            </div>
+            <FieldDescription className="text-left">Paper suggested. A live URL trades real money.</FieldDescription>
+          </div>
+        </Field>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="acct-key">API key</FieldLabel>
+            <Input id="acct-key" type="text" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Key" />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="acct-secret">Secret key</FieldLabel>
+            <Input id="acct-secret" type="password" autoComplete="off" spellCheck={false} value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Secret" />
+          </Field>
+        </div>
+      </div>
+    </Surface>
+  )
+}
+
+/** Edit panel (sheet): rename, broker, LLM endpoints, vendor credentials. */
+function AccountSheet({
+  account,
+  vendors,
+  open,
+  onOpenChange,
+}: {
+  account: Account
+  vendors: { vendor: string; fields: string[]; commands: number }[]
+  open: boolean
+  onOpenChange: (o: boolean) => void
+}) {
+  const patchAcct = usePatchAccount()
+  const upsertLLM = useUpsertLLMEndpoint()
+  const delLLM = useDeleteLLMEndpoint()
+  const upsertVendor = useUpsertVendorCredential()
+  const delVendor = useDeleteVendorCredential()
+  const restartAcct = useRestartAccount()
+  const testAcct = useTestAccount()
+
+  const [name, setName] = useState(account.name)
+  const [brokerUrl, setBrokerUrl] = useState(account.broker?.url ?? "")
+  const [brokerKey, setBrokerKey] = useState("")
+  const [brokerSecret, setBrokerSecret] = useState("")
+  const [editingLLM, setEditingLLM] = useState<{ name: string; base_url: string; model: string; api_key: string; is_default: boolean } | null>(null)
+  const [llmName, setLLMName] = useState("")
+  const [llmBase, setLLMBase] = useState("")
+  const [llmModel, setLLMModel] = useState("")
+  const [llmKey, setLLMKey] = useState("")
+  const [llmDefault, setLLMDefault] = useState(false)
+  const [vendorValues, setVendorValues] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      setName(account.name)
+      setBrokerUrl(account.broker?.url ?? "")
+      setBrokerKey("")
+      setBrokerSecret("")
+    }
+  }, [open, account])
+
+  const save = async () => {
+    const payload: { name?: string; broker_url?: string; broker_key?: string; broker_secret?: string } = {}
+    if (name !== account.name) payload.name = name.trim()
+    if (brokerUrl !== (account.broker?.url ?? "")) payload.broker_url = brokerUrl
+    if (brokerKey !== "") payload.broker_key = brokerKey
+    if (brokerSecret !== "") payload.broker_secret = brokerSecret
+    if (Object.keys(payload).length === 0) return
+    setBusy(true)
+    try {
+      await patchAcct.mutateAsync({ id: account.id, payload })
+    } catch {
+      /* error toasted by mutation */
+    } finally { setBusy(false) }
+  }
+
+  const restart = async () => {
+    setBusy(true)
+    try {
+      await restartAcct.mutateAsync(account.id)
+    } catch {
+      /* error toasted by mutation */
+    } finally { setBusy(false) }
+  }
+
+  // ---- LLM endpoints ----
+  const addLLM = async () => {
+    if (!llmName.trim() || !llmBase.trim()) return
+    setBusy(true)
+    try {
+      await upsertLLM.mutateAsync({ id: account.id, name: llmName.trim(), payload: { base_url: llmBase, api_key: llmKey || undefined, model: llmModel || undefined, is_default: llmDefault } })
+      setLLMName(""); setLLMBase(""); setLLMModel(""); setLLMKey(""); setLLMDefault(false)
+    } catch {
+      /* error toasted by mutation */
+    } finally { setBusy(false) }
+  }
+  const updateLLM = async (e: { name: string; base_url: string; model: string; api_key: string; is_default: boolean }) => {
+    setBusy(true)
+    try {
+      await upsertLLM.mutateAsync({ id: account.id, name: e.name, payload: { base_url: e.base_url, api_key: e.api_key || undefined, model: e.model || undefined, is_default: e.is_default } })
+      setEditingLLM(null)
+    } catch {
+      /* error toasted by mutation */
+    } finally { setBusy(false) }
+  }
+  const removeLLM = (name: string) => delLLM.mutate({ id: account.id, name })
+
+  // ---- Vendor credentials ----
+  const setVendor = (field: string, value: string) => setVendorValues((v) => ({ ...v, [field]: value }))
+  const saveVendor = (field: string) => {
+    const value = vendorValues[field]
+    if (value === "") return
+    setBusy(true)
+    upsertVendor.mutate({ id: account.id, field, payload: { value } })
+    setVendorValues((v) => { const n = { ...v }; delete n[field]; return n })
+  }
+  const removeVendor = (field: string) => delVendor.mutate({ id: account.id, field })
+
+  return (
+    <Surface open={open} onOpenChange={onOpenChange} wide title={`Edit account · ${account.name}`} description="Keys and secrets are write-only: leave them empty to keep the current values."
+      footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button><Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</Button></>}>
+      <div className="flex flex-col gap-5">
+        <Field>
+          <FieldLabel htmlFor="sheet-acct-name">Name</FieldLabel>
+          <Input id="sheet-acct-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field>
+          <div className="flex flex-col gap-2">
+            <FieldLabel htmlFor="sheet-broker-url">Broker URL</FieldLabel>
+            <div className="flex items-center gap-2">
+              <Input id="sheet-broker-url" value={brokerUrl} onChange={(e) => setBrokerUrl(e.target.value)} placeholder="https://paper-api.alpaca.markets" />
+              <Button variant="outline" size="sm" onClick={() => setBrokerUrl("https://paper-api.alpaca.markets")}>Paper</Button>
+              <Button variant="outline" size="sm" onClick={() => setBrokerUrl("https://api.alpaca.markets")}>Live</Button>
+            </div>
+          </div>
+          <FieldDescription className="text-left">Change the broker base URL only if you move the account to another broker environment.</FieldDescription>
+        </Field>
+        <div className="grid gap-4 md:grid-cols-2">
+          <Field>
+            <FieldLabel htmlFor="sheet-broker-key">Broker API key</FieldLabel>
+            <Input id="sheet-broker-key" type="text" value={brokerKey} onChange={(e) => setBrokerKey(e.target.value)} placeholder="Leave empty to keep" />
+            <FieldDescription className="text-left">Write-only. The full key is never shown again.</FieldDescription>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="sheet-broker-secret">Broker secret</FieldLabel>
+            <Input id="sheet-broker-secret" type="password" autoComplete="off" spellCheck={false} value={brokerSecret} onChange={(e) => setBrokerSecret(e.target.value)} placeholder="Leave empty to keep" />
+            <FieldDescription className="text-left">Write-only. The full secret is never shown again.</FieldDescription>
+          </Field>
+        </div>
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2"><h3 className="text-sm font-medium">LLM endpoints</h3><Button size="xs" variant="outline" onClick={() => setEditingLLM(null)}>Add endpoint</Button></div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead><TableHead>Base URL</TableHead><TableHead className="w-32">Model</TableHead><TableHead className="w-24">Key last4</TableHead><TableHead className="w-16">Default</TableHead><TableHead className="w-28" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {editingLLM ? (
+                <TableRow>
+                  <TableCell><Input value={editingLLM.name} onChange={(e) => setEditingLLM({ ...editingLLM, name: e.target.value })} /></TableCell>
+                  <TableCell><Input value={editingLLM.base_url} onChange={(e) => setEditingLLM({ ...editingLLM, base_url: e.target.value })} /></TableCell>
+                  <TableCell><Input value={editingLLM.model} onChange={(e) => setEditingLLM({ ...editingLLM, model: e.target.value })} /></TableCell>
+                  <TableCell><Input type="password" value={editingLLM.api_key} onChange={(e) => setEditingLLM({ ...editingLLM, api_key: e.target.value })} /></TableCell>
+                  <TableCell><label className="flex items-center"><input type="checkbox" checked={editingLLM.is_default} onChange={(e) => setEditingLLM({ ...editingLLM, is_default: e.target.checked })} /><span className="sr-only">Default</span></label></TableCell>
+                  <TableCell className="text-right flex gap-1"><Button variant="outline" size="xs" onClick={() => updateLLM(editingLLM)}>Save</Button><Button variant="outline" size="xs" onClick={() => setEditingLLM(null)}>Cancel</Button></TableCell>
+                </TableRow>
+              ) : (
+                account.llm_endpoints.map((e) => (
+                  <TableRow key={e.name}>
+                    <TableCell><span className="font-medium">{e.name}</span></TableCell>
+                    <TableCell><span className="font-mono text-xs truncate">{e.base_url}</span></TableCell>
+                    <TableCell><span className="text-muted-foreground">{e.model ?? "—"}</span></TableCell>
+                    <TableCell><span className="text-xs font-mono text-muted-foreground">{e.key_last4 ?? "—"}</span></TableCell>
+                    <TableCell>{e.is_default ? <Badge variant="secondary">Default</Badge> : "—"}</TableCell>
+                    <TableCell className="text-right flex gap-1">
+                      <Button variant="outline" size="xs" onClick={() => setEditingLLM({ name: e.name, base_url: e.base_url, model: e.model ?? "", api_key: "", is_default: e.is_default })}>Edit</Button>
+                      <Button variant="outline" size="xs" onClick={() => removeLLM(e.name)}>Delete</Button>
+                      <Button variant="outline" size="xs" onClick={() => testAcct.mutate({ id: account.id, target: `llm:${e.name}` })}>Test</Button>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+              {account.llm_endpoints.length === 0 && !editingLLM && (
+                <TableRow><TableCell colSpan={6} className="text-xs text-muted-foreground text-center py-2">No LLM endpoints yet.</TableCell></TableRow>
+              )}
+            </TableBody>
+          </Table>
+          {!editingLLM && (
+            <div className="grid gap-2 md:grid-cols-5">
+              <Field className="col-span-2"><FieldLabel className="text-xs">Name</FieldLabel><Input value={llmName} onChange={(e) => setLLMName(e.target.value)} placeholder="e.g. openrouter" /></Field>
+              <Field className="col-span-2"><FieldLabel className="text-xs">Base URL</FieldLabel><Input value={llmBase} onChange={(e) => setLLMBase(e.target.value)} placeholder="https://..." /></Field>
+              <Field><FieldLabel className="text-xs">Model</FieldLabel><Input value={llmModel} onChange={(e) => setLLMModel(e.target.value)} placeholder="model" /></Field>
+              <Field><FieldLabel className="text-xs">API key</FieldLabel><Input type="password" value={llmKey} onChange={(e) => setLLMKey(e.target.value)} placeholder="key" /></Field>
+              <Field className="flex items-end"><label className="flex items-center gap-2"><input type="checkbox" checked={llmDefault} onChange={(e) => setLLMDefault(e.target.checked)} /><span className="text-xs">Default</span></label></Field>
+              <Button size="sm" onClick={addLLM} disabled={!llmName.trim() || !llmBase.trim()}>Add</Button>
+            </div>
+          )}
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div className="flex items-center gap-2"><h3 className="text-sm font-medium">Vendor credentials</h3></div>
+          {vendors.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No data vendors need credentials.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {vendors.map((v) => (
+                <div key={v.vendor} className="flex flex-col gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{v.vendor}</span>
+                  <div className="grid gap-2 md:grid-cols-[1fr_auto_auto]">
+                    {v.fields.map((f) => {
+                      const cred = account.vendor_credentials.find((c) => c.field === f)
+                      const last4 = cred?.last4 ? `•••• ${cred.last4}` : "—"
+                      const set = cred?.last4 != null
+                      return (
+                        <Field key={f} className="col-span-2 md:col-span-1">
+                          <div className="flex items-center gap-2"><FieldLabel className="text-xs">{f}</FieldLabel><span className="ml-auto text-xs text-muted-foreground">{set ? last4 : "not set"}</span></div>
+                          <Input type="password" autoComplete="off" spellCheck={false} value={vendorValues[f] ?? ""} onChange={(e) => setVendor(f, e.target.value)} placeholder={set ? "leave empty to keep" : "required"} />
+                          <div className="flex justify-end gap-1"><Button variant="outline" size="xs" disabled={!vendorValues[f]} onClick={() => saveVendor(f)}>Save</Button>{set && <Button variant="outline" size="xs" onClick={() => removeVendor(f)}>Remove</Button>}</div>
+                        </Field>
+                      )
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {account.pending_restart && (
+          <div className="rounded-lg border border-warning/20 bg-warning/5 p-3 flex items-start gap-3">
+            <span className="text-warning">Changes apply after restart</span>
+            <Button variant="destructive" size="sm" onClick={restart} disabled={busy}>Restart account</Button>
+          </div>
+        )}
+      </div>
+    </Surface>
+  )
+}
+
+/** Delete account: requires typing the account name to confirm. */
+function DeleteAccountDialog({
+  name,
+  open,
+  onOpenChange,
+  value,
+  onValueChange,
+  onConfirm,
+}: {
+  name: string
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  value: string
+  onValueChange: (v: string) => void
+  onConfirm: () => void
+}) {
+  const delAcct = useDeleteAccount()
+  const confirmOk = value.trim() === name
+  const handleConfirm = () => {
+    delAcct.mutate(name)
+    onConfirm()
+  }
+  return (
+    <Surface open={open} onOpenChange={onOpenChange} title="Delete account" description="This stops the runtime and keeps the account's database file on disk. The account can't be restored from here."
+      footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button><Button variant="destructive" disabled={!confirmOk || delAcct.isPending} onClick={handleConfirm}>Delete account</Button></>}>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm">Type the account name <span className="font-mono">"{name}"</span> to confirm deletion.</p>
+        <Field>
+          <FieldLabel htmlFor="delete-acct-name">Type the name</FieldLabel>
+          <Input id="delete-acct-name" value={value} onChange={(e) => onValueChange(e.target.value)} disabled={!open} />
+          <FieldDescription className={cn("text-sm", confirmOk ? "text-success" : "text-destructive")}>
+            {confirmOk ? "Confirmed — ready to delete." : `Type “${name}” to confirm.`}
+          </FieldDescription>
+        </Field>
+      </div>
+    </Surface>
+  )
+}
+
+function SettingsGroup({ title, items }: { title: string; items: ReactNode[] }) {
+  if (!items || items.length === 0) return null
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="px-3 text-sm font-medium text-muted-foreground">{title}</h3>
+      <div className="flex flex-col rounded-xl border p-1">{items}</div>
+    </section>
+  )
+}

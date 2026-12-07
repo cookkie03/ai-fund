@@ -58,6 +58,7 @@ function PageRoutes() {
       <Route path="/news" element={page(<NewsPage />)} />
       <Route path="/settings" element={page(<SettingsPage />)} />
       <Route path="/settings/:section" element={page(<SettingsPage />)} />
+      <Route path="/settings/keys" element={<Navigate to="/settings/accounts" replace />} />
       <Route path="/ticker/:symbol" element={<TickerRedirect />} />
       {REDIRECTS.map(([from, to, tail]) => <Route key={from} path={`${from}/*`} element={<LegacyRedirect to={to} tail={tail} />} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
