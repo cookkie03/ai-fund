@@ -18,7 +18,7 @@ const usd = (v: number | null | undefined, sign = false) =>
 export type GateVerdict = { ok: boolean; reasons: string[] } | null
 
 /** Dialog on desktop, bottom sheet on phone (DECISIONS §2: every overlay is a sheet on phone). */
-export function Surface({ open, onOpenChange, title, description, children, footer, wide }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode; footer: React.ReactNode; wide?: boolean }) {
+export function Surface({ open, onOpenChange, title, description, children, footer, wide, className }: { open: boolean; onOpenChange: (o: boolean) => void; title: string; description?: string; children: React.ReactNode; footer: React.ReactNode; wide?: boolean; className?: string }) {
   const mobile = useIsMobile()
   if (mobile)
     return (
@@ -32,9 +32,9 @@ export function Surface({ open, onOpenChange, title, description, children, foot
     )
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={cn("max-h-[90vh] overflow-y-auto", wide ? "sm:max-w-xl" : "sm:max-w-lg")}>
+      <DialogContent className={cn("max-h-[90vh] overflow-y-auto overflow-x-hidden", wide ? "sm:max-w-xl" : "sm:max-w-lg", className)}>
         <DialogHeader><DialogTitle>{title}</DialogTitle>{description && <DialogDescription>{description}</DialogDescription>}</DialogHeader>
-        <div className="flex flex-col gap-4">{children}</div>
+        <div className="flex min-w-0 flex-col gap-4">{children}</div>
         <DialogFooter>{footer}</DialogFooter>
       </DialogContent>
     </Dialog>

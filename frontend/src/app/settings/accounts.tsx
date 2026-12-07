@@ -385,9 +385,9 @@ function AccountSheet({
   }
 
   return (
-    <Surface open={open} onOpenChange={onOpenChange} wide title={`Edit account · ${account.name}`} description="Keys and secrets are write-only: leave them empty to keep the current values."
+    <Surface open={open} onOpenChange={onOpenChange} wide className="sm:max-w-4xl" title={`Edit account · ${account.name}`} description="Keys and secrets are write-only: leave them empty to keep the current values."
       footer={<><Button variant="outline" onClick={() => onOpenChange(false)}>Done</Button><Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save changes"}</Button></>}>
-      <div className="flex flex-col gap-5 px-4">
+      <div className="flex min-w-0 flex-col gap-5 px-4">
         <Field>
           <FieldLabel htmlFor="sheet-acct-name">Name</FieldLabel>
           <Input id="sheet-acct-name" value={name} onChange={(e) => setName(e.target.value)} />
@@ -418,6 +418,7 @@ function AccountSheet({
 
         <section className="flex flex-col gap-3">
           <div className="flex items-center gap-2"><h3 className="text-sm font-medium">LLM endpoints</h3><Button size="xs" variant="outline" onClick={() => setEditingLLM(null)}>Add endpoint</Button></div>
+          <div className="min-w-0 overflow-x-auto rounded-md border">
           <Table>
             <TableHeader>
               <TableRow>
@@ -438,8 +439,8 @@ function AccountSheet({
                 account.llm_endpoints.map((e) => (
                   <TableRow key={e.name}>
                     <TableCell><span className="font-medium">{e.name}</span></TableCell>
-                    <TableCell><span className="font-mono text-xs truncate">{e.base_url}</span></TableCell>
-                    <TableCell><span className="text-muted-foreground">{e.model ?? "—"}</span></TableCell>
+                    <TableCell className="max-w-64"><span className="block truncate font-mono text-xs" title={e.base_url}>{e.base_url}</span></TableCell>
+                    <TableCell className="max-w-56"><span className="block truncate text-muted-foreground" title={e.model ?? undefined}>{e.model ?? "—"}</span></TableCell>
                     <TableCell><span className="text-xs font-mono text-muted-foreground">{e.key_last4 ?? "—"}</span></TableCell>
                     <TableCell>{e.is_default ? <Badge variant="secondary">Default</Badge> : "—"}</TableCell>
                     <TableCell className="text-right flex gap-1">
@@ -455,6 +456,7 @@ function AccountSheet({
               )}
             </TableBody>
           </Table>
+          </div>
           {!editingLLM && (
             <div className="grid gap-2 md:grid-cols-5">
               <Field className="col-span-2"><FieldLabel className="text-xs">Name</FieldLabel><Input value={llmName} onChange={(e) => setLLMName(e.target.value)} placeholder="e.g. openrouter" /></Field>
