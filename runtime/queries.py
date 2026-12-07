@@ -1322,8 +1322,9 @@ class ReadModel:
         """
         office = getattr(self._runtime, "office", None)
         flow = getattr(office, "order_flow", None)
-        broker = getattr(flow, "broker", None) or getattr(office, "broker_reader", None)
-        if broker is None or not hasattr(broker, "get_orders"):
+        candidates = (getattr(flow, "broker", None), getattr(office, "broker_reader", None))
+        broker = next((b for b in candidates if b is not None and hasattr(b, "get_orders")), None)
+        if broker is None:
             return []
         from brokers.models import OrderQuery
 
