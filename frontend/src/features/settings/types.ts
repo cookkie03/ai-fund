@@ -144,6 +144,20 @@ export type RuntimeHealth = {
 /** `GET /v1/read/backups` */
 export type Backup = { name: string; ts: string; size_bytes: number | null };
 
+/** One extractor row from `GET /v1/read/extractors`: vendor, last fetch, next due, rows, paused-until, last error. */
+export type ExtractorRow = {
+  kind: string;
+  vendor: string | null;
+  last_fetch: string | null;
+  next_due: string | null;
+  rows: number;
+  paused_until: string | null;
+  last_error: string | null;
+};
+
+/** `GET /v1/read/extractors` */
+export type ExtractorsRead = { rows: ExtractorRow[] };
+
 /** One automatic alert row from the scheduled tasks log. */
 export type Alert = {
   id: number;

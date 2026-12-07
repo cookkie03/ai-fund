@@ -519,18 +519,39 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         vendor_news = str(get_nested(active, "data.vendor.news") or "alpaca")
         vendor_macro = str(get_nested(active, "data.vendor.macro_calendar") or "nasdaq")
         vendor_earnings = str(get_nested(active, "data.vendor.earnings_calendar") or "nasdaq")
+        vendor_macro_series = str(get_nested(active, "data.vendor.macro_series") or "fred")
+        vendor_fx = str(get_nested(active, "data.vendor.fx") or "yfinance")
+        vendor_insider = str(get_nested(active, "data.vendor.insider") or "sec")
+        vendor_ratios = str(get_nested(active, "data.vendor.ratios") or "yfinance")
+        vendor_ratings = str(get_nested(active, "data.vendor.ratings") or "yfinance")
+        vendor_securities = str(get_nested(active, "data.vendor.securities") or "yfinance")
+        vendor_sector_perf = str(get_nested(active, "data.vendor.sector_performance") or "yfinance")
     except Exception:
         vendor_prices = "yfinance"
         vendor_fundamentals = "yfinance"
         vendor_news = "alpaca"
         vendor_macro = "nasdaq"
         vendor_earnings = "nasdaq"
+        vendor_macro_series = "fred"
+        vendor_fx = "yfinance"
+        vendor_insider = "sec"
+        vendor_ratios = "yfinance"
+        vendor_ratings = "yfinance"
+        vendor_securities = "yfinance"
+        vendor_sector_perf = "yfinance"
 
     try:
         from openbb import obb
 
         from data.providers.openbb import OpenBBProvider
-        from data.refresh import adapt_fundamentals_provider, adapt_market_data_provider
+        from data.refresh import (
+            adapt_fundamentals_provider,
+            adapt_market_data_provider,
+            adapt_insider_provider,
+            adapt_ratios_provider,
+            adapt_ratings_provider,
+            adapt_securities_provider,
+        )
 
         openbb_credentials = _openbb_credentials(env_map)
 
@@ -554,6 +575,30 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             make_provider(vendor_earnings).get_earnings_calendar
         )
         logger.info("provider calendari: macro openbb:%s, utili openbb:%s", vendor_macro, vendor_earnings)
+
+        # Macro series basket: FRED (fred_series) when the account holds a
+        # fred_api_key, otherwise keyless OECD / Federal Reserve / IMF.
+        ms_prov = make_provider(vendor_macro_series)
+        providers["macro_series"] = ms_prov.get_macro_series
+        logger.info("provider macro_series: openbb:%s (fred=%s)", vendor_macro_series, bool(openbb_credentials.get("fred_api_key")))
+
+        # FX rates (yfinance, keyless) stored as macro series ids FX_*.
+        providers["fx"] = make_provider(vendor_fx).get_fx_rates
+        logger.info("provider fx: openbb:%s", vendor_fx)
+
+        # Per-ticker fundamental/ownership/profile kinds.
+        providers["insider"] = adapt_insider_provider(make_provider(vendor_insider))
+        logger.info("provider insider: openbb:%s", vendor_insider)
+        providers["ratios"] = adapt_ratios_provider(make_provider(vendor_ratios))
+        logger.info("provider ratios: openbb:%s", vendor_ratios)
+        providers["ratings"] = adapt_ratings_provider(make_provider(vendor_ratings))
+        logger.info("provider ratings: openbb:%s", vendor_ratings)
+        providers["securities"] = adapt_securities_provider(make_provider(vendor_securities))
+        logger.info("provider securities: openbb:%s", vendor_securities)
+
+        # Sector performance (SPDR ETF returns, yfinance, keyless).
+        providers["sector_performance"] = make_provider(vendor_sector_perf).get_sector_performance
+        logger.info("provider sector_performance: openbb:%s", vendor_sector_perf)
     except Exception as exc:
         logger.warning("provider OpenBB non disponibile: %s", exc)
 

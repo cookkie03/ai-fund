@@ -96,6 +96,58 @@ def adapt_news_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
+def adapt_insider_provider(provider: Any) -> Callable[..., Any]:
+    """Wrap an OpenBBProvider insider fetcher into a DataCache fetcher callable."""
+
+    def fetcher(symbol: str, **kwargs: Any) -> Any:
+        if hasattr(provider, "get_insider"):
+            return provider.get_insider(symbol)
+        if callable(provider):
+            return provider(symbol, **kwargs)
+        raise ValueError(f"Object {provider} cannot be adapted as an insider provider")
+
+    return fetcher
+
+
+def adapt_ratios_provider(provider: Any) -> Callable[..., Any]:
+    """Wrap an OpenBBProvider ratios fetcher into a DataCache fetcher callable."""
+
+    def fetcher(symbol: str, **kwargs: Any) -> Any:
+        if hasattr(provider, "get_ratios"):
+            return provider.get_ratios(symbol)
+        if callable(provider):
+            return provider(symbol, **kwargs)
+        raise ValueError(f"Object {provider} cannot be adapted as a ratios provider")
+
+    return fetcher
+
+
+def adapt_ratings_provider(provider: Any) -> Callable[..., Any]:
+    """Wrap an OpenBBProvider ratings fetcher into a DataCache fetcher callable."""
+
+    def fetcher(symbol: str, **kwargs: Any) -> Any:
+        if hasattr(provider, "get_ratings"):
+            return provider.get_ratings(symbol)
+        if callable(provider):
+            return provider(symbol, **kwargs)
+        raise ValueError(f"Object {provider} cannot be adapted as a ratings provider")
+
+    return fetcher
+
+
+def adapt_securities_provider(provider: Any) -> Callable[..., Any]:
+    """Wrap an OpenBBProvider securities fetcher into a DataCache fetcher callable."""
+
+    def fetcher(symbol: str, **kwargs: Any) -> Any:
+        if hasattr(provider, "get_securities"):
+            return provider.get_securities(symbol)
+        if callable(provider):
+            return provider(symbol, **kwargs)
+        raise ValueError(f"Object {provider} cannot be adapted as a securities provider")
+
+    return fetcher
+
+
 TICKER_KINDS: tuple[str, ...] = (
     "prices_ohlcv",
     "news",
@@ -110,6 +162,7 @@ TICKER_KINDS: tuple[str, ...] = (
 MARKET_KINDS: tuple[str, ...] = (
     "econ_calendar",
     "sector_performance",
+    "macro_series",
 )
 
 

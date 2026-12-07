@@ -17,6 +17,7 @@ import type {
   RiskGateRule,
   RiskGateRulesRead,
   RuntimeHealth,
+  ExtractorsRead,
   SecretResult,
   SecretStatus,
   SetSecretPayload,
@@ -62,6 +63,7 @@ export const ENDPOINT = {
   secrets: "secrets",
   health: "runtime_health",
   backups: "backups",
+  extractors: "extractors",
   riskGateRules: "risk_gate_rules",
   riskGateHistory: "risk_limits_history",
 } as const;
@@ -246,6 +248,21 @@ export function fetchRiskGateHistory(client: RuntimeClient, limit = 50): Promise
       after: (h.after && typeof h.after === "object" ? h.after : {}) as Record<string, number | boolean>,
     })),
   );
+}
+
+export function fetchExtractors(client: RuntimeClient): Promise<Sourced<ExtractorsRead>> {
+  return exposed(ENDPOINT.extractors, "The extractor status", async () => {
+    const rows = arr(await client.read<unknown>("extractors")).map((r) => ({
+      kind: str(r.kind),
+      vendor: str(r.vendor),
+      last_fetch: str(r.last_fetch),
+      next_due: str(r.next_due),
+      rows: int(r.rows),
+      paused_until: str(r.paused_until),
+      last_error: str(r.last_error),
+    }))
+    return { rows }
+  })
 }
 
 /** Last automatic alerts (alert_price, alert_earnings, alert_calendar). */

@@ -99,6 +99,13 @@ class DataVendorConfig(BaseModel):
     ``earnings_calendar`` default ``nasdaq``.
     Le notizie restano su Alpaca + RSS a meno che non si scelga un vendor
     OpenBB (default ``alpaca``).
+
+    ``macro_series`` usa FRED (``fred_series``) quando il conto ha una
+    ``fred_api_key``, altrimenti i fallback keyless OECD / Federal Reserve /
+    IMF. Il vendor configurato è un suggerimento: la scelta effettiva tra FRED
+    e i fallback keyless è fatta dal provider in base alla credenziale presente.
+    ``fx``, ``insider``, ``ratios``, ``ratings``, ``securities`` e
+    ``sector_performance`` usano vendor keyless di default (yfinance / sec).
     """
 
     prices: str = "yfinance"
@@ -106,6 +113,13 @@ class DataVendorConfig(BaseModel):
     news: str = "alpaca"
     macro_calendar: str = "nasdaq"
     earnings_calendar: str = "nasdaq"
+    macro_series: str = "fred"
+    fx: str = "yfinance"
+    insider: str = "sec"
+    ratios: str = "yfinance"
+    ratings: str = "yfinance"
+    securities: str = "yfinance"
+    sector_performance: str = "yfinance"
 
 
 class DataConfig(BaseModel):

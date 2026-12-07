@@ -62,14 +62,24 @@ MACRO_SERIES_FREQUENCIES: dict[str, timedelta] = {
     "GDPC1": timedelta(days=90),
     "CPI": timedelta(days=30),
     "CPIAUCSL": timedelta(days=30),
+    "CORE_CPI": timedelta(days=30),
     "UNRATE": timedelta(days=30),
     "PAYEMS": timedelta(days=30),
     "FEDFUNDS": timedelta(days=30),
     "PPI": timedelta(days=30),
+    "DGS3M": timedelta(days=1),
     "DGS10": timedelta(days=1),
     "DGS2": timedelta(days=1),
+    "DGS30": timedelta(days=1),
     "T10Y2Y": timedelta(days=1),
     "ICSA": timedelta(days=7),
+    # FX rates (daily)
+    "FX_EURUSD": timedelta(days=1),
+    "FX_GBPUSD": timedelta(days=1),
+    "FX_USDJPY": timedelta(days=1),
+    "FX_USDCHF": timedelta(days=1),
+    "FX_USDCAD": timedelta(days=1),
+    "FX_AUDUSD": timedelta(days=1),
 }
 
 

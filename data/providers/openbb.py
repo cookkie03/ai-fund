@@ -12,13 +12,16 @@ gateway.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from ..models import FundamentalObservation, PriceBar
 from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
+
+logger = logging.getLogger(__name__)
 
 
 class OpenBBProvider:
@@ -40,6 +43,7 @@ class OpenBBProvider:
         self._clock = clock
         # ``credentials``: chiavi OpenBB del conto, applicate a ogni chiamata.
         self._gateway = OpenBBGateway(self._client, credentials=credentials)
+        self._credentials = dict(credentials) if credentials is not None else {}
         # Vendor OpenBB usato di default quando il metodo non ne riceve uno
         # esplicito (è il valore configurato nelle impostazioni dell'ufficio).
         self._provider = provider
@@ -285,6 +289,354 @@ class OpenBBProvider:
                 "source": f"openbb:{provider}",
             })
         return tuple(items)
+
+    # ------------------------------------------------------------------
+    # Macro series basket
+    # ------------------------------------------------------------------
+
+    # (our series_id, FRED series id, keyless fallbacks [(route, provider, params)])
+    # FRED is used first when the account holds a fred_api_key; otherwise the
+    # keyless fallbacks (OECD / Federal Reserve / IMF) are tried in order and a
+    # failing vendor is skipped. The real source is recorded in ``source``.
+    MACRO_BASKET: tuple[tuple[str, str | None, tuple[tuple[str, str, dict[str, Any]], ...]], ...] = (
+        # US CPI YoY
+        ("CPI", "CPIAUCSL", ()),
+        # Core CPI (excluding food and energy)
+        ("CORE_CPI", "CPILFESL", ()),
+        # Unemployment rate
+        ("UNRATE", "UNRATE", (("economy.unemployment", "oecd", {}),)),
+        # Effective federal funds rate
+        ("FEDFUNDS", "FEDFUNDS", (("fixedincome.rate.effr", "federal_reserve", {}),)),
+        # 3M / 2Y / 10Y / 30Y Treasury yields
+        ("DGS3M", "DGS3M", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
+        ("DGS2", "DGS2", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
+        ("DGS10", "DGS10", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
+        ("DGS30", "DGS30", (("fixedincome.government.treasury_rates", "federal_reserve", {}),)),
+        # Real GDP growth
+        ("GDPC1", "GDPC1", ()),
+    )
+
+    # FX pairs (yfinance, keyless) stored as macro series ids FX_<PAIR>.
+    MACRO_FX: tuple[tuple[str, str], ...] = (
+        ("EURUSD", "FX_EURUSD"),
+        ("GBPUSD", "FX_GBPUSD"),
+        ("USDJPY", "FX_USDJPY"),
+        ("USDCHF", "FX_USDCHF"),
+        ("USDCAD", "FX_USDCAD"),
+        ("AUDUSD", "FX_AUDUSD"),
+    )
+
+    def _fred_available(self) -> bool:
+        """True when the account holds an OpenBB FRED API key."""
+        return bool(self._credentials.get("fred_api_key"))
+
+    def _run_vendors(
+        self, attempts: Sequence[tuple[str, str, dict[str, Any]]]
+    ) -> list[dict[str, Any]]:
+        """Try (route, provider, params) in order; return the first successful result.
+
+        A failing vendor is logged once and skipped; if every attempt fails the
+        last error is surfaced.
+        """
+        last_error: str | None = None
+        for route, provider, params in attempts:
+            try:
+                return self._gateway.run(route, provider, **params)
+            except OpenBBGatewayError as exc:
+                last_error = f"{provider}: {exc}"
+                logger.warning("OpenBB vendor %s skipped for %s: %s", provider, route, exc)
+                continue
+        if last_error is not None:
+            raise RuntimeError(last_error)
+        return []
+
+    def _series_row(
+        self,
+        series_id: str,
+        record: dict[str, Any],
+        source: str,
+        now_iso: str,
+    ) -> dict[str, Any] | None:
+        """Build one macro_series row from an OpenBB record, NaN-safe."""
+        val = _to_float(record.get("value") if isinstance(record, dict) else getattr(record, "value", None))
+        if val is None:
+            return None
+        ts = record.get("date", now_iso[:10]) if isinstance(record, dict) else now_iso[:10]
+        if isinstance(ts, datetime):
+            ts = ts.isoformat().replace("+00:00", "Z")
+        return {"series_id": series_id, "ts": str(ts), "value": val, "source": source}
+
+    def _latest_value(self, items: list[dict[str, Any]], series_id: str) -> float | None:
+        """Latest value for a series id among already-fetched basket items."""
+        matches = [it for it in items if it["series_id"] == series_id]
+        if not matches:
+            return None
+        return max(matches, key=lambda it: it["ts"])["value"]
+
+    def get_macro_series(
+        self,
+        series_id: str | None = None,
+        provider: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Macro basket keyed by our series ids.
+
+        With a ``fred_api_key`` each series is read from FRED (``fred_series``).
+        Otherwise keyless OECD / Federal Reserve / IMF fallbacks are used. The
+        actual source is recorded in ``source`` (e.g. ``openbb:federal_reserve``).
+        When ``series_id`` is given only that series is returned; without it the
+        whole basket (plus the computed 10Y-2Y spread) is returned.
+        """
+        provider = provider or self._provider
+        now_iso = self._clock().isoformat().replace("+00:00", "Z")
+        fred_available = self._fred_available()
+
+        def fetch_one(sid: str) -> list[dict[str, Any]]:
+            spec = next((s for s in self.MACRO_BASKET if s[0] == sid), None)
+            if spec is None:
+                return []
+            _, fred_series_id, keyless = spec
+            rows: list[dict[str, Any]] = []
+            if fred_available and fred_series_id is not None:
+                try:
+                    records = self._gateway.run("economy.fred_series", "fred", series_id=fred_series_id)
+                except OpenBBGatewayError as exc:
+                    logger.warning("OpenBB vendor fred skipped for %s: %s", sid, exc)
+                    records = []
+                for record in records:
+                    row = self._series_row(sid, record, "openbb:fred", now_iso)
+                    if row is not None:
+                        rows.append(row)
+            else:
+                for route, prov, params in keyless:
+                    try:
+                        records = self._gateway.run(route, prov, **params)
+                    except OpenBBGatewayError as exc:
+                        logger.warning("OpenBB vendor %s skipped for %s: %s", prov, sid, exc)
+                        continue
+                    for record in records:
+                        row = self._series_row(sid, record, f"openbb:{prov}", now_iso)
+                        if row is not None:
+                            rows.append(row)
+                    break  # first keyless vendor that answers
+            return rows
+
+        if series_id is not None:
+            return fetch_one(series_id)
+
+        items: list[dict[str, Any]] = []
+        for sid, _, _ in self.MACRO_BASKET:
+            try:
+                items.extend(fetch_one(sid))
+            except Exception:  # a single series must never break the basket
+                logger.exception("Macro series %s unavailable", sid)
+        # Computed 10Y-2Y spread.
+        try:
+            d10 = self._latest_value(items, "DGS10")
+            d2 = self._latest_value(items, "DGS2")
+            if d10 is not None and d2 is not None:
+                items.append(
+                    {
+                        "series_id": "T10Y2Y",
+                        "ts": now_iso[:10],
+                        "value": d10 - d2,
+                        "source": "openbb:computed",
+                    }
+                )
+        except Exception:
+            logger.exception("10Y-2Y spread computation failed")
+        return items
+
+    def get_fx_rates(self) -> list[dict[str, Any]]:
+        """FX rates via yfinance ``currency.price.historical``.
+
+        Stored as macro series ids ``FX_EURUSD`` etc. (daily). Source is
+        ``openbb:yfinance``.
+        """
+        now_iso = self._clock().isoformat().replace("+00:00", "Z")
+        end = self._clock()
+        start = end - timedelta(days=3)
+        rows: list[dict[str, Any]] = []
+        for symbol, series_id in self.MACRO_FX:
+            try:
+                records = self._gateway.run(
+                    "currency.price.historical",
+                    "yfinance",
+                    symbol=symbol,
+                    start_date=start.date().isoformat(),
+                    end_date=end.date().isoformat(),
+                )
+            except OpenBBGatewayError as exc:
+                logger.warning("OpenBB vendor yfinance skipped for FX %s: %s", symbol, exc)
+                continue
+            if not records:
+                continue
+            latest = records[-1]
+            val = _to_float(latest.get("close") if isinstance(latest, dict) else getattr(latest, "close", None))
+            if val is None:
+                continue
+            ts = latest.get("date", now_iso[:10]) if isinstance(latest, dict) else now_iso[:10]
+            if isinstance(ts, datetime):
+                ts = ts.isoformat().replace("+00:00", "Z")
+            rows.append({"series_id": series_id, "ts": str(ts), "value": val, "source": "openbb:yfinance"})
+        return rows
+
+    # ------------------------------------------------------------------
+    # Per-ticker fundamental/ownership/profile kinds
+    # ------------------------------------------------------------------
+
+    def get_insider(self, symbol: str, provider: str | None = None) -> list[dict[str, Any]]:
+        """Insider trading for ``symbol`` via SEC ``equity.ownership.insider_trading``.
+
+        Never raises out of a refresh: a failing vendor is logged once and an
+        empty list is returned.
+        """
+        provider = provider or self._provider
+        symbol = symbol.strip().upper()
+        try:
+            records = self._gateway.run(
+                "equity.ownership.insider_trading", provider, symbol=symbol
+            )
+        except OpenBBGatewayError as exc:
+            logger.warning("OpenBB insider unavailable for %s: %s", symbol, exc)
+            return []
+        return [
+            {
+                "transaction_date": r.get("transaction_date", r.get("date", now_iso[:10])),
+                "source": f"openbb:{provider}",
+                **({k: v for k, v in r.items() if k not in ("transaction_date", "date")}),
+            }
+            if isinstance(r, dict)
+            else {"transaction_date": now_iso[:10], "source": f"openbb:{provider}"}
+            for r in records
+        ]
+
+    def get_ratios(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
+        """Fundamental ratios for ``symbol`` via yfinance ``equity.fundamental.metrics``.
+
+        Mapped to the keys the ``ratios`` table stores in ``data_json``.
+        """
+        provider = provider or self._provider
+        symbol = symbol.strip().upper()
+        try:
+            records = self._gateway.run("equity.fundamental.metrics", provider, symbol=symbol)
+        except OpenBBGatewayError as exc:
+            logger.warning("OpenBB ratios unavailable for %s: %s", symbol, exc)
+            return {"source": f"openbb:{provider}", "data": {}}
+        data: dict[str, str] = {}
+        for r in records:
+            if not isinstance(r, dict):
+                continue
+            metric = r.get("metric") or r.get("name") or str(r.get("symbol", ""))
+            val = _to_float(r.get("value"))
+            if metric and val is not None:
+                data[str(metric)] = str(val)
+        return {"source": f"openbb:{provider}", "data": data}
+
+    def get_ratings(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
+        """Analyst consensus for ``symbol`` via yfinance ``equity.estimates.consensus``.
+
+        Mapped to the keys the ``ratings`` table stores in ``data_json``.
+        """
+        provider = provider or self._provider
+        symbol = symbol.strip().upper()
+        try:
+            records = self._gateway.run("equity.estimates.consensus", provider, symbol=symbol)
+        except OpenBBGatewayError as exc:
+            logger.warning("OpenBB ratings unavailable for %s: %s", symbol, exc)
+            return {"source": f"openbb:{provider}", "data": {}}
+        data: dict[str, str] = {}
+        for r in records:
+            if not isinstance(r, dict):
+                continue
+            metric = r.get("metric") or r.get("name") or str(r.get("symbol", ""))
+            val = _to_float(r.get("value"))
+            if metric and val is not None:
+                data[str(metric)] = str(val)
+        return {"source": f"openbb:{provider}", "data": data}
+
+    def get_securities(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
+        """Identity for ``symbol`` via yfinance ``equity.profile``."""
+        provider = provider or self._provider
+        symbol = symbol.strip().upper()
+        try:
+            records = self._gateway.run("equity.profile", provider, symbol=symbol)
+        except OpenBBGatewayError as exc:
+            logger.warning("OpenBB securities unavailable for %s: %s", symbol, exc)
+            return {"symbol": symbol, "name": symbol, "sector": "", "industry": "", "source": f"openbb:{provider}"}
+        row = records[0] if records else {}
+        if not isinstance(row, dict):
+            row = {}
+        return {
+            "symbol": row.get("symbol", symbol),
+            "name": row.get("name", row.get("symbol", symbol)),
+            "sector": row.get("sector", ""),
+            "industry": row.get("industry", ""),
+            "source": f"openbb:{provider}",
+        }
+
+    def get_sector_performance(self) -> list[dict[str, Any]]:
+        """SPDR sector ETF daily returns 1d/1w/1m/3m from yfinance prices.
+
+        Stored in ``sector_performance`` as ``perf_json`` per sector.
+        """
+        etfs = [
+            ("XLK", "Technology"), ("XLF", "Financial"), ("XLE", "Energy"),
+            ("XLV", "Health Care"), ("XLY", "Consumer Discretionary"),
+            ("XLP", "Consumer Staples"), ("XLI", "Industrial"), ("XLB", "Materials"),
+            ("XLU", "Utilities"), ("XLRE", "Real Estate"), ("XLC", "Communication Services"),
+        ]
+        now_iso = self._clock().isoformat().replace("+00:00", "Z")
+        end = self._clock()
+        start = end - timedelta(days=95)
+        rows: list[dict[str, Any]] = []
+        for symbol, sector in etfs:
+            try:
+                records = self._gateway.run(
+                    "equity.price.historical",
+                    "yfinance",
+                    symbol=symbol,
+                    start_date=start.date().isoformat(),
+                    end_date=end.date().isoformat(),
+                    interval="1d",
+                )
+            except OpenBBGatewayError as exc:
+                logger.warning("OpenBB vendor yfinance skipped for sector %s: %s", sector, exc)
+                continue
+            if len(records) < 2:
+                continue
+            closes = []
+            for r in records:
+                if not isinstance(r, dict):
+                    continue
+                val = _to_float(r.get("close"))
+                ts = r.get("date", now_iso[:10])
+                if isinstance(ts, datetime):
+                    ts = ts.isoformat().replace("+00:00", "Z")
+                if val is not None:
+                    closes.append((str(ts), val))
+            if len(closes) < 2:
+                continue
+            closes.sort(key=lambda x: x[0])
+            last = closes[-1][1]
+            perf = {"1d": None, "1w": None, "1m": None, "3m": None}
+            for label, days in (("1d", 1), ("1w", 5), ("1m", 21), ("3m", 63)):
+                for i in range(len(closes) - 1, -1, -1):
+                    if closes[i][0] <= closes[-1][0]:  # always true; find older by days
+                        pass
+                # simpler: compare last close with the close ~days ago
+                target_idx = len(closes) - 1 - days
+                if target_idx >= 0 and closes[target_idx][1] not in (None, 0):
+                    prev = closes[target_idx][1]
+                    perf[label] = round((last - prev) / prev * 100.0, 4)
+            rows.append(
+                {
+                    "sector": sector,
+                    "ts": now_iso[:10],
+                    "perf": perf,
+                    "source": "openbb:yfinance",
+                }
+            )
+        return rows
 
     def _window(
         self,
