@@ -312,13 +312,18 @@ class OpenBBProvider:
             ("economy.cpi", "oecd", {**_US, "transform": "yoy", "expenditure": "all_non_food_non_energy"}, "value", 100.0),
         )),
         ("UNRATE", "UNRATE", (("economy.unemployment", "oecd", dict(_US), "value", 100.0),)),
-        ("FEDFUNDS", "FEDFUNDS", (("fixedincome.rate.effr", "federal_reserve", {}, "rate", 100.0),)),
+        ("FEDFUNDS", "DFF", (("fixedincome.rate.effr", "federal_reserve", {}, "rate", 100.0),)),
         ("DGS3M", "DGS3MO", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "month_3", 100.0),)),
         ("DGS2", "DGS2", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_2", 100.0),)),
         ("DGS10", "DGS10", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_10", 100.0),)),
         ("DGS30", "DGS30", (("fixedincome.government.treasury_rates", "federal_reserve", {}, "year_30", 100.0),)),
         ("GDPC1", "GDPC1", (("economy.gdp.real", "oecd", dict(_US), "value", 1e-9),)),
     )
+    # Extra fred_series parameters per FRED id (CPI indexes -> YoY percent).
+    FRED_PARAMS: dict[str, dict[str, Any]] = {
+        "CPIAUCSL": {"transform": "pc1"},
+        "CPILFESL": {"transform": "pc1"},
+    }
     # Keyless history window (daily routes return one row per day).
     MACRO_HISTORY_DAYS = 3 * 365
 
@@ -415,16 +420,24 @@ class OpenBBProvider:
             _, fred_series_id, keyless = spec
             rows: list[dict[str, Any]] = []
             if fred_available and fred_series_id is not None:
+                # fred_series answers {date, <SERIES_ID>: value}; the transform keeps
+                # one unit per series (CPI as year-over-year percent, like OECD).
+                params = dict(self.FRED_PARAMS.get(fred_series_id, {}))
                 try:
-                    records = self._gateway.run("economy.fred_series", "fred", series_id=fred_series_id)
+                    records = self._gateway.run(
+                        "economy.fred_series", "fred",
+                        symbol=fred_series_id, start_date=start_date, **params,
+                    )
                 except OpenBBGatewayError as exc:
-                    logger.warning("OpenBB vendor fred skipped for %s: %s", sid, exc)
+                    logger.warning(
+                        "OpenBB vendor fred skipped for %s: %s", sid, " ".join(str(exc).split())
+                    )
                     records = []
                 for record in records:
-                    row = self._series_row(sid, record, "openbb:fred", now_iso)
+                    row = self._series_row(sid, record, "openbb:fred", now_iso, fred_series_id)
                     if row is not None:
                         rows.append(row)
-            else:
+            if not rows:  # no key, or FRED did not answer: keyless sources
                 for route, prov, params, field, scale in keyless:
                     try:
                         records = run_keyless(route, prov, params)

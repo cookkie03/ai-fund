@@ -99,3 +99,34 @@ def test_insider_ratios_ratings_profile_shapes() -> None:
     assert p.get_ratings("AAPL")["data"] == {"target_high": 425.0, "recommendation": "buy", "number_of_analysts": 38.0}
     sec = p.get_securities("AAPL")
     assert sec["industry"] == "Consumer Electronics" and sec["sector"] == "Technology"
+
+
+class _FredGateway(_Gateway):
+    """FRED answers {date, <SERIES_ID>: value}, like OpenBB's fred_series."""
+
+    def run(self, route, provider, **params):
+        if route == "economy.fred_series":
+            self.calls.append((route, provider, params))
+            if route in self.failing:
+                raise OpenBBGatewayError("[Error] -> 1 validations error(s)\n[Arg] symbol -> missing")
+            return [{"date": date(2026, 11, 1), params["symbol"]: 2.9}]
+        return super().run(route, provider, **params)
+
+
+def test_fred_series_use_symbol_column_and_yoy_cpi() -> None:
+    gw = _FredGateway()
+    items = _provider(gw, credentials={"fred_api_key": "k"}).get_macro_series()
+    fred = {c[2]["symbol"]: c[2] for c in gw.calls if c[0] == "economy.fred_series"}
+    assert fred["CPIAUCSL"]["transform"] == "pc1" and "transform" not in fred["DGS10"]
+    assert "DGS3MO" in fred and "DFF" in fred
+    assert all("start_date" in p for p in fred.values())
+    cpi = _latest(items, "CPI")
+    assert cpi["value"] == 2.9 and cpi["source"] == "openbb:fred"
+    # No keyless call when FRED answers.
+    assert not any(c[1] in ("oecd", "federal_reserve") for c in gw.calls)
+
+
+def test_fred_failure_falls_back_to_keyless() -> None:
+    gw = _FredGateway(failing={"economy.fred_series"})
+    items = _provider(gw, credentials={"fred_api_key": "k"}).get_macro_series()
+    assert _latest(items, "DGS10")["source"] == "openbb:federal_reserve"
