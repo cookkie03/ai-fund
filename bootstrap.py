@@ -774,7 +774,13 @@ def build_office(
             min_trading_days=settings.scheduled_task_min_days,
             max_trading_days=settings.scheduled_task_max_days,
             bar_timeframe=settings.market.bar_timeframe,
+            max_position_fraction=_max_position_fraction,
         )
+
+    def _max_position_fraction() -> Decimal:
+        from execution.risk_limits import active_gate_limits
+
+        return active_gate_limits(db, settings.limits).max_position_size
 
     office = Office(
         db=db,

@@ -124,6 +124,7 @@ class AgentEnvironment:
         min_trading_days: int = 1,
         max_trading_days: int = 60,
         bar_timeframe: str = "1h",
+        max_position_fraction: Callable[[], Decimal | None] | None = None,
     ) -> None:
         self.db = db
         self.market_data = market_data
@@ -137,6 +138,7 @@ class AgentEnvironment:
         self.min_trading_days = min_trading_days
         self.max_trading_days = max_trading_days
         self.bar_timeframe = bar_timeframe
+        self.max_position_fraction = max_position_fraction
 
     def get_now(self) -> datetime:
         """Return current UTC datetime from injected clock or system time."""
@@ -555,6 +557,8 @@ class AgentEnvironment:
             else DEFAULT_K_TP
         )
 
+        max_notional = self._max_buy_notional(ticker, equity) if direction == "buy" else None
+
         try:
             inputs = OrderDraftInputs(
                 symbol=ticker,
@@ -567,6 +571,7 @@ class AgentEnvironment:
                 k_stop=k_stop,
                 k_tp=k_tp,
                 position_quantity=position_quantity,
+                max_notional=max_notional,
             )
             draft = build_order_draft(inputs)
             state["draft"] = {
@@ -583,6 +588,32 @@ class AgentEnvironment:
             }
         except (DraftNotViable, ValueError):
             pass
+
+    def _max_buy_notional(self, ticker: str, equity: Decimal) -> Decimal | None:
+        """Room left under the Risk Gate's max position for ticker (None = no cap known)."""
+        if self.max_position_fraction is None:
+            return None
+        try:
+            fraction = self.max_position_fraction()
+        except Exception:
+            return None
+        if fraction is None:
+            return None
+        held = Decimal("0")
+        try:
+            for p in self.broker_reader.get_positions():
+                sym = getattr(p, "symbol", None) or (p.get("symbol", "") if isinstance(p, dict) else "")
+                if str(sym).upper() != ticker:
+                    continue
+                mv = getattr(p, "market_value", None) if not isinstance(p, dict) else p.get("market_value")
+                if mv is None:
+                    qty = getattr(p, "quantity", None) if not isinstance(p, dict) else p.get("quantity")
+                    price = getattr(p, "current_price", None) if not isinstance(p, dict) else p.get("current_price")
+                    mv = Decimal(str(qty or 0)) * Decimal(str(price or 0))
+                held += abs(Decimal(str(mv)))
+        except Exception:
+            pass
+        return max(Decimal("0"), equity * Decimal(str(fraction)) - held)
 
     def _has_future_scheduled_task(self, ticker: str) -> bool:
         """Check whether a pending scheduled task exists for ticker in the future."""

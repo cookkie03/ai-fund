@@ -50,6 +50,9 @@ class OrderDraftInputs:
     k_stop: Decimal = DEFAULT_K_STOP
     k_tp: Decimal = DEFAULT_K_TP
     position_quantity: Decimal | None = None
+    # Notional cap (Risk Gate max position minus what is already held): the
+    # risk-based size is cut so the draft never exceeds the gate's limit.
+    max_notional: Decimal | None = None
 
     def __post_init__(self) -> None:
         sym = self.symbol.strip().upper()
@@ -102,6 +105,9 @@ class OrderDraftInputs:
             if pq < Decimal("0"):
                 raise ValueError("position_quantity must not be negative")
             object.__setattr__(self, "position_quantity", pq)
+
+        if self.max_notional is not None:
+            object.__setattr__(self, "max_notional", _to_decimal(self.max_notional))
 
 
 @dataclass(frozen=True)
@@ -174,6 +180,9 @@ def build_order_draft(inputs: OrderDraftInputs) -> OrderDraft:
         risk_budget = inputs.equity * inputs.risk_fraction
         raw_size = risk_budget / risk_per_share
         size_int = int(raw_size.to_integral_value(rounding=decimal.ROUND_FLOOR))
+        if inputs.max_notional is not None:
+            cap = int((inputs.max_notional / entry).to_integral_value(rounding=decimal.ROUND_FLOOR))
+            size_int = min(size_int, cap)
 
         if size_int <= 0:
             raise DraftNotViable(

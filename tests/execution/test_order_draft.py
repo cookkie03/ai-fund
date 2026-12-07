@@ -261,3 +261,24 @@ def test_build_order_draft_buy_prices_are_rounded_to_cents() -> None:
     for price in (draft.entry, draft.stop, draft.take_profit, draft.limit_price):
         assert price == price.quantize(Decimal("0.01"))
     assert draft.stop < draft.entry < draft.take_profit
+
+
+def test_buy_size_is_capped_by_max_notional() -> None:
+    """The risk-based size never exceeds the Risk Gate's max position."""
+    base = dict(
+        symbol="MSFT", side="buy", current_price=Decimal("450"), atr=Decimal("2"),
+        equity=Decimal("100000"), risk_fraction=Decimal("0.01"),
+    )
+    uncapped = build_order_draft(OrderDraftInputs(**base))
+    capped = build_order_draft(OrderDraftInputs(**base, max_notional=Decimal("10000")))
+    assert uncapped.notional > Decimal("10000")
+    assert capped.notional <= Decimal("10000")
+    assert capped.quantity == Decimal(int(Decimal("10000") / capped.entry))
+
+
+def test_buy_not_viable_when_no_room_left() -> None:
+    with pytest.raises(DraftNotViable):
+        build_order_draft(OrderDraftInputs(
+            symbol="MSFT", side="buy", current_price=Decimal("450"), atr=Decimal("2"),
+            equity=Decimal("100000"), risk_fraction=Decimal("0.01"), max_notional=Decimal("0"),
+        ))
