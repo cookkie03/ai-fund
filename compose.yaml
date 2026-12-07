@@ -26,10 +26,15 @@ services:
       - trading-agent-data:/data
     networks:
       - default
+      # OmniRoute (gateway LLM locale) raggiungibile come http://omniroute:20128/v1.
+      - omniroute
     restart: unless-stopped
 
 networks:
   default:
+  omniroute:
+    name: omniroute_default
+    external: true
 
 volumes:
   trading-agent-data:
