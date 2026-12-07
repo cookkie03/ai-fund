@@ -28,7 +28,7 @@ from config.office_settings import (
 )
 from config.settings_store import get_nested
 from data.cache import DataCache
-from data.symbols import SymbolResolver
+from data.symbols import IssuerSiblings, SymbolResolver
 from execution.order_flow import BracketBroker, OrderFlow
 from execution.trade_manager import TradeManager
 from prompts.loader import load_prompt
@@ -549,6 +549,21 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         vendor_securities = "yfinance"
         vendor_sector_perf = "yfinance"
 
+    # Shared objects for this account, built before the OpenBB try block so
+    # they are available to the news branch even when OpenBB is unavailable.
+    # SymbolResolver has no OpenBB dependency. The issuer-siblings loader
+    # imports OpenBB lazily, so a missing OpenBB just means no siblings.
+    symbol_resolver = SymbolResolver(conn=db.connection)
+
+    def _load_sec_issuer_map() -> list[dict[str, Any]]:
+        from openbb import obb as _obb
+
+        from data.openbb_gateway import OpenBBGateway
+
+        return OpenBBGateway(_obb).run("equity.search", "sec", query="")
+
+    issuer_siblings = IssuerSiblings(conn=db.connection, loader=_load_sec_issuer_map)
+
     try:
         from openbb import obb
 
@@ -563,10 +578,6 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         )
 
         openbb_credentials = _openbb_credentials(env_map)
-
-        # One symbol resolver shared by every OpenBB provider for this account,
-        # persisted in the office DB so learned spellings survive restarts.
-        symbol_resolver = SymbolResolver(conn=db.connection)
 
         def make_provider(vendor_name: str) -> OpenBBProvider:
             return OpenBBProvider(
@@ -634,7 +645,9 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
                 credentials=_openbb_credentials(env_map),
                 symbol_resolver=symbol_resolver,
             )
-            providers["news"] = adapt_news_provider(news_prov)
+            providers["news"] = adapt_news_provider(
+                news_prov, siblings=issuer_siblings.siblings
+            )
             logger.info("provider news: openbb:%s", vendor_news)
         except Exception as exc:
             logger.warning("provider news OpenBB non disponibile: %s", exc)
@@ -650,7 +663,9 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             from alpaca.data.historical.news import NewsClient
 
             news_prov = AlpacaNewsProvider(NewsClient(api_key=api_key, secret_key=secret_key))
-            providers["news"] = adapt_news_provider(news_prov)
+            providers["news"] = adapt_news_provider(
+                news_prov, siblings=issuer_siblings.siblings
+            )
         except Exception as exc:
             logger.warning("provider news non disponibile: %s", exc)
 

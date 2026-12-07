@@ -7,6 +7,7 @@ without importing heavy SDKs at module import time.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
@@ -79,8 +80,44 @@ def adapt_fundamentals_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
-def adapt_news_provider(provider: Any) -> Callable[..., Any]:
-    """Wrap a NewsProtocol instance into a DataCache fetcher callable."""
+def adapt_news_provider(provider: Any, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
+    """Wrap a NewsProtocol instance into a DataCache fetcher callable.
+
+    When ``siblings`` is given, issuer-level news is fetched for the canonical
+    symbol together with its sibling share classes (same CIK) so news tagged
+    under a sibling class is not missed. Results are always stored under the
+    canonical (watchlist/broker) symbol.
+
+    - Multi-symbol providers (e.g. AlpacaNewsProvider): one call with
+      ``[canonical, *siblings(canonical)]``.
+    - Single-symbol providers (e.g. OpenBBProvider): canonical first, then each
+      sibling in order, stopping at the first non-empty result.
+
+    With ``siblings=None`` the existing behaviour is preserved exactly.
+    """
+
+    def _store_under_canonical(items: Any, canonical: str) -> Any:
+        """Return items normalized so cache.py stores them under ``canonical``."""
+        normalized: list[Any] = []
+        for item in items:
+            if isinstance(item, dict):
+                row = dict(item)
+                row["symbol"] = canonical
+                normalized.append(row)
+            elif hasattr(item, "symbol") and item.symbol not in (None, canonical):
+                # Object with a symbol attribute differing from canonical:
+                # convert to a dict and force the canonical symbol.
+                if dataclasses.is_dataclass(item):
+                    row = dict(dataclasses.asdict(item))
+                else:
+                    row = dict(vars(item))
+                row["symbol"] = canonical
+                normalized.append(row)
+            else:
+                # NewsItem (no symbol field) or similar: keep as-is; it lands
+                # under the requested key, which is the canonical symbol.
+                normalized.append(item)
+        return normalized
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
         now = datetime.now(UTC)
@@ -88,10 +125,42 @@ def adapt_news_provider(provider: Any) -> Callable[..., Any]:
         end = kwargs.get("end") or now
         if start is None:
             start = datetime.fromtimestamp(end.timestamp() - 7 * 86400, tz=UTC)
+
+        if siblings is None:
+            if hasattr(provider, "get_news"):
+                return provider.get_news(symbol=symbol, start=start, end=end)
+            if callable(provider):
+                return provider(symbol, start=start, end=end, **kwargs)
+            raise ValueError(f"Object {provider} cannot be adapted as a news provider")
+
+        canonical = symbol.strip().upper()
+        sibs = siblings(canonical) or []
+        candidates = [canonical, *sibs]
+
         if hasattr(provider, "get_news"):
-            return provider.get_news(symbol=symbol, start=start, end=end)
+            # Multi-symbol providers (e.g. AlpacaNewsProvider): one call with
+            # every candidate symbol. Single-symbol providers raise when handed
+            # a list (e.g. ``symbol.strip()`` on a list) and fall through to the
+            # per-symbol loop below.
+            try:
+                items = provider.get_news(symbol=candidates, start=start, end=end)
+            except (TypeError, AttributeError):
+                items = None
+            if items is None:
+                # Single-symbol provider: canonical first, then siblings, stop
+                # at the first non-empty result.
+                items = ()
+                for s in candidates:
+                    got = provider.get_news(symbol=s, start=start, end=end)
+                    if got:
+                        items = got
+                        break
+            return _store_under_canonical(items, canonical)
+
         if callable(provider):
-            return provider(symbol, start=start, end=end, **kwargs)
+            return _store_under_canonical(
+                provider(canonical, start=start, end=end, **kwargs), canonical
+            )
         raise ValueError(f"Object {provider} cannot be adapted as a news provider")
 
     return fetcher

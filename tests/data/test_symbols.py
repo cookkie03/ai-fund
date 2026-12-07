@@ -312,3 +312,24 @@ def test_openbb_provider_module_has_no_hardcoded_ticker_symbols() -> None:
     pattern = re.compile(r'"[A-Z]{1,5}[./-][A-Z]"')
     matches = pattern.findall(source)
     assert not matches, f"Found hard-coded ticker symbols in data/providers/openbb.py: {matches}"
+
+
+def test_symbols_and_refresh_have_no_class_suffix_ticker_literals() -> None:
+    """data/symbols.py and data/refresh.py must not hard-code class-suffix tickers.
+
+    The issuer-sibling mechanism is data-driven: no per-ticker lists, and no
+    string literal that looks like a real ticker with a class suffix. Docstring
+    examples (e.g. in ``symbol_variants``) are explanatory prose, not data, so
+    the guard matches tickers standing alone on a line (optionally quoted),
+    consistent with the existing resolver guard.
+    """
+    import re
+
+    pattern = re.compile(r'^[ \t]*["\']?[A-Z]{1,5}[./-][A-Z]["\']?[ \t,]*$')
+    for module_name in ("data.symbols", "data.refresh"):
+        mod = __import__(module_name, fromlist=["x"])
+        source = Path(mod.__file__).read_text()
+        matches = pattern.findall(source)
+        assert not matches, (
+            f"Found class-suffix ticker literals in {module_name}: {matches}"
+        )
