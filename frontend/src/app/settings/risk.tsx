@@ -24,12 +24,14 @@ type RuleForm = {
   thresholds: Record<string, ThresholdForm>
 }
 
+const NO_RULES: RiskGateRule[] = []
+
 export function RiskGateSection() {
   const { connection } = useRuntime()
   const q = useRiskGateRules()
   const historyQ = useRiskGateHistory()
   const update = useUpdateRiskGateRules()
-  const rules: RiskGateRule[] = sourced(q.data)?.rules ?? []
+  const rules: RiskGateRule[] = useMemo(() => sourced(q.data)?.rules ?? NO_RULES, [q.data])
   const history = sourced(historyQ.data) ?? []
   const [reasonOpen, setReasonOpen] = useState(false)
   const [form, setForm] = useState<Map<string, RuleForm>>(new Map())
@@ -161,7 +163,9 @@ export function RiskGateSection() {
               <CardContent className="flex flex-col gap-3 px-4 pb-4">
                 {rule.thresholds.length === 0 && <p className="text-xs text-muted-foreground">No thresholds.</p>}
                 {rule.thresholds.map((t) => {
-                  const tv = f.thresholds[t.key]
+                  // The form is filled by an effect after the first render: until then
+                  // show the saved value instead of reading a missing entry.
+                  const tv = f.thresholds[t.key] ?? { value: t.value, text: displayText(t), error: null }
                   const outOfBounds = tv.value < t.min - 1e-9 || tv.value > t.max + 1e-9
                   return (
                     <Field key={t.key} orientation="horizontal" className="gap-2">
