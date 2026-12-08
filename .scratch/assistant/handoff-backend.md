@@ -6,12 +6,12 @@ Repo `/home/luca/trading-agent`, branch **`assistente-frontend`** (la branch del
 
 ## Obiettivo
 
-Implementare il **Bridge agent** descritto in `.scratch/assistente/brief.md` (leggilo per primo): un agente vero del Runtime, interlocutore di Luca, con conversazioni multiple, tool di lettura su tutto l'ufficio, messaggi agli agenti, comandi della UI (quelli che toccano capitale solo come azione da confermare), più la lettura del **briefing** per la home.
+Implementare il **Bridge agent** descritto in `.scratch/assistant/brief.md` (leggilo per primo): un agente vero del Runtime, interlocutore di Luca, con conversazioni multiple, tool di lettura su tutto l'ufficio, messaggi agli agenti, comandi della UI (quelli che toccano capitale solo come azione da confermare), più la lettura del **briefing** per la home.
 
 ## Da leggere
 
 - Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md` (pagine del cockpit, collega jolly), `system/foundation/decision-log.md` (2026-11-20 e 2026-11-22), `system/agents/` (ruoli e memoria degli agenti; cerca «Configuration & State Agent», il vecchio nome del Bridge).
-- Repo: `AGENTS.md`, `docs/adr/0003-runtime-unico-writer-event-driven.md`, `docs/adr/0004-agenti-del-ticker.md`, `docs/dashboard.md`, `docs/office-engine.md`, `.scratch/agent-mvp/spec.md`, `runtime/commands.py`, `runtime/handlers.py`, `runtime/core.py`, `runtime/queries.py`, `runtime/http.py`, `runtime/events.py`, `runtime/jobs.py`, `workflows/office.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py`, `config/office.toml`, `config/office_settings.py`, `prompts/`.
+- Repo: `AGENTS.md`, `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/adr/0004-ticker-agents.md`, `docs/dashboard.md`, `docs/office-engine.md`, `.scratch/agent-mvp/spec.md`, `runtime/commands.py`, `runtime/handlers.py`, `runtime/core.py`, `runtime/queries.py`, `runtime/http.py`, `runtime/events.py`, `runtime/jobs.py`, `workflows/office.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py`, `config/office.toml`, `config/office_settings.py`, `prompts/`.
 
 **Passo 0:** cerca nel codice e nella wiki ogni traccia dell'idea (Bridge, «Configuration & State Agent», topic `cockpit`, inbox) e riparti da quella. Riporta cosa hai trovato.
 
@@ -79,7 +79,7 @@ Poi smoke HTTP/SSE reale sul server di sviluppo (porta **8774**, `--db data/dev-
 
 ## Documentazione
 
-ADR `docs/adr/0005-bridge-agent.md` (contesto, decisione, conseguenze: perché le azioni con capitale passano da una conferma e dallo stesso handler), `docs/dashboard.md` (endpoint, comandi, eventi), `docs/office-engine.md` dove cambia il motore. Annota in `.scratch/assistente/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+ADR `docs/adr/0005-bridge-agent.md` (contesto, decisione, conseguenze: perché le azioni con capitale passano da una conferma e dallo stesso handler), `docs/dashboard.md` (endpoint, comandi, eventi), `docs/office-engine.md` dove cambia il motore. Annota in `.scratch/assistant/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
 
 ## Fuori scope
 

@@ -1,7 +1,7 @@
 // Development only. Answers the Bridge agent's reads and commands the Runtime does not expose yet
 // (`bridge_conversations`, `bridge_conversation`, `bridge_actions`, `briefing`, `bridge_say`, `bridge_stop`,
 // `bridge_rename_conversation`, `bridge_archive_conversation`, `bridge_action_decide`, `mark_briefing_seen`)
-// with synthetic data shaped exactly like the binding contract in .scratch/assistente/handoff-backend.md,
+// with synthetic data shaped exactly like the binding contract in .scratch/assistant/handoff-backend.md,
 // and simulates a turn's SSE events (`bridge.status`, `bridge.message`, `bridge.action`, `bridge.conversation`,
 // `briefing.updated`) by relaying the Runtime's `/v1/events` stream with the fixture's events woven in.
 // Enabled only by `COCKPIT_ASSISTANT_FIXTURES` on `vite` serve: it never reaches a build.

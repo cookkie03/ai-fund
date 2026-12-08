@@ -1,4 +1,4 @@
-// Field names are the contract's, verbatim (.scratch/notizie/handoff-backend.md, "Contratto").
+// Field names are the contract's, verbatim (.scratch/news/handoff-backend.md, "Contratto").
 
 export type NewsProvider = "alpaca" | "rss" | "openbb";
 

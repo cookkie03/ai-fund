@@ -52,7 +52,7 @@ from runtime.commands import (
     UpdateSettings,
     UpsertAnnotation,
 )
-from runtime.configurazioni_handlers import (
+from runtime.settings_handlers import (
     handle_backup_db,
     handle_clear_secret,
     handle_restore_prompt,

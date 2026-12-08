@@ -1,4 +1,4 @@
-// Types of the Configurazioni contract (.scratch/configurazioni/handoff-backend.md). Field names are the contract's,
+// Types of the Configurazioni contract (.scratch/settings/handoff-backend.md). Field names are the contract's,
 // unchanged: the adapters in api.ts pass the Runtime's JSON through and only fill gaps with null.
 
 export type { Sourced } from "@/features/office/types";

@@ -1,5 +1,5 @@
 // Development only. Answers the news reads and commands the Runtime does not expose yet with synthetic data
-// shaped exactly like the contract (.scratch/notizie/handoff-backend.md), so every state of /notizie can be
+// shaped exactly like the contract (.scratch/news/handoff-backend.md), so every state of /notizie can be
 // designed and checked before the backend lands. Enabled only by `COCKPIT_NEWS_FIXTURES=1` on `vite` (serve):
 // it never reaches a build. It also serves `/v1/dev/news-events`, a synthetic SSE stream with new items.
 //

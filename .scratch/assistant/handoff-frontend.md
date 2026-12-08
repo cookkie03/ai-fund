@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`. Parti dalla branch della pagina **`assistente-f
 
 ## Da leggere prima
 
-`.scratch/assistente/brief.md` (decisioni di Luca), **`.scratch/assistente/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/` (brief delle pagine già costruite), il codice di `frontend/src/shell/` (in particolare `bridge.tsx`, `shell-state.tsx`, `app-shell.tsx`, `nav.ts`), `frontend/src/features/office/` e `frontend/src/features/dossier/` (modello per adattatori, fonti oneste e comandi con conferma).
+`.scratch/assistant/brief.md` (decisioni di Luca), **`.scratch/assistant/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/` (brief delle pagine già costruite), il codice di `frontend/src/shell/` (in particolare `bridge.tsx`, `shell-state.tsx`, `app-shell.tsx`, `nav.ts`), `frontend/src/features/office/` e `frontend/src/features/dossier/` (modello per adattatori, fonti oneste e comandi con conferma).
 
 ## Cosa costruire
 
@@ -47,4 +47,4 @@ Il backend lo costruisce in parallelo un'altra sessione sulla branch `assistente
 - Non toccare `runtime/`, `storage/`, `workflows/`, `tools/`, `execution/`, `scripts/`, `config/`, `prompts/`.
 - Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
 - Controlli: `npx tsc -b --noEmit` e `npm run build` in `frontend/`.
-- Annota in `.scratch/assistente/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- Annota in `.scratch/assistant/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.

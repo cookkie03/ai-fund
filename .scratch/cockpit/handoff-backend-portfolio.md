@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend`. Ris
 
 ## Perché
 
-Prossima pagina: il Portafoglio (`.scratch/cockpit/brief-portafoglio.md`, confermato da Luca). Serve un read model professionale del portafoglio, metriche e attribuzione, vincoli di rischio **modificabili subito**, e tre azioni di capitale nuove. API attuale: `docs/dashboard.md`. Architettura single-writer: `docs/adr/0003-runtime-unico-writer-event-driven.md`. Esistono già `/v1/read/portfolio`, `orders`, `trades`, `equity_history`, `bars`, i comandi `approve_order`/`reject_order`, il Risk Gate (`execution/risk_gate.py`, limiti da `[limits]` di `config/office.toml` via `config/office_settings.py`), il flusso ordini (`execution/order_flow.py`, `execution/trade_manager.py`, `brokers/alpaca_orders.py`).
+Prossima pagina: il Portafoglio (`.scratch/cockpit/brief-portfolio.md`, confermato da Luca). Serve un read model professionale del portafoglio, metriche e attribuzione, vincoli di rischio **modificabili subito**, e tre azioni di capitale nuove. API attuale: `docs/dashboard.md`. Architettura single-writer: `docs/adr/0003-single-writer-event-driven-runtime.md`. Esistono già `/v1/read/portfolio`, `orders`, `trades`, `equity_history`, `bars`, i comandi `approve_order`/`reject_order`, il Risk Gate (`execution/risk_gate.py`, limiti da `[limits]` di `config/office.toml` via `config/office_settings.py`), il flusso ordini (`execution/order_flow.py`, `execution/trade_manager.py`, `brokers/alpaca_orders.py`).
 
 ## Contratto (vincolante: il frontend usa esattamente questi nomi)
 
@@ -56,4 +56,4 @@ Test-first (skill `tdd`): formule delle metriche su serie note, casi `insufficie
 - Ignora `openbb-ui/` e `telegram-claude/`.
 - Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
 - Non committare `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (salvo il grafo se già tracciato), `frontend/tsconfig.tsbuildinfo`.
-- Un'altra sessione costruisce in parallelo la pagina in `frontend/`: non toccarlo. Annota in `.scratch/cockpit/wiki-notes-portafoglio-backend.md` cosa registrare nella wiki (la wiki la scrive la sessione principale).
+- Un'altra sessione costruisce in parallelo la pagina in `frontend/`: non toccarlo. Annota in `.scratch/cockpit/wiki-notes-portfolio-backend.md` cosa registrare nella wiki (la wiki la scrive la sessione principale).

@@ -228,13 +228,13 @@ export type CommandPayloads = {
     /** defer only: when to look again (YYYY-MM-DD). */
     next_check_date?: string;
   };
-  /** Luca forwards a news item with his note: a colleague's opinion in the recipient's chat (.scratch/notizie/handoff-backend.md). */
+  /** Luca forwards a news item with his note: a colleague's opinion in the recipient's chat (.scratch/news/handoff-backend.md). */
   forward_news: { news_id: number; to: { agent: string } | { ticker: string }; note: string };
   add_news_source: { provider: "rss"; name: string; url: string };
   set_news_source_enabled: { source_id: number; enabled: boolean };
   remove_news_source: { source_id: number };
   refresh_news: { source_id: number | null };
-  // Bridge agent (.scratch/assistente/handoff-backend.md, binding contract).
+  // Bridge agent (.scratch/assistant/handoff-backend.md, binding contract).
   /** `conversation_id: null` opens a new conversation; data: {conversation_id, message_id}. */
   bridge_say: {
     conversation_id: number | null;

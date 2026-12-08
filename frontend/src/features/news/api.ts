@@ -3,7 +3,7 @@ import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
 import type { CalendarEvent, Importance, NewsDetail, NewsFilters, NewsItem, NewsPage, NewsSource, Read, SourceStatus, UsageEntry, UsageKind } from "./types";
 
 // Adapters for the news reads. They read exactly the contract's field names
-// (.scratch/notizie/handoff-backend.md) and only coerce types: no aliases, no guessed names.
+// (.scratch/news/handoff-backend.md) and only coerce types: no aliases, no guessed names.
 // A 404 "Read endpoint 'x' not found" means the Runtime predates the contract: `unavailable` + endpoint.
 
 type Row = Record<string, unknown>;

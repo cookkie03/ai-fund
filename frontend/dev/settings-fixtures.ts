@@ -1,5 +1,5 @@
 // Development only. Answers the Configurazioni reads and commands the Runtime does not expose yet, with synthetic
-// data shaped exactly like the contract in .scratch/configurazioni/handoff-backend.md, so every state of the page
+// data shaped exactly like the contract in .scratch/settings/handoff-backend.md, so every state of the page
 // can be designed before the backend lands. Enabled only by `COCKPIT_SETTINGS_FIXTURES` on `vite` (serve): it never
 // reaches a build. `=1` is the busy office (history, a restart pending, a failed key test, a job in error, DB over
 // its threshold); `=empty` is a fresh install (defaults only, no history, keys missing, no backups).

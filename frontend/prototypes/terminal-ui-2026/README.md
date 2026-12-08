@@ -1,4 +1,4 @@
-# terminale-ui-2026 (archivio)
+# terminal-ui-2026 (archivio)
 
 Prototipo di frontend alternativo (Chart + Terminal con lightweight-charts), costruito sulla base `0bb0b99`,
 prima della migrazione shadcn/Base UI. Salvato da `wip/terminale-ui-2026`.

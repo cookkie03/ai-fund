@@ -7,7 +7,7 @@ related_targets: []
 
 # Surface brief: Portafoglio (`/portafoglio`)
 
-Mode: **Operate**. Build: code-led, inside the established Legend world (DESIGN.md). Brief confirmed by Luca on 2026-11-22 (`.scratch/cockpit/brief-portafoglio.md`); JSON contract fixed in `.scratch/cockpit/handoff-backend-portafoglio.md`.
+Mode: **Operate**. Build: code-led, inside the established Legend world (DESIGN.md). Brief confirmed by Luca on 2026-11-22 (`.scratch/cockpit/brief-portfolio.md`); JSON contract fixed in `.scratch/cockpit/handoff-backend-portfolio.md`.
 
 ## Audience and job
 Luca, owner of the account, managing the portfolio the agents trade, from desktop (most) and phone. Job: know in one look how the account is doing and where the risk sits, then act with the same rules as the agents: approve or reject orders, close or reduce, move stop and target with a dry-run preview, ask PM or Risk Analyst on the ticker topic, edit the Risk Gate limits with confirmation, reason and history.

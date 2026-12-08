@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (ex 
 
 ## Da leggere prima
 
-`PRODUCT.md`, `docs/frontend.md` (regole vincolanti, sezioni sulla rifinitura e sullo stile Legend), `.scratch/cockpit/brief-ufficio.md` (brief confermato da Luca), `DESIGN.md` e `.impeccable/design.json` (sistema Legend già approvato), `docs/dashboard.md` (API del Runtime), il codice di shell e Terminale in `frontend/src/`.
+`PRODUCT.md`, `docs/frontend.md` (regole vincolanti, sezioni sulla rifinitura e sullo stile Legend), `.scratch/cockpit/brief-office.md` (brief confermato da Luca), `DESIGN.md` e `.impeccable/design.json` (sistema Legend già approvato), `docs/dashboard.md` (API del Runtime), il codice di shell e Terminale in `frontend/src/`.
 
 ## Ambiente: leggere bene
 
@@ -32,7 +32,7 @@ poi `open http://127.0.0.1:5174/ufficio`. Dev server con dati finti: `uv run pyt
 
 ## Dipendenze dal backend
 
-Un'altra sessione aggiunge al Runtime `agents`, `chat_topics`, `tool_calls`, `usage`, gli eventi SSE `chat.message`, `tool.called`, `agent.status` e lo scenario di sviluppo (`.scratch/cockpit/handoff-backend-ufficio.md`). Finché non è sul tuo branch: costruisci con gli endpoint esistenti (`chat`, `say`, `enqueue_task`, `cycles`, `cycle`) e metti i dati mancanti dietro adattatori tipizzati con i contratti del handoff backend; niente dati inventati in produzione. Quando il branch del backend è pronto, chiedi a Luca se unirlo.
+Un'altra sessione aggiunge al Runtime `agents`, `chat_topics`, `tool_calls`, `usage`, gli eventi SSE `chat.message`, `tool.called`, `agent.status` e lo scenario di sviluppo (`.scratch/cockpit/handoff-backend-office.md`). Finché non è sul tuo branch: costruisci con gli endpoint esistenti (`chat`, `say`, `enqueue_task`, `cycles`, `cycle`) e metti i dati mancanti dietro adattatori tipizzati con i contratti del handoff backend; niente dati inventati in produzione. Quando il branch del backend è pronto, chiedi a Luca se unirlo.
 
 ## Note operative
 
@@ -40,4 +40,4 @@ Un'altra sessione aggiunge al Runtime `agents`, `chat_topics`, `tool_calls`, `us
 - Ignora `openbb-ui/` e `telegram-claude/`.
 - Deleghe `claude -p`: solo con `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
 - Non toccare il backend (`runtime/`, `storage/`, `scripts/`): lo fa l'altra sessione.
-- Wiki e docs le aggiorna la sessione principale: annota in `.scratch/cockpit/wiki-notes-ufficio.md` cosa andrebbe registrato.
+- Wiki e docs le aggiorna la sessione principale: annota in `.scratch/cockpit/wiki-notes-office.md` cosa andrebbe registrato.

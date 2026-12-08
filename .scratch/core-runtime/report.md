@@ -1,7 +1,7 @@
 # Report Implementazione Core Runtime (S1–S8) e Correzioni Review (R1–R12)
 
 **Data**: 2026-11-20  
-**Riferimento**: `.scratch/core-runtime/spec.md`, `.scratch/core-runtime/review.md`, [ADR 0003](docs/adr/0003-runtime-unico-writer-event-driven.md)  
+**Riferimento**: `.scratch/core-runtime/spec.md`, `.scratch/core-runtime/review.md`, [ADR 0003](docs/adr/0003-single-writer-event-driven-runtime.md)  
 **Branch**: `docs/agent-restart`  
 **Esito**: 336 test offline superati, 2 saltati; ruff senza errori. Nessuna verifica Alpaca reale in questa sessione.
 

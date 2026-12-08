@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `docs/agent-restart`. Rispon
 
 ## Da leggere prima
 
-`PRODUCT.md`, `docs/frontend.md` (regole vincolanti), `.scratch/cockpit/brief-shell-terminale.md` (brief confermato da Luca), `.scratch/cockpit/chart-library.md` (libreria grafici), `docs/dashboard.md` (API del Runtime).
+`PRODUCT.md`, `docs/frontend.md` (regole vincolanti), `.scratch/cockpit/brief-shell-terminal.md` (brief confermato da Luca), `.scratch/cockpit/chart-library.md` (libreria grafici), `docs/dashboard.md` (API del Runtime).
 
 ## Ambiente: leggere bene
 
@@ -32,7 +32,7 @@ poi `open http://127.0.0.1:5173/`. Mai ripiegare sulle domande in chat quando es
 
 ## Dipendenze dal backend
 
-Un'altra sessione aggiunge al Runtime barre OHLCV, indicatori, annotazioni condivise, `added_by` della watchlist e un dev server con dati finti (`.scratch/cockpit/handoff-backend-terminale.md`). Finché quel lavoro non è sul tuo branch: costruisci shell, watchlist, ordini e stati con gli endpoint che esistono già (`docs/dashboard.md`), e il grafico dietro l'adattatore `ChartState`. Non inventare dati in produzione; per sviluppo usa il Runtime di test (`build_test_office` + `Runtime`, vedi `tests/runtime/test_http.py`). Quando il branch del backend è pronto, chiedi a Luca se unirlo.
+Un'altra sessione aggiunge al Runtime barre OHLCV, indicatori, annotazioni condivise, `added_by` della watchlist e un dev server con dati finti (`.scratch/cockpit/handoff-backend-terminal.md`). Finché quel lavoro non è sul tuo branch: costruisci shell, watchlist, ordini e stati con gli endpoint che esistono già (`docs/dashboard.md`), e il grafico dietro l'adattatore `ChartState`. Non inventare dati in produzione; per sviluppo usa il Runtime di test (`build_test_office` + `Runtime`, vedi `tests/runtime/test_http.py`). Quando il branch del backend è pronto, chiedi a Luca se unirlo.
 
 ## Note operative
 

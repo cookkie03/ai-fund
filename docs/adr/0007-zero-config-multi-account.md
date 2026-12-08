@@ -1,6 +1,6 @@
 # ADR 0007: Zero configurazione, setup dal browser e più conti in un processo
 
-Stato: accettata da Luca il 2026-12-06. Sostituisce in parte l'[ADR 0003](0003-runtime-unico-writer-event-driven.md) (un Runtime per conto) e l'[ADR 0006](0006-configurazione-versionata.md) (segreti in file, `office.toml` come default).
+Stato: accettata da Luca il 2026-12-06. Sostituisce in parte l'[ADR 0003](0003-single-writer-event-driven-runtime.md) (un Runtime per conto) e l'[ADR 0006](0006-versioned-configuration.md) (segreti in file, `office.toml` come default).
 
 ## Contesto
 

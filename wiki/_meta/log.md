@@ -1309,7 +1309,7 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Type**: decision + design
 - **Owner**: 🛠 Luca (software)
 - **Contenuto**: prima del frontend serve un layer centrale. Scelto un *Runtime*: processo unico sempre acceso, unico writer del DB, client sottili (CLI, UI, Telegram) via HTTP + SSE. Comandi idempotenti con audit nella tabella append-only `events`, letture da read model, eventi dopo il commit. Niente polling: scheduler a scadenza/evento, stream Alpaca `trade_updates` con riconciliazione. Un Runtime per account; CLI a Runtime spento fallisce; niente Redis; migrazione incrementale in 8 fette. La verifica del codice (`6d228b3`) ha rilevato che `record_entry_fill`, `record_exit_fill`, `on_price`, `expire_pending`, `release_queued` e `ingest_external_alert` non sono chiamati in produzione: i fill non diventano Trade. La spec ne collega quattro; `on_price` e le fonti di Alert restano fuori perimetro.
-- **Pagine**: [[system/foundation/decision-log]], [[system/foundation/architecture]], [[artifacts/project-board]], [[_meta/hot-cache]]. Repo: `docs/adr/0003-runtime-unico-writer-event-driven.md`, `.scratch/core-runtime/spec.md`, `.scratch/core-runtime/handoff-implementazione.md`, `GLOSSARY.md`. Solo design: nessun codice implementato né testato.
+- **Pagine**: [[system/foundation/decision-log]], [[system/foundation/architecture]], [[artifacts/project-board]], [[_meta/hot-cache]]. Repo: `docs/adr/0003-single-writer-event-driven-runtime.md`, `.scratch/core-runtime/spec.md`, `.scratch/core-runtime/handoff-implementation.md`, `GLOSSARY.md`. Solo design: nessun codice implementato né testato.
 
 ## [2026-11-20] OPERATIONS — Allineamento GitHub e account al posto di paper/live
 
@@ -1387,5 +1387,5 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Owner**: 🛠 Luca (software)
 - **Contenuto**: fette 1–2 dell'ADR 0007 e layer dati OpenBB unite su `claude/production-readiness` e messe in produzione. Dettagli in hot-cache.
 - **Verifica**: 560 test offline, ruff con i soli 2 errori noti, build frontend normale e demo; in Docker: setup, login, sessione dopo riavvio, SSE con cookie, reset password, CLI con token interno, catalogo OpenBB e barre reali.
-- **Pagine**: [[_meta/hot-cache]] · `docs/adr/0007-zero-config-multi-conto.md`.
+- **Pagine**: [[_meta/hot-cache]] · `docs/adr/0007-zero-config-multi-account.md`.
 

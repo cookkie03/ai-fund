@@ -29,7 +29,7 @@ Telefono (390 px): panoramica come lista; vista agente come schede Chat / Tool, 
 
 ## Backend necessario (nel Runtime)
 
-Vedi `.scratch/cockpit/handoff-backend-ufficio.md`: elenco agenti con stato, chat per agente, chiamate ai tool, uso e costi, eventi SSE dal vivo, scenario di sviluppo.
+Vedi `.scratch/cockpit/handoff-backend-office.md`: elenco agenti con stato, chat per agente, chiamate ai tool, uso e costi, eventi SSE dal vivo, scenario di sviluppo.
 
 ## Fuori scope
 

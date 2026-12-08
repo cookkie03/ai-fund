@@ -7,7 +7,7 @@ related_targets: []
 
 # Surface brief: Ufficio (/ufficio)
 
-Mode: **Operate**. Build path: code-led. World: Legend (DESIGN.md), extended, not replaced. Source: `.scratch/cockpit/brief-ufficio.md` (confirmed by Luca 2026-11-22).
+Mode: **Operate**. Build path: code-led. World: Legend (DESIGN.md), extended, not replaced. Source: `.scratch/cockpit/brief-office.md` (confirmed by Luca 2026-11-22).
 
 ## Scope
 Audience: Luca as the office's wildcard colleague, desktop and phone. Job: see who works on what, read every agent chat, watch tool calls live, intervene (say on a topic, enqueue_task on a ticker), see cost and tokens per agent. Constraints: every figure from the Runtime; missing backend contracts (agents, chat_topics, tool_calls, usage, SSE chat.message / tool.called / agent.status) sit behind typed adapters that say "non ancora esposto" instead of inventing data. No agent pause, no Bridge backend, no Evaluation.

@@ -7,7 +7,7 @@ related_targets: ["frontend/src/features/office"]
 
 # Surface brief: Ufficio (/ufficio)
 
-Mode: **Operate**. Build path: code-led. World: Legend (DESIGN.md), extended, not replaced. Sources: `.scratch/cockpit/brief-ufficio.md` (2026-11-22) and `.scratch/ticker-agents/brief.md` (two-level office, 2026-11-22). Composition chosen by Luca 2026-11-22: "squadra, desk, proposte, facendo sì che si intuisca dalla UI (inconsapevolmente) la struttura del grafo degli agenti sul backend".
+Mode: **Operate**. Build path: code-led. World: Legend (DESIGN.md), extended, not replaced. Sources: `.scratch/cockpit/brief-office.md` (2026-11-22) and `.scratch/ticker-agents/brief.md` (two-level office, 2026-11-22). Composition chosen by Luca 2026-11-22: "squadra, desk, proposte, facendo sì che si intuisca dalla UI (inconsapevolmente) la struttura del grafo degli agenti sul backend".
 
 ## Scope
 Audience: Luca as the office's wildcard colleague, desktop and phone. Job: see who works on what across two levels (core team: PM + specialists; desk of per-ticker agents, 3 to 40), see proposals waiting for the PM and decide in its place (`decide_proposal`, `confirm:true`), read every chat, watch tool calls, write, assign tasks, see cost and tokens. Keep everything that works today. Contract field names from `.scratch/ticker-agents/handoff-backend.md` verbatim; missing reads say which endpoint they wait for.

@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (ex 
 
 ## Perché
 
-La prossima pagina del cockpit è l'Ufficio (`.scratch/cockpit/brief-ufficio.md`): panoramica degli agenti, più chat per agente, stream dal vivo delle chiamate ai tool, costi e token. Il frontend legge e scrive passando dal Runtime come gli agenti ("collega jolly"). API attuale: `docs/dashboard.md`. Architettura: `docs/adr/0003-runtime-unico-writer-event-driven.md`. Le tabelle `llm_calls` e `tool_calls` esistono già in `storage/office_db.py` (scritte via `storage/registry.py`), ma non sono esposte.
+La prossima pagina del cockpit è l'Ufficio (`.scratch/cockpit/brief-office.md`): panoramica degli agenti, più chat per agente, stream dal vivo delle chiamate ai tool, costi e token. Il frontend legge e scrive passando dal Runtime come gli agenti ("collega jolly"). API attuale: `docs/dashboard.md`. Architettura: `docs/adr/0003-single-writer-event-driven-runtime.md`. Le tabelle `llm_calls` e `tool_calls` esistono già in `storage/office_db.py` (scritte via `storage/registry.py`), ma non sono esposte.
 
 ## Cosa fare (test-first, skill `tdd`)
 

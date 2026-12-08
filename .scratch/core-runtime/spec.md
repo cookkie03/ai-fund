@@ -1,6 +1,6 @@
 # Spec — Runtime unico (single writer, event-driven)
 
-Stato: **progettazione approvata da Luca il 2026-11-20, non implementata**. Decisione: `docs/adr/0003-runtime-unico-writer-event-driven.md`. Base di codice: branch `docs/agent-restart`, commit `6d228b3`.
+Stato: **progettazione approvata da Luca il 2026-11-20, non implementata**. Decisione: `docs/adr/0003-single-writer-event-driven-runtime.md`. Base di codice: branch `docs/agent-restart`, commit `6d228b3`.
 
 ## 1. Obiettivo
 

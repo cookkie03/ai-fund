@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `docs/agent-restart`. Rispon
 
 ## Perché
 
-Il cockpit ha sei pagine (`PRODUCT.md`, `docs/frontend.md`). La prima da costruire è il Terminale (`.scratch/cockpit/brief-shell-terminale.md`). Il frontend legge e scrive gli stessi ambienti degli agenti passando dal Runtime (idea del "collega jolly"). Per il Terminale mancano letture e scritture che oggi il Runtime non espone. API attuale: `docs/dashboard.md`. Architettura: `docs/adr/0003-runtime-unico-writer-event-driven.md`, `.scratch/core-runtime/spec.md`.
+Il cockpit ha sei pagine (`PRODUCT.md`, `docs/frontend.md`). La prima da costruire è il Terminale (`.scratch/cockpit/brief-shell-terminal.md`). Il frontend legge e scrive gli stessi ambienti degli agenti passando dal Runtime (idea del "collega jolly"). Per il Terminale mancano letture e scritture che oggi il Runtime non espone. API attuale: `docs/dashboard.md`. Architettura: `docs/adr/0003-single-writer-event-driven-runtime.md`, `.scratch/core-runtime/spec.md`.
 
 ## Cosa fare (test-first, skill `tdd`)
 

@@ -10,7 +10,7 @@ Il sistema adotta un'architettura a **Runtime unico single-writer**:
 - **Scheduler event-driven a zero polling** (`runtime/scheduler.py`, `runtime/jobs.py`): calcola `min(next_due_ts(), min(job.next_run()))` e dorme fino al timeout o a un evento di dominio (`task.enqueued`, `halt.changed`, `stop`). Nessun polling busy-loop.
 - **Broker Stream & Fills** (`execution/alpaca_stream.py`, `execution/order_flow.py`): stream websocket Alpaca `trade_updates` in thread proprio; `apply_broker_update` gestisce fill di entrata (`trade.opened`) e di uscita TP/SL (`trade.closed`) collegati al `TradeManager`. Riconciliazione automatica all'avvio e a ogni riconnessione.
 - **Trasporto HTTP & SSE** (`runtime/http.py`): FastAPI serve su `127.0.0.1:8765` endpoint per comandi (`/v1/commands/{name}` con idempotenza), letture serializzabili (`/v1/read/{name}`) ed eventi SSE (`/v1/events` con replay storico e streaming live). Autenticazione Bearer obbligatoria su bind non-loopback.
-- **Client sottili** (`interface/client.py`, `interface/cli.py`): CLI, cockpit frontend e Telegram comunicano esclusivamente via HTTP/SSE con il Runtime. A Runtime spento la CLI esce pulita con codice 2. Decisione: [ADR 0003](adr/0003-runtime-unico-writer-event-driven.md); spec: `.scratch/core-runtime/spec.md`.
+- **Client sottili** (`interface/client.py`, `interface/cli.py`): CLI, cockpit frontend e Telegram comunicano esclusivamente via HTTP/SSE con il Runtime. A Runtime spento la CLI esce pulita con codice 2. Decisione: [ADR 0003](adr/0003-single-writer-event-driven-runtime.md); spec: `.scratch/core-runtime/spec.md`.
 
 ## Container unico e accesso — 2026-12-06 (ADR 0007, fetta 1)
 

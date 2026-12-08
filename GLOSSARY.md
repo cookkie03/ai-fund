@@ -108,7 +108,7 @@ Evento noto e datato sul singolo titolo (es. trimestrale) che può causare un ga
 ## Runtime
 
 **Runtime**:
-L'unico processo sempre acceso del sistema. Possiede il DB in scrittura, il Trigger engine, i Cicli di analisi, l'order flow e la connessione al broker. Un Runtime per account broker. Decisione in `docs/adr/0003-runtime-unico-writer-event-driven.md`.
+L'unico processo sempre acceso del sistema. Possiede il DB in scrittura, il Trigger engine, i Cicli di analisi, l'order flow e la connessione al broker. Un Runtime per account broker. Decisione in `docs/adr/0003-single-writer-event-driven-runtime.md`.
 _Avoid_: motore, core service, cache, engine (per il processo)
 
 **Client**:

@@ -6,7 +6,7 @@ Data: 2026-11-20. Base della review: `5639a72` (branch `docs/agent-restart`). Ri
 
 > Correggi i problemi R1–R12 elencati in `.scratch/core-runtime/review.md`, test-first. Ogni problema deve avere un test che fallisce prima della correzione e passa dopo. Hai finito quando suite e ruff sono verdi, lo smoke del §«Verifica finale» passa, `report.md` contiene un §«Correzioni review» con hash e scelte prese, e codice e wiki sono pushati senza ahead/behind.
 
-Regole operative: identiche a `handoff-implementazione.md` (AGENTS.md, skill `tdd`, un commit per problema o gruppo coerente, `my-combo` per le deleghe, file da non committare). S9 resta fuori.
+Regole operative: identiche a `handoff-implementation.md` (AGENTS.md, skill `tdd`, un commit per problema o gruppo coerente, `my-combo` per le deleghe, file da non committare). S9 resta fuori.
 
 ## Cosa è verificato
 

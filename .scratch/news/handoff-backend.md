@@ -6,12 +6,12 @@ Repo `/home/luca/trading-agent`, branch **`notizie-frontend`** (la branch della 
 
 ## Obiettivo
 
-Rendere le notizie un **ambiente del Runtime** condiviso da agenti e cockpit (leggi `.scratch/notizie/brief.md` per primo): ingestione da tutte le fonti in SQLite, letture per la pagina, tool degli agenti che leggono dallo stesso archivio, traccia d'uso per notizia, inoltro di Luca agli agenti, calendario macro ed earnings.
+Rendere le notizie un **ambiente del Runtime** condiviso da agenti e cockpit (leggi `.scratch/news/brief.md` per primo): ingestione da tutte le fonti in SQLite, letture per la pagina, tool degli agenti che leggono dallo stesso archivio, traccia d'uso per notizia, inoltro di Luca agli agenti, calendario macro ed earnings.
 
 ## Da leggere
 
 - Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md`, `system/foundation/decision-log.md`, pagine sulle fonti dati e sul Sentiment Analyst (`grep -ril news wiki/system`).
-- Repo: `AGENTS.md`, `docs/architecture.md` («News e desk sentiment — 2026-11-02»), `docs/adr/0003-runtime-unico-writer-event-driven.md`, `docs/dashboard.md`, `docs/storage.md`, `data/providers/alpaca_news.py`, `data/providers/openbb.py`, `data/refresh.py`, `storage/office_db.py` (tabella `news`), `storage/retention.py` (`compact_news`), `tools/environment.py` (`news_by_ticker`, `news_by_theme`), `tools/schemas.py`, `runtime/jobs.py`, `runtime/scheduler.py`, `prompts/sentiment_analyst.md`, `config/office.toml`.
+- Repo: `AGENTS.md`, `docs/architecture.md` («News e desk sentiment — 2026-11-02»), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `docs/storage.md`, `data/providers/alpaca_news.py`, `data/providers/openbb.py`, `data/refresh.py`, `storage/office_db.py` (tabella `news`), `storage/retention.py` (`compact_news`), `tools/environment.py` (`news_by_ticker`, `news_by_theme`), `tools/schemas.py`, `runtime/jobs.py`, `runtime/scheduler.py`, `prompts/sentiment_analyst.md`, `config/office.toml`.
 
 **Passo 0:** censisci cosa esiste (provider, tabella `news`, retention, cache in `data/refresh.py`, tool) e riparti da lì invece di duplicare. Riporta cosa hai trovato.
 
@@ -55,7 +55,7 @@ Test-first (skill `tdd`), provider simulati: ingestione e deduplica fra fonti; p
 
 ## Documentazione
 
-`docs/dashboard.md` (endpoint, comandi, eventi), `docs/architecture.md` (sezione notizie aggiornata), `docs/storage.md` (tabelle nuove). Annota in `.scratch/notizie/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+`docs/dashboard.md` (endpoint, comandi, eventi), `docs/architecture.md` (sezione notizie aggiornata), `docs/storage.md` (tabelle nuove). Annota in `.scratch/news/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
 
 ## Fuori scope
 

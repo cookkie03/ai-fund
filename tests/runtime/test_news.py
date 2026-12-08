@@ -138,7 +138,7 @@ def test_events_published_only_on_commit(tmp_path):
     assert received[0].type == "news.used"
 
 
-def test_notizie_database_and_read_endpoints(tmp_path, make_app):
+def test_news_database_and_read_endpoints(tmp_path, make_app):
     db_path = tmp_path / "notizie.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)

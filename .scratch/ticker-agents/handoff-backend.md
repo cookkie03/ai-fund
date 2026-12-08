@@ -11,7 +11,7 @@ Implementare la decisione di `.scratch/ticker-agents/brief.md` (leggilo per prim
 ## Da leggere
 
 - Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/orchestration/parallelism-design.md` (decisione a imbuto, alternativa A e B/C), `system/investment/investment-state-template.md` (campi, prima i CORE), `system/investment/state-schemas.md`, `system/investment/rating-scoring.md`, `system/foundation/ideas-log.md` ("Agente Single Ticker"), `system/agents/agent-memory.md`.
-- Repo: `.scratch/agent-mvp/spec.md` (motore attuale), `docs/adr/0003-runtime-unico-writer-event-driven.md`, `docs/dashboard.md`, `workflows/office.py`, `workflows/cycle.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py` (`ticker_state`), `config/office.toml`, `config/office_settings.py`, prompt degli agenti.
+- Repo: `.scratch/agent-mvp/spec.md` (motore attuale), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `workflows/office.py`, `workflows/cycle.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py` (`ticker_state`), `config/office.toml`, `config/office_settings.py`, prompt degli agenti.
 
 **Passo 0:** cerca nel codice e nella wiki ogni traccia già esistente dell'idea (valutatore, agente per ticker, scheda ticker, `research_state`) e riparti da quella invece di duplicarla. Riporta cosa hai trovato.
 
@@ -60,7 +60,7 @@ Test-first (skill `tdd`). Test del motore con backend LLM a copione: ciclo dell'
 
 ## Documentazione
 
-Nuovo ADR `docs/adr/0004-agenti-del-ticker.md` (contesto, decisione, conseguenze), aggiornamento di `.scratch/agent-mvp/spec.md` dove cambia il comportamento, `docs/dashboard.md` (endpoint, comandi, eventi). Annota in `.scratch/ticker-agents/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+Nuovo ADR `docs/adr/0004-ticker-agents.md` (contesto, decisione, conseguenze), aggiornamento di `.scratch/agent-mvp/spec.md` dove cambia il comportamento, `docs/dashboard.md` (endpoint, comandi, eventi). Annota in `.scratch/ticker-agents/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
 
 ## Fuori scope
 

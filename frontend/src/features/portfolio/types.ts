@@ -1,5 +1,5 @@
 // Contracts the Portafoglio reads and writes. Field names are fixed by
-// .scratch/cockpit/handoff-backend-portafoglio.md (binding): amounts in account currency, percentages as
+// .scratch/cockpit/handoff-backend-portfolio.md (binding): amounts in account currency, percentages as
 // fractions (0.12 = 12%), timestamps ISO UTC. Do not rename or add variants here: the backend uses these names.
 
 export type { Sourced } from "@/features/office/types";
@@ -153,7 +153,7 @@ export type RiskLimitsChange = {
 export type EquityPointDD = { ts: string; equity: number; cash: number; drawdown_fraction: number | null };
 
 // Commands. Response `{ok, data, reasons}`. The `dry_run` data fields are not fixed by the handoff: these names
-// were proposed to the backend session on 2026-11-22 (see .scratch/cockpit/wiki-notes-portafoglio-frontend.md).
+// were proposed to the backend session on 2026-11-22 (see .scratch/cockpit/wiki-notes-portfolio-frontend.md).
 
 export type GateOutcome = { ok: boolean; reasons: string[] };
 

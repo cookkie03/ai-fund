@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`. Parti dalla branch della pagina **`configurazio
 
 ## Da leggere prima
 
-`.scratch/configurazioni/brief.md` (decisioni di Luca, compresa la collocazione per coerenza), **`.scratch/configurazioni/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/`, il codice di `frontend/src/shell/` (`nav.ts`, `App.tsx`), `frontend/src/features/portfolio/` e `frontend/src/pages/portafoglio/` (la modifica dei limiti di rischio con preview, conferma, motivo e storico: **il modello da riusare**), `frontend/src/features/office/` (fonti oneste).
+`.scratch/settings/brief.md` (decisioni di Luca, compresa la collocazione per coerenza), **`.scratch/settings/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/`, il codice di `frontend/src/shell/` (`nav.ts`, `App.tsx`), `frontend/src/features/portfolio/` e `frontend/src/pages/portafoglio/` (la modifica dei limiti di rischio con preview, conferma, motivo e storico: **il modello da riusare**), `frontend/src/features/office/` (fonti oneste).
 
 ## Cosa costruire
 
@@ -49,4 +49,4 @@ Il backend arriverà dopo, da una sessione CLI di Luca sulla stessa branch. Finc
 - Non toccare `runtime/`, `storage/`, `workflows/`, `tools/`, `execution/`, `scripts/`, `config/`, `prompts/`, `data/`.
 - Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`, `.env`.
 - Controlli: `npx tsc -b --noEmit` e `npm run build` in `frontend/`.
-- Annota in `.scratch/configurazioni/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- Annota in `.scratch/settings/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.

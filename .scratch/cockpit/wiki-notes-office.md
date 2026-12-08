@@ -47,7 +47,7 @@ Vedi `frontend/src/features/office/types.ts`; i normalizzatori in `api.ts` accet
 ## Verifiche
 - `say` end-to-end su technical_analyst/cockpit: il messaggio appare nella chat. `enqueue_task`: task creato (AMD).
 - Typecheck e build verdi; detector Impeccable `[]`; catture desktop 1440 e mobile 390 in `.impeccable/review/` (non tracciate).
-- Review, critique e audit eseguiti in un solo contesto (subagenti Sonnet/Haiku non disponibili): `.scratch/cockpit/review-ufficio.md`.
+- Review, critique e audit eseguiti in un solo contesto (subagenti Sonnet/Haiku non disponibili): `.scratch/cockpit/review-office.md`.
 
 ## Avvio in locale
 Runtime sintetico `uv run python scripts/dev_cockpit_server.py --port 8767 --db data/dev-cockpit-ufficio-fe.db`,

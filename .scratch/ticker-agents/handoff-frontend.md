@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (she
 
 ## Da leggere prima
 
-`.scratch/ticker-agents/brief.md` (decisioni di Luca), **`.scratch/ticker-agents/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `docs/frontend.md`, `DESIGN.md`, `.impeccable/design.json`, `.scratch/cockpit/brief-ufficio.md`, il codice di `frontend/src/pages/ufficio/` e `frontend/src/features/office/` (modello per adattatori e fonti oneste).
+`.scratch/ticker-agents/brief.md` (decisioni di Luca), **`.scratch/ticker-agents/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `docs/frontend.md`, `DESIGN.md`, `.impeccable/design.json`, `.scratch/cockpit/brief-office.md`, il codice di `frontend/src/pages/ufficio/` e `frontend/src/features/office/` (modello per adattatori e fonti oneste).
 
 ## Cosa costruire
 

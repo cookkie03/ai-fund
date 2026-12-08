@@ -1,5 +1,5 @@
 // Development only. Answers the Portafoglio reads and commands the Runtime does not expose yet, with synthetic
-// data shaped exactly like the contract in .scratch/cockpit/handoff-backend-portafoglio.md, so every state of
+// data shaped exactly like the contract in .scratch/cockpit/handoff-backend-portfolio.md, so every state of
 // the page can be designed before `portafoglio-backend` lands. Enabled only by `COCKPIT_PORTFOLIO_FIXTURES=1` on
 // `vite` (serve): it never reaches a build. It also overrides `equity_history`, `trades` and SPY daily `bars`
 // so the curve, the metrics and the benchmark have a year of history. Orders stay real (dev Runtime).

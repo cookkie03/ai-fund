@@ -28,7 +28,7 @@ Stato finale: `pytest` 515 passati, `npm run typecheck` e `npm run build` verdi.
 
 Rami di sicurezza, creati senza toccare i worktree originali:
 `wip/ai-fund-public` (Docker/deploy), `wip/terminale-ui-2026` (frontend alternativo), `wip/backend-terminale`, `wip/github-workflow`.
-`wip/ai-fund-public` è stato integrato; il prototipo `terminale-ui-2026` è conservato come riferimento, fuori dalla build. Gli altri rami di sicurezza restano separati.
+`wip/ai-fund-public` è stato integrato; il prototipo `terminal-ui-2026` è conservato come riferimento, fuori dalla build. Gli altri rami di sicurezza restano separati.
 
 ## Passaggio al checkout principale
 

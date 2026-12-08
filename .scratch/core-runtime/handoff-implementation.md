@@ -19,7 +19,7 @@ Oggi ogni comando CLI costruisce un Office completo e scrive nel DB, e il motore
 
 1. `AGENTS.md` del repo: regole di wiki, skill e documentazione.
 2. `.scratch/core-runtime/spec.md`: **la fonte vincolante**, inclusi interfacce, catalogo eventi, fette e criteri di accettazione.
-3. `docs/adr/0003-runtime-unico-writer-event-driven.md` e `GLOSSARY.md` (sezione Runtime): usa questi termini nel codice e nei messaggi.
+3. `docs/adr/0003-single-writer-event-driven-runtime.md` e `GLOSSARY.md` (sezione Runtime): usa questi termini nel codice e nei messaggi.
 4. Wiki: `wiki/_meta/hot-cache.md`, `wiki/system/foundation/architecture.md#Runtime unico — 2026-11-20`, `wiki/system/interface/frontend-module.md`.
 5. Codice da toccare: `workflows/office.py` (`run`, `run_once`), `storage/office_db.py` (`transaction`, migrazioni), `execution/order_flow.py` (`sync_broker_orders`, `approve`, `SystemHalt`), `execution/trade_manager.py`, `interface/cli.py`, `bootstrap.py`, `tests/interface/test_cli.py`, `compose.engine.yaml`.
 

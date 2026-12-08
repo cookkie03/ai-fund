@@ -6,12 +6,12 @@ Repo `/home/luca/trading-agent`, branch **`configurazioni-frontend`** (la branch
 
 ## Obiettivo
 
-Leggi `.scratch/configurazioni/brief.md` per primo. Rendere la configurazione dell'ufficio leggibile e modificabile dal cockpit attraverso il Runtime: impostazioni versionate con validazione e ripristino, prompt degli agenti versionati, chiavi API in sola scrittura, salute del Runtime.
+Leggi `.scratch/settings/brief.md` per primo. Rendere la configurazione dell'ufficio leggibile e modificabile dal cockpit attraverso il Runtime: impostazioni versionate con validazione e ripristino, prompt degli agenti versionati, chiavi API in sola scrittura, salute del Runtime.
 
 ## Da leggere
 
 - Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md`, `system/foundation/decision-log.md`, pagine su configurazione, budget e retention (`grep -ril "office.toml\|retention\|budget" wiki/system`).
-- Repo: `AGENTS.md`, `docs/adr/0003-runtime-unico-writer-event-driven.md`, `docs/dashboard.md`, `docs/storage.md`, `config/office.toml`, `config/office_settings.py`, `config/settings.py`, `prompts/loader.py`, `prompts/*.md`, `execution/risk_limits.py` (`RiskLimitsStore`, `BOUNDS`, `active_gate_limits`: **il modello da seguire**), `runtime/scheduler.py`, `runtime/jobs.py`, `runtime/http.py`, `runtime/queries.py` (`health`), `storage/retention.py`, `bootstrap.py`.
+- Repo: `AGENTS.md`, `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `docs/storage.md`, `config/office.toml`, `config/office_settings.py`, `config/settings.py`, `prompts/loader.py`, `prompts/*.md`, `execution/risk_limits.py` (`RiskLimitsStore`, `BOUNDS`, `active_gate_limits`: **il modello da seguire**), `runtime/scheduler.py`, `runtime/jobs.py`, `runtime/http.py`, `runtime/queries.py` (`health`), `storage/retention.py`, `bootstrap.py`.
 
 **Passo 0:** censisci come oggi si leggono `office.toml`, i prompt e le chiavi (chi li carica, quando, se a caldo) e riparti da `RiskLimitsStore` invece di inventare un secondo meccanismo. Riporta cosa hai trovato.
 
@@ -59,7 +59,7 @@ Poi smoke HTTP/SSE sul server di sviluppo (porta **8778**, `--db data/dev-cockpi
 
 ## Documentazione
 
-ADR `docs/adr/0006-configurazione-versionata.md` (impostazioni, prompt e segreti: dove vivono, precedenze, cosa vale a caldo), `docs/dashboard.md`, `docs/storage.md`, README se cambia l'avvio (percorso dei segreti). Annota in `.scratch/configurazioni/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+ADR `docs/adr/0006-versioned-configuration.md` (impostazioni, prompt e segreti: dove vivono, precedenze, cosa vale a caldo), `docs/dashboard.md`, `docs/storage.md`, README se cambia l'avvio (percorso dei segreti). Annota in `.scratch/settings/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
 
 ## Fuori scope
 

@@ -1,7 +1,7 @@
 # Portafoglio frontend: note per la wiki
 
-Branch `claude/portafoglio-frontend-06bcf6`. Contratto: `.scratch/cockpit/handoff-backend-portafoglio.md`; direzione:
-`.scratch/cockpit/surface-brief-portafoglio.md`; review: `.scratch/cockpit/review-portafoglio.md`.
+Branch `claude/portafoglio-frontend-06bcf6`. Contratto: `.scratch/cockpit/handoff-backend-portfolio.md`; direzione:
+`.scratch/cockpit/surface-brief-portfolio.md`; review: `.scratch/cockpit/review-portfolio.md`.
 
 ## Cosa c'è
 - Pagina `/portafoglio` (`frontend/src/pages/portafoglio/`): testata con conto e freschezza, banda di riepilogo, curva

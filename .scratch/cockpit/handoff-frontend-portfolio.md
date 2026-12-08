@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (she
 
 ## Da leggere prima
 
-`PRODUCT.md`, `docs/frontend.md`, `.scratch/cockpit/brief-portafoglio.md` (brief confermato da Luca), **`.scratch/cockpit/handoff-backend-portafoglio.md` (contratto JSON vincolante)**, `DESIGN.md` e `.impeccable/design.json` (sistema Legend), `docs/dashboard.md`, il codice esistente in `frontend/src/` (shell, Terminale, Ufficio: `features/office/` è il modello per adattatori e fonti oneste).
+`PRODUCT.md`, `docs/frontend.md`, `.scratch/cockpit/brief-portfolio.md` (brief confermato da Luca), **`.scratch/cockpit/handoff-backend-portfolio.md` (contratto JSON vincolante)**, `DESIGN.md` e `.impeccable/design.json` (sistema Legend), `docs/dashboard.md`, il codice esistente in `frontend/src/` (shell, Terminale, Ufficio: `features/office/` è il modello per adattatori e fonti oneste).
 
 ## Ambiente
 
@@ -44,4 +44,4 @@ Un'altra sessione implementa endpoint, comandi, eventi e scenario del handoff ba
 - Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
 - Non toccare `runtime/`, `storage/`, `execution/`, `scripts/`, `config/`: lo fa l'altra sessione.
 - Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
-- Annota in `.scratch/cockpit/wiki-notes-portafoglio-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- Annota in `.scratch/cockpit/wiki-notes-portfolio-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.

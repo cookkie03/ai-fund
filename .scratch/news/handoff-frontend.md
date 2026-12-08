@@ -4,7 +4,7 @@ Repo `/home/luca/trading-agent`. Parti dalla branch della pagina **`notizie-fron
 
 ## Da leggere prima
 
-`.scratch/notizie/brief.md` (decisioni di Luca), **`.scratch/notizie/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/` (brief delle pagine già costruite), il codice di `frontend/src/shell/` (`nav.ts`, `App.tsx`), `frontend/src/features/office/` e `frontend/src/features/dossier/` (modello per adattatori, fonti oneste e comandi).
+`.scratch/news/brief.md` (decisioni di Luca), **`.scratch/news/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `DESIGN.md`, `docs/frontend.md`, `.impeccable/design.json`, `.impeccable/surfaces/` (brief delle pagine già costruite), il codice di `frontend/src/shell/` (`nav.ts`, `App.tsx`), `frontend/src/features/office/` e `frontend/src/features/dossier/` (modello per adattatori, fonti oneste e comandi).
 
 ## Cosa costruire
 
@@ -48,4 +48,4 @@ Il backend arriva da un'altra sessione sulla branch `notizie-frontend`. Finché 
 - Non toccare `runtime/`, `storage/`, `workflows/`, `tools/`, `execution/`, `scripts/`, `config/`, `prompts/`, `data/`.
 - Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
 - Controlli: `npx tsc -b --noEmit` e `npm run build` in `frontend/`.
-- Annota in `.scratch/notizie/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- Annota in `.scratch/news/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.

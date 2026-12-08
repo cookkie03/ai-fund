@@ -5,7 +5,7 @@ created: 2026-11-18
 sources:
   - GLOSSARY.md
   - docs/adr/0001-risk-a-due-livelli.md
-  - docs/adr/0002-nostro-codice-non-fork-openalice.md
+  - docs/adr/0002-own-code-not-openalice-fork.md
   - ../trading-agent-wiki/wiki/system/foundation/decision-log.md (righe 2026-11-18)
   - ../trading-agent-wiki/wiki/system/agents/agent-tools.md
 ---

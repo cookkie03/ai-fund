@@ -1,6 +1,6 @@
 # Portafoglio backend: note per la wiki
 
-Branch `claude/portafoglio-backend-e1577c`. Contratto: `.scratch/cockpit/handoff-backend-portafoglio.md`;
+Branch `claude/portafoglio-backend-e1577c`. Contratto: `.scratch/cockpit/handoff-backend-portfolio.md`;
 riferimento API aggiornato in `docs/dashboard.md` §2.5.
 
 ## Cosa fa

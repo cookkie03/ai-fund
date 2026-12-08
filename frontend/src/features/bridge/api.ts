@@ -17,7 +17,7 @@ import type {
 } from "./types";
 
 // Adapters for the Bridge reads. They read exactly the contract's field names
-// (.scratch/assistente/handoff-backend.md) and only coerce types: no aliases, no guessed names.
+// (.scratch/assistant/handoff-backend.md) and only coerce types: no aliases, no guessed names.
 // A 404 "Read endpoint 'x' not found" means the Runtime predates the Bridge: `unavailable` + endpoint.
 
 type Row = Record<string, unknown>;
