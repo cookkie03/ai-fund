@@ -98,6 +98,7 @@ from runtime.handlers import (
 from runtime.jobs import (
     DataRefreshJob,
     ExpirePendingOrdersJob,
+    LlmProbeJob,
     MarketAnalystFixedJob,
     ReleaseQueuedOrdersJob,
     RetentionJob,
@@ -254,6 +255,7 @@ class Runtime:
         self.scheduler.register_job(MarketAnalystFixedJob(self))
         self.scheduler.register_job(ExpirePendingOrdersJob(self))
         self.scheduler.register_job(ReleaseQueuedOrdersJob(self))
+        self.scheduler.register_job(LlmProbeJob(self))
         self.scheduler.bind_events()
 
         from runtime.bridge_runner import BridgeRunner

@@ -98,6 +98,8 @@ export const EVENT_TYPES = [
   "halt.changed",
   "inbox.changed",
   "job.ran",
+  "llm.available",
+  "llm.unavailable",
   "message.appended",
   "order.created",
   "order.approved",

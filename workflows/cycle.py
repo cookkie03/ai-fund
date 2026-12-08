@@ -16,6 +16,7 @@ from agents.backend import (
     ChatMessage,
     StepResult,
 )
+from agents.llm_availability import LlmAvailability, classify_backend_error
 from config.office_settings import OfficeSettings
 from execution.order_draft import OrderDraft
 from execution.order_flow import OrderFlow, Outcome
@@ -59,6 +60,10 @@ class CycleRunner:
         cycle_id: int,
         sleep_fn: Callable[[float], None] = time.sleep,
         event_log: Any = None,
+        llm_availability: LlmAvailability | None = None,
+        task_source: str | None = None,
+        task_reason: str | None = None,
+        task_data: dict[str, Any] | None = None,
     ) -> None:
         self.db = db
         self.backend = backend
@@ -71,6 +76,13 @@ class CycleRunner:
         self.cycle_id = cycle_id
         self.sleep_fn = sleep_fn
         self.event_log = event_log
+        self.llm_availability = llm_availability
+        self.task_source = task_source
+        self.task_reason = task_reason or ""
+        self.task_data = dict(task_data or {})
+        self._last_failure_kind: str | None = None
+        self._last_failure_reason: str = ""
+        self._llm_just_unavailable = False
 
         self._last_seen_message_id: dict[int, int] = {}
         self._init_last_seen()
@@ -295,6 +307,42 @@ class CycleRunner:
                 data={"ticker": sym},
             )
 
+    def _emit_llm_unavailable_if_just_transitioned(self) -> None:
+        """Emit a single ``llm.unavailable`` domain event and one inbox entry, but
+        only when this cycle caused the available -> unavailable transition."""
+        if not self._llm_just_unavailable:
+            return
+        reason = self._last_failure_reason or self._last_failure_kind or "unavailable"
+        if self.event_log is not None:
+            self.event_log.append(
+                type="llm.unavailable",
+                subject=f"ticker:{self.ticker}",
+                payload={"ticker": self.ticker, "kind": self._last_failure_kind, "reason": reason},
+                actor="cycle",
+            )
+        self.db.add_inbox(
+            "warning",
+            f"AI provider unavailable for {self.ticker}: {reason}",
+            ts=self.get_now_iso(),
+        )
+
+    def _suspend_and_reenqueue(self) -> str:
+        """Close the cycle as ``suspended`` and re-enqueue a due task (when=now)
+        keeping the original source/reason, flagged to resume after the outage."""
+        self._close_cycle("suspended")
+        self._emit_llm_unavailable_if_just_transitioned()
+        data = dict(self.task_data)
+        data["resumed_after_llm_outage"] = True
+        self.db.enqueue_scheduled_task(
+            agent="portfolio_manager",
+            chat=self.ticker,
+            when_ts=self.get_now_iso(),
+            source=self.task_source or TaskSource.AGENT.value,
+            reason=self.task_reason or f"Ripresa ciclo su {self.ticker} dopo interruzione LLM",
+            data=data,
+        )
+        return "suspended"
+
     def _process_order_flow(self, action: str, state: dict[str, Any]) -> Outcome:
         draft_dict = state.get("draft")
         if not draft_dict:
@@ -420,6 +468,20 @@ class CycleRunner:
                     )
                 return result
             except Exception as exc:
+                kind = classify_backend_error(exc)
+                if kind is not None:
+                    # LLM provider unavailable: fail fast, do not burn more cycles.
+                    # Suspend the cycle instead of writing a Rimando.
+                    self._last_failure_kind = kind
+                    self._last_failure_reason = str(exc)
+                    self._llm_just_unavailable = False
+                    if self.llm_availability is not None:
+                        self._llm_just_unavailable = self.llm_availability.report_failure(
+                            str(exc), kind
+                        )
+                    return None
+                # Non-LLM failure (e.g. 400 malformed request, our bug): keep the
+                # existing retry + Rimando behaviour.
                 if attempt <= 2:
                     self.sleep_fn(wait)
                     wait *= 2.0
@@ -652,6 +714,9 @@ class CycleRunner:
 
                 step_res = self._step_agent(agent_name, chat_id)
                 if step_res is None:
+                    if self._last_failure_kind is not None:
+                        # LLM provider unavailable: suspend, no Rimando, no future task.
+                        return self._suspend_and_reenqueue()
                     if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
                         self._ensure_future_scheduled_task()
                         self._close_cycle("rimando")
@@ -739,6 +804,8 @@ class CycleRunner:
                     extra_context.extend(tool_results)
                     next_res = self._step_agent(agent_name, chat_id, extra_context)
                     if next_res is None:
+                        if self._last_failure_kind is not None:
+                            return self._suspend_and_reenqueue()
                         break
                     step_res = next_res
 

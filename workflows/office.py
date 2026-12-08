@@ -12,6 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from agents.backend import AgentBackend, AgentSpec, ChatMessage, OutgoingMessage, StepResult
+from agents.llm_availability import LlmAvailability
 from config.office_settings import OfficeSettings
 from execution.order_flow import OrderFlow, SystemHalt
 from storage.office_db import OfficeDB
@@ -97,6 +98,7 @@ class Office:
         registry: RegistryWriter | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         event_log: Any = None,
+        llm_availability: LlmAvailability | None = None,
     ) -> None:
         self.db = db
         self.backend = backend
@@ -119,6 +121,11 @@ class Office:
         self._cursor = DueCursor()
         self._lock = threading.RLock()
         self._active_cycles_by_ticker: dict[str, int] = {}
+        self.llm_availability = llm_availability or LlmAvailability(
+            clock=self.get_now,
+            base_seconds=float(self.settings.llm.retry_base_seconds),
+            cap_seconds=float(self.settings.llm.retry_max_seconds),
+        )
 
     def get_now(self) -> datetime:
         if self.clock is not None:
@@ -131,6 +138,24 @@ class Office:
 
     def get_now_iso(self) -> str:
         return self.get_now().isoformat().replace("+00:00", "Z")
+
+    def record_llm_success(self, now: datetime | None = None) -> bool:
+        """Record an LLM provider recovery and emit the availability side effects.
+
+        Returns True when the provider transitioned back to available, in which
+        case exactly one ``llm.available`` event and one inbox entry are recorded.
+        """
+        if not self.llm_availability.report_success(now):
+            return False
+        if self.event_log is not None:
+            self.event_log.append(
+                type="llm.available",
+                subject="llm",
+                payload={"reason": "provider answered again"},
+                actor="office",
+            )
+        self.db.add_inbox("info", "AI provider available again", ts=self.get_now_iso())
+        return True
 
     def get_env(self, cycle_id: int | None = None) -> AgentEnvironment:
         if callable(self.env_factory):
@@ -514,6 +539,10 @@ class Office:
                 cycle_id=cycle_id,
                 sleep_fn=self.sleep_fn,
                 event_log=self.event_log,
+                llm_availability=self.llm_availability,
+                task_source=task.source.value,
+                task_reason=task.reason,
+                task_data=task.data,
             )
             outcome = runner.run()
             return outcome
@@ -620,6 +649,12 @@ class Office:
         if self.halt.is_halted():
             return []
 
+        # While the LLM provider is unavailable, do not start cycles: due tasks
+        # stay pending (not delivered, not failed, cursor not advanced). Alerts
+        # keep being ingested as tasks, so none is lost.
+        if not self.llm_availability.is_available():
+            return []
+
         self.check_db_size()
 
         now_dt = now or self.get_now()
@@ -653,6 +688,13 @@ class Office:
         candidate_due, _ = due_tasks(merged, now_dt, self._cursor)
         if not candidate_due:
             return []
+
+        # Alert sources first, then the rest in time order, so alerts resume
+        # before scheduled checks when the provider comes back.
+        _ALERT_SOURCES = {TaskSource.ALERT_PRICE, TaskSource.ALERT_EARNINGS, TaskSource.ALERT_CALENDAR}
+        candidate_due = tuple(
+            sorted(candidate_due, key=lambda t: (t.source not in _ALERT_SOURCES, t.when, t.task_id))
+        )
 
         # 4. Deliver up to max_parallel
         batch = candidate_due[: self.settings.max_parallel]

@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
+import httpx
+
 if TYPE_CHECKING:
     from runtime.core import Runtime
+
+from agents.llm_availability import http_status_kind
 
 logger = logging.getLogger(__name__)
 
@@ -343,3 +348,128 @@ class ReleaseQueuedOrdersJob(Job):
             self.runtime.office.order_flow.release_queued()
         except Exception:
             logger.exception("Error executing ReleaseQueuedOrdersJob")
+
+
+class LlmProbeJob(Job):
+    """Probe job that checks whether the LLM provider answers again.
+
+    Runs only while the provider is unavailable (``next_probe_at`` is set). The
+    probe is a cheap ``GET {base_url}/models`` call with the configured API key:
+    no chat completion, no tokens burned. Providers that do not expose a
+    reliable ``/models`` endpoint should instead be probed with a 1-token chat
+    completion (the ``/models`` choice is documented here and can be swapped in
+    ``_probe`` without changing the scheduling contract).
+
+    On success -> ``report_success()`` and wake the scheduler so queued tasks
+    (alerts first) are delivered. On failure -> ``report_failure()`` which
+    schedules the next probe with exponential backoff + jitter.
+    """
+
+    name = "llm_probe"
+
+    def __init__(self, runtime: Runtime, http_client: httpx.Client | None = None) -> None:
+        self.runtime = runtime
+        self._http_client = http_client
+
+    def next_run(self, now: datetime) -> datetime | None:
+        return self.runtime.office.llm_availability.next_probe_at
+
+    def run(self, now: datetime) -> None:
+        _record_job_run(self.runtime, self.name, now)
+        avail = self.runtime.office.llm_availability
+        try:
+            ok, kind, reason = self._probe()
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.exception("LLM probe failed unexpectedly")
+            if avail.report_failure(str(exc), "network", now):
+                self._emit_llm_unavailable(str(exc))
+            return
+        if ok:
+            if avail.report_success(now):
+                # Provider answered again: wake the scheduler so queued tasks
+                # (alerts first) resume delivery.
+                self.runtime.scheduler.wake()
+                self._emit_llm_available()
+        else:
+            if avail.report_failure(reason, kind, now):
+                self._emit_llm_unavailable(reason)
+
+    # ------------------------------------------------------------------ probe
+
+    def _probe(self) -> tuple[bool, str | None, str]:
+        """Single probe attempt. Returns ``(ok, kind, reason)``."""
+        cfg = self._agent_config()
+        if cfg is None or not cfg.endpoint:
+            return False, "network", "no LLM endpoint configured"
+
+        base_url = cfg.endpoint.rstrip("/")
+        if base_url.endswith("/chat/completions"):
+            base_url = base_url[: -len("/chat/completions")]
+        url = base_url + "/models"
+
+        api_key = self._resolve_api_key(cfg)
+        headers: dict[str, str] = {}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        client = self._http_client
+        created = False
+        if client is None:
+            client = httpx.Client(timeout=10.0)
+            created = True
+        try:
+            response = client.get(url, headers=headers)
+            if response.is_success:
+                return True, None, ""
+            status = response.status_code
+            kind = http_status_kind(status)
+            return False, kind, f"HTTP {status} probing {url}"
+        except (httpx.TimeoutException, httpx.NetworkError, httpx.TransportError) as exc:
+            return False, "network", f"network error probing {url}: {type(exc).__name__}"
+        finally:
+            if created:
+                client.close()
+
+    def _agent_config(self) -> Any:
+        try:
+            return self.runtime.office.settings.get_agent("portfolio_manager")
+        except KeyError:
+            return None
+
+    def _resolve_api_key(self, cfg: Any) -> str | None:
+        env_name = getattr(cfg, "api_key_env", None)
+        if env_name:
+            return os.environ.get(env_name)
+        return os.environ.get("LLM_API_KEY")
+
+    # ------------------------------------------------------------------ events
+
+    def _emit_llm_available(self) -> None:
+        office = self.runtime.office
+        if office.event_log is not None:
+            office.event_log.append(
+                type="llm.available",
+                subject="llm",
+                payload={"reason": "provider answered again"},
+                actor="scheduler",
+            )
+        office.db.add_inbox(
+            "info",
+            "AI provider available again",
+            ts=office.get_now_iso(),
+        )
+
+    def _emit_llm_unavailable(self, reason: str) -> None:
+        office = self.runtime.office
+        if office.event_log is not None:
+            office.event_log.append(
+                type="llm.unavailable",
+                subject="llm",
+                payload={"reason": reason},
+                actor="scheduler",
+            )
+        office.db.add_inbox(
+            "warning",
+            f"AI provider unavailable: {reason}",
+            ts=office.get_now_iso(),
+        )

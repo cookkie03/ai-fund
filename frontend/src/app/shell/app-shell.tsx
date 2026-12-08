@@ -11,7 +11,7 @@ import { useCommand } from "@/lib/runtime/hooks"
 import { useNeedsYou } from "@/app/data/needs-you"
 import { useBridge } from "@/features/bridge/state"
 import { marketSession } from "@/lib/market"
-import { fmtAge } from "@/lib/format"
+import { fmtAge, fmtWhen } from "@/lib/format"
 import { PATH, SECTION_LABEL, sectionOf } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { usePageMeta } from "./page-meta"
@@ -20,8 +20,27 @@ import { Notifications } from "./notifications"
 import { SearchDialog } from "./search"
 import { AssistantView } from "@/app/assistant/assistant-view"
 import { turnOfConversation } from "@/app/assistant/turn"
+import { Alert, AlertDescription, AlertTitle } from "@/ds/ui/alert"
 
 const linkFor = (s: Section) => <Link to={PATH[s]} />
+
+/** Slim warning banner shown in the app shell while the LLM provider is down. */
+function LlmUnavailableBanner() {
+  const { health } = useRuntime()
+  if (!health || health.llm_available) return null
+  const since = health.llm_unavailable_since ? fmtWhen(health.llm_unavailable_since) : "—"
+  const nextRetry = health.llm_next_retry_at ? fmtWhen(health.llm_next_retry_at) : "—"
+  const queued = health.llm_queued_tasks ?? 0
+  const kind = health.llm_reason || "unavailable"
+  return (
+    <Alert variant="destructive" className="m-4 text-sm">
+      <AlertTitle>AI provider unavailable</AlertTitle>
+      <AlertDescription>
+        AI provider unavailable since {since} ({kind}). Next retry at {nextRetry}. {queued} task{queued === 1 ? "" : "s"} queued.
+      </AlertDescription>
+    </Alert>
+  )
+}
 
 function useFreshness(): Freshness {
   const { connection } = useRuntime()
@@ -75,6 +94,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
     return (
       <div className="flex h-dvh flex-col bg-background text-foreground">
         <MobileTopBar title={crumbs?.at(-1)?.label ?? SECTION_LABEL[section]} freshness={freshness} notifications={<Notifications size="icon" />} {...halt} haltDisabled={halt.disabled} onSearch={() => setSearch(true)} onAssistant={() => ui.setAssistantOpen(true)} />
+        <LlmUnavailableBanner />
         <main className="min-h-0 flex-1 overflow-y-auto">{children}</main>
         <MobileTabBar active={NAV.slice(0, 4).some((n) => n.id === section) ? section : "more"} decisions={decisions} renderLink={linkFor} onMore={() => setMore(true)} />
         <Sheet open={ui.assistantOpen && !onAssistantPage} onOpenChange={ui.setAssistantOpen}>
@@ -120,6 +140,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
           showAssistantToggle={!onAssistantPage}
           compact={panelOpen}
         />
+        <LlmUnavailableBanner />
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
       </SidebarInset>
       {panelOpen && <AssistantColumn />}

@@ -9,6 +9,11 @@ export type Health = {
   next_scheduler_due_ts: string | null;
   db_size_bytes: number;
   last_event_id: number;
+  llm_available: boolean;
+  llm_unavailable_since: string | null;
+  llm_reason: string | null;
+  llm_next_retry_at: string | null;
+  llm_queued_tasks: number;
 };
 
 export type Position = {

@@ -107,9 +107,14 @@ class Scheduler:
             if next_run is not None and next_run <= now:
                 job.run(now)
 
-        # 4. Compute next due time across DB scheduled_tasks and jobs
+        # 4. Compute next due time across DB scheduled_tasks and jobs.
+        # While the LLM provider is unavailable, due tasks cannot be delivered,
+        # so do not poll on them: sleep until the probe job is due instead.
         earliest_due_dt: datetime | None = None
-        next_due_iso = self.runtime.office.db.next_due_ts()
+        if not self.runtime.office.llm_availability.is_available():
+            next_due_iso = None
+        else:
+            next_due_iso = self.runtime.office.db.next_due_ts()
         if next_due_iso:
             try:
                 dt = datetime.fromisoformat(next_due_iso.replace("Z", "+00:00"))

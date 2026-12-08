@@ -29,6 +29,8 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor fondamentali", "description": "Vendor OpenBB per i dati fondamentali (default yfinance, senza chiave)."},
     "data.vendor.news": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor notizie", "description": "Vendor OpenBB per le notizie; lascia 'alpaca' per Alpaca + RSS (default)."},
     "data.vendor.calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendari", "description": "Vendor OpenBB per calendario macro e utili (default fmp; richiede credenziale)."},
+    "llm.retry_base_seconds": {"type": "int", "min": 5, "max": 3600, "apply": "live", "section": "agenti", "label": "LLM primo tentativo (s)", "description": "Primo ritardo di probe dopo un guasto del provider LLM (secondi)."},
+    "llm.retry_max_seconds": {"type": "int", "min": 60, "max": 86400, "apply": "live", "section": "agenti", "label": "LLM retry massimo (s)", "description": "Ritardo massimo tra i probe di disponibilità del provider LLM (secondi)."},
 }
 
 

@@ -50,6 +50,11 @@ class HealthDTO(BaseModel):
     next_scheduler_due_ts: str | None = None
     db_size_bytes: int = 0
     last_event_id: int = 0
+    llm_available: bool = True
+    llm_unavailable_since: str | None = None
+    llm_reason: str | None = None
+    llm_next_retry_at: str | None = None
+    llm_queued_tasks: int = 0
 
 
 class PortfolioSnapshotDTO(BaseModel):
@@ -403,6 +408,13 @@ class ReadModel:
         stream_connected = False
         broker_configured = False
 
+        # LLM availability (live, read at each health check).
+        llm_available = True
+        llm_unavailable_since: str | None = None
+        llm_reason: str | None = None
+        llm_next_retry_at: str | None = None
+        llm_queued_tasks = 0
+
         if self._runtime and self._runtime.office:
             halted = self._runtime.office.halt.is_halted()
             db_size = self._runtime.office.db.db_size_bytes()
@@ -414,6 +426,22 @@ class ReadModel:
             elif hasattr(self._runtime, "broker_stream_connected"):
                 stream_connected = self._runtime.broker_stream_connected
 
+            avail = self._runtime.office.llm_availability
+            snap = avail.snapshot()
+            llm_available = snap["state"] == "available"
+            llm_unavailable_since = snap["since"]
+            llm_reason = snap["reason"] or None
+            llm_next_retry_at = snap["next_probe_at"]
+
+            # Count of pending due tasks (queued while the provider is down).
+            try:
+                due_rows = self._runtime.office.db.due_scheduled_tasks(
+                    now_ts=utc_now_iso(), limit=1000
+                )
+                llm_queued_tasks = len(due_rows)
+            except Exception:
+                llm_queued_tasks = 0
+
         return HealthDTO(
             account_label=getattr(self._runtime, "account_label", "default"),
             runtime_version="0.1.0",
@@ -423,6 +451,11 @@ class ReadModel:
             next_scheduler_due_ts=next_due,
             db_size_bytes=db_size,
             last_event_id=last_event_id,
+            llm_available=llm_available,
+            llm_unavailable_since=llm_unavailable_since,
+            llm_reason=llm_reason,
+            llm_next_retry_at=llm_next_retry_at,
+            llm_queued_tasks=llm_queued_tasks,
         )
 
     def portfolio(self) -> PortfolioSnapshotDTO | None:

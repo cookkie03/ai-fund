@@ -141,11 +141,27 @@ class BackendError(Exception):
 
 
 class NonTransientBackendError(BackendError):
-    """Non-retryable backend error (e.g. 400, 401, 403)."""
+    """Non-retryable backend error (e.g. 400, 401, 403, 402).
+
+    Attributes:
+        status_code: HTTP status code when known, else None.
+        kind: availability kind ("quota", "rate_limit", "auth", "server",
+            "network") when classifiable, else None.
+    """
+
+    def __init__(self, message: str, status_code: int | None = None, kind: str | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.kind = kind
 
 
 class TransientBackendError(BackendError):
     """Retryable backend error (e.g. 429, 500, 503, connection timeouts)."""
+
+    def __init__(self, message: str, status_code: int | None = None, kind: str | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.kind = kind
 
 
 class OpenAICompatibleBackend:
@@ -307,12 +323,14 @@ class OpenAICompatibleBackend:
                             wait *= self.backoff_factor
                             continue
                         raise TransientBackendError(
-                            f"HTTP {status} after {attempt} attempts from {url}"
+                            f"HTTP {status} after {attempt} attempts from {url}",
+                            status_code=status,
                         )
 
-                    # Non-transient error (e.g. 400, 401, 403, 404): fail immediately
+                    # Non-transient error (e.g. 400, 401, 403, 402, 404): fail immediately
                     raise NonTransientBackendError(
-                        f"Non-transient HTTP {status} from {url}: {response.text[:200]}"
+                        f"Non-transient HTTP {status} from {url}: {response.text[:200]}",
+                        status_code=status,
                     )
 
                 except (httpx.TimeoutException, httpx.NetworkError, httpx.TransportError) as exc:
@@ -328,7 +346,8 @@ class OpenAICompatibleBackend:
                         wait *= self.backoff_factor
                         continue
                     raise TransientBackendError(
-                        f"Network error after {attempt} attempts from {url}: {type(exc).__name__}"
+                        f"Network error after {attempt} attempts from {url}: {type(exc).__name__}",
+                        kind="network",
                     ) from None
         finally:
             if client_created:

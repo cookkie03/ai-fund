@@ -49,7 +49,7 @@ const ELSEWHERE: { label: string; page: string; to: string; icon: LucideIcon }[]
   { label: "Costs", page: "Agents", to: `${PATH.agents}?tab=costs`, icon: WalletCardsIcon },
 ]
 const isSection = (s: string | undefined): s is SectionId => SECTIONS.some((x) => x.id === s)
-const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") ? "agents" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
+const sectionOfKey = (key: string): SectionId => (key.startsWith("agents.") || key.startsWith("budgets.") || key.startsWith("llm.") ? "agents" : key.startsWith("retention.") || key === "db_size_alert_mb" ? "data" : key === "approval_mode" ? "accounts" : "market")
 
 /** Settings (DECISIONS §19): one draft across sections, applied with a reason; what has a page of its own is linked, not repeated. */
 export function SettingsPage() {

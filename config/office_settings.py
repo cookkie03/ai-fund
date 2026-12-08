@@ -105,6 +105,18 @@ class DataVendorConfig(BaseModel):
     calendar: str = "fmp"
 
 
+class LlmConfig(BaseModel):
+    """LLM provider resilience settings (live, no restart required).
+
+    ``retry_base_seconds`` is the first probe delay after a failure; each
+    subsequent failure doubles it (exponential backoff) up to
+    ``retry_max_seconds``.
+    """
+
+    retry_base_seconds: int = 30   # 5 .. 3600
+    retry_max_seconds: int = 1800  # 60 .. 86400
+
+
 class DataConfig(BaseModel):
     vendor: DataVendorConfig = Field(default_factory=DataVendorConfig)
 
@@ -141,6 +153,7 @@ class OfficeSettings(BaseModel):
     retention: RetentionConfig = Field(default_factory=RetentionConfig)
     market: MarketConfig = Field(default_factory=MarketConfig)
     data: DataConfig = Field(default_factory=DataConfig)
+    llm: LlmConfig = Field(default_factory=LlmConfig)
     dossier_stale_days: dict[str, int] = Field(default_factory=lambda: {"default": 30})
     max_parallel: int = 3
     db_size_alert_mb: int = 500
