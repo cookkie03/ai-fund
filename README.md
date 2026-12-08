@@ -1,16 +1,95 @@
 # Trading Agent
 
-Un "ufficio di agenti di trading" per azioni USA: sei agenti pari (Portfolio Manager, Market, Sentiment, Technical, Fundamental e Risk Analyst) ragionano tramite messaggi in chat, ciascuno richiamato da uno Scheduled task. Gli LLM propongono e discutono; bozza dell'ordine, Risk Gate, trailing stop ed esecuzione sono calcoli deterministici testati. Il broker è Alpaca (il deployment attuale usa un conto paper); la spec è in [`.scratch/agent-mvp/spec.md`](.scratch/agent-mvp/spec.md).
+A multi-agent paper-trading office for US equities. Six peer agents — Portfolio Manager, Market, Sentiment, Technical, Fundamental and Risk Analyst — reason through chat messages, each invoked by a scheduled task. LLMs propose and discuss; order drafting, Risk Gate, trailing stops and execution are deterministic calculations covered by tests. The broker is Alpaca (paper account in the current deployment).
 
-Flusso di un ciclo su un ticker: Scheduled task → il PM scrive ai quattro Analyst → gli Analyst rispondono (e il Risk Analyst calibra `k_entry`/`risk_fraction`) → il codice calcola la bozza dell'ordine → il PM la accetta o rimanda (`defer`) → il Risk Gate può solo bloccare → ordine bracket (limit + take profit + stop) su Alpaca, in automatico o dopo approvazione manuale. Ogni decisione programma un controllo futuro.
+Cycle flow on a ticker:
+Scheduled task → the PM writes to the four analysts → the analysts reply (and the Risk Analyst calibrates position sizing) → code computes the order draft → the PM accepts or defers it → the Risk Gate can only block → a bracket order (limit + take profit + stop loss) is placed on Alpaca, automatically or after manual approval. Every decision schedules a future check.
 
-## Demo statica
+## Safety
 
-Demo pubblica: <https://cookkie03.github.io/ai-fund/>
+- Paper trading only: the system targets the Alpaca account whose URL and keys are configured; there is no live-trading switch in the code.
+- The Risk Gate can only block orders that violate numeric limits; it never approves or modifies them.
+- A halt button stops everything and cancels open orders.
 
-La demo del cockpit usa esclusivamente dati sintetici e non si collega al Runtime, al broker o a servizi di trading. Le interazioni sono simulate; il pulsante di reset ripristina i dati iniziali. Non utilizzare la demo per decisioni finanziarie.
+## Quick start with Docker Compose
 
-Per costruirla e provarla localmente:
+```bash
+docker compose up -d --build
+```
+
+Then open `http://127.0.0.1:3000` (port `COCKPIT_PUBLIC_PORT`, default `3000`, bound to `127.0.0.1`). At first boot the cockpit asks you to create a password; then it asks you to log in.
+
+1. In **Settings → Accounts**, create an account and enter the broker URL and keys plus an LLM endpoint.
+2. The LLM endpoint can be any OpenAI-compatible endpoint, for example a local gateway or OpenRouter (`https://openrouter.ai/api/v1`).
+3. Broker keys, LLM API keys and vendor credentials are stored encrypted in the database and entered from the UI; no `.env` for each account is needed.
+
+Healthcheck: `GET /healthz` (unauthenticated). Account-scoped APIs live under `/acct/{id}/v1/` (the legacy `/v1/` routes point to the first running account). To run CLI commands inside the container:
+
+```bash
+docker compose exec -T engine uv run --no-sync trading-agent <command>
+```
+
+Forgotten password: create an empty `reset-password` file in the data volume and restart:
+
+```bash
+docker compose exec engine touch /data/reset-password && docker compose restart engine
+```
+
+## Configuration from the UI
+
+Configuration lives in the database and is entered from the cockpit (Settings → Accounts): accounts, broker credentials, LLM endpoints and vendor credentials are stored encrypted (`control.db`, Fernet at rest). The single container runs a single process with one supervisor keeping a Runtime for each account.
+
+At first boot, `.env` (or environment variables) is read only once, to adopt an existing `trading-agent.db` as the first account ("Main"); after that migration the environment is no longer read for those values. Non-secret defaults live in `config/office.toml` (`approval_mode`, `max_parallel`, `[budgets]`, `[schedule]`, `[retention]`, `[limits]`, `[agents.*]`). Verify configuration with:
+
+```bash
+uv run trading-agent config check
+```
+
+## Development
+
+```bash
+uv sync
+uv run trading-agent config check
+uv run trading-agent run
+```
+
+For a single-command launch of the backend engine and the frontend cockpit with coordinated logs and clean shutdown on `Ctrl+C`:
+
+```bash
+./scripts/dev.sh
+```
+
+The cockpit is reachable at `http://127.0.0.1:5174` with a transparent proxy to the Runtime.
+
+Tests:
+
+```bash
+uv run pytest -q                              # offline suite (broker, LLM and data faked)
+uv run pytest -m integration -q               # opt-in: real LLM, fake broker (Alpaca paper marker)
+```
+
+Lint:
+
+```bash
+uv run ruff check .
+```
+
+Frontend:
+
+```bash
+cd frontend
+npm ci
+npm run typecheck
+npm run build
+```
+
+## Static demo
+
+Public demo: <https://cookkie03.github.io/ai-fund/>
+
+The cockpit demo uses only synthetic data and does not connect to the Runtime, the broker or any trading service. Interactions are simulated; the reset button restores the initial data. Do not use the demo for financial decisions.
+
+To build and try it locally:
 
 ```bash
 cd frontend
@@ -19,162 +98,33 @@ npm run build:demo
 npm run preview:demo
 ```
 
-Apri `http://127.0.0.1:4173/ai-fund/`; la navigazione usa URL con hash, condivisibili anche ricaricando la pagina. La build demo è l'unica con base path `/ai-fund/`: `npm run build` continua a produrre il cockpit normale.
+Open `http://127.0.0.1:4173/ai-fund/`; navigation uses hash URLs, shareable even after reloading. The demo build is the only one with base path `/ai-fund/`: `npm run build` keeps producing the normal cockpit.
 
-Il workflow `.github/workflows/pages.yml` pubblica la build statica su GitHub Pages a ogni push su `main` o con avvio manuale. La prima volta imposta in **Settings → Pages → Build and deployment → Source** l'opzione **GitHub Actions**; il workflow non modifica le impostazioni della repository. La build demo viene verificata anche dalla CI a ogni pull request.
+The `.github/workflows/pages.yml` workflow publishes the static build to GitHub Pages on every push to `main` or on manual dispatch. The first time, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**; the workflow does not change repository settings. The demo build is also verified by CI on every pull request.
 
-## Requisiti
+## Repository layout
 
-- Python 3.12 e [`uv`](https://docs.astral.sh/uv/); Docker con Compose per la produzione.
-- Un endpoint LLM compatibile OpenAI, per esempio OpenRouter (`https://openrouter.ai/api/v1`), indicato con `LLM_BASE_URL`.
-- Un conto Alpaca (endpoint e chiavi API: `ALPACA_TRADING_URL`, `ALPACA_API_KEY`, `ALPACA_SECRET_KEY`).
-
-## Configurazione
-
-Copia il template delle variabili d'ambiente:
-
-```bash
-cp .env.example .env
-```
-
-I segreti stanno solo nel file `.env` (mai committato, mai nel TOML):
-
-| Variabile | Uso |
+| Folder | Content |
 |---|---|
-| `ALPACA_API_KEY`, `ALPACA_SECRET_KEY` | Obbligatorie: broker, portafoglio e news Alpaca. |
-| `ALPACA_TRADING_URL` | Obbligatorio: endpoint di trading Alpaca (paper o live); il conto usato è quello a cui puntano URL e chiavi. |
-| `LLM_BASE_URL` | Obbligatorio: endpoint LLM OpenAI-compatibile (es. `https://openrouter.ai/api/v1`). |
-| `LLM_API_KEY` | Obbligatorio: chiave API per l'endpoint LLM. |
-| `LLM_MODEL` | Facoltativa: sovrascrive il modello di ogni agente. |
-| `TRADING_AGENT_DB` | Percorso del DB SQLite; default `data/trading-agent.db`. |
-
-Le impostazioni per i vendor dati (`data.vendor.prices`, `data.vendor.fundamentals`, `data.vendor.news`, `data.vendor.calendar`) si configurano dal cockpit e si salvano nel DB (section `dati`, apply `restart`); i default usano OpenBB con `yfinance` per prezzi e fondamentali.
-
-Le impostazioni non segrete sono in [`config/office.toml`](config/office.toml):
-
-- `approval_mode`: `"auto"` invia subito l'ordine al broker, `"manual"` lo mette in coda finché non lo approvi con `orders approve`.
-- `max_parallel`, `[budgets]` (limiti di messaggi per ciclo), `[schedule]` (orari NY), `[retention]` (conservazione dati) e `db_size_alert_mb`.
-- `[limits]`: i limiti del Risk Gate (rischio per trade 1%, posizione 10%, settore 30%, cassa minima 5%, R:R minimo 1,5, embargo utili 2 giorni).
-- `[agents.*]`: endpoint, modello, `effort` e `api_key_env` di ciascun agente.
-
-Controlla configurazione e credenziali con `uv run trading-agent config check`.
-
-I prompt degli agenti sono in [`prompts/`](prompts/) (un file Markdown per agente, versionato; l'hash finisce nel registro di ogni chiamata LLM). Sono bozze marcate "DRAFT per la revisione di Luca": rileggili e correggili.
-
-## Uso in locale (Sviluppo)
-
-### 1. Avvio rapido con un solo comando (Issue #11)
-
-Per avviare insieme il backend Runtime e il frontend Cockpit con log coordinati e shutdown pulito su `Ctrl+C`:
-
-```bash
-./scripts/dev.sh
-```
-
-Il cockpit sarà raggiungibile su `http://127.0.0.1:5174` con proxy trasparente verso il Runtime.
-
-### 2. Avvio manuale dei singoli componenti
-
-Se preferisci terminali dedicati:
-
-```bash
-# Terminale 1: Backend Runtime
-uv sync
-uv run trading-agent config check
-uv run trading-agent run
-
-# Terminale 2: Frontend Cockpit
-cd frontend && npm install && npm run dev
-```
-
-Un Runtime serve un solo account broker. Variabili utili:
-
-- `TRADING_AGENT_ACCOUNT_LABEL`: etichetta dell'account, mostrata da `/v1/health` (default `default`).
-- `TRADING_AGENT_DB`: percorso del DB, uno per account.
-- `TRADING_AGENT_API_PORT`: porta dell'API, una per account (default `8765`).
-- `TRADING_AGENT_RUNTIME_URL`: Runtime a cui si collega la CLI.
-
-API per i client (CLI, cockpit, Telegram): `docs/dashboard.md`.
-
-In un altro terminale (i comandi CLI operano come client sottile via HTTP contro il Runtime):
-
-```bash
-uv run trading-agent task AAPL --reason "Valuta un ingresso long"   # accoda un ciclo manuale
-uv run trading-agent cycles list                # cicli e loro esito
-uv run trading-agent chat show portfolio_manager AAPL    # conversazione del PM sul ticker
-uv run trading-agent state show AAPL            # stato condiviso (analisi, coefficienti, bozza)
-uv run trading-agent orders list                # ordini e stato
-uv run trading-agent orders approve <id>        # con approval_mode = "manual"
-uv run trading-agent orders reject <id>
-uv run trading-agent orders sync                # allinea gli ordini allo stato del broker
-uv run trading-agent trades list                # trade aperti/chiusi (trailing stop)
-uv run trading-agent portfolio sync             # equity, cassa, posizioni da Alpaca
-uv run trading-agent watchlist --help           # gestione della watchlist
-uv run trading-agent inbox                      # avvisi: rischio, budget, errori, dimensione DB
-uv run trading-agent say portfolio_manager AAPL "testo"   # scrivi tu a un agente
-uv run trading-agent halt                       # ferma tutto e cancella gli ordini aperti
-uv run trading-agent resume
-```
-
-Ogni sottocomando ha `--help`.
-
-## Produzione con Docker Compose
-
-Un solo container: il motore serve anche il cockpit.
-
-```bash
-docker compose up -d --build
-```
-
-Poi apri `http://localhost:3000` (o la porta di `COCKPIT_PUBLIC_PORT`, legata a `127.0.0.1` sull'host). Al primo avvio il cockpit chiede di creare la password; dopo, chiede di accedere.
-
-- **Dati**: tutto nel volume Docker `trading-agent-data`, montato su `/data` (`trading-agent.db`, `control.db`, segreti, token interno, una cartella `accounts/` con un DB SQLite per conto).
-- **Accesso**: password con sessione nel browser (cookie HttpOnly, SameSite=Strict, Secure dietro HTTPS). Nel DB c'è solo l'hash.
-- **Configurazione dei conti**: i conti si configurano dal browser in **Settings → Accounts** (broker, endpoint LLM, credenziali vendor). Non è necessario un `.env` per ogni conto: un solo container, un solo processo.
-- **`.env` e primo avvio**: il `.env` (o le variabili d'ambiente) viene letto **una sola volta**, al primo avvio, solo per adottare l'eventuale `trading-agent.db` esistente come conto "Principale" (vedi [ADR 0007 punto 10, emendato](docs/adr/0007-zero-config-multi-conto.md)). Dopo la migrazione l'ambiente non viene più letto per quei valori.
-- **Password dimenticata**: crea un file vuoto `reset-password` nel volume e riavvia; il cockpit chiede una password nuova.
-  ```bash
-  docker compose exec engine touch /data/reset-password && docker compose restart engine
-  ```
-- **CLI**: usa un token interno generato al primo avvio in `/data/internal-token`; non va configurato.
-- **Healthcheck**: `GET /healthz`, senza autenticazione.
-- Ogni conto ha il suo database (`/data/accounts/<id>/office.db`), il suo lock, il suo broker e i suoi endpoint LLM; il supervisore (`runtime/supervisor.py`) tiene un `Runtime` per conto e le API per-conto sono sotto `/acct/{id}/v1/…` (oltre alle rotte legacy `/v1/…` che puntano al primo conto in esecuzione).
-
-Per eseguire comandi CLI dentro il container:
-
-```bash
-docker compose exec -T engine uv run --no-sync trading-agent <comando>
-```
-
-## Test
-
-```bash
-uv run pytest -q                                                       # suite offline (broker, LLM e dati finti)
-uv run pytest tests/integration/test_office_smoke.py --alpaca-paper -m integration -q -s   # opt-in: LLM veri, broker finto
-```
-
-Lo smoke test richiede `LLM_API_KEY` e legge dati live con `OFFICE_SMOKE_LIVE_DATA=1`. Lint: `uv run ruff check execution tools workflows storage bootstrap.py interface agents data analysis`.
-
-## Struttura
-
-| Cartella | Contenuto |
-|---|---|
-| `workflows/` | Motore (`Office`), ciclo (`CycleRunner`), scheduling, calendario di mercato |
-| `agents/` | Backend LLM sostituibile (OpenAI-compatibile) e backend finto per i test |
-| `tools/` | Ambiente degli agenti: tool per ruolo, schemi Pydantic |
-| `execution/` | Bozza dell'ordine, Risk Gate, flusso ordini, trade manager, trailing |
-| `storage/` | DB SQLite (WAL), registro LLM/tool, retention |
-| `data/` | Cache dati DB-first e provider (Yahoo, Alpaca news, OpenBB) |
-| `analysis/` | Indicatori tecnici (SMA, EMA, RSI, MACD, ATR, pivot) |
+| `workflows/` | Office engine, cycle runner, scheduling, market calendar |
+| `agents/` | LLM backend (OpenAI-compatible) and fake backend for tests |
+| `tools/` | Agent environment: role-specific tools and Pydantic schemas |
+| `execution/` | Order draft, Risk Gate, order flow, trade manager, trailing stops |
+| `storage/` | SQLite databases (WAL), LLM/tool registry, retention, encrypted secrets |
+| `data/` | OpenBB data layer, cache, symbol resolver, providers |
+| `analysis/` | Technical indicators (SMA, EMA, RSI, MACD, ATR, pivots) |
 | `interface/` | CLI `trading-agent` |
-| `config/` | Impostazioni (`office.toml`) |
-| `prompts/` | System prompt degli agenti |
-| `docs/` | [Architettura](docs/architecture.md) e ricerca |
+| `config/` | Non-secret defaults (`office.toml`, `office_settings.py`) |
+| `prompts/` | Agent system prompts |
+| `runtime/` | FastAPI HTTP/SSE API, supervisor, account-scoped runtimes |
+| `frontend/` | Cockpit SPA (Home, Portfolio, Decisions, Agents, Markets, News, Assistant, Settings) |
+| `openbb-ui/` and `telegram-claude/` | Separate apps, not connected to the engine |
+| `docs/` | Architecture, git workflow, documentation maintenance and research |
+| `wiki/` | Italian design wiki (requirements, decisions, board, log, hot-cache) |
 
-`frontend/`, `openbb-ui/` e `telegram-claude/` sono app separate non collegate al motore.
+## Links
 
-## Avvertenze
-
-- È un sistema sperimentale. Opera sul conto a cui puntano `ALPACA_TRADING_URL` e le chiavi, senza distinguere tra conto paper e reale; prima di usarlo con capitale vero rivedi prompt e limiti del Risk Gate.
-- Gli LLM possono sbagliare: il Risk Gate blocca solo ciò che viola i limiti numerici, non valuta la qualità della tesi.
-- Ogni ciclo reale consuma token dell'endpoint LLM (tipicamente 30 s – 4 min per ticker).
+- [`docs/architecture.md`](docs/architecture.md) — code structure and dependencies
+- [`docs/git-workflow.md`](docs/git-workflow.md) — release and worktree procedure
+- [`docs/documentation.md`](docs/documentation.md) — documentation maintenance
+- [`wiki/`](wiki/) — Italian design wiki (requirements, decisions, backlog)
