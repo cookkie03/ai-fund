@@ -687,8 +687,9 @@ def create_app(
         return rt.read.risk_limits_history(limit=limit)
 
     @app.get("/v1/read/risk_gate_rules", dependencies=[Depends(verify_auth)])
-    def get_risk_gate_rules() -> dict[str, Any]:
-        return runtime.read.risk_gate_rules()
+    def get_risk_gate_rules(request: Request) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.risk_gate_rules()
 
     @app.get("/v1/read/broker_orders", dependencies=[Depends(verify_auth)])
     def get_broker_orders(request: Request, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
@@ -1022,6 +1023,7 @@ def create_app(
         acct_router.get("/read/attribution")(get_attribution)
         acct_router.get("/read/risk_limits")(get_risk_limits)
         acct_router.get("/read/risk_limits_history")(get_risk_limits_history)
+        acct_router.get("/read/risk_gate_rules")(get_risk_gate_rules)
         acct_router.get("/read/settings")(get_settings)
         acct_router.get("/read/settings_history")(get_settings_history)
         acct_router.get("/read/agent_configs")(get_agent_configs)

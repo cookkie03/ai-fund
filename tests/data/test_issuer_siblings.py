@@ -203,3 +203,65 @@ def test_same_cik_other_root_is_not_a_sibling() -> None:
     ]
     sib = IssuerSiblings(conn=None, loader=lambda: rows)
     assert sib.siblings("QRS") == ["QRS-PA"]
+
+
+# ---------------------------------------------------------------------------
+# Batch requests (news ingestion job passes a list of symbols)
+# ---------------------------------------------------------------------------
+
+
+class _TaggedMultiNewsProvider:
+    """Alpaca-style provider whose items carry a ``symbols`` list."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def get_news(self, symbol, start, end):
+        self.calls.append(list(symbol))
+        return [
+            {"headline": "a", "url": "ua", "symbols": ["SIB"]},
+            {"headline": "b", "url": "ub", "symbols": ["OTHER"]},
+        ]
+
+
+def test_adapt_news_batch_list_one_call_and_sibling_tagged_as_canonical() -> None:
+    prov = _TaggedMultiNewsProvider()
+
+    def siblings(sym: str) -> list[str]:
+        return ["SIB"] if sym == "CANON" else []
+
+    fetch = adapt_news_provider(prov, siblings=siblings)
+
+    items = fetch(["canon", "OTHER"], start=_NOW, end=_NOW + timedelta(days=1))
+
+    assert prov.calls == [["CANON", "OTHER", "SIB"]]
+    assert items[0]["symbols"] == ["SIB", "CANON"]
+    assert items[1]["symbols"] == ["OTHER"]
+
+
+def test_adapt_news_batch_list_with_single_symbol_provider() -> None:
+    prov = _SingleNewsProvider()
+
+    def siblings(sym: str) -> list[str]:
+        return ["SIB"] if sym == "CANON" else []
+
+    fetch = adapt_news_provider(prov, siblings=siblings)
+
+    items = fetch(["CANON"], start=_NOW, end=_NOW + timedelta(days=1))
+
+    assert prov.calls == ["CANON", "SIB"]
+    assert [i["symbol"] for i in items] == ["CANON"]
+
+
+def test_news_ingestion_job_batches_through_sibling_adapter() -> None:
+    """Regression: the ingestion job hands the adapter a list, which used to crash."""
+    from runtime.jobs import NewsIngestionJob
+
+    prov = _TaggedMultiNewsProvider()
+    fetch = adapt_news_provider(prov, siblings=lambda s: [])
+    job = NewsIngestionJob.__new__(NewsIngestionJob)
+
+    items = job._call_news_provider(fetch, ["AAPL", "MSFT"], _NOW, _NOW + timedelta(hours=1))
+
+    assert prov.calls == [["AAPL", "MSFT"]]
+    assert len(items) == 2

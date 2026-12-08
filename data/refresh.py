@@ -119,12 +119,52 @@ def adapt_news_provider(provider: Any, siblings: Callable[[str], list[str]] | No
                 normalized.append(item)
         return normalized
 
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
+    def _with_canonical_symbols(item: Any, alias: dict[str, str]) -> Any:
+        """Add the canonical symbol next to any sibling symbol the item is tagged with."""
+        symbols = item.get("symbols") if isinstance(item, dict) else getattr(item, "symbols", None)
+        if not symbols or isinstance(symbols, str):
+            return item
+        tagged = [str(s).upper() for s in symbols]
+        extra = [alias[s] for s in tagged if s in alias and alias[s] not in tagged]
+        if not extra:
+            return item
+        merged = tuple(dict.fromkeys([*tagged, *extra]))
+        if isinstance(item, dict):
+            return {**item, "symbols": list(merged)}
+        if dataclasses.is_dataclass(item):
+            return dataclasses.replace(item, symbols=merged)
+        return {**vars(item), "symbols": list(merged)}
+
+    def batch_fetcher(symbols: list[str], start: datetime, end: datetime) -> Any:
+        """Batch request (news ingestion job): one call for every symbol and its siblings."""
+        canon = list(dict.fromkeys(s.strip().upper() for s in symbols if s and s.strip()))
+        alias: dict[str, str] = {}
+        if siblings is not None:
+            for c in canon:
+                for sib in siblings(c) or []:
+                    alias.setdefault(sib.upper(), c)
+        request = [*canon, *(s for s in alias if s not in canon)]
+        if hasattr(provider, "get_news"):
+            try:
+                items = provider.get_news(symbol=request, start=start, end=end)
+            except (TypeError, AttributeError):
+                # Single-symbol provider: one canonical symbol at a time.
+                items = [i for c in canon for i in fetcher(c, start=start, end=end)]
+        elif callable(provider):
+            items = provider(request, start=start, end=end)
+        else:
+            raise ValueError(f"Object {provider} cannot be adapted as a news provider")
+        return [_with_canonical_symbols(i, alias) for i in items]
+
+    def fetcher(symbol: str | list[str] | tuple[str, ...], **kwargs: Any) -> Any:
         now = datetime.now(UTC)
         start = kwargs.get("start")
         end = kwargs.get("end") or now
         if start is None:
             start = datetime.fromtimestamp(end.timestamp() - 7 * 86400, tz=UTC)
+
+        if isinstance(symbol, (list, tuple)):
+            return batch_fetcher(list(symbol), start, end)
 
         if siblings is None:
             if hasattr(provider, "get_news"):

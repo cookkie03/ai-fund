@@ -308,3 +308,15 @@ def test_http_upsert_llm_endpoint_does_not_restart_stopped_account(tmp_path) -> 
     assert resp.status_code == 200, resp.text
     assert acc.id in sup.restart_if_running_calls
     assert acc.id not in sup.restart_calls
+
+
+def test_every_v1_read_route_is_also_served_per_account(tmp_path) -> None:
+    """A read the UI calls under /acct/{id}/v1 must never fall through to the
+    generic dispatcher's 404 just because it was registered only on /v1."""
+    app, *_ = _make_app(tmp_path)
+    paths = {getattr(r, "path", "") for r in app.routes}
+    legacy = {p.removeprefix("/v1") for p in paths if p.startswith("/v1/read/") and "{" not in p}
+    per_account = {
+        p.removeprefix("/acct/{account_id}/v1") for p in paths if p.startswith("/acct/{account_id}/v1/read/")
+    }
+    assert legacy - per_account == set()
