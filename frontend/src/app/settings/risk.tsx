@@ -13,7 +13,7 @@ import { useRiskGateHistory, useRiskGateRules, useUpdateRiskGateRules } from "@/
 import type { RiskGateRule } from "@/features/settings/types"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
 import { resolveActor } from "@/ds/identity/agent-avatar"
-import { fmtAge, fmtPct, parseTs, toNum } from "@/lib/format"
+import { fmtAge, parseTs, toNum } from "@/lib/format"
 import { useRuntime } from "@/lib/runtime/provider"
 import { cn } from "cn"
 
@@ -25,6 +25,12 @@ type RuleForm = {
 }
 
 const NO_RULES: RiskGateRule[] = []
+
+/** A 0–1 fraction as a plain percent number for display and editing: 0.05 → "5". */
+function fractionAsPercent(v: unknown): string {
+  const n = toNum(v)
+  return n === null ? "—" : String(Number((n * 100).toFixed(4)))
+}
 
 export function RiskGateSection() {
   const { connection } = useRuntime()
@@ -79,14 +85,15 @@ export function RiskGateSection() {
   }, [form])
 
   const displayText = (t: { unit: string; value: number }) => {
-    if (t.unit === "fraction") return fmtPct(t.value)
+    if (t.unit === "fraction") return fractionAsPercent(t.value)
     if (t.unit === "count" || t.unit === "days") return String(Math.round(t.value))
     return String(t.value)
   }
 
   const parseText = useCallback(
     (t: { unit: string }, text: string): { value: number; error: string | null } => {
-      const n = toNum(text.replace(/,/g, ""))
+      // Accept what the field shows ("5", "5%", "+5.0 %") and a comma decimal separator.
+      const n = toNum(text.replace(/[%+\s]/g, "").replace(",", "."))
       if (n === null || text.trim() === "") return { value: 0, error: "Enter a number" }
       if (t.unit === "fraction") return { value: n / 100, error: null }
       if (t.unit === "count" || t.unit === "days") {
@@ -182,11 +189,11 @@ export function RiskGateSection() {
                           onChange={(e) => setThresholdText(rule.key, t.key, t, e.target.value)}
                           className={cn("w-32 text-right tabular-nums", outOfBounds || !!tv.error ? "ring-1 ring-destructive" : "")}
                         />
+                        {t.unit === "fraction" && <span className="text-right text-xs text-muted-foreground">percent of equity</span>}
                         <FieldDescription className="text-xs">
                           {t.unit === "fraction"
-                            ? `Min ${fmtPct(t.min)} · Max ${fmtPct(t.max)} · step ${fmtPct(t.step)}`
-                            : `Min ${t.min} · Max ${t.max} · step ${t.step}`}
-                          ({t.unit})
+                            ? `Min ${fractionAsPercent(t.min)}% · Max ${fractionAsPercent(t.max)}% · step ${fractionAsPercent(t.step)}%`
+                            : `Min ${t.min} · Max ${t.max} · step ${t.step} (${t.unit})`}
                           {outOfBounds && <span className="text-destructive"> out of bounds</span>}
                           {tv.error && <span className="text-destructive ml-2">{tv.error}</span>}
                         </FieldDescription>
@@ -253,7 +260,7 @@ function fmtChange(key: string, before: unknown, after: unknown): string {
   const b = toNum(before)
   const a = toNum(after)
   if (b !== null && a !== null) {
-    if (key.endsWith("_fraction") || key.endsWith("_ratio")) return `${fmtPct(b)} → ${fmtPct(a)}`
+    if (key.endsWith("_fraction")) return `${fractionAsPercent(b)}% → ${fractionAsPercent(a)}%`
     return `${b} → ${a}`
   }
   return `${before} → ${after}`
