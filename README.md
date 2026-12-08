@@ -1,6 +1,10 @@
-# Trading Agent
+# AI Fund
 
-A multi-agent paper-trading office for US equities. Six peer agents — Portfolio Manager, Market, Sentiment, Technical, Fundamental and Risk Analyst — reason through chat messages, each invoked by a scheduled task. LLMs propose and discuss; order drafting, Risk Gate, trailing stops and execution are deterministic calculations covered by tests. The broker is Alpaca (paper account in the current deployment).
+A multi-agent research and decision-support system for US equities. Six peer agents (Portfolio Manager, Market, Sentiment, Technical, Fundamental, Risk Analyst) discuss each ticker through chat messages, each invoked by a scheduled task. LLMs propose and debate; order drafting, the Risk Gate, trailing stops and execution are deterministic, tested code. Paper trading only (Alpaca).
+
+**Live demo:** https://cookkie03.github.io/ai-fund/ — synthetic data only; it never connects to a broker or runtime. Not financial advice.
+
+Formerly "Trading Agent"; some package and service names (`trading_agent`, `trading-agent.db`) keep the old name.
 
 Cycle flow on a ticker:
 Scheduled task → the PM writes to the four analysts → the analysts reply (and the Risk Analyst calibrates position sizing) → code computes the order draft → the PM accepts or defers it → the Risk Gate can only block → a bracket order (limit + take profit + stop loss) is placed on Alpaca, automatically or after manual approval. Every decision schedules a future check.
