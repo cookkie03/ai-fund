@@ -81,6 +81,7 @@ class Scheduler:
             "order.status_changed",
             "halt.changed",
             "runtime.stopped",
+            "cycle.closed",
         ):
             self.wake()
 

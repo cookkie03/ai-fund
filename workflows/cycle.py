@@ -620,337 +620,363 @@ class CycleRunner:
                     return None
 
     def run(self) -> str:
-        """Run the cycle loop until PM decides or cycle budget is exhausted."""
-        pm_chat_id = self.db.get_or_create_chat("portfolio_manager", self.ticker)
-        self._clear_previous_decision()
+        """Run the cycle loop until PM decides or cycle budget is exhausted.
 
-        while True:
-            # 1. Check budget exhaustion
-            budget = self._get_budget_used()
-            if budget.get("total", 0) >= self.settings.budgets.cycle_budget:
-                self.db.add_inbox(
-                    "warning",
-                    f"Budget ciclo esaurito per {self.ticker} (utilizzati: {budget.get('total')})",
-                    ts=self.get_now_iso(),
-                )
-                self.db.append_message(
-                    chat_id=pm_chat_id,
-                    author="system",
-                    text=(
-                        f"Rimando deterministico: budget del ciclo "
-                        f"({self.settings.budgets.cycle_budget}) esaurito."
-                    ),
-                    kind="original",
-                    cycle_id=self.cycle_id,
-                    ts=self.get_now_iso(),
-                )
-                self._ensure_future_scheduled_task()
-                self._close_cycle("rimando")
-                return "rimando"
+        Any exception inside the cycle body still closes the cycle row (as
+        ``interrupted``) and returns agent statuses to idle, so cycles never
+        stay open forever and slots are always freed.
+        """
+        try:
+                pm_chat_id = self.db.get_or_create_chat("portfolio_manager", self.ticker)
+                self._clear_previous_decision()
 
-            proposal_row = self.db.connection.execute(
-                "SELECT * FROM proposals WHERE ticker = ? AND cycle_id = ? "
-                "AND status IN ('accepted', 'deferred', 'rejected') ORDER BY id DESC LIMIT 1",
-                (self.ticker, self.cycle_id),
-            ).fetchone()
-            if proposal_row:
-                p_status = proposal_row["status"]
-                if p_status == "accepted":
-                    with self.db.transaction():
-                        claim = self.db.connection.execute(
-                            "UPDATE proposals SET status='processing' WHERE id=? AND status='accepted'",
-                            (proposal_row["id"],),
+                while True:
+                    # 1. Check budget exhaustion
+                    budget = self._get_budget_used()
+                    if budget.get("total", 0) >= self.settings.budgets.cycle_budget:
+                        self.db.add_inbox(
+                            "warning",
+                            f"Budget ciclo esaurito per {self.ticker} (utilizzati: {budget.get('total')})",
+                            ts=self.get_now_iso(),
                         )
-                        if claim.rowcount != 1:
-                            self._ensure_future_scheduled_task()
-                            self._close_cycle("rimando")
-                            return "rimando"
-                if p_status == "deferred":
-                    self._ensure_future_scheduled_task()
-                    self._close_cycle("deferred")
-                    return "deferred"
-                if p_status == "rejected":
-                    self._ensure_future_scheduled_task()
-                    self._close_cycle("rimando")
-                    return "rimando"
-                if p_status == "accepted":
-                    try:
-                        draft = self.env.current_draft(self.ticker).get("draft")
-                        outcome = self._process_order_flow(proposal_row["direction"], {"draft": draft})
-                    except Exception as exc:
-                        logger.exception("Proposal order flow failed for %s", self.ticker)
-                        outcome = Outcome(status="deferred", reasons=(str(exc),), action=proposal_row["direction"])
-                    self._ensure_future_scheduled_task()
-                    if outcome.is_submitted or outcome.is_queued or outcome.is_pending:
-                        self.db.connection.execute("UPDATE proposals SET status='accepted' WHERE id=? AND status='processing'", (proposal_row["id"],))
-                        self.db.write_dossier_section(self.ticker, "risk", {
-                            "verdict": "approved", "rationale": "Risk Gate superato", "guardrails": [],
-                        }, "risk_gate", self.get_now_iso())
-                        self._close_cycle("accepted")
-                        return "accepted"
-                    reasons = "; ".join(outcome.reasons) or outcome.status
-                    self.db.connection.execute("UPDATE proposals SET status='deferred' WHERE id=? AND status='processing'", (proposal_row["id"],))
-                    self.db.add_inbox("warning", f"Risk Gate {self.ticker}: {reasons}", ts=self.get_now_iso())
-                    self.db.append_message(chat_id=pm_chat_id, author="system",
-                        text=f"Rimando: ordine non eseguito. Motivo: {reasons}",
-                        cycle_id=self.cycle_id, ts=self.get_now_iso())
-                    self.db.write_dossier_section(self.ticker, "status", "monitoring", "risk_gate", self.get_now_iso())
-                    self.db.write_dossier_section(self.ticker, "risk", {
-                        "verdict": "declined", "rationale": reasons, "guardrails": [],
-                    }, "risk_gate", self.get_now_iso())
-                    self._close_cycle("rimando")
-                    return "rimando"
+                        self.db.append_message(
+                            chat_id=pm_chat_id,
+                            author="system",
+                            text=(
+                                f"Rimando deterministico: budget del ciclo "
+                                f"({self.settings.budgets.cycle_budget}) esaurito."
+                            ),
+                            kind="original",
+                            cycle_id=self.cycle_id,
+                            ts=self.get_now_iso(),
+                        )
+                        self._ensure_future_scheduled_task()
+                        self._close_cycle("rimando")
+                        return "rimando"
 
-            # 2. Check PM decision in ticker_state
-            st_row = self.db.get_ticker_state(self.ticker)
-            if st_row and st_row.get("state_json"):
-                try:
-                    state_data = json.loads(st_row["state_json"])
-                except Exception:
-                    state_data = {}
-                decision = state_data.get("decision")
-                if decision and isinstance(decision, dict):
-                    status = decision.get("status")
-                    action = decision.get("action")
-                    if status in ("accepted", "deferred"):
-                        if action == "defer":
+                    proposal_row = self.db.connection.execute(
+                        "SELECT * FROM proposals WHERE ticker = ? AND cycle_id = ? "
+                        "AND status IN ('accepted', 'deferred', 'rejected') ORDER BY id DESC LIMIT 1",
+                        (self.ticker, self.cycle_id),
+                    ).fetchone()
+                    if proposal_row:
+                        p_status = proposal_row["status"]
+                        if p_status == "accepted":
+                            with self.db.transaction():
+                                claim = self.db.connection.execute(
+                                    "UPDATE proposals SET status='processing' WHERE id=? AND status='accepted'",
+                                    (proposal_row["id"],),
+                                )
+                                if claim.rowcount != 1:
+                                    self._ensure_future_scheduled_task()
+                                    self._close_cycle("rimando")
+                                    return "rimando"
+                        if p_status == "deferred":
                             self._ensure_future_scheduled_task()
                             self._close_cycle("deferred")
                             return "deferred"
-                        elif action in ("buy", "sell"):
-                            outcome = self._process_order_flow(action, state_data)
+                        if p_status == "rejected":
+                            self._ensure_future_scheduled_task()
+                            self._close_cycle("rimando")
+                            return "rimando"
+                        if p_status == "accepted":
+                            try:
+                                draft = self.env.current_draft(self.ticker).get("draft")
+                                outcome = self._process_order_flow(proposal_row["direction"], {"draft": draft})
+                            except Exception as exc:
+                                logger.exception("Proposal order flow failed for %s", self.ticker)
+                                outcome = Outcome(status="deferred", reasons=(str(exc),), action=proposal_row["direction"])
                             self._ensure_future_scheduled_task()
                             if outcome.is_submitted or outcome.is_queued or outcome.is_pending:
+                                self.db.connection.execute("UPDATE proposals SET status='accepted' WHERE id=? AND status='processing'", (proposal_row["id"],))
+                                self.db.write_dossier_section(self.ticker, "risk", {
+                                    "verdict": "approved", "rationale": "Risk Gate superato", "guardrails": [],
+                                }, "risk_gate", self.get_now_iso())
                                 self._close_cycle("accepted")
                                 return "accepted"
-                            else:
-                                reasons_str = (
-                                    "; ".join(outcome.reasons)
-                                    if outcome.reasons
-                                    else outcome.status
+                            reasons = "; ".join(outcome.reasons) or outcome.status
+                            self.db.connection.execute("UPDATE proposals SET status='deferred' WHERE id=? AND status='processing'", (proposal_row["id"],))
+                            self.db.add_inbox("warning", f"Risk Gate {self.ticker}: {reasons}", ts=self.get_now_iso())
+                            self.db.append_message(chat_id=pm_chat_id, author="system",
+                                text=f"Rimando: ordine non eseguito. Motivo: {reasons}",
+                                cycle_id=self.cycle_id, ts=self.get_now_iso())
+                            self.db.write_dossier_section(self.ticker, "status", "monitoring", "risk_gate", self.get_now_iso())
+                            self.db.write_dossier_section(self.ticker, "risk", {
+                                "verdict": "declined", "rationale": reasons, "guardrails": [],
+                            }, "risk_gate", self.get_now_iso())
+                            self._close_cycle("rimando")
+                            return "rimando"
+
+                    # 2. Check PM decision in ticker_state
+                    st_row = self.db.get_ticker_state(self.ticker)
+                    if st_row and st_row.get("state_json"):
+                        try:
+                            state_data = json.loads(st_row["state_json"])
+                        except Exception:
+                            state_data = {}
+                        decision = state_data.get("decision")
+                        if decision and isinstance(decision, dict):
+                            status = decision.get("status")
+                            action = decision.get("action")
+                            if status in ("accepted", "deferred"):
+                                if action == "defer":
+                                    self._ensure_future_scheduled_task()
+                                    self._close_cycle("deferred")
+                                    return "deferred"
+                                elif action in ("buy", "sell"):
+                                    outcome = self._process_order_flow(action, state_data)
+                                    self._ensure_future_scheduled_task()
+                                    if outcome.is_submitted or outcome.is_queued or outcome.is_pending:
+                                        self._close_cycle("accepted")
+                                        return "accepted"
+                                    else:
+                                        reasons_str = (
+                                            "; ".join(outcome.reasons)
+                                            if outcome.reasons
+                                            else outcome.status
+                                        )
+                                        self.db.append_message(
+                                            chat_id=pm_chat_id,
+                                            author="system",
+                                            text=(
+                                                f"Rimando: ordine non eseguito ({outcome.status}). "
+                                                f"Motivo: {reasons_str}"
+                                            ),
+                                            kind="original",
+                                            cycle_id=self.cycle_id,
+                                            ts=self.get_now_iso(),
+                                        )
+                                        self._mark_not_executed(reasons_str)
+                                        self._close_cycle("rimando")
+                                        return "rimando"
+
+                    # 3. Find agents with unread messages from other authors
+                    agents_to_step: list[tuple[str, int]] = []
+
+                    # Check analysts first
+                    for analyst in _ANALYST_AGENTS:
+                        c_id = self.db.get_or_create_chat(analyst, self.ticker)
+                        last_seen = self._last_seen_message_id.get(c_id, 0)
+                        row = self.db.connection.execute(
+                            """
+                            SELECT COALESCE(MAX(id), 0) as max_id FROM messages
+                            WHERE chat_id = ? AND id > ? AND author != ?
+                            """,
+                            (c_id, last_seen, analyst),
+                        ).fetchone()
+                        if row and row["max_id"] > last_seen:
+                            agents_to_step.append((analyst, c_id))
+
+                    if self.has_ticker_agent:
+                        ticker_agent = f"ticker:{self.ticker}"
+                        ticker_chat = self.db.get_or_create_chat(ticker_agent, self.ticker)
+                        ticker_last_seen = self._last_seen_message_id.get(ticker_chat, 0)
+                        ticker_row = self.db.connection.execute(
+                            "SELECT COALESCE(MAX(id), 0) AS m FROM messages WHERE chat_id = ? AND id > ? AND author != ?",
+                            (ticker_chat, ticker_last_seen, ticker_agent),
+                        ).fetchone()
+                        if ticker_row and ticker_row["m"] > ticker_last_seen:
+                            agents_to_step.append((ticker_agent, ticker_chat))
+
+                    # Check PM
+                    pm_last_seen = self._last_seen_message_id.get(pm_chat_id, 0)
+                    pm_row = self.db.connection.execute(
+                        """
+                        SELECT COALESCE(MAX(id), 0) as max_id FROM messages
+                        WHERE chat_id = ? AND id > ? AND author NOT IN ('portfolio_manager', 'pm')
+                        """,
+                        (pm_chat_id, pm_last_seen),
+                    ).fetchone()
+                    if pm_row and pm_row["max_id"] > pm_last_seen:
+                        agents_to_step.append(("portfolio_manager", pm_chat_id))
+
+                    # If no agent has unread messages and PM hasn't decided, finish
+                    if not agents_to_step:
+                        if self._nudge_coordinator():
+                            continue
+                        # Nobody has unread messages -> default Rimando to prevent hanging
+                        self._ensure_future_scheduled_task()
+                        self._close_cycle("rimando")
+                        return "rimando"
+
+                    # Step agents in turns
+                    for agent_name, chat_id in agents_to_step:
+                        # Update last seen before or after step
+                        cur_max_row = self.db.connection.execute(
+                            "SELECT COALESCE(MAX(id), 0) as max_id FROM messages WHERE chat_id = ?",
+                            (chat_id,),
+                        ).fetchone()
+                        cur_max = int(cur_max_row["max_id"]) if cur_max_row else 0
+                        self._last_seen_message_id[chat_id] = cur_max
+
+                        step_res = self._step_agent(agent_name, chat_id)
+                        if step_res is None:
+                            if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
+                                self._ensure_future_scheduled_task()
+                                self._close_cycle("rimando")
+                                return "rimando"
+                            continue
+
+                        # Execute tool calls; while the agent is not done, feed the results back
+                        # so it can act on what it read (bounded multi-turn tool loop).
+                        executed_send_keys: set[tuple[str, str, str]] = set()
+                        tools = self.env.tools_for(agent_name, chat_id=chat_id, cycle_id=self.cycle_id)
+                        tool_map = {t.name: t for t in tools}
+                        extra_context: list[ChatMessage] = []
+
+                        for _turn in range(_MAX_TOOL_TURNS):
+                            tool_results: list[ChatMessage] = []
+                            for tc in step_res.tool_calls:
+                                if tc.name not in tool_map:
+                                    tool_results.append(
+                                        ChatMessage(
+                                            role="tool",
+                                            tool_call_id=tc.id,
+                                            name=tc.name,
+                                            content=f"Errore: tool sconosciuto '{tc.name}'",
+                                        )
+                                    )
+                                    continue
+                                if agent_name in ("pm", "portfolio_manager") and tc.name in (
+                                    "accept_order",
+                                    "defer",
+                                ):
+                                    waiting = self._pending_analyst_replies(step_res.outgoing_messages)
+                                    if waiting:
+                                        tool_results.append(
+                                            ChatMessage(
+                                                role="tool",
+                                                tool_call_id=tc.id,
+                                                name=tc.name,
+                                                content=(
+                                                    "Errore: decisione non registrata. "
+                                                    "Hai appena scritto a "
+                                                    f"{', '.join(waiting)}: attendi i loro "
+                                                    "contributi e decidi al turno successivo."
+                                                ),
+                                            )
+                                        )
+                                        continue
+                                try:
+                                    result = tool_map[tc.name].execute(tc)
+                                    if tc.name == "send_message" and isinstance(tc.args, dict):
+                                        to_ag = str(tc.args.get("to_agent", ""))
+                                        top = str(tc.args.get("ticker_or_theme", ""))
+                                        txt = str(tc.args.get("text", ""))
+                                        executed_send_keys.add((to_ag, top, txt))
+                                    tool_results.append(
+                                        ChatMessage(
+                                            role="tool",
+                                            tool_call_id=tc.id,
+                                            name=tc.name,
+                                            content=json.dumps(result, default=str)[:20000],
+                                        )
+                                    )
+                                except Exception as e:
+                                    logger.warning(f"Error executing tool {tc.name}: {e}")
+                                    tool_results.append(
+                                        ChatMessage(
+                                            role="tool",
+                                            tool_call_id=tc.id,
+                                            name=tc.name,
+                                            content=f"Errore: {e}",
+                                        )
+                                    )
+
+                            if step_res.done or not step_res.tool_calls:
+                                break
+                            # The PM decision may already be recorded: stop asking for more turns.
+                            if agent_name in ("pm", "portfolio_manager") and self._pm_has_decided():
+                                break
+                            extra_context.append(
+                                ChatMessage(
+                                    role="assistant",
+                                    content=step_res.content,
+                                    tool_calls=list(step_res.tool_calls),
                                 )
+                            )
+                            extra_context.extend(tool_results)
+                            next_res = self._step_agent(agent_name, chat_id, extra_context)
+                            if next_res is None:
+                                break
+                            step_res = next_res
+
+                        # Deliver outgoing messages not already sent via tool_call
+                        for out in step_res.outgoing_messages:
+                            if (out.to_agent, out.chat, out.text) not in executed_send_keys:
+                                dest_agent = out.to_agent
+                                if agent_name in _ANALYST_AGENTS and dest_agent in ("pm", "portfolio_manager") and self.has_ticker_agent:
+                                    dest_agent = f"ticker:{self.ticker}"
+                                if dest_agent.startswith("ticker:") and dest_agent != f"ticker:{self.ticker}":
+                                    logger.warning("Ignoring cross-ticker message to %s", dest_agent)
+                                    continue
+                                dest_chat_id = self.db.get_or_create_chat(dest_agent, out.chat)
                                 self.db.append_message(
-                                    chat_id=pm_chat_id,
-                                    author="system",
-                                    text=(
-                                        f"Rimando: ordine non eseguito ({outcome.status}). "
-                                        f"Motivo: {reasons_str}"
-                                    ),
+                                    chat_id=dest_chat_id,
+                                    author=agent_name,
+                                    text=out.text,
                                     kind="original",
                                     cycle_id=self.cycle_id,
                                     ts=self.get_now_iso(),
                                 )
-                                self._mark_not_executed(reasons_str)
-                                self._close_cycle("rimando")
-                                return "rimando"
+                                self._increment_budget("messages")
 
-            # 3. Find agents with unread messages from other authors
-            agents_to_step: list[tuple[str, int]] = []
-
-            # Check analysts first
-            for analyst in _ANALYST_AGENTS:
-                c_id = self.db.get_or_create_chat(analyst, self.ticker)
-                last_seen = self._last_seen_message_id.get(c_id, 0)
-                row = self.db.connection.execute(
-                    """
-                    SELECT COALESCE(MAX(id), 0) as max_id FROM messages
-                    WHERE chat_id = ? AND id > ? AND author != ?
-                    """,
-                    (c_id, last_seen, analyst),
-                ).fetchone()
-                if row and row["max_id"] > last_seen:
-                    agents_to_step.append((analyst, c_id))
-
-            if self.has_ticker_agent:
-                ticker_agent = f"ticker:{self.ticker}"
-                ticker_chat = self.db.get_or_create_chat(ticker_agent, self.ticker)
-                ticker_last_seen = self._last_seen_message_id.get(ticker_chat, 0)
-                ticker_row = self.db.connection.execute(
-                    "SELECT COALESCE(MAX(id), 0) AS m FROM messages WHERE chat_id = ? AND id > ? AND author != ?",
-                    (ticker_chat, ticker_last_seen, ticker_agent),
-                ).fetchone()
-                if ticker_row and ticker_row["m"] > ticker_last_seen:
-                    agents_to_step.append((ticker_agent, ticker_chat))
-
-            # Check PM
-            pm_last_seen = self._last_seen_message_id.get(pm_chat_id, 0)
-            pm_row = self.db.connection.execute(
-                """
-                SELECT COALESCE(MAX(id), 0) as max_id FROM messages
-                WHERE chat_id = ? AND id > ? AND author NOT IN ('portfolio_manager', 'pm')
-                """,
-                (pm_chat_id, pm_last_seen),
-            ).fetchone()
-            if pm_row and pm_row["max_id"] > pm_last_seen:
-                agents_to_step.append(("portfolio_manager", pm_chat_id))
-
-            # If no agent has unread messages and PM hasn't decided, finish
-            if not agents_to_step:
-                if self._nudge_coordinator():
-                    continue
-                # Nobody has unread messages -> default Rimando to prevent hanging
-                self._ensure_future_scheduled_task()
-                self._close_cycle("rimando")
-                return "rimando"
-
-            # Step agents in turns
-            for agent_name, chat_id in agents_to_step:
-                # Update last seen before or after step
-                cur_max_row = self.db.connection.execute(
-                    "SELECT COALESCE(MAX(id), 0) as max_id FROM messages WHERE chat_id = ?",
-                    (chat_id,),
-                ).fetchone()
-                cur_max = int(cur_max_row["max_id"]) if cur_max_row else 0
-                self._last_seen_message_id[chat_id] = cur_max
-
-                step_res = self._step_agent(agent_name, chat_id)
-                if step_res is None:
-                    if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
-                        self._ensure_future_scheduled_task()
-                        self._close_cycle("rimando")
-                        return "rimando"
-                    continue
-
-                # Execute tool calls; while the agent is not done, feed the results back
-                # so it can act on what it read (bounded multi-turn tool loop).
-                executed_send_keys: set[tuple[str, str, str]] = set()
-                tools = self.env.tools_for(agent_name, chat_id=chat_id, cycle_id=self.cycle_id)
-                tool_map = {t.name: t for t in tools}
-                extra_context: list[ChatMessage] = []
-
-                for _turn in range(_MAX_TOOL_TURNS):
-                    tool_results: list[ChatMessage] = []
-                    for tc in step_res.tool_calls:
-                        if tc.name not in tool_map:
-                            tool_results.append(
-                                ChatMessage(
-                                    role="tool",
-                                    tool_call_id=tc.id,
-                                    name=tc.name,
-                                    content=f"Errore: tool sconosciuto '{tc.name}'",
-                                )
-                            )
-                            continue
-                        if agent_name in ("pm", "portfolio_manager") and tc.name in (
-                            "accept_order",
-                            "defer",
-                        ):
-                            waiting = self._pending_analyst_replies(step_res.outgoing_messages)
-                            if waiting:
-                                tool_results.append(
-                                    ChatMessage(
-                                        role="tool",
-                                        tool_call_id=tc.id,
-                                        name=tc.name,
-                                        content=(
-                                            "Errore: decisione non registrata. "
-                                            "Hai appena scritto a "
-                                            f"{', '.join(waiting)}: attendi i loro "
-                                            "contributi e decidi al turno successivo."
-                                        ),
-                                    )
-                                )
-                                continue
-                        try:
-                            result = tool_map[tc.name].execute(tc)
-                            if tc.name == "send_message" and isinstance(tc.args, dict):
-                                to_ag = str(tc.args.get("to_agent", ""))
-                                top = str(tc.args.get("ticker_or_theme", ""))
-                                txt = str(tc.args.get("text", ""))
-                                executed_send_keys.add((to_ag, top, txt))
-                            tool_results.append(
-                                ChatMessage(
-                                    role="tool",
-                                    tool_call_id=tc.id,
-                                    name=tc.name,
-                                    content=json.dumps(result, default=str)[:20000],
-                                )
-                            )
-                        except Exception as e:
-                            logger.warning(f"Error executing tool {tc.name}: {e}")
-                            tool_results.append(
-                                ChatMessage(
-                                    role="tool",
-                                    tool_call_id=tc.id,
-                                    name=tc.name,
-                                    content=f"Errore: {e}",
-                                )
+                        # If content text is returned with no tool calls and no outgoing messages, log it
+                        if step_res.content and not step_res.tool_calls and not step_res.outgoing_messages:
+                            self.db.append_message(
+                                chat_id=chat_id,
+                                author=agent_name,
+                                text=step_res.content,
+                                kind="original",
+                                cycle_id=self.cycle_id,
+                                ts=self.get_now_iso(),
                             )
 
-                    if step_res.done or not step_res.tool_calls:
-                        break
-                    # The PM decision may already be recorded: stop asking for more turns.
-                    if agent_name in ("pm", "portfolio_manager") and self._pm_has_decided():
-                        break
-                    extra_context.append(
-                        ChatMessage(
-                            role="assistant",
-                            content=step_res.content,
-                            tool_calls=list(step_res.tool_calls),
-                        )
-                    )
-                    extra_context.extend(tool_results)
-                    next_res = self._step_agent(agent_name, chat_id, extra_context)
-                    if next_res is None:
-                        break
-                    step_res = next_res
+                        # An analyst's closing reply must reach the PM even if the model did not address
+                        # it explicitly: relay the final content to the PM chat of this ticker.
+                        if agent_name in _ANALYST_AGENTS and step_res.content:
+                            last_msg = self.db.connection.execute(
+                                "SELECT author FROM messages WHERE chat_id = ? AND cycle_id = ? AND author != ? ORDER BY id DESC LIMIT 1",
+                                (chat_id, self.cycle_id, agent_name),
+                            ).fetchone()
+                            caller = last_msg["author"] if last_msg else None
+                            if caller in ("portfolio_manager", "pm"):
+                                dest = "portfolio_manager"
+                            elif caller and caller.startswith("ticker:"):
+                                dest = caller
+                            else:
+                                dest = f"ticker:{self.ticker}" if self.has_ticker_agent else "portfolio_manager"
+                            wrote_to_dest = any(k[0] == dest for k in executed_send_keys) or any(
+                                o.to_agent == dest for o in step_res.outgoing_messages
+                            )
+                            if not wrote_to_dest:
+                                dest_chat_id = self.db.get_or_create_chat(dest, self.ticker)
+                                self.db.append_message(
+                                    chat_id=dest_chat_id,
+                                    author=agent_name,
+                                    text=step_res.content,
+                                    kind="original",
+                                    cycle_id=self.cycle_id,
+                                    ts=self.get_now_iso(),
+                                )
+                                self._increment_budget("messages")
 
-                # Deliver outgoing messages not already sent via tool_call
-                for out in step_res.outgoing_messages:
-                    if (out.to_agent, out.chat, out.text) not in executed_send_keys:
-                        dest_agent = out.to_agent
-                        if agent_name in _ANALYST_AGENTS and dest_agent in ("pm", "portfolio_manager") and self.has_ticker_agent:
-                            dest_agent = f"ticker:{self.ticker}"
-                        if dest_agent.startswith("ticker:") and dest_agent != f"ticker:{self.ticker}":
-                            logger.warning("Ignoring cross-ticker message to %s", dest_agent)
-                            continue
-                        dest_chat_id = self.db.get_or_create_chat(dest_agent, out.chat)
-                        self.db.append_message(
-                            chat_id=dest_chat_id,
-                            author=agent_name,
-                            text=out.text,
-                            kind="original",
-                            cycle_id=self.cycle_id,
-                            ts=self.get_now_iso(),
-                        )
-                        self._increment_budget("messages")
+        finally:
+            # Cycle always closes: if the body exited without closing the row
+            # (e.g. an unhandled exception), close it as interrupted and return
+            # agents to idle so slots are freed.
+            try:
+                cycle = self.db.get_cycle(self.cycle_id)
+                if cycle is not None and cycle["status"] == "open":
+                    self._close_cycle("interrupted")
+                # Return any agent still marked working on this cycle back to idle.
+                stale = {*self.db.agents_working_on_cycle(self.cycle_id)}
+                stale |= {"portfolio_manager", "ticker:" + self.ticker}
+                for agent_name in sorted(stale):
+                    try:
+                        self.db.set_agent_status(agent_name, "idle")
+                    except Exception:
+                        logger.exception("Failed to idle agent %s after cycle %s", agent_name, self.cycle_id)
+            except Exception:
+                logger.exception("Failed to finalize cycle %s", self.cycle_id)
 
-                # If content text is returned with no tool calls and no outgoing messages, log it
-                if step_res.content and not step_res.tool_calls and not step_res.outgoing_messages:
-                    self.db.append_message(
-                        chat_id=chat_id,
-                        author=agent_name,
-                        text=step_res.content,
-                        kind="original",
-                        cycle_id=self.cycle_id,
-                        ts=self.get_now_iso(),
-                    )
-
-                # An analyst's closing reply must reach the PM even if the model did not address
-                # it explicitly: relay the final content to the PM chat of this ticker.
-                if agent_name in _ANALYST_AGENTS and step_res.content:
-                    last_msg = self.db.connection.execute(
-                        "SELECT author FROM messages WHERE chat_id = ? AND cycle_id = ? AND author != ? ORDER BY id DESC LIMIT 1",
-                        (chat_id, self.cycle_id, agent_name),
-                    ).fetchone()
-                    caller = last_msg["author"] if last_msg else None
-                    if caller in ("portfolio_manager", "pm"):
-                        dest = "portfolio_manager"
-                    elif caller and caller.startswith("ticker:"):
-                        dest = caller
-                    else:
-                        dest = f"ticker:{self.ticker}" if self.has_ticker_agent else "portfolio_manager"
-                    wrote_to_dest = any(k[0] == dest for k in executed_send_keys) or any(
-                        o.to_agent == dest for o in step_res.outgoing_messages
-                    )
-                    if not wrote_to_dest:
-                        dest_chat_id = self.db.get_or_create_chat(dest, self.ticker)
-                        self.db.append_message(
-                            chat_id=dest_chat_id,
-                            author=agent_name,
-                            text=step_res.content,
-                            kind="original",
-                            cycle_id=self.cycle_id,
-                            ts=self.get_now_iso(),
-                        )
-                        self._increment_budget("messages")

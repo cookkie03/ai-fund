@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
@@ -839,6 +840,11 @@ def test_market_analyst_activation_produces_scheduled_task_for_watchlist_ticker(
     ).fetchall()
     assert len(market_tasks) == 1
     assert market_tasks[0]["chat"] == "AAPL"
+    # The PM task is queued, not started from inside the market analyst run:
+    # the scheduler pass starts it on a free slot.
+    assert market_tasks[0]["status"] == "pending"
+    office.run_once()
+    office._executor.shutdown(wait=True)
 
     # Verify cycle was opened for AAPL
     cycle = db.connection.execute("SELECT * FROM cycles WHERE ticker = 'AAPL'").fetchone()
@@ -914,6 +920,11 @@ def test_market_analyst_send_message_tool_call_activates_watchlist_ticker(
     ).fetchall()
     assert len(market_tasks) == 1
     assert market_tasks[0]["chat"] == "AAPL"
+    # The PM task is queued, not started from inside the market analyst run:
+    # the scheduler pass starts it on a free slot.
+    assert market_tasks[0]["status"] == "pending"
+    office.run_once()
+    office._executor.shutdown(wait=True)
 
     # Verify cycle was opened for AAPL
     cycle = db.connection.execute("SELECT * FROM cycles WHERE ticker = 'AAPL'").fetchone()
@@ -952,8 +963,9 @@ def test_halt_stops_delivery(db, broker, env, order_flow, fixed_now):
     assert len(cycles) == 0
 
 
-def test_run_once_merges_tasks_delivers_and_advances_cursor(db, broker, env, order_flow, fixed_now):
-    """Test scheduler loop run_once: merges same-chat tasks, delivers due tasks, and advances cursor."""
+def test_run_once_merges_tasks_delivers_and_frees_slot(db, broker, env, order_flow, fixed_now):
+    """Test scheduler loop run_once: merges same-chat tasks, starts up to `free`
+    cycles non-blocking on the worker pool, and frees the slot when the cycle ends."""
     # Enqueue two tasks for same ticker AAPL at different times
     t1_iso = fixed_now.isoformat().replace("+00:00", "Z")
     t2_iso = (fixed_now + timedelta(minutes=1)).isoformat().replace("+00:00", "Z")
@@ -1001,9 +1013,15 @@ def test_run_once_merges_tasks_delivers_and_advances_cursor(db, broker, env, ord
         sleep_fn=lambda _: None,
     )
 
-    outcomes = office.run_once(now=fixed_now + timedelta(minutes=5))
+    # run_once must not block while cycles run on the pool: it returns the cycle id
+    # immediately (submitted), not the awaited outcome.
+    now = fixed_now + timedelta(minutes=5)
+    start = time.perf_counter()
+    outcomes = office.run_once(now=now)
+    elapsed = time.perf_counter() - start
+    assert elapsed < 1.0, f"run_once should return quickly, took {elapsed:.2f}s"
     assert len(outcomes) == 1
-    assert outcomes[0] == "deferred"
+    cycle_id = int(outcomes[0])
 
     # Task id2 should be marked as merged into id1
     t2_row = db.get_scheduled_task(id2)
@@ -1014,9 +1032,26 @@ def test_run_once_merges_tasks_delivers_and_advances_cursor(db, broker, env, ord
     t1_row = db.get_scheduled_task(id1)
     assert t1_row["status"] == "delivered"
 
-    # Second run_once with same time should deliver nothing (cursor advanced)
-    second_outcomes = office.run_once(now=fixed_now + timedelta(minutes=5))
+    # The slot should be occupied while the cycle runs on the pool
+    assert cycle_id in office._running_futures
+
+    # Wait for the async cycle to finish (bounded poll, not a busy loop)
+    future = office._running_futures[cycle_id]
+    deadline = time.perf_counter() + 5.0
+    while not future.done() and time.perf_counter() < deadline:
+        time.sleep(0.01)
+    assert future.done(), "Cycle should complete within the timeout"
+    # Cycle closed as deferred by the script
+    row = db.get_cycle(cycle_id)
+    assert row is not None and row["status"] == "closed"
+    assert row["outcome"] == "deferred"
+    # Slot freed
+    assert cycle_id not in office._running_futures or future.done()
+
+    # Second run_once with same time should deliver nothing (task already delivered/merged)
+    second_outcomes = office.run_once(now=now)
     assert len(second_outcomes) == 0
+
 
 
 def test_pm_sees_tool_results_on_next_step_within_same_turn(db, broker, env, order_flow, fixed_now):

@@ -94,6 +94,7 @@ from runtime.handlers import (
     handle_strike_annotation,
     handle_update_risk_limits,
     handle_upsert_annotation,
+    sync_portfolio,
 )
 from runtime.jobs import (
     DataRefreshJob,
@@ -200,11 +201,23 @@ class Runtime:
                 except Exception:
                     pass
 
+            def _on_trade_update(data: Any) -> None:
+                """Handle a broker trade update: apply it, then sync portfolio immediately."""
+                if hasattr(office, "order_flow") and office.order_flow:
+                    try:
+                        office.order_flow.apply_broker_update(data)
+                    except Exception:
+                        logger.exception("Error applying broker update")
+                try:
+                    sync_portfolio(office, office.event_log, "system:broker_trade_update")
+                except Exception:
+                    logger.exception("Error syncing portfolio on broker trade update")
+
             stream = AlpacaTradeUpdateStream(
                 api_key=creds["api_key"],
                 secret_key=creds["secret_key"],
                 trading_url=creds["trading_url"],
-                on_trade_update=office.order_flow.apply_broker_update
+                on_trade_update=_on_trade_update
                 if hasattr(office, "order_flow") and office.order_flow
                 else None,
                 on_reconnect=_reconcile,
@@ -347,6 +360,14 @@ class Runtime:
 
         self._running = True
         self._seed_watchlist_if_needed()
+        # Part B: reconcile cycles left open by a previous crash/restart before the
+        # scheduler starts, so they are closed as interrupted and their analysis resumes.
+        try:
+            recovered = self.office.reconcile_open_cycles()
+            if recovered:
+                logger.info("Reconciled %d open cycle(s) as interrupted on startup", len(recovered))
+        except Exception:
+            logger.exception("Failed to reconcile open cycles on startup")
         self.reconcile_broker()
         if self.broker_stream is not None:
             try:
@@ -375,6 +396,11 @@ class Runtime:
             except Exception:
                 pass
             self.broker_stream_connected = False
+
+        try:
+            self.office.stop()
+        except Exception:
+            logger.exception("Failed to stop Office worker pool")
 
         try:
             self.event_log.append(

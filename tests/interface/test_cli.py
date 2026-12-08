@@ -67,8 +67,16 @@ def run_cli(
 
 
 def test_cli_runtime_unavailable_exits_code_2():
+    import httpx
+
     def _offline_factory():
-        return RuntimeClient(base_url="http://127.0.0.1:54321")
+        def _raise(_request):
+            raise httpx.ConnectError("offline")
+
+        return RuntimeClient(
+            base_url="http://127.0.0.1:54321",
+            client=httpx.Client(transport=httpx.MockTransport(_raise)),
+        )
 
     code, out = run_cli(["watchlist", "list"], client_factory=_offline_factory)
     assert code == 2

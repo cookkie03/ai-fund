@@ -704,27 +704,31 @@ class ReleaseQueuedOrdersJob(Job):
 class PortfolioSyncJob(Job):
     """Broker orders and portfolio snapshot kept current for the cockpit.
 
-    Every 5 minutes during US market hours, every 30 minutes otherwise.
+    Runs every 15 seconds while the US market is open, every 60 seconds otherwise.
+    Also triggered immediately by broker trade updates (fill / partial fill / cancel).
+    The last run is kept in memory: at this frequency a persisted ``job.ran`` event
+    per run would only bloat the event log, and after a restart syncing at once is
+    the right behaviour anyway.
     """
 
     name = "portfolio_sync"
 
     def __init__(self, runtime: Runtime) -> None:
         self.runtime = runtime
+        self._last_run: datetime | None = None
 
     def next_run(self, now: datetime) -> datetime | None:
         from data.adaptive import is_market_open
 
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
-        last = _get_last_run(self.runtime, self.name)
-        if last is None:
+        if self._last_run is None:
             return now_dt
-        interval = timedelta(minutes=5 if is_market_open(now_dt) else 30)
-        target = last + interval
+        interval = timedelta(seconds=15 if is_market_open(now_dt) else 60)
+        target = self._last_run + interval
         return target if target > now_dt else now_dt
 
     def run(self, now: datetime) -> None:
-        _record_job_run(self.runtime, self.name, now)
+        self._last_run = now if now.tzinfo else now.replace(tzinfo=UTC)
         try:
             from runtime.handlers import sync_portfolio
 

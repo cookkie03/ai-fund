@@ -656,18 +656,63 @@ class OfficeDB:
         # transazione di un altro thread (#41).
         db_lock = self._lock
 
+        class _SerializedCursor(sqlite3.Cursor):
+            """Cursor whose reads also take the connection lock.
+
+            With cycles now running concurrently on the Office worker pool, one thread can
+            execute a statement while another fetches from a previous one on the same shared
+            connection. Serializing only ``execute`` is not enough: fetches must hold the same
+            lock, otherwise reads can observe another statement's state (e.g. a MAX() row
+            returning NULL).
+            """
+
+            def fetchone(self) -> Any:
+                with db_lock:
+                    return super().fetchone()
+
+            def fetchmany(self, size: int | None = None) -> Any:
+                with db_lock:
+                    if size is None:
+                        return super().fetchmany()
+                    return super().fetchmany(size)
+
+            def fetchall(self) -> Any:
+                with db_lock:
+                    return super().fetchall()
+
+            def __iter__(self) -> Any:
+                while True:
+                    with db_lock:
+                        row = super().fetchone()
+                    if row is None:
+                        break
+                    yield row
+
+            @property
+            def lastrowid(self) -> int | None:
+                with db_lock:
+                    return super().lastrowid
+
+            @property
+            def rowcount(self) -> int:
+                with db_lock:
+                    return super().rowcount
+
         class _SerializedConnection(sqlite3.Connection):
+            def _serialized_cursor(self) -> _SerializedCursor:
+                return self.cursor(factory=_SerializedCursor)
+
             def execute(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
                 with db_lock:
-                    return super().execute(*args, **kwargs)
+                    return self._serialized_cursor().execute(*args, **kwargs)
 
             def executemany(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
                 with db_lock:
-                    return super().executemany(*args, **kwargs)
+                    return self._serialized_cursor().executemany(*args, **kwargs)
 
             def executescript(self, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
                 with db_lock:
-                    return super().executescript(*args, **kwargs)
+                    return self._serialized_cursor().executescript(*args, **kwargs)
 
         self._connection = sqlite3.connect(
             str(self.path),
@@ -1175,6 +1220,42 @@ class OfficeDB:
             (ticker,),
         ).fetchone()
         return dict(row) if row else None
+
+    def count_open_cycles(self) -> int:
+        """Number of cycles currently open; the scheduler uses it for free slots."""
+        row = self._connection.execute(
+            "SELECT COUNT(*) FROM cycles WHERE status = 'open'"
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    def list_open_cycles(self) -> list[dict]:
+        """All open cycles ordered by id (startup reconciliation and diagnostics)."""
+        rows = self._connection.execute(
+            "SELECT * FROM cycles WHERE status = 'open' ORDER BY id ASC"
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def agents_working_on_cycle(self, cycle_id: int) -> list[str]:
+        """Agents whose current task belongs to ``cycle_id`` (for returning them idle)."""
+        compact = f'%"cycle_id":{int(cycle_id)}%'
+        spaced = f'%"cycle_id": {int(cycle_id)}%'
+        rows = self._connection.execute(
+            """
+            SELECT name FROM agents
+            WHERE status = 'working'
+              AND current_task_json IS NOT NULL
+              AND (current_task_json LIKE ? OR current_task_json LIKE ?)
+            ORDER BY name
+            """,
+            (compact, spaced),
+        ).fetchall()
+        return [str(r["name"]) for r in rows]
+
+    def working_agent_names(self) -> list[str]:
+        rows = self._connection.execute(
+            "SELECT name FROM agents WHERE status = 'working' ORDER BY name"
+        ).fetchall()
+        return [str(r["name"]) for r in rows]
 
     # --- Ticker State ---
 
@@ -2056,7 +2137,7 @@ class OfficeDB:
             """,
             (kind, ts, title, country, ticker, importance, actual, forecast, previous, source, fetched_at),
         )
-        11,
+        return int(cursor.lastrowid or 0)
     # --- Bridge & Briefing Persistence ---
 
     def create_bridge_conversation(

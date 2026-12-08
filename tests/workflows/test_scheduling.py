@@ -5,11 +5,9 @@ from decimal import Decimal
 import pytest
 
 from workflows.scheduling import (
-    DueCursor,
     ScheduledTask,
     TaskSource,
     clamp_schedule_date,
-    due_tasks,
     merge_tasks,
     route_task,
     translate_task,
@@ -238,107 +236,6 @@ def test_translators_all_sources():
         assert "Ticker:" in prompt
         assert "Motivo:" in prompt
         assert "Dati:" in prompt
-
-
-def test_due_tasks_basic_filtering():
-    now = datetime(2026, 11, 18, 12, 0, tzinfo=UTC)
-    cursor = DueCursor(last_delivered_when=datetime(2026, 11, 18, 9, 0, tzinfo=UTC))
-
-    t_past_before_cursor = ScheduledTask(
-        task_id="t0",
-        agent="Portfolio Manager",
-        chat="A",
-        when=datetime(2026, 11, 18, 8, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="past",
-    )
-    t_due1 = ScheduledTask(
-        task_id="t1",
-        agent="Portfolio Manager",
-        chat="B",
-        when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="due1",
-    )
-    t_due2 = ScheduledTask(
-        task_id="t2",
-        agent="Portfolio Manager",
-        chat="C",
-        when=datetime(2026, 11, 18, 11, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="due2",
-    )
-    t_future = ScheduledTask(
-        task_id="t3",
-        agent="Portfolio Manager",
-        chat="D",
-        when=datetime(2026, 11, 18, 13, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="future",
-    )
-
-    tasks = (t_past_before_cursor, t_due1, t_due2, t_future)
-    due, new_cursor = due_tasks(tasks, now=now, cursor=cursor, accepted_ids={"t1", "t2"})
-    assert tuple(t.task_id for t in due) == ("t1", "t2")
-    assert new_cursor.last_delivered_when == datetime(2026, 11, 18, 11, 0, tzinfo=UTC)
-
-
-def test_due_tasks_cursor_advances_only_on_accepted_ids():
-    now = datetime(2026, 11, 18, 12, 0, tzinfo=UTC)
-    cursor = DueCursor(last_delivered_when=datetime(2026, 11, 18, 9, 0, tzinfo=UTC))
-
-    t1 = ScheduledTask(
-        task_id="t1",
-        agent="Portfolio Manager",
-        chat="B",
-        when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="due1",
-    )
-    t2 = ScheduledTask(
-        task_id="t2",
-        agent="Portfolio Manager",
-        chat="C",
-        when=datetime(2026, 11, 18, 11, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="due2",
-    )
-    tasks = (t1, t2)
-    # Caller only accepted t1, not t2
-    due, new_cursor = due_tasks(tasks, now=now, cursor=cursor, accepted_ids={"t1"})
-    assert tuple(t.task_id for t in due) == ("t1", "t2")
-    assert new_cursor.last_delivered_when == datetime(2026, 11, 18, 10, 0, tzinfo=UTC)
-
-
-def test_due_tasks_backoff_and_failed_attempts():
-    now = datetime(2026, 11, 18, 12, 0, tzinfo=UTC)
-    cursor = DueCursor()
-
-    # Task that failed once and backoff is in the future
-    t_failed_waiting = ScheduledTask(
-        task_id="t1",
-        agent="Portfolio Manager",
-        chat="AAPL",
-        when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="retry",
-        attempts=1,
-        next_attempt_not_before=datetime(2026, 11, 18, 12, 30, tzinfo=UTC),
-    )
-    # Task that failed once but backoff time has passed
-    t_failed_ready = ScheduledTask(
-        task_id="t2",
-        agent="Portfolio Manager",
-        chat="MSFT",
-        when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
-        source=TaskSource.MANUAL,
-        reason="retry ready",
-        attempts=2,
-        next_attempt_not_before=datetime(2026, 11, 18, 11, 50, tzinfo=UTC),
-    )
-
-    due, _ = due_tasks((t_failed_waiting, t_failed_ready), now=now, cursor=cursor, accepted_ids=None)
-    assert tuple(t.task_id for t in due) == ("t2",)
 
 
 def test_record_task_failure_backoff():
