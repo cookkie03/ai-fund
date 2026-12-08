@@ -8,6 +8,7 @@ import logging
 import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import Future
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -19,11 +20,9 @@ from storage.registry import RegistryWriter
 from tools.environment import AgentEnvironment
 from workflows.cycle import CycleRunner
 from workflows.scheduling import (
-    DueCursor,
     ScheduledTask,
     TaskSource,
     _add_trading_days,
-    due_tasks,
     ensure_next_check_task,
     make_external_alert_task,
     merge_tasks,
@@ -84,6 +83,16 @@ def _to_scheduled_task(raw: Any) -> ScheduledTask:
     raise TypeError(f"Cannot convert {type(raw)} to ScheduledTask")
 
 
+def _log_failure(label: str) -> Callable[[Future], None]:
+    """Done-callback that logs a background job's exception instead of losing it."""
+
+    def _callback(future: Future) -> None:
+        if not future.cancelled() and future.exception() is not None:
+            logger.error("%s failed", label, exc_info=future.exception())
+
+    return _callback
+
+
 class Office:
     """The Agent Office engine coordinating triggers, cycles, and agents."""
 
@@ -117,9 +126,16 @@ class Office:
         if getattr(self.halt, "_event_log", None) is None and event_log is not None:
             self.halt._event_log = event_log
         self._stop_event = threading.Event()
-        self._cursor = DueCursor()
         self._lock = threading.RLock()
         self._active_cycles_by_ticker: dict[str, int] = {}
+        # Persistent bounded worker pool owned by the Office. Cycles run here and are
+        # NOT awaited by the scheduler loop, so the loop stays non-blocking.
+        self._executor = concurrent.futures.ThreadPoolExecutor(
+            max_workers=self.settings.max_parallel,
+            thread_name_prefix="office-cycle",
+        )
+        # cycle_id -> Future for cycles currently running in the pool.
+        self._running_futures: dict[int, Future] = {}
 
     def get_now(self) -> datetime:
         if self.clock is not None:
@@ -397,17 +413,15 @@ class Office:
                             reason=f"Messaggio Market Analyst: {out.text[:80]}",
                             data={"ticker": sym, "market_message": out.text},
                         )
-                        # Deliver immediately to open cycle per ticker
-                        new_task = ScheduledTask(
-                            agent="portfolio_manager",
-                            chat=sym,
-                            when=self.get_now(),
-                            source=TaskSource.MARKET_MESSAGE,
-                            reason=f"Messaggio Market Analyst: {out.text[:80]}",
-                            data={"ticker": sym, "market_message": out.text},
-                            task_id=str(t_id),
-                        )
-                        self.deliver(new_task)
+                        # The scheduler starts it as soon as a slot is free (or appends
+                        # it to the ticker's running cycle); never start cycles from here.
+                        if self.event_log is not None:
+                            self.event_log.append(
+                                type="task.enqueued",
+                                subject=f"task:{t_id}",
+                                payload={"task_id": t_id, "chat": sym, "source": "market_message"},
+                                actor="market_analyst",
+                            )
 
             if res.done or (not res.tool_calls and not res.outgoing_messages):
                 break
@@ -447,8 +461,17 @@ class Office:
         """Vedi :func:`workflows.scheduling.ensure_next_check_task`."""
         return ensure_next_check_task(self.db, self.event_log, ticker, next_check_date, note)
 
-    def deliver(self, scheduled_task: Any) -> Any:
-        """Deliver a scheduled task. Opens a cycle or appends to an active cycle."""
+    def deliver(self, scheduled_task: Any, wait: bool = True) -> Any:
+        """Deliver a scheduled task. Opens a cycle or appends to an active cycle.
+
+        By default (``wait=True``) the cycle body is run on the persistent worker pool
+        and awaited, so callers get the cycle outcome directly. With ``wait=False`` the
+        method returns immediately after submitting the cycle to the pool: this is used
+        by ``run_once`` so the scheduler loop stays non-blocking while cycles run
+        concurrently. A task is marked delivered once its cycle has actually been
+        started (or appended to an already running cycle). Delivery errors are raised
+        so the caller can apply record_task_failure / backoff.
+        """
         if self.halt.is_halted():
             logger.info("Office halted: delivery suppressed")
             return None
@@ -466,7 +489,13 @@ class Office:
 
         # If Market Analyst activation outside cycles
         if self._is_market_analyst(task.agent):
-            self._activate_market_analyst(task)
+            if wait:
+                self._activate_market_analyst(task)
+            else:
+                future = self._executor.submit(self._activate_market_analyst, task)
+                future.add_done_callback(_log_failure(f"Market analyst activation {task.task_id}"))
+            if task.task_id:
+                self.db.mark_scheduled_task(int(task.task_id), status="delivered")
             return "market_analyst_activated"
 
         # Otherwise PM delivery on a ticker
@@ -488,9 +517,11 @@ class Office:
                         cycle_id=cycle_id,
                         ts=now_iso,
                     )
+                if task.task_id:
+                    self.db.mark_scheduled_task(int(task.task_id), status="delivered")
                 return cycle_id
 
-            # Open a new cycle
+            # Open a new cycle and hand it to the worker pool (non-blocking).
             cycle_id = self.db.open_cycle(
                 ticker=ticker,
                 status="open",
@@ -498,14 +529,55 @@ class Office:
                 budget_used={"messages": 0, "subagents": 0, "total": 0},
             )
             self._active_cycles_by_ticker[ticker] = cycle_id
-            if self.event_log is not None:
-                self.event_log.append(
-                    type="cycle.opened",
-                    subject=f"cycle:{cycle_id}",
-                    payload={"cycle_id": cycle_id, "ticker": ticker},
-                    actor="office",
-                )
 
+        if self.event_log is not None:
+            self.event_log.append(
+                type="cycle.opened",
+                subject=f"cycle:{cycle_id}",
+                payload={"cycle_id": cycle_id, "ticker": ticker},
+                actor="office",
+            )
+
+        # Run the cycle body on the persistent worker pool; do not await unless asked.
+        try:
+            future = self._executor.submit(self._run_cycle, task, ticker, cycle_id, now_iso)
+        except Exception:
+            # A cycle row that was opened but never handed to a worker must not stay open.
+            self._close_opened_cycle(cycle_id, ticker, outcome="interrupted")
+            with self._lock:
+                self._active_cycles_by_ticker.pop(ticker, None)
+            raise
+
+        with self._lock:
+            self._running_futures[cycle_id] = future
+        future.add_done_callback(lambda f: self._on_cycle_done(cycle_id, f))
+
+        # Deliver only once the cycle has actually been started on the pool.
+        if task.task_id:
+            self.db.mark_scheduled_task(int(task.task_id), status="delivered")
+
+        if wait:
+            return future.result()
+        return cycle_id
+
+    def _close_opened_cycle(self, cycle_id: int, ticker: str, outcome: str) -> None:
+        """Close a cycle that will not be (or is no longer) run by a live worker."""
+        try:
+            cycle = self.db.get_cycle(cycle_id)
+            if cycle is not None and cycle["status"] == "open":
+                self.db.close_cycle(cycle_id, outcome=outcome, closed_ts=self.get_now_iso())
+                if self.event_log is not None:
+                    self.event_log.append(
+                        type="cycle.closed",
+                        subject=f"cycle:{cycle_id}",
+                        payload={"cycle_id": cycle_id, "ticker": ticker, "outcome": outcome},
+                        actor="cycle",
+                    )
+        except Exception:
+            logger.exception("Failed to close cycle %s", cycle_id)
+
+    def _run_cycle(self, task: ScheduledTask, ticker: str, cycle_id: int, now_iso: str) -> str:
+        """Execute the cycle body in a worker thread (submitted to the persistent pool)."""
         try:
             pm_chat_id = self.db.get_or_create_chat("portfolio_manager", ticker)
             self._compact_pm_chat(pm_chat_id, ticker, cycle_id)
@@ -541,11 +613,26 @@ class Office:
                 sleep_fn=self.sleep_fn,
                 event_log=self.event_log,
             )
-            outcome = runner.run()
-            return outcome
+            return runner.run()
+        except Exception:
+            logger.exception("Cycle %s on %s failed before/during execution", cycle_id, ticker)
+            # Ensure the cycle row is closed even if the runner did not close it.
+            self._close_opened_cycle(cycle_id, ticker, outcome="interrupted")
+            raise
         finally:
             with self._lock:
                 self._active_cycles_by_ticker.pop(ticker, None)
+                self._running_futures.pop(cycle_id, None)
+
+    def _on_cycle_done(self, cycle_id: int, future: Future) -> None:
+        """Callback when a cycle future completes: release the slot and log errors."""
+        with self._lock:
+            self._running_futures.pop(cycle_id, None)
+        if future.cancelled():
+            return
+        exc = future.exception()
+        if exc is not None:
+            logger.exception("Cycle %s completed with error", cycle_id, exc_info=exc)
 
     def check_db_size(self) -> bool:
         """Check DB size against configured db_size_alert_mb and raise inbox alert if exceeded."""
@@ -642,7 +729,13 @@ class Office:
         return created_ids
 
     def run_once(self, now: datetime | None = None) -> list[str]:
-        """Perform a single scheduler pass: fetch due tasks, merge, deliver up to max_parallel."""
+        """Perform a single scheduler pass: fetch due tasks, start up to `free` cycles.
+
+        `free = max_parallel - <cycles currently running>`. Each started cycle runs on
+        the persistent worker pool and is NOT awaited here, so this method returns
+        quickly. Tasks for a ticker that already has a running cycle are appended to
+        that cycle and consume no slot. Delivery errors use record_task_failure / backoff.
+        """
         if self.halt.is_halted():
             return []
 
@@ -651,21 +744,59 @@ class Office:
         now_dt = now or self.get_now()
         now_iso = now_dt.isoformat().replace("+00:00", "Z")
 
-        # 1. Fetch pending due tasks
+        # 1. Fetch pending due tasks (DB already filters due + backoff and orders by when, id).
         rows = self.db.due_scheduled_tasks(now_ts=now_iso)
         if not rows:
             return []
 
         raw_tasks = [_to_scheduled_task(r) for r in rows]
 
-        # 2. Merge queued same-chat tasks
+        # 2. Merge queued same-chat tasks. Originals are marked only once the merged
+        #    task is actually delivered, so a composite skipped for lack of a slot can
+        #    still be merged again on the next pass.
         merged = merge_tasks(raw_tasks)
+        merged = tuple(sorted(merged, key=lambda t: (t.when, t.task_id)))
 
-        # Mark merged tasks in DB
-        for m_task in merged:
-            if m_task.merged_from:
-                primary_id = int(m_task.task_id) if m_task.task_id else None
-                for orig_id_str in m_task.merged_from:
+        # 3. Free slots come from the DB, the single source of truth: max_parallel
+        #    minus the cycles currently open. A task for a ticker that already has an
+        #    open cycle is appended to it and consumes no slot.
+        running = self.db.count_open_cycles()
+        budget = self.settings.max_parallel - running
+        outcomes: list[str] = []
+
+        # 4. Start due tasks. Even with no free slot we still scan the queue to append
+        #    messages to cycles that are already running (today's behaviour).
+        for task in merged:
+            is_market = self._is_market_analyst(task.agent)
+            ticker = task.chat.upper().strip()
+            active_cycle = None if is_market else self.db.get_active_cycle(ticker)
+            if active_cycle is None and budget <= 0:
+                continue
+
+            try:
+                res = self.deliver(task, wait=False)
+            except Exception as exc:
+                logger.error(f"Failed delivering task {task.task_id}: {exc}")
+                failed_task = record_task_failure(task, now_dt)
+                next_iso = (
+                    failed_task.next_attempt_not_before.isoformat().replace("+00:00", "Z")
+                    if failed_task.next_attempt_not_before
+                    else None
+                )
+                if task.task_id:
+                    self.db.mark_scheduled_task(
+                        int(task.task_id), status="failed", next_attempt_ts=next_iso
+                    )
+                continue
+
+            if active_cycle is None:
+                budget -= 1
+            outcomes.append(str(res) if res is not None else "submitted")
+
+            # Mark the queued tasks that were merged into this composite.
+            if task.merged_from:
+                primary_id = int(task.task_id) if task.task_id else None
+                for orig_id_str in task.merged_from:
                     try:
                         orig_id = int(orig_id_str)
                         if orig_id != primary_id:
@@ -674,65 +805,6 @@ class Office:
                             )
                     except ValueError:
                         pass
-
-        # 3. Filter through due_tasks
-        candidate_due, _ = due_tasks(merged, now_dt, self._cursor)
-        if not candidate_due:
-            return []
-
-        # 4. Deliver up to max_parallel
-        batch = candidate_due[: self.settings.max_parallel]
-        accepted_ids: set[str] = set()
-        outcomes: list[str] = []
-
-        if self.settings.max_parallel > 1 and len(batch) > 1:
-            with concurrent.futures.ThreadPoolExecutor(
-                max_workers=self.settings.max_parallel
-            ) as executor:
-                future_map = {executor.submit(self.deliver, task): task for task in batch}
-                for fut in concurrent.futures.as_completed(future_map):
-                    t = future_map[fut]
-                    try:
-                        res = fut.result()
-                        accepted_ids.add(t.task_id)
-                        outcomes.append(str(res))
-                        if t.task_id:
-                            self.db.mark_scheduled_task(int(t.task_id), status="delivered")
-                    except Exception as exc:
-                        logger.error(f"Failed delivering task {t.task_id}: {exc}")
-                        failed_task = record_task_failure(t, now_dt)
-                        next_iso = (
-                            failed_task.next_attempt_not_before.isoformat().replace("+00:00", "Z")
-                            if failed_task.next_attempt_not_before
-                            else None
-                        )
-                        if t.task_id:
-                            self.db.mark_scheduled_task(
-                                int(t.task_id), status="failed", next_attempt_ts=next_iso
-                            )
-        else:
-            for t in batch:
-                try:
-                    res = self.deliver(t)
-                    accepted_ids.add(t.task_id)
-                    outcomes.append(str(res))
-                    if t.task_id:
-                        self.db.mark_scheduled_task(int(t.task_id), status="delivered")
-                except Exception as exc:
-                    logger.error(f"Failed delivering task {t.task_id}: {exc}")
-                    failed_task = record_task_failure(t, now_dt)
-                    next_iso = (
-                        failed_task.next_attempt_not_before.isoformat().replace("+00:00", "Z")
-                        if failed_task.next_attempt_not_before
-                        else None
-                    )
-                    if t.task_id:
-                        self.db.mark_scheduled_task(
-                            int(t.task_id), status="failed", next_attempt_ts=next_iso
-                        )
-
-        # 5. Advance cursor on accepted delivery
-        _, self._cursor = due_tasks(merged, now_dt, self._cursor, accepted_ids=accepted_ids)
 
         return outcomes
 
@@ -763,6 +835,67 @@ class Office:
             cache=cache, force=force, kinds=kinds, scheduler=scheduler
         )
 
+    def reconcile_open_cycles(self, now: datetime | None = None) -> list[int]:
+        """Close every still-open cycle as ``interrupted`` and enqueue a recovery task.
+
+        Called on Runtime start before the scheduler begins, so cycles left open by
+        a previous crash/restart do not stay open forever and their analysis resumes.
+        Returns the list of recovery task ids enqueued.
+        """
+        now_dt = now or self.get_now()
+        now_iso = now_dt.isoformat().replace("+00:00", "Z")
+        recovery_ids: list[int] = []
+
+        # Never touch a cycle that a live worker owns in this process; on startup the
+        # pool is empty, so every open row is an orphan from a previous run.
+        with self._lock:
+            live_ids = {
+                int(cycle_id)
+                for cycle_id, future in self._running_futures.items()
+                if not future.done()
+            }
+
+        for row in self.db.list_open_cycles():
+            cycle_id = int(row["id"])
+            if cycle_id in live_ids:
+                continue
+            ticker = str(row["ticker"])
+
+            self._close_opened_cycle(cycle_id, ticker, outcome="interrupted")
+            # Agents left "working" by the dead cycle go back to idle.
+            for agent_name in self.db.agents_working_on_cycle(cycle_id):
+                try:
+                    self.db.set_agent_status(agent_name, "idle")
+                except Exception:
+                    logger.exception("Failed to idle agent %s of cycle %s", agent_name, cycle_id)
+
+            # Enqueue a recovery task so the analysis resumes on a fresh cycle.
+            task_id = self.db.enqueue_scheduled_task(
+                agent="portfolio_manager",
+                chat=ticker,
+                when_ts=now_iso,
+                source=TaskSource.RECOVERY.value,
+                reason=(
+                    f"Recovery: cycle #{cycle_id} was interrupted on restart and needs to resume"
+                ),
+                data={"ticker": ticker, "recovery_of_cycle": cycle_id, "source": "recovery"},
+            )
+            recovery_ids.append(task_id)
+
+        # At startup no cycle is live: clear any stale working status not tied to a cycle.
+        if not live_ids:
+            for agent_name in self.db.working_agent_names():
+                try:
+                    self.db.set_agent_status(agent_name, "idle")
+                except Exception:
+                    logger.exception("Failed to idle stale agent %s", agent_name)
+
+        return recovery_ids
+
     def stop(self) -> None:
-        """Signal scheduler loop to stop."""
+        """Signal scheduler loop to stop and shut down the worker pool."""
         self._stop_event.set()
+        try:
+            self._executor.shutdown(wait=False, cancel_futures=True)
+        except Exception:
+            logger.exception("Error shutting down office worker pool")

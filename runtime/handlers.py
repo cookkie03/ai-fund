@@ -323,15 +323,27 @@ def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
     equity = float(acc.get("equity", 0.0) if isinstance(acc, dict) else getattr(acc, "equity", 0.0))
     cash = float(acc.get("cash", 0.0) if isinstance(acc, dict) else getattr(acc, "cash", 0.0))
 
+    # Runs every few seconds: write a snapshot and notify the cockpit only when the
+    # broker state actually changed, so the DB and the event stream do not fill up.
+    positions_json = json.dumps(positions, sort_keys=True, default=str)
+    last = office.db.latest_portfolio_snapshot()
+    if (
+        not changed
+        and last is not None
+        and round(float(last["equity"]), 2) == round(equity, 2)
+        and round(float(last["cash"]), 2) == round(cash, 2)
+        and last["positions_json"] == positions_json
+    ):
+        return {"orders_synced": 0, "portfolio_synced": False}
+
     now_ts = office.get_now_iso()
     with office.db.transaction():
         office.db.insert_portfolio_snapshot(
             equity=equity,
             cash=cash,
-            positions=positions,
+            positions=positions_json,
             ts=now_ts,
         )
-
         event_log.append(
             type="portfolio.synced",
             subject="portfolio",
@@ -341,12 +353,6 @@ def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
                 "cash": cash,
                 "positions_count": len(positions),
             },
-            actor=actor,
-        )
-        event_log.append(
-            type="portfolio.updated",
-            subject="portfolio",
-            payload={"reason": "reconcile", "ts": now_ts, "equity": equity, "cash": cash},
             actor=actor,
         )
     return {"orders_synced": len(changed), "portfolio_synced": True}

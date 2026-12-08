@@ -25,6 +25,7 @@ class TaskSource(StrEnum):
     MARKET_MESSAGE = "market_message"
     MANUAL = "manual"
     FIXED_BASE = "fixed_base"
+    RECOVERY = "recovery"
 
 
 @dataclass(frozen=True)
@@ -212,6 +213,7 @@ _SOURCE_LABELS_IT: dict[TaskSource, str] = {
     TaskSource.MARKET_MESSAGE: "Messaggio Market Analyst",
     TaskSource.MANUAL: "Richiesta Manuale",
     TaskSource.FIXED_BASE: "Attivazione Fissa di Base",
+    TaskSource.RECOVERY: "Recupero dopo interruzione",
 }
 
 
@@ -239,49 +241,6 @@ def translate_task(task: ScheduledTask) -> str:
         f"Motivo: {task.reason}\n"
         f"Dati:\n{dati_formatted}"
     )
-
-
-@dataclass(frozen=True)
-class DueCursor:
-    """Cursor tracking delivery of due tasks."""
-
-    last_delivered_when: datetime | None = None
-
-
-def due_tasks(
-    tasks: Sequence[ScheduledTask],
-    now: datetime,
-    cursor: DueCursor,
-    accepted_ids: set[str] | None = None,
-) -> tuple[tuple[ScheduledTask, ...], DueCursor]:
-    """Returns tasks with when <= now and when > cursor boundary.
-
-    Backoff check: tasks with next_attempt_not_before > now are excluded.
-    Cursor advances only when the caller confirms acceptance via accepted_ids.
-    """
-    due_list: list[ScheduledTask] = []
-    for t in tasks:
-        if cursor.last_delivered_when is not None and t.when <= cursor.last_delivered_when:
-            continue
-        if t.when > now:
-            continue
-        if t.next_attempt_not_before is not None and t.next_attempt_not_before > now:
-            continue
-        due_list.append(t)
-
-    # Sort deterministically by when, then task_id
-    due_sorted = tuple(sorted(due_list, key=lambda t: (t.when, t.task_id)))
-
-    # Compute new cursor
-    new_last_delivered = cursor.last_delivered_when
-    if accepted_ids:
-        accepted_whens = [t.when for t in due_sorted if t.task_id in accepted_ids]
-        if accepted_whens:
-            max_accepted = max(accepted_whens)
-            if new_last_delivered is None or max_accepted > new_last_delivered:
-                new_last_delivered = max_accepted
-
-    return due_sorted, DueCursor(last_delivered_when=new_last_delivered)
 
 
 def record_task_failure(task: ScheduledTask, now: datetime) -> ScheduledTask:
