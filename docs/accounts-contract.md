@@ -1,25 +1,18 @@
 # Accounts API contract (shared by backend and frontend tasks)
 
-All routes need the browser session cookie or the internal Bearer token (existing auth in
-`runtime/http.py` / `storage/auth.py`). Secrets are WRITE-ONLY: responses never contain a key,
-only `*_last4` / `*_set`.
+All routes need the browser session cookie or the internal Bearer token (existing auth in `runtime/http.py` / `storage/auth.py`). Secrets are WRITE-ONLY: responses never contain a key, only `*_last4` / `*_set`.
 
 ## One login = one account
 
-A user is bound to exactly one account (`users.account_id`). A session resolves to that account,
-exposed as `username` / `account_id` by `GET /v1/auth/status`. The internal Bearer token is an
-admin: it is not scoped and sees every account.
+A user is bound to exactly one account (`users.account_id`). A session resolves to that account, exposed as `username` / `account_id` by `GET /v1/auth/status`. The internal Bearer token is an admin: it is not scoped and sees every account.
 
 Session requests are scoped as follows:
 
 - `GET /v1/accounts` returns only the caller's account.
-- Every `/v1/accounts/{id}...` route returns 404 for an id that is not the caller's. `POST
-  /v1/accounts` returns 403: a second account requires a new sign-up.
+- Every `/v1/accounts/{id}...` route returns 404 for an id that is not the caller's. `POST /v1/accounts` returns 403: a second account requires a new sign‑up.
 - `/acct/{id}/v1/...` returns 404 for an id that is not the caller's.
-- The legacy `/v1/...` runtime routes resolve to the caller's account runtime (503 with the
-  account status when it is not running), not to the first running account.
-- `DELETE /v1/accounts/{id}` by its owner also deletes the account's users and sessions and logs
-  the caller out. The account DB file stays on disk.
+- The legacy `/v1/...` runtime routes resolve to the caller's account runtime (503 with the account status when it is not running), not to the first running account.
+- `DELETE /v1/accounts/{id}` by its owner also deletes the account's users and sessions and logs the caller out. The account DB file stays on disk.
 - Existing users without `account_id` are bound at startup to the first account (lowest id).
 
 ## Auth routes
@@ -33,10 +26,7 @@ Session requests are scoped as follows:
 | POST | `/v1/auth/password` | `{current_password, new_password}` | `{ok: true}` (authenticated) |
 | POST | `/v1/auth/setup` | `{password}` | Back-compat: creates user `admin` bound to the first account when one exists |
 
-Sign-up validation: username 3–40 chars `^[A-Za-z0-9_.-]+$` and case-insensitive unique;
-password ≥10 chars; account name 1–60 chars and unique. A broker key already registered by any
-account returns 409 `This broker account is already registered` (decrypted comparison only,
-values are never returned or logged).
+Sign-up validation: username 3–40 chars `^[A-Za-z0-9_.-]+$` and case-insensitive unique; password ≥10 chars; account name 1–60 chars and unique. A broker key already registered by any account returns 409 `This broker account is already registered` (decrypted comparison only, values are never returned or logged).
 
 ## Account object
 
@@ -59,11 +49,7 @@ values are never returned or logged).
 }
 ```
 
-`missing` lists what prevents the account from running. `pending_restart` is true when config
-changed after the account's runtime started. `runtime_base` is the prefix under which the
-account's existing runtime API lives: e.g. `GET /acct/acc_1/v1/health`,
-`GET /acct/acc_1/v1/read/positions`, `GET /acct/acc_1/v1/events` (SSE),
-`POST /acct/acc_1/v1/commands/<name>` — exactly the routes that exist today under `/v1/...`.
+`missing` lists what prevents the account from running. `pending_restart` is true when config changed after the account's runtime started. `runtime_base` is the prefix under which the account's existing runtime API lives: e.g. `GET /acct/acc_1/v1/health`, `GET /acct/acc_1/v1/read/positions`, `GET /acct/acc_1/v1/events` (SSE), `POST /acct/acc_1/v1/commands/<name>` — exactly the routes that exist today under `/v1/...`.
 
 ## Routes
 
@@ -83,10 +69,6 @@ account's existing runtime API lives: e.g. `GET /acct/acc_1/v1/health`,
 | POST | `/v1/accounts/{id}/test` | `{target: "broker" \| "llm:<name>" \| "vendor:<vendor>"}` | `{ok: bool, detail: string}` |
 | GET | `/v1/accounts/vendors` | – | `[{vendor, fields: [{name, required: bool}], commands: int}]` — ALL OpenBB credential fields grouped by vendor (from the OpenBB catalog at runtime), plus a group `vendor: "other"` for fields not mapped to any vendor |
 
-Errors: 404 unknown account/endpoint, 409 duplicate account name or custom-key name reserved
-(ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*), 422 validation (`detail` string).
-Account names: 1-60 chars, unique. Custom key names: `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
+Errors: 404 unknown account/endpoint, 409 duplicate account name or custom-key name reserved (ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*), 422 validation (`detail` string). Account names: 1-60 chars, unique. Custom key names: `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
 
-Legacy: the old un-prefixed runtime routes (`/v1/health`, `/v1/read/...`, `/v1/events`,
-`/v1/commands/...`) keep working. A session goes to its own account's runtime; the internal
-Bearer token (CLI compatibility) goes to the first running account.
+Legacy: the old un-prefixed runtime routes (`/v1/health`, `/v1/read/...`, `/v1/events`, `/v1/commands/...`) keep working. A session goes to its own account's runtime; the internal Bearer token (CLI compatibility) goes to the first running account.

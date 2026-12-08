@@ -55,7 +55,6 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const mobile = useIsMobile()
   const section = sectionOf(pathname)
   const { crumbs } = usePageMeta()
-  const { health } = useRuntime()
   const { theme, setTheme } = useTheme()
   const ui = useUi()
   const bridge = useBridge()
@@ -69,7 +68,6 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const onAssistantPage = section === "assistant"
   const busy = Object.keys(bridge.live).some((id) => !!turnOfConversation(Number(id), bridge.live, undefined))
   const crumbList = (crumbs ?? [{ label: SECTION_LABEL[section] }]).map((c) => ({ label: c.label, link: c.to ? <Link to={c.to} /> : undefined }))
-  const account = health?.account_label || "Account"
 
   if (mobile) {
     return (
@@ -102,7 +100,7 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   const panelOpen = ui.assistantOpen && !onAssistantPage
   return (
     <SidebarProvider className="h-svh overflow-hidden">
-      <AppSidebar active={section} decisions={decisions} account={account} theme={(theme as ThemeChoice) ?? "system"} onTheme={setTheme} onLogout={onLogout} renderLink={linkFor} />
+      <AppSidebar active={section} decisions={decisions} theme={(theme as ThemeChoice) ?? "system"} onTheme={setTheme} onLogout={onLogout} renderLink={linkFor} />
       <SidebarInset className="min-w-0 overflow-hidden">
         <TopBar
           crumbs={crumbList}

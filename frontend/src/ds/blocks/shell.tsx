@@ -59,7 +59,7 @@ export function AppSidebar({
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" render={renderLink?.("home")}>
               <AfMark className="size-8" />
-              <span className="flex min-w-0 flex-col leading-tight"><span className="font-semibold">AI Fund</span><span className="truncate text-xs text-muted-foreground">{account}</span></span>
+              <span className="flex min-w-0 flex-col leading-tight"><span className="font-semibold">AI Fund</span><span className="truncate text-xs text-muted-foreground">{account}</span>{username ? ` · ${username}` : ""}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

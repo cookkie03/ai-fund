@@ -5,7 +5,7 @@ import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/ds/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ds/ui/empty"
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/ds/ui/field"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/ds/ui/field"
 import { Input } from "@/ds/ui/input"
 import { Skeleton } from "@/ds/ui/skeleton"
 import { Surface } from "@/ds/blocks/capital-dialogs"
@@ -49,7 +49,7 @@ export default function AccountsSection() {
   const accounts: Account[] = q.data ?? []
   const vendors = vendorsQ.data ?? []
   const { connection } = useRuntime()
-  const { changePassword, username } = useAuth()
+  const { username } = useAuth()
 
   const [editing, setEditing] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(null)
@@ -681,7 +681,8 @@ function DeleteAccountDialog({
       </Field>
     </div>
   </Surface>
-)
+  )
+}
 
 function SettingsGroup({ title, items }: { title: string; items: ReactNode[] }) {
   if (!items || items.length === 0) return null
