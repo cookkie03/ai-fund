@@ -99,7 +99,7 @@ class CycleRunner:
             "WHERE cycle_id = ? AND status = 'pending'",
             ("accepted" if outcome == "accepted" else "deferred", now, self.cycle_id),
         )
-        if outcome == "rimando":
+        if outcome == "auto_deferred":
             self.db.write_dossier_section(self.ticker, "status", "monitoring", "system", self.get_now_iso())
         if self.event_log is not None:
             self.event_log.append(
@@ -651,8 +651,8 @@ class CycleRunner:
                             ts=self.get_now_iso(),
                         )
                         self._ensure_future_scheduled_task()
-                        self._close_cycle("rimando")
-                        return "rimando"
+                        self._close_cycle("auto_deferred")
+                        return "auto_deferred"
 
                     proposal_row = self.db.connection.execute(
                         "SELECT * FROM proposals WHERE ticker = ? AND cycle_id = ? "
@@ -669,16 +669,16 @@ class CycleRunner:
                                 )
                                 if claim.rowcount != 1:
                                     self._ensure_future_scheduled_task()
-                                    self._close_cycle("rimando")
-                                    return "rimando"
+                                    self._close_cycle("auto_deferred")
+                                    return "auto_deferred"
                         if p_status == "deferred":
                             self._ensure_future_scheduled_task()
                             self._close_cycle("deferred")
                             return "deferred"
                         if p_status == "rejected":
                             self._ensure_future_scheduled_task()
-                            self._close_cycle("rimando")
-                            return "rimando"
+                            self._close_cycle("auto_deferred")
+                            return "auto_deferred"
                         if p_status == "accepted":
                             try:
                                 draft = self.env.current_draft(self.ticker).get("draft")
@@ -704,8 +704,8 @@ class CycleRunner:
                             self.db.write_dossier_section(self.ticker, "risk", {
                                 "verdict": "declined", "rationale": reasons, "guardrails": [],
                             }, "risk_gate", self.get_now_iso())
-                            self._close_cycle("rimando")
-                            return "rimando"
+                            self._close_cycle("auto_deferred")
+                            return "auto_deferred"
 
                     # 2. Check PM decision in ticker_state
                     st_row = self.db.get_ticker_state(self.ticker)
@@ -747,8 +747,8 @@ class CycleRunner:
                                             ts=self.get_now_iso(),
                                         )
                                         self._mark_not_executed(reasons_str)
-                                        self._close_cycle("rimando")
-                                        return "rimando"
+                                        self._close_cycle("auto_deferred")
+                                        return "auto_deferred"
 
                     # 3. Find agents with unread messages from other authors
                     agents_to_step: list[tuple[str, int]] = []
@@ -796,8 +796,8 @@ class CycleRunner:
                             continue
                         # Nobody has unread messages -> default Rimando to prevent hanging
                         self._ensure_future_scheduled_task()
-                        self._close_cycle("rimando")
-                        return "rimando"
+                        self._close_cycle("auto_deferred")
+                        return "auto_deferred"
 
                     # Step agents in turns
                     for agent_name, chat_id in agents_to_step:
@@ -813,8 +813,8 @@ class CycleRunner:
                         if step_res is None:
                             if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
                                 self._ensure_future_scheduled_task()
-                                self._close_cycle("rimando")
-                                return "rimando"
+                                self._close_cycle("auto_deferred")
+                                return "auto_deferred"
                             continue
 
                         # Execute tool calls; while the agent is not done, feed the results back

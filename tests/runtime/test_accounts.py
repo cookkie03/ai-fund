@@ -136,7 +136,7 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
     from storage.control import migrate_legacy_store
     account = migrate_legacy_store(store, data_dir)
     assert account is not None
-    assert account.name == "Principale"
+    assert account.name == "Main"
     assert account.db_path == str((data_dir / "trading-agent.db").resolve())
     # Refresh: upsert_llm_endpoint and set_secret bumped config_version during migration.
     account = store.get_account(account.id)
@@ -200,7 +200,7 @@ class _FakeRead:
         return _HealthDTO(self._health)
 
 
-def _make_supervisor_with_account(tmp_path, name="Principale", running=False):
+def _make_supervisor_with_account(tmp_path, name="Main", running=False):
     store = ControlStore(tmp_path / "data")
     acc = store.create_account(name, "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", tmp_path / "data")))
@@ -272,7 +272,7 @@ def _app_with_accounts(tmp_path, accounts_running=None, token="test-internal-tok
     data_dir.mkdir()
     (data_dir / "internal-token").write_text(token, encoding="utf-8")
     store = ControlStore(data_dir)
-    acc = store.create_account("Principale", "alpaca", "https://paper-api.alpaca.markets",
+    acc = store.create_account("Main", "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", data_dir)))
     store.set_secret(acc.id, SECRET_KIND_BROKER, "api_key", "AK1")
     store.set_secret(acc.id, SECRET_KIND_BROKER, "secret_key", "SK1")
@@ -314,7 +314,7 @@ def test_list_accounts_returns_last4_only(tmp_path):
     assert len(data) == 1
     acct = data[0]
     assert acct["id"] == acc.id
-    assert acct["name"] == "Principale"
+    assert acct["name"] == "Main"
     # "AK1" has fewer than 4 chars -> last4 is "****".
     assert acct["broker"]["key_last4"] == "****"
     assert acct["broker"]["secret_set"] is True
@@ -330,7 +330,7 @@ def test_create_account_duplicate_409(tmp_path):
     app, store, sup, acc = _app_with_accounts(tmp_path)
     from fastapi.testclient import TestClient
     client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
-    resp = client.post("/v1/accounts", json={"name": "Principale", "broker_url": "https://x"})
+    resp = client.post("/v1/accounts", json={"name": "Main", "broker_url": "https://x"})
     assert resp.status_code == 409
 
     resp = client.post("/v1/accounts", json={"name": "Seconda", "broker_url": "https://y"})

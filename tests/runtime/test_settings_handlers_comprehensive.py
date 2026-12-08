@@ -199,7 +199,7 @@ def test_engine_cycle_prompt_and_live_settings_execution(test_env):
 
     task1 = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now, source=TaskSource.MANUAL, reason="Cycle 1")
     outcome1 = office.deliver(task1)
-    assert outcome1 in ("deferred", "rimando")
+    assert outcome1 in ("deferred", "auto_deferred")
     assert any("Initial PM Prompt v1" in p for _, p in captured_prompts)
 
     # 3. Mid-cycle update: update live setting (max_parallel) and insert prompt v2
@@ -218,7 +218,7 @@ def test_engine_cycle_prompt_and_live_settings_execution(test_env):
     captured_prompts.clear()
     task2 = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now + timedelta(hours=1), source=TaskSource.MANUAL, reason="Cycle 2")
     outcome2 = office.deliver(task2)
-    assert outcome2 in ("deferred", "rimando")
+    assert outcome2 in ("deferred", "auto_deferred")
     assert any("Updated PM Prompt v2" in p for _, p in captured_prompts)
     assert office.settings.max_parallel == 5
 

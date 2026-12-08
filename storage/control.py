@@ -691,7 +691,7 @@ def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None
     """Adotta il legacy ``trading-agent.db`` come primo conto, una sola volta.
 
     Se non esistono ancora conti e ``<data_dir>/trading-agent.db`` esiste, crea
-    il conto "Principale" adottando quel file DB e importa UNA VOLTA i valori
+    il conto "Main" adottando quel file DB e importa UNA VOLTA i valori
     broker e LLM presenti nell'ambiente di processo / vecchio store segreti
     (``storage.secrets.runtime_env()``). Dopo questa operazione l'ambiente non
     viene più letto per quei valori.
@@ -711,7 +711,7 @@ def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None
     secret_key = (env.get("ALPACA_SECRET_KEY") or "").strip()
 
     account = store.create_account(
-        "Principale", "alpaca", broker_url, str(legacy_db.resolve())
+        "Main", "alpaca", broker_url, str(legacy_db.resolve())
     )
 
     if api_key:

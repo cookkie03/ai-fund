@@ -635,6 +635,13 @@ _MIGRATIONS: list[tuple[int, str, str]] = [
             ON news(url) WHERE url IS NOT NULL;
         """,
     ),
+    (
+        14,
+        "014_cycle_outcome_auto_deferred",
+        """
+        UPDATE cycles SET outcome = 'auto_deferred' WHERE outcome = 'rimando';
+        """,
+    ),
 ]
 
 

@@ -549,7 +549,7 @@ def test_risk_gate_blocks_accepted_ticker_proposal(db, broker, env, order_flow, 
                     order_flow=order_flow, clock=lambda: fixed_now, sleep_fn=lambda _: None)
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
                          source=TaskSource.AGENT, reason="Analyze")
-    assert office.deliver(task) == "rimando"
+    assert office.deliver(task) == "auto_deferred"
     assert not broker.get_open_orders("AAPL")
     assert any("Risk Gate" in item["text"] for item in db.list_inbox(unread_only=False))
 
@@ -563,7 +563,7 @@ def test_failed_ticker_agent_falls_back_to_rimando(db, env, order_flow, fixed_no
                     clock=lambda: fixed_now, sleep_fn=lambda _: None)
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
                          source=TaskSource.AGENT, reason="Analyze")
-    assert office.deliver(task) == "rimando"
+    assert office.deliver(task) == "auto_deferred"
     assert db.list_inbox(unread_only=False)
     assert db.due_scheduled_tasks("2026-06-10T00:00:00Z")
 
@@ -619,7 +619,7 @@ def test_risk_gate_rejection_leads_to_rimando_with_reasons_and_future_task(
     )
 
     outcome = office.deliver(task)
-    assert outcome == "rimando"
+    assert outcome == "auto_deferred"
 
     # Broker should NOT have received an order
     assert len(broker.get_open_orders()) == 0
@@ -674,7 +674,7 @@ def test_budget_exhaustion_produces_deterministic_rimando_and_inbox_warning(
     )
 
     outcome = office.deliver(task)
-    assert outcome == "rimando"
+    assert outcome == "auto_deferred"
 
     # Check inbox warning
     inbox = db.list_inbox()
@@ -684,7 +684,7 @@ def test_budget_exhaustion_produces_deterministic_rimando_and_inbox_warning(
     cycle = db.connection.execute(
         "SELECT * FROM cycles WHERE ticker = 'AAPL' ORDER BY id DESC LIMIT 1"
     ).fetchone()
-    assert cycle["outcome"] == "rimando"
+    assert cycle["outcome"] == "auto_deferred"
     assert cycle["status"] == "closed"
 
 
@@ -769,7 +769,7 @@ def test_error_retry_analyst_error_continues_pm_failure_produces_rimando(
         reason="PM failure test",
     )
     outcome2 = office2.deliver(task2)
-    assert outcome2 == "rimando"
+    assert outcome2 == "auto_deferred"
 
     # Verify Inbox has error
     inbox = db.list_inbox()
@@ -1469,7 +1469,7 @@ def test_coordinator_nudges_are_bounded(db, broker, env, order_flow, fixed_now):
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
                          source=TaskSource.MANUAL, reason="Review", data={})
 
-    assert office.deliver(task) == "rimando"
+    assert office.deliver(task) == "auto_deferred"
     coordinator_calls = [c for c in backend.calls if c.agent.name in ("ticker:AAPL", "portfolio_manager")]
     assert len(coordinator_calls) == 3  # first turn + two reminders
 
@@ -1508,7 +1508,7 @@ def test_agent_over_daily_budget_is_not_called(db, broker, env, order_flow, fixe
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
                          source=TaskSource.MANUAL, reason="Review", data={})
 
-    assert office.deliver(task) == "rimando"
+    assert office.deliver(task) == "auto_deferred"
     assert not [c for c in backend.calls if c.agent.name == "ticker:AAPL"]
     assert any("Budget giornaliero" in r["text"] for r in db.connection.execute("SELECT text FROM inbox"))
 

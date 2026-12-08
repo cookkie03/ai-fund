@@ -152,7 +152,7 @@ def test_settings_read_contains_agent_model_with_resolved(tmp_path) -> None:
 # ---------------------------------------------------------------------------
 
 def _make_acc(store: ControlStore, tmp_path) -> Any:
-    acc = store.create_account("Principale", "alpaca", "https://paper-api.alpaca.markets",
+    acc = store.create_account("Main", "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", tmp_path / "data")))
     store.set_secret(acc.id, SECRET_KIND_LLM, "openrouter", "LLM-KEY")
     store.upsert_llm_endpoint(acc.id, "openrouter", "https://openrouter.ai/api/v1",
@@ -269,7 +269,7 @@ def _make_app(tmp_path: Any, running: bool = True) -> tuple[Any, ControlStore, _
     data_dir.mkdir()
     (data_dir / "internal-token").write_text("test-token", encoding="utf-8")
     store = ControlStore(data_dir)
-    acc = store.create_account("Principale", "alpaca", "https://paper-api.alpaca.markets",
+    acc = store.create_account("Main", "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", data_dir)))
     store.set_secret(acc.id, "broker", "api_key", "AK1")
     store.set_secret(acc.id, "broker", "secret_key", "SK1")
