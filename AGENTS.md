@@ -11,6 +11,8 @@ Per ogni richiesta relativa a questo progetto, prima di proporre soluzioni, prog
 5. Registra nella wiki decisioni e avanzamenti rilevanti, seguendo la sua taxonomy e le regole di board, log e hot-cache.
 6. Aggiorna la wiki man mano che ogni decisione viene presa (anche durante interviste di design come `grill-with-docs`), non a fine sessione: pagina tematica, `decision-log`, board, log e hot-cache. Committa e pusha la wiki insieme al lavoro.
 
+Before writing or reviewing code (Python or frontend), read `docs/code-standards.md`: every open state has a single owner and is closed even after a crash or restart, the DB is the single source of truth, no silent `except Exception`, everything outside `wiki/` is in English; the checklist at the end applies to every PR.
+
 Il codice Python vive in questo repository; documentazione, decisioni e backlog condivisi vivono nella wiki in `wiki/`. Se la wiki non è accessibile, rendi esplicita la lacuna prima di procedere con attività che dipendono dai suoi requisiti.
 
 ## Skill di Matt Pocock
