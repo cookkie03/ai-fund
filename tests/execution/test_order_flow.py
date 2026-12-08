@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from execution.order_draft import OrderDraft, OrderDraftInputs, build_order_draft
-from execution.order_flow import BracketBroker, OrderFlow, SystemHalt
+from execution.order_flow import BracketBroker, OrderFlow, SystemHalt, _draft_to_dict
 from execution.risk_gate import RiskGateContext, RiskGateLimits
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
@@ -294,10 +294,12 @@ def test_idempotency_with_client_order_id(db, broker, valid_buy_draft, valid_gat
     assert any(e["event"] == "reconciled" for e in events)
 
 
-def test_market_closed_queues_order_and_releases_when_open(
+def test_order_accepted_while_market_closed_submits_immediately(
     db, broker, valid_buy_draft, valid_gate_ctx
 ):
-    """Story 65: Orders submitted when market is closed are queued until open."""
+    """Story 65 (revised): Alpaca accepts DAY limit/bracket orders at any time,
+    so an order accepted while the market is closed is submitted to the broker
+    immediately (the broker holds it until the next session), never queued locally."""
     broker.market_open = False
     flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
 
@@ -305,23 +307,213 @@ def test_market_closed_queues_order_and_releases_when_open(
         ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
     )
 
-    assert outcome.is_queued
-    assert outcome.status == "queued"
-    assert len(broker.orders) == 0
-
-    db_order = db.get_order(outcome.order_id)
-    assert db_order["status"] == "queued"
-
-    # Market opens -> release queued orders
-    broker.market_open = True
-    released = flow.release_queued()
-
-    assert len(released) == 1
-    assert released[0].is_submitted
+    assert outcome.is_submitted
+    assert outcome.status == "submitted"
+    assert outcome.broker_order_id is not None
     assert len(broker.orders) == 1
 
-    updated_order = db.get_order(outcome.order_id)
-    assert updated_order["status"] == "submitted"
+    db_order = db.get_order(outcome.order_id)
+    assert db_order["status"] == "submitted"
+    assert db_order["broker_order_id"] == outcome.broker_order_id
+    events = db.list_order_events(outcome.order_id)
+    assert "queued" not in [e["event"] for e in events]
+    assert "submitted" in [e["event"] for e in events]
+
+
+def test_release_queued_submits_regardless_of_market_state(
+    db, broker, valid_buy_draft, valid_gate_ctx
+):
+    """Legacy queued orders must be released even when the clock says market
+    is closed / next_open is tomorrow: the broker queues them until open."""
+    broker.market_open = False
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+
+    # Accept an order while market closed: it goes straight to the broker.
+    first = flow.process_accepted_order(
+        ticker="MSFT", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    assert first.is_submitted
+
+    # Simulate a legacy order that was left in 'queued' (e.g. from before the fix).
+    legacy_id = db.insert_order(
+        ticker="MSFT",
+        side="buy",
+        draft=_draft_to_dict(valid_buy_draft),
+        draft_hash=valid_buy_draft.draft_hash,
+        approval_status="auto",
+        client_order_id="ord-legacy-msft-buy-legacy",
+        status="queued",
+    )
+
+    # Market still closed -> release_queued must still submit it.
+    released = flow.release_queued()
+    assert len(released) == 1
+    assert released[0].is_submitted
+    assert released[0].order_id == legacy_id
+    assert len(broker.orders) == 2  # first + legacy
+    assert db.get_order(legacy_id)["status"] == "submitted"
+
+
+def test_release_queued_deduplicates_duplicates(db, broker, valid_buy_draft):
+    """Two queued duplicates (same ticker+side+draft_hash) -> exactly one broker
+    submit, older marked superseded."""
+    broker.market_open = False
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+
+    draft_dict = _draft_to_dict(valid_buy_draft)
+    oid1 = db.insert_order(
+        ticker="MSFT", side="buy", draft=draft_dict, draft_hash=valid_buy_draft.draft_hash,
+        approval_status="auto", client_order_id="cid-msft-1", status="queued",
+    )
+    oid2 = db.insert_order(
+        ticker="MSFT", side="buy", draft=draft_dict, draft_hash=valid_buy_draft.draft_hash,
+        approval_status="auto", client_order_id="cid-msft-2", status="queued",
+    )
+    assert oid2 > oid1  # oid2 is the newest
+
+    released = flow.release_queued()
+    assert len(released) == 1
+    assert released[0].is_submitted
+    assert released[0].order_id == oid2
+    assert len(broker.orders) == 1  # exactly one broker submit
+
+    # Older marked superseded
+    assert db.get_order(oid1)["status"] == "superseded"
+    assert any(e["event"] == "superseded" for e in db.list_order_events(oid1))
+    # Newest submitted
+    assert db.get_order(oid2)["status"] == "submitted"
+
+
+def test_second_accept_same_draft_is_idempotent(db, broker, valid_buy_draft, valid_gate_ctx):
+    """Second accept with the same draft_hash while the first is active: no new
+    order, no second broker call; returns the existing order."""
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+
+    first = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    assert first.is_submitted
+    n_orders = len(broker.orders)
+
+    second = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    assert second.is_submitted
+    assert second.order_id == first.order_id
+    assert second.broker_order_id == first.broker_order_id
+    assert len(broker.orders) == n_orders  # no second broker call
+
+
+def test_second_accept_different_draft_replaces_old(
+    db, broker, valid_buy_draft, valid_gate_ctx
+):
+    """Second accept with a different draft: old cancelled at broker + superseded,
+    new submitted."""
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+
+    first = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    assert first.is_submitted
+    old_id = first.order_id
+    old_broker_id = first.broker_order_id
+
+    modified_inputs = OrderDraftInputs(
+        symbol="AAPL", side="buy", current_price=Decimal("50.0"), atr=Decimal("3.0"),
+        equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"),
+        k_entry=Decimal("0.5"), k_stop=Decimal("2.0"), k_tp=Decimal("4.0"),
+    )
+    modified_draft = build_order_draft(modified_inputs)
+    assert modified_draft.draft_hash != valid_buy_draft.draft_hash
+
+    second = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=modified_draft, ctx=valid_gate_ctx
+    )
+    assert second.is_submitted
+    assert second.order_id != old_id
+    assert second.broker_order_id != old_broker_id
+
+    # Old cancelled at broker
+    assert old_broker_id in broker.cancelled_orders
+    # Old marked superseded locally, event references the new order
+    assert db.get_order(old_id)["status"] == "superseded"
+    assert any(e["event"] == "superseded" for e in db.list_order_events(old_id))
+    # New submitted
+    assert db.get_order(second.order_id)["status"] == "submitted"
+    assert len(broker.orders) == 2  # old (cancelled) + new
+
+
+def test_second_accept_partially_filled_old_deferred(
+    db, broker, valid_buy_draft, valid_gate_ctx
+):
+    """Old order partially filled -> new order deferred, old untouched."""
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+
+    first = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    assert first.is_submitted
+    old_id = first.order_id
+    old_broker_id = first.broker_order_id
+
+    # Partially fill the old order at the broker.
+    broker.fill_order(
+        old_broker_id, fill_price=valid_buy_draft.entry, fill_qty=Decimal("5")
+    )
+    assert broker.get_order(old_broker_id).filled_quantity == Decimal("5")
+
+    modified_inputs = OrderDraftInputs(
+        symbol="AAPL", side="buy", current_price=Decimal("50.0"), atr=Decimal("3.0"),
+        equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"),
+        k_entry=Decimal("0.5"), k_stop=Decimal("2.0"), k_tp=Decimal("4.0"),
+    )
+    modified_draft = build_order_draft(modified_inputs)
+
+    second = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=modified_draft, ctx=valid_gate_ctx
+    )
+    assert second.is_deferred
+    assert second.status == "deferred"
+    assert second.order_id == old_id  # identifies the blocking old order
+    assert "partially filled" in "; ".join(second.reasons).lower()
+    # No new order created (broker unchanged)
+    assert len(broker.orders) == 1
+    # Old untouched: not superseded, not cancelled at broker
+    assert db.get_order(old_id)["status"] == "submitted"
+    assert old_broker_id not in broker.cancelled_orders
+
+
+def test_second_accept_unknown_broker_state_deferred(
+    db, broker, valid_buy_draft, valid_gate_ctx, monkeypatch
+):
+    """Broker state of the old order unreadable -> new order deferred, old untouched."""
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+    first = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
+    )
+    old_id, old_broker_id = first.order_id, first.broker_order_id
+
+    def unreadable(_order_id):
+        raise ConnectionError("broker unreachable")
+
+    monkeypatch.setattr(broker, "get_order", unreadable)
+    modified_draft = build_order_draft(
+        OrderDraftInputs(
+            symbol="AAPL", side="buy", current_price=Decimal("50.0"), atr=Decimal("3.0"),
+            equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"),
+            k_entry=Decimal("0.5"), k_stop=Decimal("2.0"), k_tp=Decimal("4.0"),
+        )
+    )
+
+    second = flow.process_accepted_order(
+        ticker="AAPL", action="accept", draft=modified_draft, ctx=valid_gate_ctx
+    )
+
+    assert second.is_deferred
+    assert "unknown" in "; ".join(second.reasons).lower()
+    assert len(broker.orders) == 1
+    assert db.get_order(old_id)["status"] == "submitted"
+    assert old_broker_id not in broker.cancelled_orders
 
 
 def test_system_halt_blocks_orders_and_cancels_open(db, broker, valid_buy_draft, valid_gate_ctx):
@@ -412,35 +604,6 @@ def test_sell_on_open_position_moves_tp(db, broker, valid_buy_draft, valid_gate_
     mod_id, new_tp = broker.modified_take_profits[0]
     assert mod_id == broker_order_id
     assert new_tp == sell_draft.limit_price
-
-
-def test_cancel_entry_if_unfilled(db, broker, valid_buy_draft, valid_gate_ctx):
-    """Stories 64, 117: Entry order expires at the next scheduled task if unfilled."""
-    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
-
-    outcome = flow.process_accepted_order(
-        ticker="AAPL", action="accept", draft=valid_buy_draft, ctx=valid_gate_ctx
-    )
-    b_id = outcome.broker_order_id
-
-    # Broker order remains unfilled
-    assert broker.get_order(b_id).filled_quantity == Decimal("0")
-
-    cancelled = flow.cancel_entry_if_unfilled("AAPL")
-    assert cancelled is True
-
-    # Broker order cancelled
-    assert b_id in broker.cancelled_orders
-
-    # DB order status expired
-    db_order = db.get_order(outcome.order_id)
-    assert db_order["status"] == "expired"
-
-    # Inbox notification recorded
-    inbox_items = db.list_inbox()
-    assert any(
-        item["kind"] == "order_expired" and "AAPL" in item["text"] for item in inbox_items
-    )
 
 
 class _RejectingBroker(FakeBracketBroker):

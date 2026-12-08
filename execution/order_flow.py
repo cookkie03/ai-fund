@@ -189,7 +189,7 @@ class SystemHalt:
 class Outcome:
     """Outcome of order processing, approval, or cancellation."""
 
-    status: str  # "submitted", "pending", "queued", "deferred", "rejected", "expired"
+    status: str  # "submitted", "pending", "queued", "superseded", "deferred", "rejected", "expired"
     reasons: tuple[str, ...] = ()
     order_id: int | None = None
     client_order_id: str | None = None
@@ -211,6 +211,10 @@ class Outcome:
     @property
     def is_queued(self) -> bool:
         return self.status == "queued"
+
+    @property
+    def is_superseded(self) -> bool:
+        return self.status == "superseded"
 
 
 def _draft_to_dict(draft: OrderDraft) -> dict[str, Any]:
@@ -343,6 +347,26 @@ class OrderFlow:
                 # If already submitted or terminal, submit/reconcile directly
                 return self._submit_order_locked(order_id, ticker, draft, cid, action)
 
+            # 5b. One active entry order per (ticker, side): deduplicate or replace.
+            # A ticker+side may not have more than one active, unfilled order.
+            active = self._find_active_order(ticker, draft.side)
+            if active is not None:
+                active_id = int(active["id"])
+                if active["draft_hash"] == draft.draft_hash:
+                    # Idempotent: same draft already active, return existing outcome.
+                    return Outcome(
+                        status=active["status"],
+                        order_id=active_id,
+                        client_order_id=active["client_order_id"],
+                        broker_order_id=active["broker_order_id"],
+                        action=action,
+                    )
+                # Different draft: cancel/supersede the old order, then fall through
+                # to create and submit the new one below.
+                replace_result = self._replace_active_order(active, draft, ticker, action, cid)
+                if replace_result is not None:
+                    return replace_result
+
             # 6. Approval Queue
             if self.approval_mode == "manual":
                 order_id = self.db.insert_order(
@@ -462,19 +486,10 @@ class OrderFlow:
                 action=action,
             )
 
-        # 3. Market Open check: only bracket limit orders when market open
-        if not self.is_market_open():
-            with self.db.transaction():
-                self.db.update_order_status(order_id, status="queued")
-                self.db.insert_order_event(order_id, "queued", {"reason": "Market closed"})
-            return Outcome(
-                status="queued",
-                order_id=order_id,
-                client_order_id=client_order_id,
-                action=action,
-            )
-
-        # 4. Handle Sell vs Buy
+        # 3. Handle Sell vs Buy
+        # NOTE: Alpaca accepts DAY limit/bracket orders at any time and holds
+        # them until the next session, so orders are submitted to the broker
+        # immediately regardless of market state. No local "queued" hold.
         if draft.side == "sell":
             open_broker_order_id = self._find_open_bracket_order_id(ticker)
             if open_broker_order_id:
@@ -1171,11 +1186,110 @@ class OrderFlow:
                 expired_ids.append(oid)
             return expired_ids
 
+    def _find_active_order(self, ticker: str, side: str) -> dict | None:
+        """Return the newest active (not yet filled/terminal) order for (ticker, side).
+
+        Active statuses are those that still represent an open intention at the
+        broker or locally: pending approval, submitting, submitted, queued.
+        """
+        row = self.db.connection.execute(
+            """
+            SELECT * FROM orders
+            WHERE ticker = ? AND side = ?
+              AND status IN ('pending', 'submitted', 'submitting', 'queued')
+            ORDER BY id DESC LIMIT 1
+            """,
+            (ticker.upper(), side.lower()),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def _replace_active_order(
+        self,
+        active: dict,
+        draft: OrderDraft,
+        ticker: str,
+        action: str,
+        cid: str,
+    ) -> Outcome | None:
+        """Replace an active unfilled order with a new draft.
+
+        Cancels the old order at the broker (when it has a broker_order_id),
+        marks it locally ``superseded`` with an event referencing the new order,
+        and returns ``None`` so the caller proceeds to create the new order.
+
+        Returns a deferred ``Outcome`` (and creates nothing) when the old order
+        is partially filled or the broker cancel fails.
+        """
+        old_id = int(active["id"])
+        old_broker_id = active["broker_order_id"]
+
+        # Guard: replace only an order we positively know is unfilled. An
+        # unreadable broker state is treated as unknown, never as "unfilled".
+        if old_broker_id:
+            try:
+                broker_order = self.broker.get_order(old_broker_id)
+            except Exception as exc:
+                logger.warning("Cannot read order %s before replacing it: %s", old_broker_id, exc)
+                broker_order = None
+            if broker_order is None:
+                return Outcome(
+                    status="deferred",
+                    order_id=old_id,
+                    reasons=("Existing order state unknown at the broker; refusing to replace",),
+                    action=action,
+                )
+            filled_qty = getattr(
+                broker_order,
+                "filled_quantity",
+                getattr(broker_order, "filled_qty", Decimal("0")),
+            )
+            if Decimal(str(filled_qty or 0)) > 0:
+                return Outcome(
+                    status="deferred",
+                    order_id=old_id,
+                    reasons=("Existing order is partially filled; refusing to replace",),
+                    action=action,
+                )
+
+        # Cancel the old order at the broker.
+        if old_broker_id:
+            try:
+                self.broker.cancel(old_broker_id)
+            except Exception as exc:
+                logger.warning("Broker cancel failed for order %s: %s", old_broker_id, exc)
+                return Outcome(
+                    status="deferred",
+                    order_id=old_id,
+                    reasons=("Broker cancel failed for existing order",),
+                    action=action,
+                )
+
+        # Mark the old order superseded, referencing the new client order id.
+        ts = utc_now_iso()
+        with self.db.transaction():
+            self.db.update_order_status(old_id, status="superseded")
+            self.db.insert_order_event(
+                old_id,
+                "superseded",
+                {
+                    "reason": "Replaced by new order for same ticker+side",
+                    "replaced_by_client_order_id": cid,
+                },
+                ts=ts,
+            )
+
+        return None  # proceed to create the new order
+
     def release_queued(self, now: str | None = None) -> list[Outcome]:
-        """Release queued orders once market opens."""
+        """Release queued orders regardless of market state.
+
+        Alpaca accepts DAY limit/bracket orders at any time and holds them until
+        the next session, so queued orders are submitted to the broker right away
+        (the broker queues them). Before submitting, de-duplicate the queued set:
+        keep only the newest order per (ticker, side) and mark older ones
+        ``superseded``.
+        """
         with self._lock:
-            if not self.is_market_open():
-                return []
             if self.halt.is_halted():
                 return []
 
@@ -1188,8 +1302,28 @@ class OrderFlow:
                 """
             ).fetchall()
 
-            outcomes: list[Outcome] = []
+            # De-duplicate: keep only the newest queued order per (ticker, side).
+            newest_by_key: dict[tuple[str, str], dict] = {}
+            superseded_ids: list[int] = []
             for row in rows:
+                key = (row["ticker"], row["side"])
+                if key in newest_by_key:
+                    superseded_ids.append(int(newest_by_key[key]["id"]))
+                newest_by_key[key] = row
+
+            ts = utc_now_iso()
+            with self.db.transaction():
+                for oid in superseded_ids:
+                    self.db.update_order_status(oid, status="superseded")
+                    self.db.insert_order_event(
+                        oid,
+                        "superseded",
+                        {"reason": "Duplicate queued order superseded by newer one"},
+                        ts=ts,
+                    )
+
+            outcomes: list[Outcome] = []
+            for row in newest_by_key.values():
                 order_id = int(row["id"])
                 ticker = row["ticker"]
                 cid = row["client_order_id"]
@@ -1198,80 +1332,6 @@ class OrderFlow:
                 outcome = self._submit_order_locked(order_id, ticker, draft, cid, side)
                 outcomes.append(outcome)
             return outcomes
-
-    def cancel_entry_if_unfilled(self, ticker: str) -> bool:
-        """Cancel unfilled entry order when next scheduled task runs on ticker."""
-        with self._lock:
-            ts = utc_now_iso()
-            rows = self.db.connection.execute(
-                """
-                SELECT id, broker_order_id, client_order_id, status
-                FROM orders
-                WHERE ticker = ? AND side = 'buy'
-                  AND status IN ('submitted', 'open', 'queued', 'pending')
-                ORDER BY id DESC
-                """,
-                (ticker.upper(),),
-            ).fetchall()
-
-            cancelled_any = False
-            for row in rows:
-                oid = int(row["id"])
-                b_id = row["broker_order_id"]
-                cid = row["client_order_id"]
-
-                if b_id:
-                    broker_order = self.broker.get_order(b_id)
-                    filled_qty = Decimal("0")
-                    status = "open"
-                    if broker_order is not None:
-                        filled_qty = getattr(
-                            broker_order,
-                            "filled_quantity",
-                            getattr(broker_order, "filled_qty", Decimal("0")),
-                        )
-                        status = getattr(broker_order, "status", "open")
-
-                    if (
-                        status not in ("filled", "cancelled", "expired")
-                        and filled_qty == Decimal("0")
-                    ):
-                        try:
-                            self.broker.cancel(b_id)
-                        except Exception:
-                            pass
-                        self.db.update_order_status(oid, status="expired")
-                        self.db.insert_order_event(
-                            oid,
-                            "expired",
-                            {"reason": "Unfilled entry order cancelled at next scheduled task"},
-                            ts=ts,
-                        )
-                        self.db.add_inbox(
-                            "order_expired",
-                            (
-                                f"Unfilled entry order {cid} for {ticker} "
-                                "expired at next scheduled task"
-                            ),
-                            ts=ts,
-                        )
-                        cancelled_any = True
-                else:
-                    self.db.update_order_status(oid, status="expired")
-                    self.db.insert_order_event(
-                        oid,
-                        "expired",
-                        {"reason": "Unfilled queued entry order cancelled at next scheduled task"},
-                        ts=ts,
-                    )
-                    self.db.add_inbox(
-                        "order_expired",
-                        f"Unfilled entry order {cid} for {ticker} expired at next scheduled task",
-                        ts=ts,
-                    )
-                    cancelled_any = True
-
-            return cancelled_any
 
     def halt(self, cancel_open: bool = True) -> None:
         """Emergency stop: halts system and optionally cancels open orders."""

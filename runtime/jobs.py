@@ -653,6 +653,9 @@ class ExpirePendingOrdersJob(Job):
             logger.exception("Error executing ExpirePendingOrdersJob")
 
 
+_RELEASE_RETRY = timedelta(seconds=60)
+
+
 class ReleaseQueuedOrdersJob(Job):
     """Release queued orders when market opens."""
 
@@ -668,30 +671,16 @@ class ReleaseQueuedOrdersJob(Job):
         if not row:
             return None
 
-        broker = self.runtime.office.order_flow.broker
-        if hasattr(broker, "next_market_open"):
-            nxt = broker.next_market_open(now)
-            if isinstance(nxt, datetime):
-                return nxt if nxt.tzinfo else nxt.replace(tzinfo=UTC)
-
-        if hasattr(broker, "_client") and hasattr(broker._client, "get_clock"):
-            try:
-                clk = broker._client.get_clock()
-                nxt = getattr(clk, "next_open", None)
-                if nxt:
-                    if isinstance(nxt, datetime):
-                        return nxt if nxt.tzinfo else nxt.replace(tzinfo=UTC)
-                    return datetime.fromisoformat(str(nxt).replace("Z", "+00:00"))
-            except Exception:
-                pass
-
+        # Queued orders are submitted to the broker immediately regardless of
+        # market state (the broker holds them until the next session), so the
+        # job must run as soon as possible. Never base next_run on next_open:
+        # once the market opens next_open already points to the following day.
+        # Retry at most once a minute so a broker outage is not hammered.
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
-        target = now_dt.replace(hour=13, minute=30, second=0, microsecond=0)
-        if target <= now_dt:
-            target += timedelta(days=1)
-        while target.weekday() >= 5:
-            target += timedelta(days=1)
-        return target
+        last = _get_last_run(self.runtime, self.name)
+        if last is None:
+            return now_dt
+        return max(now_dt, last + _RELEASE_RETRY)
 
     def run(self, now: datetime) -> None:
         _record_job_run(self.runtime, self.name, now)

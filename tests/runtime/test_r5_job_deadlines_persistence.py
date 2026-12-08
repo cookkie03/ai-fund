@@ -80,7 +80,8 @@ def test_r5_expire_pending_job_deadlines(tmp_path):
 
 
 def test_r5_release_queued_orders_job_deadlines(tmp_path):
-    """ReleaseQueuedOrdersJob returns None if no queued orders, or next market open."""
+    """ReleaseQueuedOrdersJob returns None if no queued orders, or runs now
+    (never based on next_open) when queued orders exist."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()
     office = build_test_office(db=db, broker=fake_broker)
@@ -103,8 +104,17 @@ def test_r5_release_queued_orders_job_deadlines(tmp_path):
         status="queued",
     )
 
-    market_open = datetime(2026, 6, 1, 13, 30, 0, tzinfo=UTC)
-    fake_broker.next_market_open = MagicMock(return_value=market_open)
+    # Even though next_open is tomorrow, next_run must be now (the broker queues
+    # DAY orders until the next session), never based on next_open.
+    fake_broker.next_market_open = MagicMock(return_value=now + timedelta(days=1))
 
     next_due = job.next_run(now)
-    assert next_due == market_open
+    assert next_due is not None
+    assert next_due == now
+
+    # After a run that left the order queued (e.g. broker outage), retry in 60 s.
+    from runtime.jobs import _record_job_run
+
+    _record_job_run(rt, job.name, now)
+    assert job.next_run(now + timedelta(seconds=5)) == now + timedelta(seconds=60)
+    assert job.next_run(now + timedelta(seconds=90)) == now + timedelta(seconds=90)
