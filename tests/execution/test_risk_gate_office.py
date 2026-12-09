@@ -316,13 +316,41 @@ def test_guard_risk_reward_boundaries():
     order_exact = make_order(entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("115"))
     assert guard_risk_reward(order_exact, make_context()).ok
 
-    # Just under limit: TP 114.99 -> Reward = 14.99 -> R:R = 1.499 < 1.5
+    # Just under limit: TP 114.94 -> Reward = 14.94 -> R:R = 1.494, quantizes to
+    # 1.49 < 1.5 -> BLOCKED.
     order_under = make_order(
-        entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("114.99")
+        entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("114.94")
     )
     res = guard_risk_reward(order_under, make_context())
     assert not res.ok
     assert "risk/reward" in res.reason.lower() or "r:r" in res.reason.lower()
+    assert "1.49" in res.reason
+
+
+def test_guard_risk_reward_quantizes_to_cents_before_comparing():
+    # Entry 100, Stop 90 -> Risk = 10.
+    # TP 114.999 -> Reward = 14.999 -> unrounded R:R = 1.4999, which quantizes
+    # (HALF_UP) to 1.50 >= 1.5 -> ALLOWED even though the raw ratio is below 1.5.
+    order = make_order(
+        entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("114.999")
+    )
+    res = guard_risk_reward(order, make_context())
+    assert res.ok is True
+
+    # TP 114.94 -> Reward = 14.94 -> R:R = 1.494, quantizes to 1.49 < 1.5 -> BLOCKED,
+    # and the message prints the quantized ratio "1.49".
+    order = make_order(
+        entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("114.94")
+    )
+    res = guard_risk_reward(order, make_context())
+    assert res.ok is False
+    assert "1.49" in res.reason
+
+    # Exactly 1.5 passes.
+    order_exact = make_order(
+        entry=Decimal("100"), stop=Decimal("90"), take_profit=Decimal("115")
+    )
+    assert guard_risk_reward(order_exact, make_context()).ok
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ import inspect
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
 
 
@@ -31,6 +31,20 @@ def _pct(fraction: Decimal) -> str:
     """Fraction -> percentage without trailing zeros (0.01 -> '1', 0.075 -> '7.5')."""
     text = format((fraction * 100).normalize(), "f")
     return text
+
+
+_CENT = Decimal("0.01")
+
+
+def _quantize_risk_reward(value: Decimal) -> Decimal:
+    """Quantize a risk/reward ratio to 2 decimals (ROUND_HALF_UP) before comparing.
+
+    The draft builder rounds prices to cents, which can leave an unrounded ratio such
+    as 1.4999 for a draft sized to exactly 1.5R. Comparing the unrounded value against
+    the minimum would wrongly reject it while the message prints 1.50. Comparing and
+    printing the quantized value keeps the check and the message in agreement.
+    """
+    return value.quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
 @dataclass(frozen=True)
@@ -302,11 +316,12 @@ def guard_risk_reward(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
                 ),
             )
         rr_ratio = reward_per_share / risk_per_share
-        if rr_ratio < ctx.limits.min_risk_reward:
+        rr_checked = _quantize_risk_reward(rr_ratio)
+        if rr_checked < ctx.limits.min_risk_reward:
             return GuardResult(
                 ok=False,
                 reason=(
-                    f"Risk/Reward ratio {rr_ratio:.2f} is below minimum "
+                    f"Risk/Reward ratio {rr_checked:.2f} is below minimum "
                     f"{ctx.limits.min_risk_reward}"
                 ),
             )
