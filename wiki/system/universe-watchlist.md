@@ -59,7 +59,7 @@ VALUTATORE (uno per titolo, in parallelo) = brain per-ticker (analyze_symbol)
 DESK: Market · Sentiment · Technical · Fondamentali
 + RISK ANALYST = ruolo DISTINTO su DUE livelli:
    - singolo titolo: bear + Statuto del titolo (dentro l'Evaluator)
-   - portafoglio: `admit_within_statute` (riserva 10% cassa, VaR totale, settore)
+   - portafoglio: `admit_within_statute` (riserva 5% cassa, VaR totale, settore)
      + giudizio finale del Risk sull'intero book (estendibile)
 ```
 Il Risk Analyst **non è stato sostituito**: resta la figura distinta decisa con Salvatore, estesa al livello di portafoglio.

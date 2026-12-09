@@ -7,6 +7,15 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-08] IMPLEMENTAZIONE — Fix di produzione, repo solo inglese, revisione log giornaliera
+
+- **Type**: fix + process + verification
+- **Owner**: 🛠 Luca / Agent (orchestratore Claude, esecuzione OpenCode)
+- **Repository**: `cookkie03/ai-fund` (branch `claude/production-readiness`)
+- **Contenuto**: ordini inviati subito con un solo ordine attivo per ticker e lato; slot dei cicli con pool persistente e recovery dei cicli orfani; sync portafoglio a 15/60 s e su trade update; news Alpaca ripristinate; Settings → Risk gate funzionante con riserva di cassa al 5%; standard di codice adottati; traduzione completa in inglese fuori da `wiki/` con rinomina file e migrazione `rimando` → `auto_deferred`; timer `ai-fund-log-review` per la revisione giornaliera dei log con modello gratuito.
+- **Verifica**: test backend, ruff, typecheck e build frontend; verifiche dal vivo in produzione (slot refill, recovery al riavvio, sostituzione ordine MSFT, sync ogni ~15 s, pagina Risk gate).
+- **Pagine**: [[system/foundation/decision-log]], [[_meta/hot-cache]].
+
 ## [2026-12-06] IMPLEMENTAZIONE — Demo pubblica del cockpit su GitHub Pages
 
 - **Type**: feature + verification

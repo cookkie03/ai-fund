@@ -63,7 +63,7 @@ confidence: low
 | `current_position_size` | float % | 🟢 CORE | quanto pesa già in portafoglio |
 | `avg_entry_price` | float | 🟡 | prezzo medio di carico, per ragionare su P/L latente |
 | `unrealized_pl` | float | 🟡 | P/L aperto sulla posizione |
-| `portfolio_cash_pct` | float % | 🟢 CORE | cassa disponibile (rispetto del 10% min) |
+| `portfolio_cash_pct` | float % | 🟢 CORE | cassa disponibile (rispetto del 5% min, modificabile da UI) |
 | `sector_exposure_now` | float % | 🟡 | esposizione attuale al settore del titolo (per i cap) |
 | `correlation_to_book` | float | 🔵 | quanto il titolo è correlato al resto del portafoglio (diversificazione reale) |
 
@@ -128,7 +128,7 @@ confidence: low
 | Check | Marker | Note |
 |-------|--------|------|
 | `var_impact_ok` | 🟢 CORE | la nuova posizione tiene il VaR di portafoglio ≤ ~10% → metodo da definire con Salvatore ([[strategy/questions-for-salvatore]] §1) |
-| `cash_reserve_ok` | 🟢 CORE | resta ≥ 10% cash dopo il trade |
+| `cash_reserve_ok` | 🟢 CORE | resta ≥ 5% cash dopo il trade (soglia da Settings → Risk gate) |
 | `sector_cap_ok` | 🟢 CORE | non si sfora il max % per settore/area |
 | `risk_reward_ok` | 🟢 CORE | `k_tp/k_stop` ≥ soglia (default 1.5) |
 | `duration_cap_ok` | 🔵 | limiti di duration (se applicabile) |

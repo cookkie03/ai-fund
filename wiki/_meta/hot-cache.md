@@ -9,6 +9,16 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-08 — Fix di produzione, repo solo inglese, revisione log giornaliera
+
+- **Ordini**: inviati subito ad Alpaca anche a mercato chiuso (Alpaca tiene i bracket DAY fino alla sessione). Un solo ordine di entrata attivo per (ticker, lato): stessa bozza idempotente, bozza diversa sostituisce la vecchia (`superseded`); fill parziale, stato broker illeggibile o cancel fallito → rinvio.
+- **Cicli e slot**: l'Ufficio ha un pool persistente di `max_parallel` worker; uno slot liberato avvia subito il task successivo (`cycle.closed` sveglia lo scheduler). Ogni ciclo si chiude in un `finally`; all'avvio i cicli rimasti `open` diventano `interrupted` e tornano in coda (`source=recovery`).
+- **Portafoglio**: sync ogni 15 s a mercato aperto, 60 s chiuso, e subito a ogni trade update; snapshot ed evento solo se lo stato cambia.
+- **Riserva di cassa al 5%** (decisione di Luca), modificabile da Settings → Risk gate. Le pagine che citano il 10% sono storiche.
+- **Repo 100% inglese** fuori da `wiki/` (regola in `AGENTS.md`, `CLAUDE.md`, `docs/code-standards.md`): file rinominati, codice, prompt degli agenti, UI, documenti tradotti. Esito di sistema `rimando` → `auto_deferred` (migrazione 014); conto adottato «Main».
+- **Standard di codice adottati**: `docs/code-standards.md` (invarianti di ciclo di vita, DB unica verità, niente `except Exception` silenziosi, checklist PR).
+- **Revisione log giornaliera**: timer systemd utente `ai-fund-log-review.timer` (07:30) → `ops/log-review/run.sh` raccoglie 24 h di evidenze (DB eventi/cicli/task/ordini/errori tool/LLM + log del container), un modello gratuito via OpenCode (agente `plan`, sola lettura) cerca bug, comportamenti sospetti e disallineamenti con la wiki; report in `~/ai-fund-log-reviews/<data>.md`.
+
 ## Sessione 2026-12-06 — Fette OpenBB e container unico in produzione
 
 - **OpenBB unico layer dati** (`data/openbb_catalog.py`, `data/openbb_gateway.py`): 18 vendor e 180 comandi letti per introspezione; Yahoo passa da OpenBB, adapter diretti eliminati; vendor per tipo di dato in `data.vendor.*` (DB); `GET /v1/read/data_catalog`. `openbb` ora è dipendenza obbligatoria. Da fare: inserirlo nell'interfaccia `Vendor` (ADR 0007 punto 9).
