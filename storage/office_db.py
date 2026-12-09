@@ -729,6 +729,7 @@ class OfficeDB:
         )
         self._connection.row_factory = sqlite3.Row
         self._connection.execute("PRAGMA journal_mode = WAL")
+        self._connection.execute("PRAGMA journal_size_limit = 67108864")
         self._connection.execute("PRAGMA foreign_keys = ON")
         self._init_migrations()
         self._migrate()
@@ -878,6 +879,32 @@ class OfficeDB:
                 )
             return True
         return False
+
+    # --- WAL checkpoint ---
+
+    _WAL_CHECKPOINT_MODES = ("PASSIVE", "FULL", "RESTART", "TRUNCATE")
+
+    def checkpoint_wal(self, mode: str = "TRUNCATE") -> dict[str, int]:
+        """Run ``PRAGMA wal_checkpoint(<mode>)`` under the DB lock.
+
+        The mode is restricted to PASSIVE/FULL/RESTART/TRUNCATE; anything else
+        raises ValueError. Returns a dict with keys ``busy``, ``log_frames`` and
+        ``checkpointed_frames`` as reported by SQLite.
+        """
+        normalized = mode.upper()
+        if normalized not in self._WAL_CHECKPOINT_MODES:
+            raise ValueError(
+                f"Invalid wal_checkpoint mode: {mode!r} (expected one of {self._WAL_CHECKPOINT_MODES})"
+            )
+        with self._lock:
+            row = self._connection.execute(
+                f"PRAGMA wal_checkpoint({normalized})"
+            ).fetchone()
+        return {
+            "busy": int(row[0]),
+            "log_frames": int(row[1]),
+            "checkpointed_frames": int(row[2]),
+        }
 
     # --- Agent registration ---
 

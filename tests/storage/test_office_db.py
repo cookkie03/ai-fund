@@ -401,3 +401,44 @@ def test_concurrent_writers_never_leak_lastrowid_across_threads(db: OfficeDB) ->
     assert len(set(ids)) == len(ids), "create_bridge_action ha restituito id duplicati"
     for i, action_id in enumerate(ids):
         assert db.get_bridge_action(action_id)["summary"] == f"a{i}"
+
+
+def test_checkpoint_wal_truncate_returns_busy_zero_and_empties_wal_file(tmp_path: Path) -> None:
+    """After many writes on a file DB, checkpoint_wal("TRUNCATE") returns busy 0 and the -wal
+    file size is 0 afterwards."""
+    db_path = tmp_path / "wal_checkpoint.db"
+    office_db = OfficeDB(db_path)
+    try:
+        for i in range(500):
+            office_db.enqueue_scheduled_task(
+                agent="pm",
+                chat="AAPL",
+                when_ts="2026-11-18T10:00:00Z",
+                source="alert",
+                reason="price move",
+                data={"i": i},
+            )
+
+        wal_path = db_path.with_name(db_path.name + "-wal")
+        assert wal_path.is_file()
+        assert wal_path.stat().st_size > 0
+
+        result = office_db.checkpoint_wal("TRUNCATE")
+        assert result["busy"] == 0
+        assert result["log_frames"] >= 0
+        assert result["checkpointed_frames"] >= 0
+        assert wal_path.stat().st_size == 0
+    finally:
+        office_db.close()
+
+
+def test_checkpoint_wal_invalid_mode_raises_value_error(db: OfficeDB) -> None:
+    with pytest.raises(ValueError):
+        db.checkpoint_wal("INVALID_MODE")
+    with pytest.raises(ValueError):
+        db.checkpoint_wal("passive ")  # trailing whitespace is not a valid mode
+
+
+def test_journal_size_limit_pragma_reads_back_64mib(db: OfficeDB) -> None:
+    limit = db.connection.execute("PRAGMA journal_size_limit").fetchone()[0]
+    assert limit == 67108864

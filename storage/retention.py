@@ -11,11 +11,14 @@ Implements pure transformations on immutable dataclasses:
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -393,6 +396,17 @@ def run_retention_job(
         db.connection.execute("PRAGMA incremental_vacuum")
     except Exception:
         pass
+
+    # 6. WAL checkpoint so the -wal file does not stay at its high-water mark.
+    try:
+        checkpoint_result = db.checkpoint_wal("TRUNCATE")
+        logger.info("WAL checkpoint result: %s", checkpoint_result)
+        if checkpoint_result["busy"] == 1:
+            logger.warning(
+                "WAL checkpoint busy=1: a reader blocked the checkpoint; -wal file not truncated"
+            )
+    except Exception:
+        logger.exception("WAL checkpoint failed")
 
     return {
         "compacted_news": compacted_news,
