@@ -85,19 +85,19 @@ async def handle_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 chat_id, uuid.uuid4().hex, config.default_model, config.default_effort
             )
             store.save(session)
-            await update.message.reply_text(f"Nuova sessione: {session.session_id}")
+            await update.message.reply_text(f"New session: {session.session_id}")
             return
         if command.name == "resume":
             if len(command.args) != 1:
                 raise ValueError("Uso: /resume SESSION_ID")
             session = Session(chat_id, command.args[0], session.model, session.effort, session.goal)
             store.save(session)
-            await update.message.reply_text(f"Sessione attiva: {session.session_id}")
+            await update.message.reply_text(f"Active session: {session.session_id}")
             return
         if command.name == "sessions":
             await update.message.reply_text(
-                f"Sessione attiva: {session.session_id}\n"
-                f"Modello: {session.model}\nEffort: {session.effort}"
+                f"Active session: {session.session_id}\n"
+                f"Model: {session.model}\nEffort: {session.effort}"
             )
             return
         if command.name == "model":
@@ -110,7 +110,7 @@ async def handle_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 session.goal,
             )
             store.save(session)
-            await update.message.reply_text(f"Modello impostato: {session.model}")
+            await update.message.reply_text(f"Model set: {session.model}")
             return
         if command.name == "effort":
             setting = command.validated(config)
@@ -122,11 +122,11 @@ async def handle_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 session.goal,
             )
             store.save(session)
-            await update.message.reply_text(f"Effort impostato: {session.effort}")
+            await update.message.reply_text(f"Effort set: {session.effort}")
             return
         if command.name == "goal":
             if not command.args:
-                raise ValueError("Uso: /goal testo dell'obiettivo")
+                raise ValueError("Usage: /goal goal text")
             session = Session(
                 chat_id,
                 session.session_id,
@@ -135,18 +135,18 @@ async def handle_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
                 " ".join(command.args),
             )
             store.save(session)
-            await update.message.reply_text(f"Goal impostato: {session.goal}")
+            await update.message.reply_text(f"Goal set: {session.goal}")
             return
         if command.name == "status":
             await update.message.reply_text(
                 f"Online\nDirectory: {config.project_dir}\n"
-                f"Sessione: {session.session_id}"
+                f"Session: {session.session_id}"
             )
             return
         if command.name == "stop":
             await update.message.reply_text(
-                "Non c'è una cancellazione sicura della subprocess già avviata "
-                "in questa prima versione."
+                "There is no safe cancellation of the subprocess already started "
+                "in this first version."
             )
             return
         if command.name == "rewind":
@@ -171,7 +171,7 @@ async def run_and_reply(
 ) -> None:
     lock = context.application.bot_data["locks"].setdefault(session.chat_id, asyncio.Lock())
     async with lock:
-        status = await update.message.reply_text("⏳ Claude Code sta lavorando…")
+        status = await update.message.reply_text("⏳ Claude Code is working…")
         try:
             output = await asyncio.to_thread(
                 context.application.bot_data["runner"].run, prompt, session
@@ -180,7 +180,7 @@ async def run_and_reply(
                 await update.message.reply_text(chunk)
         except Exception as error:  # noqa: BLE001
             LOG.exception("Claude Code request failed")
-            await update.message.reply_text(f"Errore: {error}")
+            await update.message.reply_text(f"Error: {error}")
         finally:
             await status.delete()
 

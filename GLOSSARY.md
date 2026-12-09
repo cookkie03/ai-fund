@@ -1,130 +1,130 @@
-# Glossario — Trading Agent
+# Glossary — Trading Agent
 
-Linguaggio di dominio del progetto. Requisiti e decisioni estese vivono nella wiki del repository (`wiki/`).
+Domain language of the project. Extended requirements and decisions live in the repository wiki (`wiki/`).
 
-## Agenti
+## Agents
 
-**Agente**:
-Uno dei sei ruoli autonomi del sistema: Market Analyst, Sentiment Analyst, Technical Analyst, Fundamental Analyst, Risk Analyst, Portfolio Manager. Gli agenti sono pari: possono scambiarsi messaggi come colleghi nello stesso ufficio.
+**Agent**:
+One of the six autonomous roles of the system: Market Analyst, Sentiment Analyst, Technical Analyst, Fundamental Analyst, Risk Analyst, Portfolio Manager. Agents are peers: they can exchange messages like colleagues in the same office.
 _Avoid_: desk, bot
 
 **Analyst**:
-Uno dei cinque agenti specialisti (Market, Sentiment, Technical, Fundamental, Risk). Produce un'Analysis sulla propria specialità ma può esprimersi su tutto. Ragiona con un LLM; i numeri li ottiene da tool deterministici.
+One of the five specialist agents (Market, Sentiment, Technical, Fundamental, Risk). Produces an Analysis on its specialty but can express itself on everything. Reasons with an LLM; it gets numbers from deterministic tools.
 _Avoid_: desk, desk analyst
 
 **Portfolio Manager (PM)**:
-L'agente che riceve gli Scheduled task sui ticker, apre il Ciclo di analisi, orchestra il lavoro degli Analyst, valida gli ordini e prende la decisione.
+The agent that receives Scheduled tasks on tickers, opens the Analysis cycle, orchestrates the Analysts' work, validates orders and makes the decision.
 _Avoid_: CEO, PM reviewer
 
 **Risk Analyst**:
-L'Analyst che porta la tesi contraria (bear) e i dubbi di rischio prima della decisione del PM, e sceglie il coefficiente di entrata e la percentuale di rischio dell'ordine. Non ha potere di veto e non valida gli ordini.
+The Analyst who brings the bear thesis and risk doubts before the PM's decision, and chooses the entry coefficient and order risk percentage. It has no veto power and does not validate orders.
 _Avoid_: Risk Gate, risk desk
 
 **Risk Gate**:
-Il controllo deterministico, non un agente, che dopo la validazione del PM verifica i limiti rigidi (esposizione, cassa, rischio per trade) e ha l'ultima parola: può solo bloccare, mai approvare né modificare.
+The deterministic control, not an agent, that after PM validation checks hard limits (exposure, cash, per-trade risk) and has the last word: it can only block, never approve or modify.
 _Avoid_: Risk Analyst, risk agent
 
 **Analysis**:
-Il contributo strutturato di un Analyst in un processo di analisi, con istante di osservazione.
+The structured contribution of an Analyst in an analysis process, with an observation instant.
 _Avoid_: DeskOpinion, desk opinion
 
-**Valutatore**:
-Livello tra PM e Analyst che coordina l'analisi di più ticker insieme (es. trimestrali di molti titoli, analisi comparate). Previsto dopo l'MVP.
+**Evaluator**:
+Level between PM and Analyst that coordinates analysis of multiple tickers together (e.g. earnings of many stocks, comparative analyses). Planned after the MVP.
 
 **Subagent**:
-Un aiutante generico che un agente può invocare con un tool per un compito circoscritto. Non è un Agente e non ha chat proprie.
+A generic helper an agent can invoke with a tool for a circumscribed task. It is not an Agent and has no own chats.
 
-## Lavoro
+## Work
 
 **Scheduled task**:
-L'unico modo in cui un agente viene richiamato: il PM su un ticker o il Market Analyst su un tema. Porta solo i parametri necessari (agente, chat, quando, fonte, motivo, dati). Nasce da un Alert, da un controllo che un agente si è programmato in precedenza, da un messaggio del Market Analyst al PM o da una richiesta manuale. Un traduttore deterministico, uno per fonte, lo trasforma nel prompt di apertura. Se il ticker è già in analisi entra come messaggio nel ciclo aperto; due Scheduled task in coda sulla stessa chat si fondono.
+The only way an agent is called: the PM on a ticker or the Market Analyst on a topic. It carries only the necessary parameters (agent, chat, when, source, reason, data). It originates from an Alert, from a check an agent scheduled for itself previously, from a Market Analyst to PM message or from a manual request. A deterministic translator, one per source, transforms it into the opening prompt. If the ticker is already in analysis it enters as a message in the open cycle; two Scheduled tasks queued on the same chat merge.
 _Avoid_: next check date, controllo programmato, trigger
 
 **Alert**:
-Evento di una fonte esterna (prezzo, calendario, trimestrale) che viene incapsulato in uno Scheduled task immediato.
+Event from an external source (price, calendar, earnings) that is encapsulated in an immediate Scheduled task.
 
 **Trigger engine**:
-La parte del sistema che crea gli Scheduled task dalle fonti e li consegna quando scadono.
+The part of the system that creates Scheduled tasks from sources and delivers them when they expire.
 
-**Ciclo di analisi**:
-Tutto il lavoro che va da uno Scheduled task del PM a una sua decisione del Portfolio Manager. Lo chiude solo il PM, quando il quadro basta o quando si raggiunge il tetto del ciclo; il Rimando è una decisione valida.
+**Analysis cycle**:
+All the work from a PM Scheduled task to a PM decision. Only the PM closes it, when the picture suffices or when the cycle cap is reached; the auto-deferral is a valid decision.
 _Avoid_: research cycle, run
 
 **Chat**:
-La conversazione di un agente su un argomento: un ticker, o per il Market Analyst un genere di notizie. Ogni agente ha le sue chat; i messaggi inviati da un altro agente compaiono nella chat del destinatario. A ogni nuovo Ciclo di analisi la cronologia viene compattata e la chat riparte dal timestamp di fine del ciclo precedente fino al timestamp attuale.
-_Avoid_: thread, canale
+The conversation of an agent on a topic: a ticker, or for the Market Analyst a news genre. Each agent has its own chats; messages sent by another agent appear in the recipient's chat. At each new Analysis cycle the history is compacted and the chat restarts from the previous cycle's end timestamp to the current timestamp.
+_Avoid_: thread, channel
 
-**Messaggio di apertura**:
-Il messaggio che il PM invia a ogni Analyst quando apre un Ciclo di analisi.
+**Opening message**:
+The message the PM sends to each Analyst when opening an Analysis cycle.
 
-**Rimando**:
-Decisione del PM di non decidere e rianalizzare a uno Scheduled task futuro. È anche l'esito deterministico quando il Ciclo di analisi esaurisce il Budget del ciclo, quando il Risk Gate blocca l'ordine o quando l'utente lo rifiuta.
-_Avoid_: skip, pending (come esito)
+**Auto-deferral**:
+PM's decision not to decide and re-analyze at a future Scheduled task. It is also the deterministic outcome when the Analysis cycle exhausts the cycle Budget, when the Risk Gate blocks the order or when the user rejects it.
+_Avoid_: skip, pending (as outcome)
 
-**Budget del ciclo**:
-Numero massimo, generoso, di messaggi e chiamate a subagent di tutti gli agenti in un Ciclo di analisi. Serve solo a fermare i loop: se viene raggiunto scatta il Rimando, con un avviso.
+**Cycle budget**:
+Maximum generous number of messages and subagent calls of all agents in an Analysis cycle. It only serves to stop loops: if reached, the auto-deferral fires, with a warning.
 
-## Ordini
+## Orders
 
 **Bracket order**:
-Ordine strutturato con entrata a prezzo limite, take profit e stop loss. Scade allo Scheduled task successivo sul ticker se non eseguito.
-_Avoid_: ordine a mercato (non usato)
+Structured order with limit entry, take profit and stop loss. It expires at the next Scheduled task on the ticker if not executed.
+_Avoid_: market order (not used)
 
-**Bozza dell'ordine**:
-Il Bracket order completo calcolato in modo deterministico appena nello state ci sono gli input minimi (ticker, direzione, convinzione, prezzo attuale, ATR, capitale e posizioni). Gli Analyst responsabili la modificano solo tramite i Coefficienti; ogni modifica la ricalcola. Il PM la accetta o rimanda.
+**Order draft**:
+The complete Bracket order calculated deterministically as soon as the state has the minimum inputs (ticker, direction, conviction, current price, ATR, capital and positions). The responsible Analysts modify it only via the Coefficients; every change recalculates it. The PM accepts or defers it.
 
-**Coefficienti dell'ordine**:
-I parametri in unità di ATR da cui derivano i prezzi: `k_entry` e percentuale di rischio (responsabilità del Risk Analyst), `k_stop` e `k_tp` (responsabilità del Technical Analyst). Gli agenti scelgono coefficienti, mai prezzi.
-_Avoid_: prezzo deciso dall'LLM
+**Order coefficients**:
+The parameters in ATR units from which prices are derived: `k_entry` and risk percentage (Risk Analyst responsibility), `k_stop` and `k_tp` (Technical Analyst responsibility). Agents choose coefficients, never prices.
+_Avoid_: price decided by the LLM
 
-**Coda di approvazione**:
-Dove attendono gli ordini che hanno superato il Risk Gate. Un ordine parte verso il broker solo dopo l'approvazione dell'utente; se la Bozza cambia, l'approvazione decade. Un'impostazione permette di saltare l'approvazione e inviare subito.
+**Approval queue**:
+Where orders that passed the Risk Gate wait. An order goes to the broker only after user approval; if the Draft changes, approval lapses. A setting allows skipping approval and sending immediately.
 
 **Trailing stop**:
-Spostamento automatico e deterministico dello stop loss quando il prezzo supera una soglia di guadagno calcolata da formula. Nessun LLM interviene.
+Automatic and deterministic stop loss movement when price exceeds a formula-calculated gain threshold. No LLM intervenes.
 
 **Trade**:
-La vita di una posizione dall'entrata all'uscita, con ogni evento registrato: esecuzione, spostamenti dello stop, uscita per take profit, stop loss, vendita del PM o scadenza.
+The life of a position from entry to exit, with every event recorded: execution, stop moves, exit for take profit, stop loss, PM sale or expiry.
 
-**Arresto (halt)**:
-Interruttore d'emergenza dell'utente: ferma il Trigger engine e blocca l'invio di nuovi ordini finché non viene ripreso.
-_Avoid_: pausa
+**Halt**:
+User emergency switch: stops the Trigger engine and blocks new order sending until resumed.
+_Avoid_: pause
 
-**Timeframe globale**:
-La durata della barra operativa di tutto il progetto (`bar_timeframe`, default 1h, configurabile). Governa le barre lette da agenti e tool, l'ATR di ordini e trailing, e la cadenza con cui il Runtime valuta trailing stop e Alert di prezzo alla chiusura di ogni barra.
-_Avoid_: intervallo, granularità
+**Global timeframe**:
+The operating bar duration of the whole project (`bar_timeframe`, default 1h, configurable). Governs bars read by agents and tools, order and trailing ATR, and the cadence at which the Runtime evaluates trailing stop and price alerts at each bar close.
+_Avoid_: interval, granularity
 
-## Informazione
+## Information
 
-**Catalizzatore**:
-Notizia o evento macro o di settore che può muovere il contesto (es. taglio dei tassi). Competenza del Market Analyst.
+**Catalyst**:
+News or macro/sector event that can move the context (e.g. rate cut). Market Analyst competence.
 
 **Sentiment**:
-Umore e posizionamento degli operatori su un titolo, da più fonti possibili (news, social, rating degli analisti, insider). Competenza del Sentiment Analyst. Le notizie sulla singola azienda sono Sentiment o Fundamental, mai Market, salvo che muovano l'intero settore.
+Mood and positioning of operators on a stock, from as many sources as possible (news, social, analyst ratings, insider). Sentiment Analyst competence. News on a single company is Sentiment or Fundamental, never Market, unless it moves the whole sector.
 
-**Rischio evento**:
-Evento noto e datato sul singolo titolo (es. trimestrale) che può causare un gap. Competenza del Fundamental Analyst.
+**Event risk**:
+Known dated event on a single stock (e.g. earnings) that can cause a gap. Fundamental Analyst competence.
 
 ## Runtime
 
 **Runtime**:
-L'unico processo sempre acceso del sistema. Possiede il DB in scrittura, il Trigger engine, i Cicli di analisi, l'order flow e la connessione al broker. Un Runtime per account broker. Decisione in `docs/adr/0003-single-writer-event-driven-runtime.md`.
-_Avoid_: motore, core service, cache, engine (per il processo)
+The only always-on process of the system. It owns the writable DB, the Trigger engine, the Analysis cycles, the order flow and the broker connection. One Runtime per broker account. Decision in `docs/adr/0003-single-writer-event-driven-runtime.md`.
+_Avoid_: engine, core service, cache, engine (for the process)
 
 **Client**:
-Qualunque interfaccia che parla con il Runtime senza possedere stato proprio: CLI, frontend (cockpit), bridge Telegram. Non apre il DB e non ha credenziali broker.
+Any interface that talks to the Runtime without owning state: CLI, frontend (cockpit), Telegram bridge. It does not open the DB and has no broker credentials.
 
-**Comando**:
-Richiesta tipizzata di un Client per cambiare lo stato (es. approvare un ordine, Arresto, `Say`). Il Runtime la valida, la esegue una sola volta per `command_id` e la registra nell'Event log. I comandi che toccano il capitale richiedono una conferma esplicita.
-_Avoid_: azione, chiamata API
+**Command**:
+Typed Client request to change state (e.g. approve an order, Halt, `Say`). The Runtime validates it, executes it once per `command_id` and registers it in the Event log. Commands touching capital require explicit confirmation.
+_Avoid_: action, API call
 
-**Lettura**:
-Richiesta di sola consultazione a un read model del Runtime (portafoglio, ordini, cicli, inbox, health). Non modifica mai lo stato.
-_Avoid_: query (nel linguaggio di dominio)
+**Read**:
+Read-only request to a Runtime read model (portfolio, orders, cycles, inbox, health). It never modifies state.
+_Avoid_: query (in domain language)
 
-**Evento**:
-Fatto di dominio già avvenuto e committato (es. `order.submitted`, `cycle.closed`). Il Runtime lo scrive nell'Event log e lo pubblica ai Client dopo il commit.
-_Avoid_: notifica, alert (un Alert è un input esterno, non un Evento)
+**Event**:
+Domain fact already committed (e.g. `order.submitted`, `cycle.closed`). The Runtime writes it in the Event log and publishes it to Clients after commit.
+_Avoid_: notification, alert (an Alert is an external input, not an Event)
 
 **Event log**:
-Tabella append-only `events` del DB: audit di Comandi ed Eventi, e fonte del replay per i Client che si riconnettono. Non sostituisce le tabelle di stato, che restano la verità.
+Append-only `events` table of the DB: audit of Commands and Events, and replay source for Clients that reconnect. It does not replace state tables, which remain the truth.

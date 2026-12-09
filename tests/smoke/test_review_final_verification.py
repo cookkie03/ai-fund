@@ -19,7 +19,7 @@ from tests.fakes.broker import EmptyBroker
 
 
 def test_smoke_single_halt_event_per_command(tmp_path):
-    """Smoke: un solo halt.changed per comando."""
+    """Smoke: a single halt.changed per command."""
     db = OfficeDB(tmp_path / "smoke_halt.db")
     office = build_test_office(db=db)
     rt = Runtime(office=office)
@@ -30,7 +30,7 @@ def test_smoke_single_halt_event_per_command(tmp_path):
 
 
 def test_smoke_second_runtime_refused_before_touching_db(tmp_path, monkeypatch):
-    """Smoke: secondo Runtime rifiutato prima di toccare il DB."""
+    """Smoke: second Runtime refused before touching the DB."""
     import fcntl
 
     db_path = tmp_path / "smoke_colliding.db"
@@ -53,14 +53,14 @@ def test_smoke_second_runtime_refused_before_touching_db(tmp_path, monkeypatch):
         code = main(["run"], out=out, runtime_factory=_factory)
         assert code != 0
         assert office_built is False
-        assert "già attivo" in out.getvalue() or "already running" in out.getvalue().lower()
+        assert "already active" in out.getvalue().lower()
     finally:
         fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
         lock_file.close()
 
 
 def test_smoke_sse_after_no_holes_during_concurrent_commands(tmp_path):
-    """Smoke: SSE con ?after= senza buchi durante comandi concorrenti."""
+    """Smoke: SSE with ?after= no gaps during concurrent commands."""
     db = OfficeDB(tmp_path / "smoke_sse.db")
     office = build_test_office(db=db)
     rt = Runtime(office=office)
@@ -70,12 +70,12 @@ def test_smoke_sse_after_no_holes_during_concurrent_commands(tmp_path):
     app = create_app(runtime=rt, host="127.0.0.1")
     client = TestClient(app)
 
-    # Invia alcuni eventi iniziali
+    # Send some initial events
     for i in range(1, 4):
         rt.event_log.append(type="seed.event", subject="test", payload={"i": i}, actor="test")
 
     with client.stream("GET", "/v1/events?after=0") as response:
-        # Invia un evento mentre lo stream è aperto
+        # Send an event while the stream is open
         rt.event_log.append(type="live.event", subject="test", payload={"live": True}, actor="test")
 
         received_lines = []
@@ -86,12 +86,12 @@ def test_smoke_sse_after_no_holes_during_concurrent_commands(tmp_path):
                 break
 
     ids = [int(line_item.split(": ")[1]) for line_item in received_lines if line_item.startswith("id: ")]
-    # Nessun buco negli ID degli eventi
+    # No gaps in event IDs
     assert ids == [1, 2, 3, 4]
 
 
 def test_smoke_offline_fill_then_start_opens_trade(tmp_path):
-    """Smoke: fill a Runtime spento, poi avvio => Trade aperto correttamente."""
+    """Smoke: fill while Runtime is off, then start => Trade opened correctly."""
     db = OfficeDB(tmp_path / "smoke_offline.db")
     fake_broker = FakeBracketBroker()
 
@@ -146,10 +146,10 @@ def test_smoke_offline_fill_then_start_opens_trade(tmp_path):
     outcome = office.order_flow.process_accepted_order("AAPL", "BUY", draft, ctx, "cid_smoke")
     assert outcome.status == "submitted"
 
-    # Fill mentre Runtime è spento
+    # Fill while Runtime is off
     fake_broker.fill_order(outcome.broker_order_id, fill_price=150.0, fill_qty=10.0)
 
-    # Avvio Runtime -> deve riconciliare ed aprire il Trade
+    # Start Runtime -> must reconcile and open the Trade
     rt = Runtime(office=office)
     rt.start()
     try:
@@ -164,7 +164,7 @@ def test_smoke_offline_fill_then_start_opens_trade(tmp_path):
 
 
 def test_smoke_submit_fails_order_reconcilable_not_lost(tmp_path):
-    """Smoke: submit con errore broker => ordine riconciliabile, non perso da rollback."""
+    """Smoke: submit with broker error => order reconcilable, not lost due to rollback."""
     db = OfficeDB(tmp_path / "smoke_submit_err.db")
     fake_broker = FakeBracketBroker()
     submit = fake_broker.submit_bracket
@@ -224,7 +224,7 @@ def test_smoke_submit_fails_order_reconcilable_not_lost(tmp_path):
     res = rt.execute(ApproveOrder(order_id=outcome.order_id, confirm=True), actor="cli")
     assert res.ok is False
 
-    # L'ordine è rimasto nel DB con il suo client_order_id
+    # The order remained in the DB with its client_order_id
     saved = db.get_order(outcome.order_id)
     assert saved is not None
     assert saved["client_order_id"] == "cid_reconcilable"

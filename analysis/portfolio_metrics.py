@@ -1,7 +1,7 @@
-"""Metriche di performance del portafoglio: funzioni pure, nessun I/O.
+"""Portfolio performance metrics: pure functions, no I/O.
 
-Le formule sono documentate in `docs/dashboard.md` (sezione Portafoglio). Una metrica con dati
-insufficienti vale `None` ed è elencata in `insufficient`: mai un numero calcolato su 3 punti.
+The formulas are documented in `docs/dashboard.md` (section Portfolio). A metric with insufficient
+data is `None` and is listed in `insufficient`: never a number calculated on 3 points.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from typing import Any
 
 TRADING_DAYS_PER_YEAR = 252
 
-# Soglie minime: osservazioni (punti equity giornalieri) o trade chiusi, secondo la metrica.
+# Minimum thresholds: observations (daily equity points) or closed trades, depending on the metric.
 MIN_OBSERVATIONS: dict[str, int] = {
     "volatility_annualized": 10,
     "sharpe": 20,
@@ -32,14 +32,14 @@ PERIODS = ("1D", "1W", "1M", "3M", "YTD", "1Y", "ALL")
 
 @dataclass(frozen=True)
 class TradeStat:
-    """Esito di un trade chiuso: PnL in valuta e multiplo di R (None se il rischio è ignoto)."""
+    """Outcome of a closed trade: PnL in currency and R multiple (None if risk is unknown)."""
 
     pnl: float
     r_multiple: float | None = None
 
 
 def period_start(period: str, now: datetime) -> datetime | None:
-    """Inizio della finestra per `period`; `None` per ALL. Solleva ValueError se sconosciuto."""
+    """Start of the window for `period`; `None` for ALL. Raises ValueError if unknown."""
     p = period.upper()
     if p == "ALL":
         return None
@@ -54,11 +54,11 @@ def period_start(period: str, now: datetime) -> datetime | None:
     if p == "1Y":
         try:
             return now.replace(year=now.year - 1)
-        except ValueError:  # 29 febbraio
+        except ValueError:  # February 29
             return now.replace(year=now.year - 1, day=28)
     if p == "YTD":
         return datetime(now.year, 1, 1, tzinfo=now.tzinfo or UTC)
-    raise ValueError(f"Periodo sconosciuto: {period!r}. Ammessi: {', '.join(PERIODS)}")
+    raise ValueError(f"Unknown period: {period!r}. Allowed: {', '.join(PERIODS)}")
 
 
 def _minus_months(now: datetime, months: int) -> datetime:
@@ -73,7 +73,7 @@ def _minus_months(now: datetime, months: int) -> datetime:
 
 
 def drawdown_series(values: Sequence[float]) -> list[float]:
-    """Drawdown per punto: valore / massimo precedente - 1 (<= 0)."""
+    """Drawdown per point: value / previous peak - 1 (<= 0)."""
     out: list[float] = []
     peak = -math.inf
     for v in values:
@@ -83,7 +83,7 @@ def drawdown_series(values: Sequence[float]) -> list[float]:
 
 
 def _daily(points: Sequence[tuple[str, float]]) -> list[tuple[str, float]]:
-    """Ultimo punto di ogni giorno (YYYY-MM-DD), in ordine cronologico."""
+    """Last point of each day (YYYY-MM-DD), in chronological order."""
     by_day: dict[str, float] = {}
     for ts, v in sorted(points, key=lambda p: p[0]):
         by_day[ts[:10]] = v
@@ -146,10 +146,10 @@ def compute_performance(
     min_obs: int | None = None,
     min_trades: int | None = None,
 ) -> dict[str, Any]:
-    """Calcola le metriche per la finestra già filtrata `equity_points` (ts ISO, equity).
+    """Calculates metrics for the already filtered window `equity_points` (ts ISO, equity).
 
-    `min_obs`/`min_trades` sostituiscono le soglie di default (solo per test e tuning).
-    Il tasso risk-free è 0.
+    `min_obs`/`min_trades` replace the default thresholds (for tests and tuning only).
+    The risk-free rate is 0.
     """
     daily = _daily(equity_points)
     values = [v for _, v in daily]
@@ -163,9 +163,9 @@ def compute_performance(
         insufficient.append(
             {
                 "metric": metric,
-                "reason": f"servono almeno {threshold} "
-                + ("trade chiusi" if metric in _TRADE_METRICS else "osservazioni giornaliere")
-                + f", disponibili {have}",
+                "reason": f"at least {threshold} "
+                + ("closed trades" if metric in _TRADE_METRICS else "daily observations")
+                + f", available {have}",
                 "min_observations": MIN_OBSERVATIONS[metric],
             }
         )

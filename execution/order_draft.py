@@ -1,4 +1,4 @@
-"""Deterministic order draft (Bozza dell'ordine) calculation."""
+"""Deterministic order draft calculation."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ class OrderDraftInputs:
 
 @dataclass(frozen=True)
 class OrderDraft:
-    """Deterministic order draft (Bozza dell'ordine)."""
+    """Deterministic order draft."""
 
     symbol: str
     side: str

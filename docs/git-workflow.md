@@ -1,18 +1,18 @@
-# Git e GitHub
+# Git and GitHub
 
-`AGENTS.md` definisce il flusso operativo e i criteri di versione. Questa pagina raccoglie i comandi e la procedura di rilascio.
+`AGENTS.md` defines the operational flow and versioning criteria. This page collects commands and the release procedure.
 
-## Workspace e controlli
+## Workspace and checks
 
-- Usa il checkout corrente quando è libero; usa un worktree separato se Luca lo chiede o serve isolare un'altra attività. Non spostare o includere file locali estranei al task.
-- A fine task codice e wiki devono risultare allineati con `origin`, senza `ahead` né `behind` (procedura in `AGENTS.md`).
-- Usa Conventional Commits. Per verificare una PR su GitHub: `gh pr checks --watch`. I controlli CI sono `Backend tests (offline)` e `Frontend build`.
-- Per allineare la wiki, aggiorna le pagine pertinenti a decisioni e procedure. Non pubblicare credenziali, database locali o transcript.
+- Use the current checkout when free; use a separate worktree if Luca asks or to isolate another activity. Do not move or include files foreign to the task.
+- At the end of the task, code and wiki must be aligned with `origin`, without `ahead` nor `behind` (procedure in `AGENTS.md`).
+- Use Conventional Commits. To verify a PR on GitHub: `gh pr checks --watch`. CI checks are `Backend tests (offline)` and `Frontend build`.
+- To align the wiki, update pages relevant to decisions and procedures. Do not publish credentials, local databases or transcripts.
 
-## Pubblicare una versione
+## Publishing a version
 
-1. Dopo il merge, controlla i tag e le PR dall'ultima release. Applica i criteri di `AGENTS.md` e scegli il prossimo tag stabile. Il tag Git è la versione del prodotto integrato; `pyproject.toml` e `frontend/package.json` restano metadati dei singoli componenti.
-2. Vai in **Actions → Release → Run workflow**, seleziona `main` e inserisci il tag. Il workflow ripete la CI sul commit selezionato da GitHub, verifica che il tag sia crescente e crea la GitHub Release con note generate. Rileggi le note e aggiungi eventuali istruzioni di migrazione.
-3. Verifica in **Releases** che tag, commit e note siano corretti. La procedura non pubblica pacchetti o immagini e non esegue deploy.
+1. After the merge, check tags and PRs since the last release. Apply the criteria of `AGENTS.md` and choose the next stable tag. The Git tag is the integrated product version; `pyproject.toml` and `frontend/package.json` remain metadata of the individual components.
+2. Go to **Actions → Release → Run workflow**, select `main` and enter the tag. The workflow repeats CI on the commit selected by GitHub, verifies that the tag is increasing and creates the GitHub Release with generated notes. Reread the notes and add any migration instructions.
+3. Verify in **Releases** that tag, commit and notes are correct. The procedure does not publish packages or images and does not run deploy.
 
-Come riferimento: [OmniRoute](https://github.com/cheaper-inference/OmniRoute) distingue l'accettazione di una release dalla pubblicazione dei pacchetti. Qui si riusa la CI e non si aggiungono job di distribuzione.
+As reference: [OmniRoute](https://github.com/cheaper-inference/OmniRoute) distinguishes release acceptance from package publishing. Here CI is reused and no distribution jobs are added.

@@ -1,1 +1,1 @@
-"""Analisi e calcoli deterministici su dati normalizzati."""
+"""Analysis and deterministic calculations on normalized data."""

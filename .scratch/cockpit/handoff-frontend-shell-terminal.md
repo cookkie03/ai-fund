@@ -1,42 +1,42 @@
-# Handoff: shell + Terminale del cockpit (Impeccable, code-led)
+# Handoff: shell + Terminal of the cockpit (Impeccable, code-led)
 
-Repo `/home/luca/trading-agent`, branch di partenza `docs/agent-restart`. Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: commit e push di codice e wiki (`/home/luca/trading-agent-wiki`).
+Repo `/home/luca/trading-agent`, starting branch `docs/agent-restart`. Reply in English, concise, action before explanation. At the end: commit and push of code and wiki (`/home/luca/trading-agent-wiki`).
 
-## Da leggere prima
+## To read before
 
-`PRODUCT.md`, `docs/frontend.md` (regole vincolanti), `.scratch/cockpit/brief-shell-terminal.md` (brief confermato da Luca), `.scratch/cockpit/chart-library.md` (libreria grafici), `docs/dashboard.md` (API del Runtime).
+`PRODUCT.md`, `docs/frontend.md` (binding rules), `.scratch/cockpit/brief-shell-terminal.md` (brief confirmed by Luca), `.scratch/cockpit/chart-library.md` (chart library), `docs/dashboard.md` (Runtime API).
 
-## Ambiente: leggere bene
+## Environment: read carefully
 
-Claude gira su un PC Linux headless (`192.168.68.107`, utente `luca`); Luca usa l'app Claude su un MacBook. **Luca vuole l'esperienza Impeccable completa.** Ogni pagina da aprire (pagine di scelta di Impeccable, dev server di Vite) va avviata qui (per Impeccable `IMPECCABLE_QUESTION_FORCE=1`) e a Luca va dato il comando da lanciare sul Mac, per esempio:
+Claude runs on a headless Linux PC (`192.168.68.107`, user `luca`); Luca uses the Claude app on a MacBook. **Luca wants the full Impeccable experience.** Every page to open (Impeccable choice pages, Vite dev server) must be started here (for Impeccable `IMPECCABLE_QUESTION_FORCE=1`) and Luca must be given the command to run on the Mac, for example:
 
 ```bash
 ssh -N -L 5173:127.0.0.1:5173 luca@192.168.68.107
 ```
 
-poi `open http://127.0.0.1:5173/`. Mai ripiegare sulle domande in chat quando esiste una pagina.
+then `open http://127.0.0.1:5173/`. Never fall back to chat questions when a page exists.
 
-## Decisioni già prese (non rimetterle in discussione)
+## Decisions already made (do not reopen)
 
-- Mode **Operate**, build **code-led**, direzione **standard di categoria eseguito al meglio**, senza metafore: Luca ha scartato due giri di direzioni con metafore. Riferimenti di qualità: TradingView e IBKR TWS (Terminale); app di Claude, Linear e Slack (pannello Bridge e agenti). Componenti moderni e belli da app professionale, tema scuro unico, numeri tabulari.
-- Il "collega jolly" pervade la UI: Luca legge e scrive gli stessi ambienti degli agenti via Runtime; ogni segno mostra il suo autore.
-- Stack: React, TypeScript, Vite, Tailwind, shadcn/ui; 21st.dev per scoprire componenti. Sostituisci la bozza esistente in `frontend/` (è un anti-riferimento).
-- Grafico: `lightweight-charts` v5.3 + `deepentropy/lightweight-charts-drawing`, adattatore `ChartState`; indicatori dal Runtime. Skill `lightweight-charts` e `dataviz`.
+- Mode **Operate**, build **code-led**, direction **category standard executed at best**, without metaphors: Luca rejected two rounds of metaphorical directions. Quality references: TradingView and IBKR TWS (Terminal); Claude app, Linear and Slack (Bridge panel and agents). Modern beautiful professional app components, single dark theme, tabular numbers.
+- The "jack-of-all-trades colleague" pervades the UI: Luca reads and writes the same agent environments via Runtime; every mark shows its author.
+- Stack: React, TypeScript, Vite, Tailwind, shadcn/ui; 21st.dev to discover components. Replace the existing draft in `frontend/` (it is an anti-reference).
+- Chart: `lightweight-charts` v5.3 + `deepentropy/lightweight-charts-drawing`, `ChartState` adapter; indicators from Runtime. `lightweight-charts` and `dataviz` skills.
 
-## Flusso Impeccable
+## Impeccable flow
 
-1. `.claude/skills/impeccable/scripts/impeccable context`, poi `reference/new-work.md`. Il mondo è "canon" (standard di categoria): annotalo come impegno di brand in PRODUCT.md (già presente) e scrivi il direction contract nel surface brief (`impeccable surface-brief write`), con `seed: none (pinned)` e le parole di Luca che lo fissano.
-2. Leggi `reference/craft-floor.md` prima di ogni modifica UI.
-3. Costruisci: proxy Vite verso il Runtime, client tipizzato di `/v1` (comandi con `Idempotency-Key` e `X-Actor: cockpit`, letture, SSE con replay `Last-Event-ID`), shell, poi Terminale. Tutti gli stati del brief.
-4. Verifica: `impeccable first-viewport ... --capture .impeccable/review` (desktop e mobile 390 px), `impeccable detect --json`, screenshot Playwright, poi `impeccable-finish-reviewer` e `impeccable-documenter` per `DESIGN.md`. Poi `/impeccable critique` e `/impeccable audit`.
+1. `.claude/skills/impeccable/scripts/impeccable context`, then `reference/new-work.md`. The world is "canon" (category standard): annotate it as brand commitment in PRODUCT.md (already present) and write the direction contract in the surface brief (`impeccable surface-brief write`), with `seed: none (pinned)` and Luca's words that fix it.
+2. Read `reference/craft-floor.md` before every UI change.
+3. Build: Vite proxy to Runtime, typed `/v1` client (commands with `Idempotency-Key` and `X-Actor: cockpit`, reads, SSE with replay `Last-Event-ID`), shell, then Terminal. All brief states.
+4. Verify: `impeccable first-viewport ... --capture .impeccable/review` (desktop and mobile 390 px), `impeccable detect --json`, Playwright screenshots, then `impeccable-finish-reviewer` and `impeccable-documenter` for `DESIGN.md`. Then `/impeccable critique` and `/impeccable audit`.
 
-## Dipendenze dal backend
+## Backend dependencies
 
-Un'altra sessione aggiunge al Runtime barre OHLCV, indicatori, annotazioni condivise, `added_by` della watchlist e un dev server con dati finti (`.scratch/cockpit/handoff-backend-terminal.md`). Finché quel lavoro non è sul tuo branch: costruisci shell, watchlist, ordini e stati con gli endpoint che esistono già (`docs/dashboard.md`), e il grafico dietro l'adattatore `ChartState`. Non inventare dati in produzione; per sviluppo usa il Runtime di test (`build_test_office` + `Runtime`, vedi `tests/runtime/test_http.py`). Quando il branch del backend è pronto, chiedi a Luca se unirlo.
+Another session adds to the Runtime OHLCV bars, indicators, shared annotations, watchlist `added_by` and a dev server with fake data (`.scratch/cockpit/handoff-backend-terminal.md`). Until that work is on your branch: build shell, watchlist, orders and states with existing endpoints (`docs/dashboard.md`), and the chart behind the `ChartState` adapter. No fake production data; for development use the test Runtime (`build_test_office` + `Runtime`, see `tests/runtime/test_http.py`). When the backend branch is ready, ask Luca whether to merge it.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere sorgenti; `graphify update .` dopo modifiche al codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo modello `my-combo`, mai `free`. Lavoro pesante a subagenti.
-- Non toccare il backend (`runtime/`, `storage/`, ecc.): lo fa l'altra sessione.
+- graphify: `graphify query "<question>"` before reading sources; `graphify update .` after code changes.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only model `my-combo`, never `free`. Heavy work to subagents.
+- Do not touch backend (`runtime/`, `storage/`, etc.): the other session does it.

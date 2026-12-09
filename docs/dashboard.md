@@ -36,14 +36,14 @@ The Trading Agent single-writer Runtime process exposes an HTTP and Server-Sent 
     - `refresh_data`: Trigger data pre-fetch cache refresh (returns HTTP 202).
     - `mark_inbox_read`: Mark system alert inbox item as read.
     - `ingest_alert`: Ingest external alert into PM inbox.
-    - `update_risk_limits`, `close_position`, `modify_exit`: see §2.5 (Portafoglio).
+    - `update_risk_limits`, `close_position`, `modify_exit`: see §2.5 (Portfolio).
     - `forward_news`: Forward a news item to an agent or ticker chat (`news_id`, `to`, `note`).
     - `add_news_source`: Register a new news source (`provider`, `name`, `url`).
     - `set_news_source_enabled`: Enable or disable a news source (`source_id`, `enabled`).
     - `remove_news_source`: Remove a news source (`source_id`).
     - `refresh_news`: Trigger immediate news ingestion (`source_id` optional).
 
-    - `bridge_say`, `bridge_rename_conversation`, `bridge_archive_conversation`, `bridge_stop`, `bridge_action_decide`, `mark_briefing_seen`: see §2.6 (Assistente & Bridge Agent).
+    - `bridge_say`, `bridge_rename_conversation`, `bridge_archive_conversation`, `bridge_stop`, `bridge_action_decide`, `mark_briefing_seen`: see §2.6 (Assistant & Bridge Agent).
   - Returns `CommandResult` as JSON: `{"ok": bool, "data": {...}, "reasons": [...]}`. A domain refusal (for example an order that is not pending) is `ok: false` with reasons, not an HTTP error. Validation errors are HTTP 422; unknown commands are 404. Repeating the same `Idempotency-Key` returns the saved result without executing again.
 
 ### 2.3 Read Model (Queries)
@@ -72,7 +72,7 @@ The Trading Agent single-writer Runtime process exposes an HTTP and Server-Sent 
     - `/v1/read/indicators?ticker=&timeframe=1h&names=ema20,rsi14,atr14,sma20,macd,pivot`: Series aligned with bars.
     - `/v1/read/annotations?ticker=&include_struck=`: Chart annotations (shared environment).
     - `/v1/read/equity_history?from=&to=`: Portfolio equity history; every point also has `drawdown_fraction` (<= 0, versus the running peak of the returned range).
-    - `/v1/read/portfolio_summary`, `positions`, `allocation`, `performance`, `attribution`, `risk_limits`, `risk_limits_history`: Portafoglio page, see §2.5.
+    - `/v1/read/portfolio_summary`, `positions`, `allocation`, `performance`, `attribution`, `risk_limits`, `risk_limits_history`: Portfolio page, see §2.5.
     - `/v1/read/inbox?unread_only=&limit=`: System alert notifications.
     - `/v1/read/scheduled_tasks?status=&limit=`: Scheduled tasks.
     - `/v1/read/news?ticker=&theme=&source_id=&provider=&scope=all|portfolio|watchlist&q=&before=&limit=`: Paginated news items contract.
@@ -115,9 +115,9 @@ The Trading Agent single-writer Runtime process exposes an HTTP and Server-Sent 
     - `bridge.action`: Action proposed, confirmed, dismissed, executed, or failed (`conversation_id`, `action`).
     - `briefing.updated`: Briefing baseline updated by `mark_briefing_seen` (`since`).
   - Terminal & chart event types: `annotation.created`, `annotation.updated`, `annotation.struck`.
-  - Portafoglio events (published only after the transaction commits, never on rollback): `portfolio.updated` (`reason`, `ticker`), `position.changed` (`ticker`, `trade_id`, `change` in `opened` | `reduced` | `closed` | `exit_levels` | `trailing_stop`, `qty_remaining`, `stop_price`, `target_price`), `risk_limits.updated` (`version`, `updated_by`, `reason`, `before`, `after`, `limits`), plus the existing `order.created`, `order.status_changed`, `trade.opened`, `trade.closed` and the new `trade.reduced` (partial close: `trade_id`, `ticker`, `qty`, `price`, `ts`). `portfolio.updated` is emitted by trade opens/reduces/closes and by `reconcile_broker` (which also keeps emitting `portfolio.synced`).
+  - Portfolio events (published only after the transaction commits, never on rollback): `portfolio.updated` (`reason`, `ticker`), `position.changed` (`ticker`, `trade_id`, `change` in `opened` | `reduced` | `closed` | `exit_levels` | `trailing_stop`, `qty_remaining`, `stop_price`, `target_price`), `risk_limits.updated` (`version`, `updated_by`, `reason`, `before`, `after`, `limits`), plus the existing `order.created`, `order.status_changed`, `trade.opened`, `trade.closed` and the new `trade.reduced` (partial close: `trade_id`, `ticker`, `qty`, `price`, `ts`). `portfolio.updated` is emitted by trade opens/reduces/closes and by `reconcile_broker` (which also keeps emitting `portfolio.synced`).
 
-### 2.5 Portafoglio (read model, commands, formulas)
+### 2.5 Portfolio (read model, commands, formulas)
 
 Conventions: amounts are numbers in the account currency, percentages are fractions (`0.25` = 25%), timestamps are ISO UTC. Weights are relative to the equity of the latest snapshot.
 
@@ -144,7 +144,7 @@ Conventions: amounts are numbers in the account currency, percentages are fracti
 - `modify_exit {ticker, stop_price|null, target_price|null, dry_run, confirm}`: stop must be positive and below the current price, target above it, stop below target. Tightening the stop (or changing only the target) is always allowed, also in Halt (protective). Widening the stop recomputes the open risk and runs the Risk Gate per-trade risk check; a violation is `ok:false` with `reasons`. It updates the protective order on the broker (`modify_stop` / `modify_take_profit`), the trade (`stop_price`, `target_price`), the trailing state and emits `position.changed` (`exit_levels`).
 - `dry_run: true` on `close_position` / `modify_exit` returns `ok:true` with `data:{dry_run:true, ...}` and `risk_gate:{allowed, reasons}` and performs no write and no event. Close preview: `qty`, `qty_remaining_after`, `reference_price`, `estimated_value`, `estimated_realized_pnl`, `closes_position`. Modify preview: `stop_price`, `target_price`, `previous_*`, `widening_stop`, `tightening_stop`, `open_risk_before`, `open_risk`, `open_risk_fraction`.
 
-### 2.6 Configurazioni (Impostazioni, Prompt, Segreti, Salute e Backup)
+### 2.6 Settings (Settings, Prompts, Secrets, Health and Backup)
 
 **Reads**
 - `/v1/read/settings`: `{version, updated_ts, updated_by, pending_restart: [key], sections: [{id, title, items: [{key, label, description, type, value, default, min, max, options, unit, apply, capital, overridden}]}]}`
@@ -168,9 +168,9 @@ Conventions: amounts are numbers in the account currency, percentages are fracti
 
 **Real-broker note**: `close_position` on `AlpacaBracketAdapter` (cancel the stop/take-profit legs, market or limit sell, OCO on the residual quantity) is only covered with a fake Alpaca client; it has not been verified on a paper account.
 
-### 2.6 Assistente & Bridge Agent
+### 2.6 Assistant & Bridge Agent
 
-The Assistente is the home page of the Cockpit where Luca interacts in natural language with the **Bridge Agent** (`agents.bridge`), an active peer in the Runtime with full read access, cross-agent communication, and direct UI action capabilities.
+The Assistant is the home page of the Cockpit where Luca interacts in natural language with the **Bridge Agent** (`agents.bridge`), an active peer in the Runtime with full read access, cross-agent communication, and direct UI action capabilities.
 
 **Data contracts**
 ```
@@ -209,6 +209,6 @@ The Cockpit frontend connects to:
 - The Runtime has **no CORS middleware**. A browser app served from another origin (for example the Vite dev server) reaches the API through a same-origin proxy or needs CORS added to the Runtime.
 - The browser `EventSource` cannot send an `Authorization` header. On loopback without `TRADING_AGENT_API_TOKEN` this is not needed; with a token, the event stream needs another mechanism (for example a proxy that adds the header).
 - Multiple accounts: each Runtime has its own URL, and the UI selects an account by selecting the Runtime URL. There is no registry of Runtimes in the backend.
-- Development without a broker or LLM: run `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit.db` (options: `--approval-mode manual|auto`). It recreates the database on every start and seeds a realistic scenario from `scripts/dev_cockpit_scenario.py`: deterministic NYSE 15m bars for a fixed set of tickers (unknown symbols return no bars), a watchlist with mixed authors, signed annotations, orders in every state, open and closed trades, equity history, agent analyses and inbox items. For the Portafoglio page it also seeds 6 open positions on 4 sectors (Technology near its sector limit) with stop and target, ~26 closed trades over a year (all exit reasons, different proposing agents), ~1 year of daily equity correlated with daily SPY bars, one risk-limits change in the history, and a fake broker that executes `close_position` / `modify_exit` (`tests/fakes/bracket_broker.py`, never production). It uses `build_test_office` and `Runtime`. Development only: never point a production cockpit at it.
+- Development without a broker or LLM: run `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit.db` (options: `--approval-mode manual|auto`). It recreates the database on every start and seeds a realistic scenario from `scripts/dev_cockpit_scenario.py`: deterministic NYSE 15m bars for a fixed set of tickers (unknown symbols return no bars), a watchlist with mixed authors, signed annotations, orders in every state, open and closed trades, equity history, agent analyses and inbox items. For the Portfolio page it also seeds 6 open positions on 4 sectors (Technology near its sector limit) with stop and target, ~26 closed trades over a year (all exit reasons, different proposing agents), ~1 year of daily equity correlated with daily SPY bars, one risk-limits change in the history, and a fake broker that executes `close_position` / `modify_exit` (`tests/fakes/bracket_broker.py`, never production). It uses `build_test_office` and `Runtime`. Development only: never point a production cockpit at it.
 - Frontend: `cd frontend && npm install && npm run dev`. Vite serves on `COCKPIT_PORT` (default 5174) and proxies `/v1` to `COCKPIT_RUNTIME_URL` (default `http://127.0.0.1:8766`), because the Runtime has no CORS. Extra accounts come from `VITE_COCKPIT_RUNTIMES` (JSON list of `{id, label, url}`). The visual system is in `DESIGN.md`.
 

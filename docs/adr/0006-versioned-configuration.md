@@ -1,10 +1,10 @@
-# ADR 0006: Configurazione Versionata, Prompt e Segreti
+# ADR 0006: Versioned Configuration, Prompts and Secrets
 
-## Contesto
-La pagina Configurazioni del cockpit richiede impostazioni di ufficio versionate, prompt degli agenti versionati, chiavi API gestite in sola scrittura fuori dal repository e dal DB con permessi strict (`0600`), e salute del Runtime.
+## Context
+The cockpit Configurations page requires versioned office settings, versioned agent prompts, API keys managed write-only outside the repository and the DB with strict (`0600`) permissions, and Runtime health.
 
-## Decisione
-1. **Impostazioni versionate** (`SettingsStore`): `office.toml` è il default (v0); le modifiche dal cockpit creano versioni in `settings_versions` con attore, motivo, prima e dopo. Le modifiche `live` vengono lette dal motore e scheduler; quelle `restart` sono salvate e segnalate come in attesa.
-2. **Prompt versionati** (`PromptStore`): prompt in `prompts/*.md` come default; versioni salvate in `prompt_versions`. Il caricamento legge la versione attiva al ciclo successivo.
-3. **Segreti in sola scrittura** (`SecretsManager`): file dedicato fuori da repo e DB con permessi `0600` (`secrets.env` accanto al DB, quindi nello stesso volume Docker; sovrascrivibile con `TRADING_AGENT_SECRETS_PATH`), scrittura atomica. Il Runtime li sovrappone all'ambiente all'avvio (`storage.secrets.runtime_env`): una chiave nuova vale dal riavvio successivo. Precedenza su `.env` e variabili d'ambiente. I valori non compaiono mai in log, risposte o eventi.
-4. **Salute e Backup**: endpoint `runtime_health` completo, comando `backup_db` per backup online in SQLite e rotazione.
+## Decision
+1. **Versioned settings** (`SettingsStore`): `office.toml` is the default (v0); cockpit changes create versions in `settings_versions` with actor, reason, before and after. `live` changes are read by the engine and scheduler; `restart` changes are saved and flagged as pending.
+2. **Versioned prompts** (`PromptStore`): prompts in `prompts/*.md` as default; versions saved in `prompt_versions`. Loading reads the active version at the next cycle.
+3. **Write-only secrets** (`SecretsManager`): dedicated file outside repo and DB with `0600` permissions (`secrets.env` next to the DB, therefore in the same Docker volume; overridable with `TRADING_AGENT_SECRETS_PATH`), atomic write. The Runtime overlays them on the environment at startup (`storage.secrets.runtime_env`): a new key takes effect from the next restart. Precedence over `.env` and environment variables. Values never appear in logs, responses or events.
+4. **Health and Backup**: complete `runtime_health` endpoint, `backup_db` command for online SQLite backup and rotation.

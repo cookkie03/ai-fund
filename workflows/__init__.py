@@ -1,1 +1,1 @@
-"""Composizione degli agenti, trigger e scheduling."""
+"""Composition of agents, triggers and scheduling."""

@@ -26,7 +26,7 @@ type BridgeState = {
   /** The page's context, attached to every message sent from the side Bridge. */
   pageContext: BridgeContext | null;
   contextLabel: (c: BridgeContext | null) => string | null;
-  /** Pages with a selection (Portafoglio's position) declare it here. */
+  /** Pages with a selection (Portfolio's position) declare it here. */
   setPageRef: (ref: { type: string; id: string; ticker?: string | null } | null) => void;
   live: Record<number, LiveTurn>;
   pending: PendingSend[];
@@ -34,7 +34,7 @@ type BridgeState = {
   send: (text: string, opts?: SendOpts) => Promise<number | null>;
   retry: (key: string) => void;
   discard: (key: string) => void;
-  /** Text to put in the composer (the shell's "scrivi a un agente"). */
+  /** Text to put in the composer (the shell's "write to an agent"). */
   seed: { text: string; nonce: number } | null;
   seedComposer: (text: string) => void;
 };

@@ -1,1 +1,1 @@
-"""Interfacce delle capacità disponibili agli agenti."""
+"""Interfaces of the capabilities available to agents."""

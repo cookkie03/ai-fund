@@ -1,4 +1,4 @@
-// Wire types of the Bridge agent and the Assistente's reads. Field names are exactly the binding contract
+// Wire types of the Bridge agent and the Assistant's reads. Field names are exactly the binding contract
 // in .scratch/assistant/handoff-backend.md. Fractions stay fractions, timestamps ISO UTC.
 
 export type RefType = "ticker" | "order" | "position" | "proposal" | "cycle" | "agent" | "trade";

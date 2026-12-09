@@ -130,7 +130,7 @@ def test_trade_manager_events(db, event_log):
 def test_office_deliver_cycle_events(db, event_log):
     # Setup test office with scripted responses that immediately decide
     pm_response = {
-        "content": "Decision: rimando. Ticker needs more clarity.",
+        "content": "Decision: auto-deferred. Ticker needs more clarity.",
         "tool_calls": [],
     }
     backend = ScriptedBackend({"Portfolio Manager": [pm_response]})

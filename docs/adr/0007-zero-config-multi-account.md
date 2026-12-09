@@ -1,44 +1,44 @@
-# ADR 0007: Zero configurazione, setup dal browser e più conti in un processo
+# ADR 0007: Zero configuration, setup from the browser and multiple accounts in one process
 
-Stato: accettata da Luca il 2026-12-06. Sostituisce in parte l'[ADR 0003](0003-single-writer-event-driven-runtime.md) (un Runtime per conto) e l'[ADR 0006](0006-versioned-configuration.md) (segreti in file, `office.toml` come default).
+Status: accepted by Luca on 2026-12-06. Partially replaces [ADR 0003](0003-single-writer-event-driven-runtime.md) (one Runtime per account) and [ADR 0006](0006-versioned-configuration.md) (secrets in file, `office.toml` as default).
 
-## Contesto
+## Context
 
-Oggi per avviare il prodotto bisogna scrivere un `.env` (chiavi del broker e dell'LLM, URL del conto, token API, porta) e a volte `config/office.toml`. Senza le chiavi del broker il motore non parte. Un conto in più richiede un altro container con un altro `.env`. Il cockpit permette di cambiare alcune impostazioni e di salvare le chiavi, ma la configurazione resta sparsa su quattro livelli.
+Today, to start the product you need to write a `.env` (broker and LLM keys, account URL, API token, port) and sometimes `config/office.toml`. Without the broker keys the engine does not start. An additional account requires another container with another `.env`. The cockpit allows changing some settings and saving keys, but configuration remains scattered across four levels.
 
-Luca vuole un prodotto centrato sul frontend: si lancia un comando, si apre il browser, si configura tutto da lì.
+Luca wants a frontend-centered product: run a command, open the browser, configure everything from there.
 
-## Decisione
+## Decision
 
-1. **Un solo container, un solo comando.** Il motore serve anche il frontend compilato. Spariscono nginx, il container `cockpit` e `TRADING_AGENT_API_TOKEN`. L'unico stato è il volume dati:
+1. **One container, one command.** The engine also serves the compiled frontend. nginx, the `cockpit` container and `TRADING_AGENT_API_TOKEN` disappear. The only state is the data volume:
    ```bash
    docker run -d -p 3000:8765 -v ai-fund:/data ai-fund
    ```
-2. **Nessun file di configurazione.** `.env`, `.env.example` e `config/office.toml` vengono eliminati. I default di fabbrica vivono nel codice (`OfficeSettings`), tutto il resto nel DB.
-3. **Primo avvio guidato.** Se nel volume non c'è ancora un utente, il motore parte in modalità setup e il browser mostra la procedura guidata: creazione della password, poi del primo conto.
-4. **Accesso con password.** Login dal browser con cookie di sessione. Nel DB si salva solo l'hash della password. **Recupero:** chi ha accesso alla macchina crea un file vuoto `reset-password` nel volume e riavvia; il cockpit chiede una password nuova e il file viene rimosso. La CLI dentro il container usa un token interno generato al primo avvio e salvato nel volume, mai mostrato all'utente.
-5. **Conto.** Un conto ha un nome ed è definito dal broker: tipo (oggi Alpaca), URL e chiavi. Ogni conto ha poi i **propri** endpoint LLM (uno o più, con nome, URL e chiave), le **proprie** credenziali dei vendor dati quando servono, le proprie impostazioni, i propri prompt e i propri limiti di rischio, che partono dai default e sono gestiti da chi usa il conto.
-6. **Più conti in un solo processo, un DB per conto.** Un DB di controllo (`/data/control.db`: utente, conti, connessioni) e un file SQLite per conto (`/data/accounts/<id>/office.db`) con lo schema attuale invariato. Un supervisore tiene un Runtime per conto: l'isolamento del rischio voluto dall'ADR 0003 resta, senza container e porte in più. Le API diventano `/v1/accounts/{id}/…`. Resta SQLite: un solo processo scrive, nessun servizio in più, backup come copia di file. PostgreSQL torna in discussione solo con più processi o più macchine.
-7. **Segreti cifrati nel DB di controllo.** Le chiavi di broker, LLM e vendor sono cifrate con una chiave generata al primo avvio e salvata nel volume (`/data/master.key`, 0600), esclusa dai backup del DB. Le chiavi sono in sola scrittura dal cockpit: si vedono solo le ultime 4 cifre.
-8. **Applicazione delle modifiche: pulsante «Riavvia conto».** Chiavi, connessioni e impostazioni `restart` si salvano subito. Il cockpit mostra cosa aspetta e un pulsante per ricostruire solo quel conto (broker, LLM, vendor) senza fermare gli altri. Un conto con configurazione incompleta resta visibile ma fermo, con l'indicazione di cosa manca.
-9. **Strato vendor standard.** Un'interfaccia `Vendor` nostra: ogni vendor dichiara i tipi di dato che fornisce, le credenziali che gli servono e come si esegue una richiesta. OpenBB è un'implementazione che porta con sé tutti i suoi vendor (Yahoo compreso, senza adapter diretti duplicati) e tutti i suoi comandi. Alpaca news, RSS e i vendor futuri non presenti in OpenBB si aggiungono nello stesso modo. Per ogni conto e tipo di dato si sceglie il vendor dal cockpit.
-10. **Migrazione.** Al primo avvio della nuova versione, se esiste il DB attuale (`/data/trading-agent.db`), la procedura guidata propone di adottarlo come primo conto. Le chiavi si reinseriscono dal browser: nessun import da `.env`.
+2. **No configuration file.** `.env`, `.env.example` and `config/office.toml` are deleted. Factory defaults live in code (`OfficeSettings`), everything else in the DB.
+3. **Guided first launch.** If no user exists yet in the volume, the engine starts in setup mode and the browser shows the wizard: password creation, then the first account.
+4. **Password access.** Login from the browser with session cookie. The DB stores only the password hash. **Recovery:** anyone with access to the machine creates an empty `reset-password` file in the volume and restarts; the cockpit asks for a new password and the file is removed. The CLI inside the container uses an internal token generated at first launch and saved in the volume, never shown to the user.
+5. **Account.** An account has a name and is defined by the broker: type (today Alpaca), URL and keys. Each account then has its own LLM endpoints (one or more, with name, URL and key), its own data vendor credentials when needed, its own settings, its own prompts and its own risk limits, which start from defaults and are managed by whoever uses the account.
+6. **Multiple accounts in one process, one DB per account.** A control DB (`/data/control.db`: user, accounts, connections) and a SQLite file per account (`/data/accounts/<id>/office.db`) with the current schema unchanged. A supervisor keeps one Runtime per account: the risk isolation wanted by ADR 0003 remains, without containers and extra ports. APIs become `/v1/accounts/{id}/…`. SQLite remains: one process writes, no extra service, backup as file copy. PostgreSQL returns to discussion only with multiple processes or multiple machines.
+7. **Encrypted secrets in the control DB.** Broker, LLM and vendor keys are encrypted with a key generated at first launch and saved in the volume (`/data/master.key`, 0600), excluded from DB backups. Keys are write-only from the cockpit: only the last 4 digits are visible.
+8. **Change application: «Restart account» button.** Keys, connections and `restart` settings are saved immediately. The cockpit shows what is pending and a button to rebuild only that account (broker, LLM, vendor) without stopping the others. An account with incomplete configuration remains visible but stopped, with an indication of what is missing.
+9. **Standard vendor layer.** A `Vendor` interface of ours: each vendor declares the data types it provides, the credentials it needs and how to execute a request. OpenBB is an implementation that brings all its vendors (Yahoo included, without duplicate direct adapters) and all its commands. Alpaca news, RSS and future vendors not present in OpenBB are added the same way. For each account and data type the vendor is chosen from the cockpit.
+10. **Migration.** At first launch of the new version, if the current DB exists (`/data/trading-agent.db`), the wizard proposes adopting it as first account. Keys are re-entered from the browser: no import from `.env`.
 
-## Alternative scartate
+## Alternatives discarded
 
-- **Token mostrato nei log al primo avvio** al posto della password: più semplice, ma scomodo e facile da perdere.
-- **Nessun accesso** perché il cockpit è solo sulla tailnet: nessuna protezione se la porta viene esposta per errore.
-- **Password leggibile in un file del volume:** comoda, ma la legge chiunque abbia il volume o un suo backup.
-- **`account_id` in tutto lo schema in un solo DB:** già scartato nell'ADR 0003. Un file per conto lascia lo schema invariato e isola i dati.
-- **PostgreSQL:** un container in più e la riscrittura di `storage/office_db.py` (circa 2.400 righe di SQL), senza un beneficio con un solo processo che scrive.
-- **Applicazione a caldo di ogni modifica:** Luca preferisce decidere lui quando riavviare un conto.
-- **`.env` e `office.toml` conservati come default di fabbrica:** due fonti di verità e possibili fraintendimenti.
+- **Token shown in logs at first launch** instead of the password: simpler, but inconvenient and easy to lose.
+- **No access** because the cockpit is only on the tailnet: no protection if the port is exposed by mistake.
+- **Password readable in a volume file:** convenient, but readable by anyone with the volume or one of its backups.
+- **`account_id` across the whole schema in a single DB:** already discarded in ADR 0003. One file per account leaves the schema unchanged and isolates data.
+- **PostgreSQL:** one more container and rewriting `storage/office_db.py` (about 2,400 lines of SQL), without benefit with one writing process.
+- **Hot application of every change:** Luca prefers deciding when to restart an account.
+- **`.env` and `office.toml` kept as factory defaults:** two sources of truth and possible misunderstandings.
 
-## Piano a fette
+## Slice plan
 
-1. Container unico: il motore serve il frontend; Dockerfile multi-stage; via nginx e token.
-2. DB di controllo, setup, login, file di reset, token interno della CLI.
-3. Conti e connessioni: API, segreti cifrati, supervisore multi-conto, `/v1/accounts/{id}/…`, «Riavvia conto», adozione del DB esistente.
-4. Eliminazione di `.env`, `.env.example`, `office.toml` e delle letture di variabili d'ambiente per la configurazione.
-5. Strato vendor standard, con OpenBB, Alpaca news e RSS come implementazioni e credenziali per conto.
-6. Frontend: procedura guidata, login, selettore del conto, pagine Connessioni e vendor.
+1. Unique container: the engine serves the frontend; Dockerfile multi-stage; remove nginx and token.
+2. Control DB, setup, login, reset file, CLI internal token.
+3. Accounts and connections: API, encrypted secrets, multi-account supervisor, `/v1/accounts/{id}/…`, «Restart account», adoption of existing DB.
+4. Removal of `.env`, `.env.example`, `office.toml` and environment variable reads for configuration.
+5. Standard vendor layer, with OpenBB, Alpaca news and RSS as implementations and credentials per account.
+6. Frontend: wizard, login, account selector, Connections and vendor pages.

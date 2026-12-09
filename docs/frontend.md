@@ -31,61 +31,60 @@
 - Verify layouts with Playwright.
 - Capture screenshots at desktop and mobile sizes.
 - Fix visual inconsistencies before completing tasks.
-## Pagine del cockpit (decise il 2026-11-20)
-Sei pagine, un solo design system. Dettaglio in `PRODUCT.md`. L'idea del **collega jolly** pervade tutta la UI: l'utente lavora sullo stesso materiale degli agenti, con le stesse letture e scritture via Runtime.
-1. **Assistente** (home): chat con il Bridge agent, pari dell'utente. Si progetta ora la UI/UX; l'agente si implementa dopo nel Runtime.
-2. **Ufficio**: agenti, loro chat (lettura e scrittura) e stream dei tool chiamati.
-3. **Terminale**: pagina moderna e densa su TradingView lightweight-charts, ambiente principale del Technical Analyst: prezzo, volumi, indicatori e disegni condivisi agenti/utente; ordini aperti e pendenti; agenti attivi sullo strumento; watchlist condivisa e modificabile. Niente order book.
-4. **Notizie**: l'ambiente news degli agenti, con gli stessi tool: leggere, filtrare, selezionare e inviare notizie agli agenti.
-5. **Portafoglio**: statistiche, esposizione, allocazione, posizioni, trade; metriche e vincoli di rischio che il portafoglio deve rispettare.
-6. **Configurazioni**: agenti, modelli, prompt, schedule, budget, provider, account, DB, salute del Runtime.
+## Cockpit pages (decided 2026-11-20)
+Six pages, one design system. Details in `PRODUCT.md`. The idea of the **colleague agent** pervades the entire UI: the user works on the same material as the agents, with the same reads and writes via the Runtime.
+1. **Assistant** (home): chat with the Bridge agent, user's peer. UI/UX is designed now; the agent is implemented later in the Runtime.
+2. **Office**: agents, their chats (read and write) and stream of tool calls.
+3. **Terminal**: modern and dense page on TradingView lightweight-charts, main environment of the Technical Analyst: price, volumes, indicators and shared agent/user drawings; open and pending orders; active agents on the instrument; shared and modifiable watchlist. No order book.
+4. **News**: the agents' news environment, with the same tools: read, filter, select and send news to agents.
+5. **Portfolio**: statistics, exposure, allocation, positions, trades; metrics and risk limits the portfolio must respect.
+6. **Settings**: agents, models, prompts, schedule, budget, provider, account, DB, Runtime health.
 
-Direzione visiva: lo standard di ogni genere eseguito al livello dei migliori prodotti, componenti moderni e belli da applicazione professionale, senza metafore. L'input dell'utente è un parere che gli agenti pesano; il Risk Gate resta sovrano.
+Visual direction: the standard of each genre executed at the level of the best products, modern and beautiful components for professional application, without metaphors. User input is an opinion that agents weigh; the Risk Gate remains sovereign.
 
-## Workflow Impeccable
-1. `shape`: un brief per pagina (job, dati reali dal Runtime, stati, interazioni), in `.impeccable/` come surface brief.
-2. Riferimenti di qualità (non da copiare): Terminale come TradingView e IBKR TWS; Assistente e Ufficio come app di Claude, Linear e Slack; Portafoglio professionale nelle informazioni e moderno nell'uso (Revolut, Trade Republic, ma più densi). Niente giro di direzioni con metafore.
-   Ordine: shell comune + Terminale per primi.
-3. Sistema condiviso: shell, token e componenti shadcn una volta sola, poi le pagine.
-4. Build in codice pagina per pagina (le superfici operative sono code-led), con i gap di backend chiusi prima della pagina che li usa.
-5. Per ogni pagina: `critique`, `audit`, screenshot Playwright desktop e mobile, finish review.
-6. A fine build: `DESIGN.md` dal codice costruito (documenter).
+## Impeccable workflow
+1. `shape`: a page brief (job, real Runtime data, states, interactions), in `.impeccable/` as surface brief.
+2. Quality references (not to copy): Terminal like TradingView and IBKR TWS; Assistant and Office like Claude, Linear and Slack apps; professional Portfolio in information and modern in use (Revolut, Trade Republic, but denser). No direction round-trip with metaphors.
+   Order: common shell + Terminal first.
+3. Shared system: shell, tokens and shadcn components once only, then pages.
+4. Build in code page by page (operational surfaces are code-led), with backend gaps closed before the page that uses them.
+5. For each page: `critique`, `audit`, Playwright desktop and mobile screenshots, finish review.
+6. At end of build: `DESIGN.md` from built code (documenter).
 
-## Prima build e rifinitura (2026-11-21)
-- Claude Opus 5.5 e GPT 6.1 Terra hanno eseguito lo stesso handoff di shell e Terminale. Luca ha scelto la build di Opus (branch `claude/cockpit-frontend-opus-54052e`, da unire solo con il suo ok).
-- La build è professionale ma non ancora bella. Segue una rifinitura "Apple-like", senza liquid glass:
-  - livelli al posto di grigio piatto e linee di 1 px: la barra laterale arretra, il contenuto avanza, più spazio;
-  - gerarchia tipografica: prezzo grande e protagonista, etichette che arretrano;
-  - grafico quieto: linee sottili, griglia appena visibile, niente etichette sovrapposte, colore solo dove serve;
-  - movimento morbido su transizioni, hover e pannelli;
-  - pulsanti, tabelle e badge degli agenti curati, mai di default.
-- Riferimenti di rifinitura: Robinhood Legend (il più vicino), app Borsa di macOS, Linear (redesign recente), Raycast, Things 3, Finder e pannelli di Xcode.
-- Il grafico resta TradingView lightweight-charts con lightweight-charts-drawing: cambia solo lo stile.
-- Stato unico del grafico (approvato): ticker, timeframe, indicatori, disegni con autore e stato, note vivono nel Runtime. UI e agenti leggono e scrivono lo stesso stato con comandi ed eventi; la libreria è solo una vista.
-- Flusso: varianti di direzione servite a Luca sul Mac, poi applicazione a shell e Terminale, critique, audit e aggiornamento di `DESIGN.md`.
+## First build and refinement (2026-11-21)
+- Claude Opus 5.5 and GPT 6.1 Terra executed the same shell and Terminal handoff. Luca chose the Opus build (branch `claude/cockpit-frontend-opus-54052e`, to be merged only with his ok).
+- The build is professional but not yet beautiful. An "Apple-like" refinement follows, without liquid glass:
+  - levels instead of flat gray and 1 px lines: the sidebar recedes, content advances, more space;
+  - typographic hierarchy: large and prominent price, labels receding;
+  - quiet chart: thin lines, barely visible grid, no overlapping labels, color only where needed;
+  - smooth movement on transitions, hover and panels;
+  - curated agent buttons, tables and badges, never default.
+- Refinement references: Robinhood Legend (closest), macOS Stocks app, Linear (recent redesign), Raycast, Things 3, Finder and Xcode panels.
+- The chart remains TradingView lightweight-charts with lightweight-charts-drawing: only style changes.
+- Single chart state (approved): ticker, timeframe, indicators, drawings with author and state, notes live in the Runtime. UI and agents read and write the same state with commands and events; the library is only a view.
+- Flow: direction variants served to Luca on Mac, then application to shell and Terminal, critique, audit and `DESIGN.md` update.
 
-### Stile scelto: Legend (2026-11-21)
+### Chosen style: Legend (2026-11-21)
 
-Tra tre varianti — A Calma ispirata a Linear, B Legend ispirata a Robinhood Legend e C Borsa ispirata a macOS — Luca ha scelto B Legend. Ha approvato il risultato applicato: «così va bene». Il commit è `3167eac` sul branch `claude/cockpit-frontend-opus-54052e`, non ancora unito.
+Among three variants — A Calm inspired by Linear, B Legend inspired by Robinhood Legend and C Borsa inspired by macOS — Luca chose B Legend. He approved the applied result: «so it's fine». The commit is `3167eac` on branch `claude/cockpit-frontend-opus-54052e`, not yet merged.
 
-Il fondo è quasi nero. I moduli sono tessere grafite separate da 10 px. Il prezzo è grande, a 30 px. I controlli sono segmentati, gli avatar degli autori sono pieni e il grafico è senza griglia.
+The background is almost black. Modules are separate graphite tiles separated by 10 px. Price is large, at 30 px. Controls are segmented, author avatars are full and the chart is without grid.
 
-Il layout funziona come VS Code. La watchlist si nasconde con Ctrl/⌘ B, il pannello attività con Ctrl/⌘ Alt B e gli ordini con Ctrl/⌘ J. I pannelli si ridimensionano trascinando lo spazio tra le tessere. Il layout resta salvato nel browser.
+The layout works like VS Code. The watchlist hides with Ctrl/⌘ B, the activity panel with Ctrl/⌘ Alt B and orders with Ctrl/⌘ J. Panels resize by dragging the space between tiles. The layout is saved in the browser.
 
-I raggi sono concentrici: 12 px per la tessera, 8 px per il controllo, 6 px per l'elemento e 4 px per il tag. I cerchi sono riservati agli avatar e ai pallini di stato. Il sistema completo è descritto in `DESIGN.md` sul branch della build.
+Radii are concentric: 12 px for the tile, 8 px for the control, 6 px for the element and 4 px for the tag. Circles are reserved for avatars and status dots. The complete system is described in `DESIGN.md` on the build branch.
 
-## Demo statica pubblica (2026-12-06)
+## Public static demo (2026-12-06)
 
-La demo GitHub Pages riusa la stessa UI e lo stesso `RuntimeClient` tipizzato, ma sostituisce il trasporto HTTP con `DemoRuntimeClient` (`frontend/src/lib/runtime/demo-client.ts`). Il dataset sintetico vive in `frontend/src/lib/runtime/demo-data.ts`: risponde a tutte le letture `/v1/read/*`, ai comandi `/v1/commands/*` e a `/v1/health` senza rete. Il client demo è selezionato solo con `VITE_DEMO=1`, impostato da `npm run build:demo` (`vite build --mode demo`).
+The GitHub Pages demo reuses the same UI and the same typed `RuntimeClient`, but replaces HTTP transport with `DemoRuntimeClient` (`frontend/src/lib/runtime/demo-client.ts`). The synthetic dataset lives in `frontend/src/lib/runtime/demo-data.ts`: it answers all `/v1/read/*` reads, `/v1/commands/*` commands and `/v1/health` without network. The demo client is selected only with `VITE_DEMO=1`, set by `npm run build:demo` (`vite build --mode demo`).
 
-- **Isolamento**: in demo nessun `fetch`, `EventSource`, credenziale o endpoint interno viene usato; i comandi modificano solo lo stato in memoria e le query vengono invalidate localmente al posto dell'SSE.
-- **Routing**: la build demo usa `HashRouter` e base `/ai-fund/`, così refresh e link diretti funzionano su Pages senza fallback server. La build normale resta su `BrowserRouter` e base `/`.
-- **Etichette**: badge demo fisso, account «DEMO · paper account» e pulsante di reset che svuota cache e storage e ricarica lo stato iniziale.
-- **Deploy**: `.github/workflows/pages.yml` pubblica solo da `main`; la CI esegue anche `npm run build:demo` su ogni pull request.
+- **Isolation**: in demo no `fetch`, `EventSource`, credential or internal endpoint is used; commands modify only in-memory state and queries are invalidated locally instead of SSE.
+- **Routing**: the demo build uses `HashRouter` and base `/ai-fund/`, so refresh and direct links work on Pages without server fallback. The normal build remains on `BrowserRouter` and base `/`.
+- **Labels**: fixed demo badge, account «DEMO · paper account» and reset button that empties cache and storage and reloads initial state.
+- **Deploy**: `.github/workflows/pages.yml` publishes only from `main`; CI also runs `npm run build:demo` on every pull request.
 
-La demo non è un ambiente di produzione e non dimostra il funzionamento del Runtime o del broker.
+The demo is not a production environment and does not demonstrate Runtime or broker operation.
 
-## Accesso (2026-12-06)
+## Access (2026-12-06)
 
-Fuori dalla demo, `App` passa da `AuthProvider` (`src/app/auth/`): `/v1/auth/status` decide tra la schermata di creazione password, quella di accesso e il cockpit. Un 401 dall'API riporta all'accesso; "Log out" sta nel menu dell'account. La build demo non mostra login.
-
+Outside the demo, `App` passes from `AuthProvider` (`src/app/auth/`): `/v1/auth/status` decides between password creation screen, login screen and cockpit. A 401 from the API returns to login; "Log out" is in the account menu. The demo build does not show login.

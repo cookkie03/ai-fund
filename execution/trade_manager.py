@@ -21,10 +21,10 @@ ExitReason = Literal["tp", "sl", "pm_sell", "expired", "reconciled_unknown"]
 
 
 def resolve_proposed_by(state: dict[str, Any] | None) -> str | None:
-    """Agente che ha proposto il trade, dallo stato condiviso del ticker.
+    """Agent that proposed the trade, from the ticker's shared state.
 
-    Il suggerimento `buy` con più convinzione, altrimenti l'autore della decisione del PM;
-    `None` se non determinabile (mai un nome inventato).
+    The `buy` suggestion with the highest conviction, otherwise the PM decision author;
+    `None` if not determinable (never an invented name).
     """
     if not state:
         return None
@@ -351,7 +351,7 @@ class TradeManager:
         self._trade_orders.pop(ticker, None)
 
         inbox_msg = (
-            f"Trade {tid} on {ticker} chiuso per riconciliazione: posizione broker assente ma fill non ricostruibile"
+            f"Trade {tid} on {ticker} closed for reconciliation: broker position missing but fill not reconstructable"
             if exit_reason == "reconciled_unknown"
             else f"Trade {tid} on {ticker} closed via {exit_reason} at {price_dec}"
         )
@@ -385,7 +385,7 @@ class TradeManager:
         ts: str | None = None,
         reason: str = "pm_sell",
     ) -> None:
-        """Chiusura parziale: riduce la quantità aperta e accumula il PnL realizzato."""
+        """Partial close: reduces the open quantity and accrues realized PnL."""
         trade = self.db.get_trade(trade_id)
         if not trade or trade["closed_ts"] is not None:
             raise KeyError(f"Open trade {trade_id} not found")
@@ -403,7 +403,7 @@ class TradeManager:
         )
         ticker = trade["ticker"]
         self.db.add_inbox(
-            "order_executed", f"Trade {trade_id} on {ticker} ridotto di {q} @ {px}", ts=now_ts
+            "order_executed", f"Trade {trade_id} on {ticker} reduced by {q} @ {px}", ts=now_ts
         )
         self._emit("trade.reduced", f"trade:{trade_id}",
                    {"trade_id": trade_id, "ticker": ticker, "qty": q, "price": px, "ts": now_ts})
@@ -418,7 +418,7 @@ class TradeManager:
         reason: str = "manual",
         actor: str = "trade_manager",
     ) -> dict[str, Any]:
-        """Aggiorna stop/target dell'ordine protettivo aperto, del trade e dello stato trailing."""
+        """Updates stop/target of the open protective order, of the trade and of the trailing state."""
         sym = ticker.upper()
         trade = self.get_open_trade(sym)
         if trade is None:

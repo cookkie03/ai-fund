@@ -1,9 +1,9 @@
 """Synthetic office scenario for the Cockpit dev server (development only, never production).
 
 Generates NYSE-session OHLCV bars (15m, aggregated to 1h and 1d) with a seeded random walk
-per ticker, and seeds watchlist, chart annotations signed by agents and by Luca, orders in
+for each ticker, and seeds watchlist, chart annotations signed by agents and by Luca, orders in
 every lifecycle state, open and closed trades, portfolio snapshots, ticker state, cycles,
-chats and inbox items, so every state of the Terminale can be exercised.
+chats and inbox items, so every state of the Terminal can be exercised.
 """
 
 from __future__ import annotations
@@ -206,10 +206,10 @@ _AGENTS = ("technical_analyst", "market_analyst", "fundamental_analyst", "portfo
 def _seed_portfolio(
     rt: Any, market: ScenarioMarketData, now: datetime, existing: dict[str, tuple[int, float, int]]
 ) -> None:
-    """Portafoglio per il cockpit: 6 posizioni su 4 settori (Technology vicino al limite),
-    storico di trade chiusi con motivi e agenti diversi, equity di oltre un anno, SPY giornaliero,
-    una modifica ai limiti e un broker finto che esegue close_position/modify_exit.
-    Solo sviluppo, mai produzione."""
+    """Cockpit portfolio: 6 positions across 4 sectors (Technology near the limit),
+    history of closed trades with different reasons and agents, over a year of equity, daily SPY,
+    a limits change and a fake broker that executes close_position/modify_exit.
+    Development only, never production."""
     from execution.risk_limits import RiskLimitsStore, defaults_from_settings
     from tests.fakes.bracket_broker import FakeBrokerOrder
 
@@ -252,7 +252,7 @@ def _seed_portfolio(
         db.insert_order_event(oid, "filled", {"price": entry, "qty": qty}, ts=_iso(now - ago))
         return oid
 
-    # posizioni aperte: AAPL e LLY esistono già; si aggiungono GOOGL, META, JPM, XOM
+    # open positions: AAPL and LLY already exist; adding GOOGL, META, JPM, XOM
     opens: dict[str, tuple[int, float, int]] = dict(existing)
     extra = {
         "GOOGL": (32, 6, "market_analyst", 0.965, 1.07),
@@ -313,7 +313,7 @@ def _seed_portfolio(
         )
         broker.client_map[order["client_order_id"]] = bid
 
-    # trade chiusi: ~24 in un anno, motivi e agenti diversi, alcuni negli ultimi giorni
+    # closed trades: ~24 in a year, different reasons and agents, some in the last days
     rng = random.Random(11)
     for i in range(24):
         sym = rng.choice(sorted(_PROFILE))
@@ -352,7 +352,7 @@ def _seed_portfolio(
             (round((exit_px - entry) * qty, 2), qty, tid),
         )
 
-    # equity giornaliera (>1 anno) correlata a SPY, che termina sul valore delle posizioni + cassa
+    # daily equity (>1 year) correlated to SPY, ending at the positions + cash value
     invested = sum(p["market_value"] for p in positions)
     cash = round(invested * 1.1, 2)
     equity_end = round(cash + invested, 2)
@@ -364,7 +364,7 @@ def _seed_portfolio(
         b *= math.exp(m)
         eq_path.append(e)
         spy_path.append(b)
-    scale = equity_end / eq_path[-1] / 1.0037  # l'ultimo snapshot è +0,37% sul giorno precedente
+    scale = equity_end / eq_path[-1] / 1.0037  # the last snapshot is +0.37% on the previous day
     for d, e, b in zip(days, eq_path, spy_path, strict=True):
         db.insert_portfolio_snapshot(
             equity=round(e * scale, 2),
@@ -380,11 +380,11 @@ def _seed_portfolio(
         equity=equity_end, cash=cash, positions=positions, ts=_iso(now - timedelta(minutes=3))
     )
 
-    # una modifica ai limiti nella cronologia
+    # a limits change in the history
     store = RiskLimitsStore(db, defaults_from_settings(rt.office.settings.limits))
     store.update(
         {"max_sector_fraction": 0.32},
-        "Tecnologia in trend: concedo più spazio al settore",
+        "Technology trending: giving the sector more room",
         "cockpit",
     )
 
@@ -432,7 +432,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         if idx % 2 == 0:
             db.log_news_usage(news_id=nid, agent="portfolio_manager", kind="cited", note=f"Cited in dossier {idx}")
         if idx % 5 == 0:
-            db.log_news_usage(news_id=nid, agent="portfolio_manager", kind="forwarded", chat_id=1, note="Nota di Luca")
+            db.log_news_usage(news_id=nid, agent="portfolio_manager", kind="forwarded", chat_id=1, note="Luca's note")
 
     # Seed calendar week (macro & earnings)
     for day_offset in range(-3, 5):
@@ -470,25 +470,25 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
     watch = [
         (
             "AAPL",
-            "Rottura dei massimi di ottobre con volumi sopra media: in osservazione per ingresso.",
+            "Breakout of October highs with above-average volume: under observation for entry.",
             "technical_analyst",
         ),
         (
             "NVDA",
-            "Bozza d'ordine pronta, attende approvazione sull'account manuale.",
+            "Order draft ready, awaiting approval on the manual account.",
             "portfolio_manager",
         ),
         (
             "MSFT",
-            "Trimestrale a fine gennaio: seguire guidance su Azure prima di aumentare.",
+            "Earnings at end of January: follow Azure guidance before increasing.",
             "cockpit",
         ),
-        ("AMD", "Momentum in calo dopo il rifiuto a 172; rivedere il supporto.", "market_analyst"),
-        ("LLY", "Posizione aperta, trailing attivo.", "portfolio_manager"),
-        ("XOM", "Copertura energia se il greggio scende sotto 70.", "cockpit"),
+        ("AMD", "Momentum down after the rejection at 172; review support.", "market_analyst"),
+        ("LLY", "Open position, trailing active.", "portfolio_manager"),
+        ("XOM", "Energy coverage if crude drops below 70.", "cockpit"),
         (
             "JPM",
-            "Rischio settore finanziario al 24%: niente nuove posizioni sopra il 30%.",
+            "Financial sector risk at 24%: no new positions above 30%.",
             "risk_analyst",
         ),
     ]
@@ -516,7 +516,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     name="write_analysis",
                     args={
                         "ticker": ticker,
-                        "section_text": f"Scenario demo {analyst} per {ticker}.",
+                        "section_text": f"Scenario demo {analyst} for {ticker}.",
                     },
                 )
             )
@@ -528,9 +528,9 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     "ticker": ticker,
                     "direction": "buy",
                     "conviction": 0.7,
-                    "pro": ["Trend favorevole"],
-                    "contro": ["Volatilità"],
-                    "time_horizon": "3 mesi",
+                    "pro": ["Favorable trend"],
+                    "contro": ["Volatility"],
+                    "time_horizon": "3 months",
                 },
             )
         )
@@ -561,7 +561,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 )
         if index == 0:
             rt.execute(
-                AddDossierNote(ticker=ticker, text="Verificare il margine operativo"),
+                AddDossierNote(ticker=ticker, text="Verify the operating margin"),
                 actor="user",
                 command_id="dev-note",
             )
@@ -571,7 +571,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     name="write_lesson",
                     args={
                         "ticker": ticker,
-                        "text": "Attendere conferma dei volumi.",
+                        "text": "Wait for volume confirmation.",
                         "exit_reason": "stop_loss",
                     },
                 )
@@ -582,7 +582,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 {
                     "agent": "sentiment_analyst",
                     "section": "sentiment_analyst",
-                    "text": "Analisi storica",
+                    "text": "Historical analysis",
                     "ts": "2020-01-01T00:00:00Z",
                     "reference_date": "2020-01-01",
                     "confidence": None,
@@ -606,7 +606,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "horizontal-line",
                 "points": [{"time": t(aapl[-100]), "price": round(hi, 2)}],
-                "text": "Resistenza ottobre",
+                "text": "October resistance",
             },
         ),
         (
@@ -616,7 +616,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "horizontal-line",
                 "points": [{"time": t(aapl[-60]), "price": round(lo, 2)}],
-                "text": "Supporto",
+                "text": "Support",
             },
         ),
         (
@@ -642,7 +642,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     {"time": t(aapl[-70]), "price": aapl[-70]["h"]},
                     {"time": t(aapl[-12]), "price": aapl[-12]["h"]},
                 ],
-                "text": "Canale superiore",
+                "text": "Upper channel",
             },
         ),
         (
@@ -652,7 +652,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "horizontal-line",
                 "points": [{"time": t(aapl[-30]), "price": round(lo * 0.985, 2)}],
-                "text": "Invalidazione",
+                "text": "Invalidation",
             },
         ),
     ]
@@ -667,7 +667,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "horizontal-line",
                 "points": [{"time": t(nvda[-60]), "price": round(n_hi, 2)}],
-                "text": "Massimo recente",
+                "text": "Recent high",
             },
         ),
         (
@@ -677,7 +677,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "horizontal-line",
                 "points": [{"time": t(nvda[-40]), "price": round(n_lo, 2)}],
-                "text": "Area di acquisto",
+                "text": "Buy area",
             },
         ),
         (
@@ -690,7 +690,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     {"time": t(nvda[-45]), "price": round(n_lo * 1.012, 2)},
                     {"time": t(nvda[-8]), "price": round(n_lo * 0.992, 2)},
                 ],
-                "text": "Zona di accumulo",
+                "text": "Accumulation zone",
             },
         ),
     ]
@@ -828,7 +828,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             timedelta(days=1, hours=3),
             [
                 ("created", {"approval_status": "pending"}),
-                ("rejected", {"reason": "R:R 1.33 sotto il minimo 1.5", "actor": "cockpit"}),
+                ("rejected", {"reason": "R:R 1.33 below the minimum 1.5", "actor": "cockpit"}),
             ],
         )
         p = last("XOM")
@@ -839,7 +839,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             "auto",
             "cancelled",
             timedelta(days=2),
-            [("created", {"approval_status": "auto"}), ("cancelled", {"reason": "Bozza scaduta"})],
+            [("created", {"approval_status": "auto"}), ("cancelled", {"reason": "Draft expired"})],
         )
         tsla = bars("TSLA")
         tsla_entry = round(tsla[-200]["c"], 2)
@@ -934,10 +934,10 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "ticker": "AAPL",
                 "analyses": {
-                    "technical_analyst": "Prezzo sopra EMA20 e SMA50, RSI 61 senza divergenze. Resistenza di ottobre superata con volumi 1,4x la media: il livello diventa supporto. Stop sotto il minimo dell'ultima settimana.",
-                    "fundamental_analyst": "Margini servizi in crescita, buyback costante. Valutazione piena ma sostenuta dal ciclo iPhone.",
-                    "risk_analyst": "Esposizione tecnologia al 21% del portafoglio, entro il limite del 30%. Rischio per trade 0,8%.",
-                    "sentiment_analyst": "Sentiment neutro-positivo; nessuna notizia rilevante nelle ultime 24 ore.",
+                    "technical_analyst": "Price above EMA20 and SMA50, RSI 61 without divergence. October resistance broken with volume 1.4x the average: the level becomes support. Stop below last week's low.",
+                    "fundamental_analyst": "Services margins growing, constant buyback. Full valuation but supported by the iPhone cycle.",
+                    "risk_analyst": "Technology exposure at 21% of the portfolio, within the 30% limit. Risk per trade 0.8%.",
+                    "sentiment_analyst": "Neutral-positive sentiment; no relevant news in the last 24 hours.",
                 },
                 "suggestions": {
                     "technical_analyst": {"direction": "buy", "conviction": 0.68},
@@ -956,7 +956,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "draft": None,
                 "decision": {
                     "action": "hold",
-                    "reason": "Posizione aperta in linea con la tesi; nessun incremento prima della conferma sopra il massimo.",
+                    "reason": "Open position in line with the thesis; no increase before confirmation above the high.",
                     "decided_ts": _iso(now - timedelta(hours=6)),
                     "status": "accepted",
                 },
@@ -968,9 +968,9 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "ticker": "NVDA",
                 "analyses": {
-                    "technical_analyst": "Ritracciamento ordinato verso l'area di acquisto, volumi in calo sulla discesa. Ingresso limite sotto l'ultimo minimo orario.",
-                    "market_analyst": "Rotazione verso semiconduttori nelle ultime tre sedute.",
-                    "risk_analyst": "Rischio 1,0% sul capitale, R:R 2,4. Settore tecnologia salirebbe al 29%.",
+                    "technical_analyst": "Orderly pullback toward the buy area, declining volume on the descent. Limit entry below the last hourly low.",
+                    "market_analyst": "Rotation into semiconductors over the last three sessions.",
+                    "risk_analyst": "Risk 1.0% of capital, R:R 2.4. Technology sector would rise to 29%.",
                 },
                 "suggestions": {
                     "technical_analyst": {"direction": "buy", "conviction": 0.74},
@@ -981,7 +981,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "draft": None,
                 "decision": {
                     "action": "buy",
-                    "reason": "Convergenza tecnica e di mercato; ordine in attesa di approvazione sull'account manuale.",
+                    "reason": "Technical and market convergence; order awaiting approval on the manual account.",
                     "decided_ts": _iso(now - timedelta(minutes=40)),
                     "status": "accepted",
                 },
@@ -1028,10 +1028,10 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             [
                 (
                     "technical_analyst",
-                    "Breakout confermato su base oraria; propongo k_stop 1.8 e k_tp 3.2.",
+                    "Breakout confirmed on the hourly basis; I propose k_stop 1.8 and k_tp 3.2.",
                 ),
-                ("risk_analyst", "Rischio ok, esposizione settoriale entro i limiti."),
-                ("portfolio_manager", "Tengo la posizione, nessun incremento."),
+                ("risk_analyst", "Risk OK, sector exposure within limits."),
+                ("portfolio_manager", "I keep the position, no increase."),
             ],
         )
         cycle(
@@ -1041,9 +1041,9 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             None,
             None,
             [
-                ("market_analyst", "Flussi in entrata sui semiconduttori."),
-                ("technical_analyst", "Area 172-175 tiene; ingresso limite proposto."),
-                ("portfolio_manager", "Bozza accettata, in attesa di approvazione manuale."),
+                ("market_analyst", "Inflows into semiconductors."),
+                ("technical_analyst", "Area 172-175 holds; limit entry proposed."),
+                ("portfolio_manager", "Draft accepted, awaiting manual approval."),
             ],
         )
         cycle(
@@ -1053,33 +1053,33 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             None,
             None,
             [
-                ("technical_analyst", "Rimbalzo sul supporto, segnale debole."),
+                ("technical_analyst", "Bounce on support, weak signal."),
             ],
         )
 
         db.add_inbox(
             "approval",
-            "NVDA: ordine di acquisto in attesa di approvazione (account manuale).",
+            "NVDA: buy order awaiting approval (manual account).",
             ts=_iso(now - timedelta(minutes=38)),
         )
         db.add_inbox(
             "approval",
-            "AMD: ordine di acquisto in attesa di approvazione (account manuale).",
+            "AMD: buy order awaiting approval (manual account).",
             ts=_iso(now - timedelta(minutes=12)),
         )
         db.add_inbox(
             "risk",
-            "JPM: ordine rifiutato dal Risk Gate, R:R 1.33 sotto il minimo 1.5.",
+            "JPM: order rejected by the Risk Gate, R:R 1.33 below the minimum 1.5.",
             ts=_iso(now - timedelta(days=1, hours=3)),
         )
         read_id = db.add_inbox(
             "info",
-            "Riconciliazione broker completata: 2 posizioni, 1 ordine aperto.",
+            "Broker reconciliation completed: 2 positions, 1 open order.",
             ts=_iso(now - timedelta(hours=5)),
         )
         db.mark_inbox_read(read_id)
 
-        # Stati degli agenti per l'Ufficio (working, waiting, idle)
+        # Agent states for the Office (working, waiting, idle)
         db.set_agent_status(
             "portfolio_manager",
             "working",
@@ -1087,7 +1087,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "type": "cycle",
                 "ticker": "NVDA",
                 "cycle_id": 2,
-                "description": "Valutazione ordine NVDA",
+                "description": "NVDA order evaluation",
             },
             ts=_iso(now - timedelta(minutes=40)),
         )
@@ -1098,14 +1098,14 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "type": "cycle",
                 "ticker": "AMD",
                 "cycle_id": 3,
-                "description": "Analisi supporto orario",
+                "description": "Hourly support analysis",
             },
             ts=_iso(now - timedelta(minutes=15)),
         )
         db.set_agent_status(
             "market_analyst",
             "waiting",
-            {"type": "task", "ticker": "SEMICONDUCTORS", "description": "Attesa apertura sessione"},
+            {"type": "task", "ticker": "SEMICONDUCTORS", "description": "Awaiting session opening"},
             ts=_iso(now - timedelta(hours=1)),
         )
         db.set_agent_status(
@@ -1114,7 +1114,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             {
                 "type": "task",
                 "ticker": "PORTFOLIO",
-                "description": "Verifica esposizione settoriale",
+                "description": "Checking sector exposure",
             },
             ts=_iso(now - timedelta(hours=2)),
         )
@@ -1122,18 +1122,18 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         db.set_agent_status("fundamental_analyst", "idle", None, ts=_iso(now - timedelta(hours=5)))
         db.set_agent_status("subagent", "idle", None, ts=_iso(now - timedelta(days=1)))
 
-        # Chat aggiuntive con messaggi di Luca e degli agenti
+        # Additional chats with messages from Luca and the agents
         pm_luca_chat = db.get_or_create_chat("portfolio_manager", "direct")
         db.append_message(
             pm_luca_chat,
             "Luca",
-            "Ciao PM, oggi privilegiamo semiconduttori con R:R sopra 2.",
+            "Hi PM, today we favor semiconductors with R:R above 2.",
             ts=_iso(now - timedelta(hours=2)),
         )
         db.append_message(
             pm_luca_chat,
             "portfolio_manager",
-            "Ricevuto Luca. NVDA ha R:R 2.4 stimato, ho preparato la bozza.",
+            "Received Luca. NVDA has estimated R:R 2.4, I prepared the draft.",
             ts=_iso(now - timedelta(hours=1, minutes=55)),
         )
 
@@ -1141,19 +1141,19 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         db.append_message(
             ma_macro_chat,
             "market_analyst",
-            "Dati CPI in linea con il consensus (+0.2% MoM). Rendimenti Treasury decennale stabili al 4.38%.",
+            "CPI data in line with consensus (+0.2% MoM). Ten-year Treasury yields stable at 4.38%.",
             ts=_iso(now - timedelta(hours=3)),
         )
         db.append_message(
             ma_macro_chat,
             "Luca",
-            "Occhio alla conferenza stampa Fed delle 14:00.",
+            "Watch out for the Fed press conference at 14:00.",
             ts=_iso(now - timedelta(hours=2, minutes=30)),
         )
         db.append_message(
             ma_macro_chat,
             "market_analyst",
-            "Segnato. Nessun nuovo trade aperto durante la conferenza.",
+            "Noted. No new trades opened during the conference.",
             ts=_iso(now - timedelta(hours=2, minutes=25)),
         )
 
@@ -1161,7 +1161,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         db.append_message(
             ma_semi_chat,
             "market_analyst",
-            "Flussi istituzionali su ETF SOXX e SMH in aumento del 18% rispetto alla media a 20 giorni.",
+            "Institutional flows on SOXX and SMH ETFs up 18% versus the 20-day average.",
             ts=_iso(now - timedelta(hours=4)),
         )
 
@@ -1169,11 +1169,11 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         db.append_message(
             ta_tsla_chat,
             "technical_analyst",
-            "TSLA tocca resistenza dinamica a 245. Possibile ritracciamento.",
+            "TSLA touches dynamic resistance at 245. Possible pullback.",
             ts=_iso(now - timedelta(days=1, hours=2)),
         )
 
-        # Chiamate ai tool: riuscite, fallite e compattate
+        # Tool calls: successful, failed and compacted
         db.log_tool_call(
             agent="technical_analyst",
             tool="indicators",
@@ -1203,7 +1203,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             chat_id=ma_macro_chat,
             ts=_iso(now - timedelta(hours=3, minutes=1)),
         )
-        # Notizie, fonti, traccia d'uso e calendario
+        # News, sources, usage trace and calendar
         _s1 = db.add_news_source("alpaca", "Alpaca News", "https://api.alpaca.markets/news")
         s2 = db.add_news_source("rss", "Reuters Tech", "https://feeds.reuters.com/reuters/technologyNews")
         s3 = db.add_news_source("rss", "Bloomberg Markets", "https://feeds.bloomberg.com/markets/news.rss")
@@ -1238,7 +1238,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             db.log_news_usage(news_id=nid, agent="sentiment_analyst", kind="read", cycle_id=1, topic=tickers_list[idx % len(tickers_list)], ts=_iso(now - timedelta(hours=idx)))
         for idx, nid in enumerate(news_ids[:15]):
             db.log_news_usage(news_id=nid, agent="portfolio_manager", kind="cited", cycle_id=1, topic=tickers_list[idx % len(tickers_list)], ts=_iso(now - timedelta(hours=idx)))
-        db.log_news_usage(news_id=news_ids[0], agent="portfolio_manager", kind="forwarded", note="Da guardare con attenzione", ts=_iso(now - timedelta(hours=1)))
+        db.log_news_usage(news_id=news_ids[0], agent="portfolio_manager", kind="forwarded", note="To watch carefully", ts=_iso(now - timedelta(hours=1)))
 
         cal_items = [
             ("macro", now - timedelta(days=2), "US Non-Farm Payrolls", "US", None, "high", 225.0, 200.0, 180.0, "openbb"),
@@ -1273,7 +1273,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             ts=_iso(now - timedelta(days=95)),
         )
 
-        # Uso e costi LLM (oggi e giorni scorsi)
+        # LLM usage and costs (today and past days)
         db.log_llm_call(
             agent="portfolio_manager",
             model="my-combo",
@@ -1353,7 +1353,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         # ----------------------------------------------------------------------
         # Bridge Agent Scenario Seeding
         # ----------------------------------------------------------------------
-        # Costi e chiamate LLM del Bridge
+        # Bridge LLM costs and calls
         db.log_llm_call(
             agent="bridge",
             model="my-combo",
@@ -1373,15 +1373,15 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             ts=_iso(now - timedelta(minutes=10)),
         )
 
-        # Conversazione 1: Con agent_relay da Technical Analyst su AMD
+        # Conversation 1: with agent_relay from Technical Analyst on AMD
         c1_id = db.create_bridge_conversation(
-            title="Livelli e supporti AMD", created_ts=_iso(now - timedelta(minutes=40))
+            title="AMD levels and support", created_ts=_iso(now - timedelta(minutes=40))
         )
         db.append_bridge_message(
             c1_id,
             "luca",
             "text",
-            "Chiedi al Technical Analyst di verificare i livelli di supporto su AMD.",
+            "Ask the Technical Analyst to verify support levels on AMD.",
             ts=_iso(now - timedelta(minutes=39)),
             context={"page": "terminale", "ticker": "AMD"},
             refs=[
@@ -1393,7 +1393,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c1_id,
             "bridge",
             "text",
-            "Ho inoltrato la richiesta al Technical Analyst per conto tuo sulla chat AMD.",
+            "I forwarded your request to the Technical Analyst on the AMD chat.",
             ts=_iso(now - timedelta(minutes=38)),
             refs=[{"type": "ticker", "id": "AMD", "label": "AMD"}],
         )
@@ -1401,10 +1401,10 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c1_id,
             "technical_analyst",
             "agent_relay",
-            "Supporto chiave confermato a 118.50$, RSI a 32 su candela 1h in ipervenduto con divergenza volumetrica.",
+            "Key support for AMD confirmed at 118.50$, RSI at 32 on the 1h candle, oversold with bullish volume divergence.",
             ts=_iso(now - timedelta(minutes=36)),
             context={
-                "page": "ufficio",
+                "page": "office",
                 "ticker": "AMD",
                 "ref": {"type": "agent", "id": "technical_analyst"},
             },
@@ -1414,7 +1414,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c1_id,
             "bridge",
             "text",
-            "Il Technical Analyst ha risposto: conferma il supporto di AMD a 118.50$, evidenziando RSI a 32 e una divergenza rialzista su orario.",
+            "The Technical Analyst replied: confirms AMD support at 118.50$, highlighting RSI at 32 and a bullish divergence on the hourly.",
             ts=_iso(now - timedelta(minutes=35)),
             refs=[
                 {"type": "ticker", "id": "AMD", "label": "AMD"},
@@ -1422,18 +1422,18 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             ],
         )
 
-        # Conversazione 2: Con azione 'pending' di close_position con preview
+        # Conversation 2: With 'pending' close_position action with preview
         c2_id = db.create_bridge_conversation(
-            title="Riduzione esposizione semiconduttori",
+            title="Reducing semiconductor exposure",
             created_ts=_iso(now - timedelta(minutes=25)),
         )
         db.append_bridge_message(
             c2_id,
             "luca",
             "text",
-            "Chiudi 10 azioni di NVDA a mercato per proteggere i profitti.",
+            "Close 10 NVDA shares at market to protect profits.",
             ts=_iso(now - timedelta(minutes=24)),
-            context={"page": "portafoglio", "ticker": "NVDA"},
+            context={"page": "portfolio", "ticker": "NVDA"},
             refs=[{"type": "ticker", "id": "NVDA", "label": "NVDA"}],
         )
         act_preview = {
@@ -1451,7 +1451,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             conversation_id=c2_id,
             command="close_position",
             payload={"ticker": "NVDA", "qty": 10.0, "order_type": "market"},
-            summary="Chiudi 10 azioni di NVDA a mercato",
+            summary="Close 10 NVDA shares at market",
             capital=True,
             status="pending",
             preview=act_preview,
@@ -1461,21 +1461,21 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c2_id,
             "bridge",
             "action",
-            "Ho preparato la proposta di vendita parziale per 10 azioni di NVDA a mercato. L'azione tocca capitale ed è in attesa della tua conferma esplicita.",
+            "I prepared the partial sale proposal for 10 NVDA shares at market. The stock touches capital and awaits your explicit confirmation.",
             ts=_iso(now - timedelta(minutes=23)),
             action_id=act_c2,
             refs=[{"type": "ticker", "id": "NVDA", "label": "NVDA"}],
         )
 
-        # Conversazione 3: Con un'azione eseguita e una respinta
+        # Conversation 3: With an executed and a rejected action
         c3_id = db.create_bridge_conversation(
-            title="Gestione posizioni tech", created_ts=_iso(now - timedelta(hours=3))
+            title="Tech position management", created_ts=_iso(now - timedelta(hours=3))
         )
         db.append_bridge_message(
             c3_id,
             "luca",
             "text",
-            "Alza lo stop loss di MSFT a 415$.",
+            "Raise MSFT stop loss to 415$.",
             ts=_iso(now - timedelta(hours=2, minutes=58)),
             refs=[{"type": "ticker", "id": "MSFT", "label": "MSFT"}],
         )
@@ -1483,7 +1483,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             conversation_id=c3_id,
             command="modify_exit",
             payload={"ticker": "MSFT", "stop_price": 415.0},
-            summary="Modifica stop loss MSFT a 415.00$",
+            summary="Modify MSFT stop loss to 415.00$",
             capital=True,
             status="executed",
             result_reasons=[],
@@ -1499,7 +1499,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c3_id,
             "bridge",
             "text",
-            "Azione 'Modifica stop loss MSFT a 415.00$' confermata ed eseguita con successo.",
+            "Action 'Modify MSFT stop loss to 415.00$' confirmed and executed successfully.",
             ts=_iso(now - timedelta(hours=2, minutes=50)),
             action_id=act_c3_exec,
             refs=[{"type": "ticker", "id": "MSFT", "label": "MSFT"}],
@@ -1508,7 +1508,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c3_id,
             "luca",
             "text",
-            "Rifiuta la proposta di acquisto su TSLA.",
+            "Reject the TSLA buy proposal.",
             ts=_iso(now - timedelta(hours=1, minutes=30)),
             refs=[{"type": "ticker", "id": "TSLA", "label": "TSLA"}],
         )
@@ -1518,9 +1518,9 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             payload={
                 "proposal_id": 1,
                 "action": "reject",
-                "reason": "Non allineato con preferenza corrente",
+                "reason": "Not aligned with current preference",
             },
-            summary="Rifiuta proposta buy TSLA",
+            summary="Reject TSLA buy proposal",
             capital=True,
             status="dismissed",
             created_ts=_iso(now - timedelta(hours=1, minutes=28)),
@@ -1535,15 +1535,15 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c3_id,
             "bridge",
             "text",
-            "Azione 'Rifiuta proposta buy TSLA' respinta.",
+            "Action 'Reject TSLA buy proposal' rejected.",
             ts=_iso(now - timedelta(hours=1, minutes=20)),
             action_id=act_c3_dism,
             refs=[{"type": "ticker", "id": "TSLA", "label": "TSLA"}],
         )
 
-        # Conversazione 4: Archiviata
+        # Conversation 4: Archived
         c4_id = db.create_bridge_conversation(
-            title="Analisi trimestrale AAPL",
+            title="AAPL quarterly analysis",
             created_ts=_iso(now - timedelta(days=2)),
             archived=True,
         )
@@ -1551,7 +1551,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c4_id,
             "luca",
             "text",
-            "Come sono andati i margini nel report di AAPL?",
+            "How did AAPL report margins go?",
             ts=_iso(now - timedelta(days=2, hours=1)),
             refs=[{"type": "ticker", "id": "AAPL", "label": "AAPL"}],
         )
@@ -1559,7 +1559,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             c4_id,
             "bridge",
             "text",
-            "I margini lordi di AAPL sono cresciuti al 46.2%, battendo le stime grazie ai ricavi del comparto Servizi.",
+            "AAPL gross margins grew to 46.2%, beating estimates thanks to Services segment revenues.",
             ts=_iso(now - timedelta(days=2)),
             refs=[{"type": "ticker", "id": "AAPL", "label": "AAPL"}],
         )
@@ -1572,7 +1572,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         # 1. alert
         db.add_inbox(
             "alert",
-            "Alert prezzo: NVDA ha toccato la resistenza a 182.50$",
+            "Alert price: NVDA touched resistance at 182.50$",
             ts=_iso(now - timedelta(hours=2)),
         )
         # 2. agent_error
@@ -1590,7 +1590,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "luca",
                 "halt",
                 None,
-                json.dumps({"status": "halted", "reason": "Test volatilità pre-apertura"}),
+                json.dumps({"status": "halted", "reason": "Test pre-opening volatility"}),
             ),
         )
         db.connection.execute(
@@ -1601,7 +1601,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 "luca",
                 "halt",
                 None,
-                json.dumps({"status": "resumed", "reason": "Condizioni rientrate"}),
+                json.dumps({"status": "resumed", "reason": "Conditions normalized"}),
             ),
         )
 
@@ -1613,33 +1613,33 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
             """,
             (
                 f"summary:{since_briefing}",
-                "Nelle ultime 18 ore: 2 trade registrati su NVDA e MSFT, 1 ordine pendente di approvazione per AAPL, 1 proposta da valutare per TSLA. Alert su NVDA, trading halt temporaneo rientrato, e 1 errore rate-limit Alpaca News. Portafoglio stabile con P&L positivo di seduta. Technical Analyst conferma supporto AMD a 118.50$.",
+                "Over the last 18 hours: 2 trades recorded on NVDA and MSFT, 1 order pending approval for AAPL, 1 proposal to evaluate for TSLA. Alert on NVDA, temporary trading halt resolved, and 1 Alpaca News rate-limit error. Stable portfolio with positive session P&L. Technical Analyst confirms AMD support at 118.50$.",
                 _iso(now - timedelta(minutes=5)),
             ),
         )
 
-        _seed_configurazioni(rt, now)
+        _seed_settings(rt, now)
 
 
-def _seed_configurazioni(rt: Any, now: datetime) -> None:
+def _seed_settings(rt: Any, now: datetime) -> None:
     db = rt.office.db
-    db.insert_settings_version("luca", "Configurazione iniziale base", {}, {"max_parallel": 3})
-    db.insert_settings_version("luca", "Aumento concorrenza e budget", {"max_parallel": 3}, {"max_parallel": 4, "budgets.cycle_budget": 60})
-    db.insert_settings_version("luca", "Richiesta cambio timeframe a 15m (in attesa di riavvio)", {"market.bar_timeframe": "1h"}, {"max_parallel": 4, "budgets.cycle_budget": 60, "market.bar_timeframe": "15m"})
+    db.insert_settings_version("luca", "Initial base configuration", {}, {"max_parallel": 3})
+    db.insert_settings_version("luca", "Increased concurrency and budget", {"max_parallel": 3}, {"max_parallel": 4, "budgets.cycle_budget": 60})
+    db.insert_settings_version("luca", "Timeframe change request to 15m (pending restart)", {"market.bar_timeframe": "1h"}, {"max_parallel": 4, "budgets.cycle_budget": 60, "market.bar_timeframe": "15m"})
 
-    db.insert_prompt_version("portfolio_manager", "luca", "v1 iniziale", "Sei il Portfolio Manager v1.")
-    db.insert_prompt_version("portfolio_manager", "luca", "v2 aggiornato risk limits", "Sei il Portfolio Manager v2 con focus sui rischi.")
-    db.insert_prompt_version("market_analyst", "luca", "v1 market analyst", "Sei il Market Analyst v1.")
+    db.insert_prompt_version("portfolio_manager", "luca", "v1 initial", "You are the Portfolio Manager v1.")
+    db.insert_prompt_version("portfolio_manager", "luca", "v2 updated risk limits", "You are the Portfolio Manager v2 focused on risks.")
+    db.insert_prompt_version("market_analyst", "luca", "v1 market analyst", "You are the Market Analyst v1.")
 
     from storage.secrets import SecretsManager
     sec_file = Path("data/dev_secrets.env")
     meta_file = Path("data/dev_secrets.meta.json")
     manager = SecretsManager(secrets_path=sec_file, meta_path=meta_file)
     manager.set("LLM_API_KEY", "sk-mock-omni-9999", "luca", "setup dev")
-    manager.record_test("LLM_API_KEY", True, "Modelli LLM elencati con successo")
-    manager.record_test("ALPACA_API_KEY", False, "Impossibile connettersi ad Alpaca (chiavi non impostate)")
+    manager.record_test("LLM_API_KEY", True, "LLM models listed successfully")
+    manager.record_test("ALPACA_API_KEY", False, "Unable to connect to Alpaca (keys not set)")
 
-    db.add_inbox("error", "Job DataRefreshJob fallito: timeout nella chiamata OpenBB API", ts=_iso(now - timedelta(minutes=10)))
+    db.add_inbox("error", "Job DataRefreshJob failed: timeout on the OpenBB API call", ts=_iso(now - timedelta(minutes=10)))
 
     from storage.backup import create_db_backup
     create_db_backup(db, backup_dir="data/backups", max_backups=5)

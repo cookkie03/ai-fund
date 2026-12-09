@@ -43,10 +43,9 @@ descriptions, and stored enum values that end up in the database or the API.
 The only exemption is the internal wiki under `wiki/`.
 
 - Domain terms use their English names everywhere (DB, Python, API, UI): *analysis
-  cycle*, *Scheduled task*, *Risk Gate*, *Portfolio Manager*. Where today's code or
-  data carries an Italian value (for example the cycle outcome `"rimando"`), the
-  rename is a code change with a data migration, done in its own PR; until then,
-  docs quote the existing literal as code.
+  cycle*, *Scheduled task*, *Risk Gate*, *Portfolio Manager*. Renaming a stored
+  value is a code change with a data migration (as the cycle outcome `rimando` →
+  `auto_deferred`, migration 014).
 - Text in other languages that is still in the repository (outside `wiki/`) is
   debt: translate it when you touch the file, and never add new text in another
   language.
@@ -81,7 +80,7 @@ as messages to a cycle nobody is running anymore: the ticker is stuck forever.
 class CycleOutcome(StrEnum):
     ACCEPTED = "accepted"
     DEFERRED = "deferred"
-    POSTPONED = "postponed"       # today stored as "rimando"; rename with a migration
+    AUTO_DEFERRED = "auto_deferred"  # the system ended the cycle without a trade
     INTERRUPTED = "interrupted"   # no decision: crash, stop, restart
 
 
@@ -533,7 +532,7 @@ path, no copy.
 - **States and outcomes** are `StrEnum` or `Literal`, never `str` with a comment.
   Today: `self.status: str = "stopped"  # needs_setup | running | error | stopped`
   (`runtime/supervisor.py:41`); cycle outcomes as free strings (`"accepted"`,
-  `"deferred"`, `"rimando"`) in `workflows/cycle.py`.
+  `"deferred"`, `"auto_deferred"`) in `workflows/cycle.py`.
 - **Money and quantities** are `Decimal` from input to output; `float` only inside
   the adapter, at the edge with an SDK that requires it (as `bootstrap.py:421`
   does for Alpaca).
@@ -555,10 +554,10 @@ path, no copy.
 - Domain concepts are named as in the [glossary](../GLOSSARY.md), in English:
   *analysis cycle*, *Scheduled task*, *Risk Gate*. One concept, one name, across
   the whole stack (DB, Python, API, UI).
-- Do not mix meanings in one enum: today cycle outcomes include both `"rimando"`
-  and `"deferred"` without the code saying how they differ; a `CycleOutcome` with
-  a docstring per value makes it explicit (and section 0 asks for the Italian
-  value to be renamed).
+- Do not mix meanings in one enum: today cycle outcomes include both `"auto_deferred"`
+  (the system ended the cycle without a trade) and `"deferred"` (the Portfolio
+  Manager chose to wait) without the code saying how they differ; a `CycleOutcome`
+  with a docstring per value makes it explicit.
 - Booleans read as questions (`is_halted`, `has_ticker_agent`); functions are verbs
   that state the effect (`claim_…`, `close_…`, `reconcile_…`); no `_lazy_init_…`
   for functions that do heavy I/O and can fail.
@@ -733,7 +732,8 @@ Ordered by risk; this list is a reference, not a plan. Fixed since and removed:
 #1 (cycles now close in a `finally` and open cycles are reconciled at startup),
 #5 (`DueCursor` removed; the DB `pending` query is the only source),
 #7 (`cancel_entry_if_unfilled` deleted), #9 (cycles run on the Office worker pool,
-not in the scheduler thread).
+not in the scheduler thread), #21 (the repository is English-only outside `wiki/`; the
+stored outcome `rimando` became `auto_deferred`, migration 014).
 
 | # | Where | Problem | Rule | Effect |
 |---|---|---|---|---|
@@ -753,7 +753,6 @@ not in the scheduler thread).
 | 18 | `frontend/src/features/portfolio/api.ts:551` | Sector limit shown `ok` without data | 8.3 | False green risk check |
 | 19 | `frontend/src/features/portfolio/api.ts:217`; `features/office/api.ts:145-160` | Domain data rebuilt in the browser (`source: "derived"`) | 8.1 | Second source of truth in the UI |
 | 20 | Backend, 53 occurrences | `except Exception: pass`; `pyproject.toml` does not enable `BLE`/`S110` | 3.2, 3.5 | Invisible errors |
-| 21 | `GLOSSARY.md`, `AGENTS.md`, `docs/*.md`, Python comments/docstrings/logs, `prompts/`, stored value `"rimando"` | Italian text and values outside `wiki/` | 0 | The repository is not English-only |
 
 ---
 

@@ -1,41 +1,41 @@
-# Notizie — note frontend per la wiki
+# News — frontend notes for the wiki
 
-Branch: `claude/notizie-frontend-ui-a38556` (da `notizie-frontend`). Solo `frontend/`, `DESIGN.md`, queste note.
+Branch: `claude/notizie-frontend-ui-a38556` (from `notizie-frontend`). Only `frontend/`, `DESIGN.md`, these notes.
 
-## Cosa c'è
+## What is there
 
-- **`/notizie`** (`frontend/src/pages/notizie/`): Flusso filtrabile dal vivo + Lettore (Notizia | Calendario) su desktop; su telefono tab Flusso/Calendario, filtri in un foglio dal basso, lettore come pagina spinta con indietro.
-- **Filtri in URL**: `scope` (all|portfolio|watchlist), `ticker`, `theme`, `source_id`, `provider`, `q`, `id` (notizia selezionata). `/notizie?ticker=SYM` è il deep link usato da Scheda del ticker (header, "Notizie su SYM") e Terminale (icona giornale accanto al simbolo).
-- **Flusso**: infinite scroll a cursore (`next_before`), intestazioni di giorno, ↑/↓ e j/k, segni d'uso (letture/citazioni/inoltri) per riga. Le notizie nuove non spostano la lettura: aspettano dietro "N nuove notizie".
-- **Lettore**: meta, titolo, ticker (link a scheda e grafico), **Inoltra**, "Apri su host", corpo onesto (testo pieno / solo sommario / solo titolo), traccia d'uso con link a ciclo e chat.
-- **Inoltro**: Inoltra apre un menu (Agenti del ticker, poi Ufficio). La scelta apre `/ufficio/<agente>?chat=…&news=ID[&fwd=SYM]` con la notizia allegata al composer; la nota è il messaggio (obbligatoria) e Invia manda `forward_news`. Ticker senza agente → Portfolio Manager. Modifiche in `pages/ufficio/conversation.tsx` (Composer).
-- **Calendario**: macro + trimestrali 7 giorni, filtro Tutti/Macro/Trimestrali, barre di importanza, eventi su posizioni e watchlist in evidenza.
-- **Fonti**: foglio laterale con stato per fonte (Attiva / Errore verbatim / Disattivata / Non disponibile), interruttore, Aggiorna, Rimuovi in due passi (RSS), Aggiorna tutte, aggiunta feed RSS/Atom con validazione http(s).
-- **Live**: SSE `news.ingested` (invalida testa e fonti), `news.used` (aggiorna i conteggi in place e invalida il dettaglio), `news.source` (invalida fonti).
+- **`/notizie`** (`frontend/src/pages/notizie/`): live filterable Stream + Reader (News | Calendar) on desktop; on phone Stream/Calendar tabs, filters in a bottom sheet, reader as a pushed page with back.
+- **Filters in the URL**: `scope` (all|portfolio|watchlist), `ticker`, `theme`, `source_id`, `provider`, `q`, `id` (selected news item). `/notizie?ticker=SYM` is the deep link used by the Ticker sheet (header, "News on SYM") and Terminal (newspaper icon next to the symbol).
+- **Stream**: cursor-based infinite scroll (`next_before`), day headers, ↑/↓ and j/k, usage marks (reads/citations/forwards) per row. New news items do not shift the reading: they wait behind "N new news items".
+- **Reader**: meta, headline, tickers (links to sheet and chart), **Forward**, "Open on host", honest body (full text / summary only / title only), usage trace with links to cycle and chat.
+- **Forwarding**: Forward opens a menu (Ticker agents, then Office). The choice opens `/ufficio/<agent>?chat=…&news=ID[&fwd=SYM]` with the news item attached to the composer; the note is the message (mandatory) and Send sends `forward_news`. Ticker without an agent → Portfolio Manager. Changes in `pages/ufficio/conversation.tsx` (Composer).
+- **Calendar**: macro + earnings 7 days, All/Macro/Earnings filter, importance bars, events on positions and watchlist highlighted.
+- **Sources**: side sheet with per-source status (Active / Error verbatim / Disabled / Not available), toggle, Refresh, two-step Remove (RSS), Refresh all, adding an RSS/Atom feed with http(s) validation.
+- **Live**: SSE `news.ingested` (invalidates head and sources), `news.used` (updates the counts in place and invalidates the detail), `news.source` (invalidates sources).
 
-## Adapter in attesa del backend
+## Adapters waiting for the backend
 
-Tutti in `frontend/src/features/news/api.ts` + `lib/runtime/types.ts`, nomi esatti di `handoff-backend.md`. Finché il Runtime risponde 404 ("Read endpoint 'x' not found" / "Command 'x' not found") la UI mostra uno stato "non ancora esposto" che nomina l'endpoint.
+All in `frontend/src/features/news/api.ts` + `lib/runtime/types.ts`, exact names from `handoff-backend.md`. As long as the Runtime returns 404 ("Read endpoint 'x' not found" / "Command 'x' not found") the UI shows a "not yet exposed" state that names the endpoint.
 
-| Tipo | Endpoint | Dove si vede |
+| Type | Endpoint | Where it appears |
 |---|---|---|
-| read | `GET /v1/read/news` (filtri + `before`, `limit`) | Flusso |
-| read | `GET /v1/read/news_item?id=` | Lettore + traccia d'uso |
-| read | `GET /v1/read/news_sources` | Fonti, conteggio problemi, opzioni filtro Fonte |
-| read | `GET /v1/read/calendar?from&to[&kind]` | Calendario + badge 48 h |
-| command | `forward_news {news_id, to:{agent}|{ticker}, note}` | Composer Ufficio |
-| command | `add_news_source {provider:"rss", name, url}` | Fonti |
-| command | `set_news_source_enabled {source_id, enabled}` | Fonti |
-| command | `remove_news_source {source_id}` | Fonti |
-| command | `refresh_news {source_id \| null}` | Fonti |
-| SSE | `news.ingested`, `news.used`, `news.source` | invalidazioni live |
+| read | `GET /v1/read/news` (filters + `before`, `limit`) | Stream |
+| read | `GET /v1/read/news_item?id=` | Reader + usage trace |
+| read | `GET /v1/read/news_sources` | Sources, problem count, Source filter options |
+| read | `GET /v1/read/calendar?from&to[&kind]` | Calendar + 48 h badge |
+| command | `forward_news {news_id, to:{agent}|{ticker}, note}` | Office composer |
+| command | `add_news_source {provider:"rss", name, url}` | Sources |
+| command | `set_news_source_enabled {source_id, enabled}` | Sources |
+| command | `remove_news_source {source_id}` | Sources |
+| command | `refresh_news {source_id \| null}` | Sources |
+| SSE | `news.ingested`, `news.used`, `news.source` | live invalidations |
 
-Comandi con `Idempotency-Key` e `X-Actor` come gli altri; i rifiuti (`ok:false, reasons`) sono mostrati verbatim dove nascono.
+Commands with `Idempotency-Key` and `X-Actor` like the others; rejections (`ok:false, reasons`) are shown verbatim where they arise.
 
-## Fixture di sviluppo
+## Development fixtures
 
-`COCKPIT_NEWS_FIXTURES=1` (solo dev server Vite, `frontend/dev/news-fixtures.ts`): 84 notizie sintetiche, 5 fonti, calendario della settimana, ingest ogni 25 s e `news.used` 9 s dopo via `/v1/dev/news-events`. Header con tag **Dati di esempio**. Cookie `news_fixture` per gli stati: `empty`, `nocal`, `missing` (404 su tutto), `down` (502), `refuse` (comandi rifiutati). Assenti dalla build di produzione.
+`COCKPIT_NEWS_FIXTURES=1` (Vite dev server only, `frontend/dev/news-fixtures.ts`): 84 synthetic news items, 5 sources, week calendar, ingest every 25 s and `news.used` 9 s later via `/v1/dev/news-events`. Header with the **Sample data** tag. Cookie `news_fixture` for the states: `empty`, `nocal`, `missing` (404 on everything), `down` (502), `refuse` (rejected commands). Absent from the production build.
 
 ## Design
 
-Sezioni nuove in `DESIGN.md`: Notizie layout, Wire row, Usage mark, Usage trace, Forward menu and news attachment, Body honesty, Calendar row, Sources sheet. Brief di superficie: `.impeccable/surfaces/frontend-src-pages-notizie.md`.
+New sections in `DESIGN.md`: News layout, Wire row, Usage mark, Usage trace, Forward menu and news attachment, Body honesty, Calendar row, Sources sheet. Surface brief: `.impeccable/surfaces/frontend-src-pages-notizie.md`.

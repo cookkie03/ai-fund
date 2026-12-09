@@ -59,7 +59,7 @@ export function parseTs(ts: string | number | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** "ora", "45 s", "12 min", "3 h", "2 g" */
+/** "now", "45 s", "12 min", "3 h", "2 d" */
 export function fmtAge(ms: number | null, now = Date.now()): string {
   if (ms === null) return "—";
   const s = Math.max(0, Math.round((now - ms) / 1000));

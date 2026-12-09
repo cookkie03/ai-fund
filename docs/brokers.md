@@ -1,16 +1,16 @@
-# Modulo Broker
+# Broker Module
 
-Stato: implementazione di sola lettura, 2026-10-31. Codice in [`brokers/`](../brokers/). Il modulo legge il conto; non decide investimenti e non invia ordini.
+Status: read-only implementation, 2026-10-31. Code in [`brokers/`](../brokers/). The module reads the account; it does not decide investments and does not send orders.
 
-## Contratto e file
+## Contract and files
 
-| File | Responsabilità |
+| File | Responsibility |
 |---|---|
-| [`interface.py`](../brokers/interface.py) | `Broker`, un `Protocol` con tre operazioni di lettura |
-| [`models.py`](../brokers/models.py) | Modelli immutabili del progetto e `BrokerError` |
-| [`alpaca.py`](../brokers/alpaca.py) | Mapping Alpaca, costruzione del client paper e traduzione degli errori |
+| [`interface.py`](../brokers/interface.py) | `Broker`, a `Protocol` with three read operations |
+| [`models.py`](../brokers/models.py) | Project immutable models and `BrokerError` |
+| [`alpaca.py`](../brokers/alpaca.py) | Alpaca mapping, paper client construction and error translation |
 
-I chiamanti usano il contratto e i modelli del progetto; i tipi dell'SDK restano dentro l'adapter. `Broker` è un contratto strutturale: una futura implementazione o un fake può soddisfarlo senza ereditare da una classe base.
+Callers use the contract and project models; SDK types stay inside the adapter. `Broker` is a structural contract: a future implementation or a fake can satisfy it without inheriting from a base class.
 
 ```python
 class Broker(Protocol):
@@ -19,11 +19,11 @@ class Broker(Protocol):
     def get_orders(self, query: OrderQuery | None = None) -> tuple[Order, ...]: ...
 ```
 
-Non sono disponibili metodi per inviare, cancellare, sostituire ordini o chiudere posizioni. Intent log, recovery, guardrail ed execution appartengono ai passi successivi.
+No methods are available to send, cancel, replace orders or close positions. Intent log, recovery, guardrail and execution belong to later steps.
 
-## Connessione e utilizzo
+## Connection and usage
 
-Il percorso normale usa credenziali Alpaca paper e seleziona esplicitamente il relativo ambiente:
+The normal path uses Alpaca paper credentials and explicitly selects the corresponding environment:
 
 ```python
 from brokers.alpaca import AlpacaBroker
@@ -36,54 +36,54 @@ positions = broker.get_positions()
 aapl_orders = broker.get_orders(OrderQuery(status="all", symbols=("AAPL",), limit=50))
 ```
 
-`from_env()` richiede `ALPACA_API_KEY` e `ALPACA_SECRET_KEY`. Variabili assenti o vuote producono `ValueError` prima di chiamare la rete. Non carica `.env` automaticamente. `ALPACA_TRADING_URL` è opzionale e predefinita a `https://paper-api.alpaca.markets/v2`; viene normalizzata per l'SDK, che aggiunge il proprio prefisso `/v2`. `AlpacaBroker.paper(api_key, secret_key)` permette di passare le credenziali direttamente e usa sempre `paper=True`, senza fallback al live.
+`from_env()` requires `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. Missing or empty variables produce `ValueError` before calling the network. It does not load `.env` automatically. `ALPACA_TRADING_URL` is optional and defaults to `https://paper-api.alpaca.markets/v2`; it is normalized for the SDK, which adds its own `/v2` prefix. `AlpacaBroker.paper(api_key, secret_key)` allows passing credentials directly and always uses `paper=True`, without fallback to live.
 
-`AlpacaBroker(client)` riceve un `TradingClient` già costruito: consente di sostituire il trasporto nei test. Chi usa direttamente il costruttore è responsabile della configurazione del client; il costruttore non verifica che sia paper. Tutti i metodi esposti rimangono di lettura. Il range supportato è `alpaca-py>=0.44,<0.45`, con 0.44.0 risolta in `uv.lock`.
+`AlpacaBroker(client)` receives an already-built `TradingClient`: it allows replacing transport in tests. Whoever uses the constructor directly is responsible for client configuration; the constructor does not check that it is paper. All exposed methods remain read-only. The supported range is `alpaca-py>=0.44,<0.45`, with 0.44.0 resolved in `uv.lock`.
 
-## Dati restituiti
+## Returned data
 
-I modelli sono `dataclass(frozen=True)`; collezioni e gambe degli ordini sono tuple.
+Models are `dataclass(frozen=True)`; collections and order legs are tuples.
 
-- `Account`: identificatore, stato, valuta, `cash`, `equity`, `buying_power`, `trading_blocked`. La liquidità è distinta dal potere d'acquisto, che può includere margine. `trading_blocked=False` da solo non attesta l'autorizzazione o la possibilità di fare trading.
-- `Position`: strumento, asset class, lato, quantità totale e disponibile, prezzo medio di ingresso, prezzo corrente, valore e P/L non realizzato. Gli importi possono essere assenti dove Alpaca non fornisce un valore; gli short conservano lato e quantità restituiti dal broker.
-- `Order`: identificatori broker e cliente, strumento e asset class quando disponibili, lato, tipo, stato, quantità o notional, quantità eseguita, prezzi, timestamp e gambe annidate.
+- `Account`: identifier, status, currency, `cash`, `equity`, `buying_power`, `trading_blocked`. Liquidity is distinct from buying power, which may include margin. `trading_blocked=False` alone does not attest authorization or the ability to trade.
+- `Position`: instrument, asset class, side, total and available quantity, average entry price, current price, value and unrealized P/L. Amounts may be absent where Alpaca does not provide a value; shorts keep side and quantity returned by the broker.
+- `Order`: broker and client identifiers, instrument and asset class when available, side, type, status, quantity or notional, executed quantity, prices, timestamp and nested legs.
 
-Importi e quantità sono `Decimal`; l'adapter rifiuta valori numerici non finiti. I timestamp degli ordini sono normalizzati a UTC; le informazioni non disponibili restano `None`. I valori vendor di stato, lato e asset class vengono conservati come stringhe, evitando di ridurli a un elenco incompleto di stati del progetto.
+Amounts and quantities are `Decimal`; the adapter rejects non-finite numeric values. Order timestamps are normalized to UTC; unavailable information remains `None`. Vendor values for status, side and asset class are stored as strings, avoiding reducing them to an incomplete list of project states.
 
-Lo scope strategico è azionario USA/USD, ma l'adapter non elimina posizioni o ordini di altre asset class presenti nel conto. Una vista completa delle esposizioni serve al monitoraggio; le regole di ammissibilità al trading verranno applicate dall'execution.
+The strategic scope is US equity/USD, but the adapter does not remove positions or orders of other asset classes present in the account. A complete view of exposures serves monitoring; trading eligibility rules will be applied by execution.
 
-## Filtri degli ordini
+## Order filters
 
-`get_orders()` senza parametri equivale a `OrderQuery()`:
+`get_orders()` without parameters is equivalent to `OrderQuery()`:
 
-| Campo | Default e vincoli |
+| Field | Default and constraints |
 |---|---|
-| `status` | `"open"`; ammessi anche `"closed"` e `"all"` |
-| `symbols` | `()` significa nessun filtro; richiede una tupla di simboli non vuoti e senza spazi ai margini |
-| `limit` | 100; intero da 1 a 500, esclusi booleani |
-| `after`, `until` | Opzionali, con timezone; estremi esclusivi; se entrambi presenti, `after` precede `until` |
+| `status` | `"open"`; `"closed"` and `"all"` also admitted |
+| `symbols` | `()` means no filter; requires a non-empty tuple of symbols without spaces at the margins |
+| `limit` | 100; integer from 1 to 500, excluding booleans |
+| `after`, `until` | Optional, with timezone; exclusive extremes; if both present, `after` precedes `until` |
 
-Gli ordini sono richiesti dal più recente al meno recente, con `nested=True` per conservare le gambe. La risposta è una finestra limitata: non c'è paginazione automatica e non rappresenta necessariamente lo storico completo. Un risultato di lunghezza pari al limite non dimostra che non esistano altri ordini.
+Orders are requested from most recent to least recent, with `nested=True` to preserve legs. The response is a limited window: there is no automatic pagination and it does not necessarily represent the complete history. A result of length equal to the limit does not prove that no other orders exist.
 
-## Errori e limiti operativi
+## Errors and operational limits
 
-Un errore di lettura non viene trasformato in un conto o elenco vuoto. L'adapter restituisce `BrokerError`, con `kind`, eventuale `status_code` HTTP ed eventuale `broker_code`:
+A read error is not transformed into an account or empty list. The adapter returns `BrokerError`, with `kind`, optional HTTP `status_code` and optional `broker_code`:
 
-| `kind` | Significato |
+| `kind` | Meaning |
 |---|---|
 | `authentication` | HTTP 401/403 |
 | `rate_limit` | HTTP 429 |
-| `invalid_request` | Altri errori HTTP 4xx |
-| `unavailable` | Errori di trasporto o risposta HTTP non classificata nelle categorie precedenti |
-| `invalid_response` | JSON non valido anche con HTTP 200, campi richiesti mancanti, importi o timestamp non validi, risposta non mappabile |
+| `invalid_request` | Other HTTP 4xx errors |
+| `unavailable` | Transport errors or HTTP response not classified in the previous categories |
+| `invalid_response` | Invalid JSON even with HTTP 200, missing required fields, invalid amounts or timestamps, unmappable response |
 
-Le factory `paper()` e `from_env()` montano un `HTTPAdapter` con timeout di connessione di 5 secondi e lettura di 30 secondi per richiesta. Il client passato direttamente al costruttore rimane configurato dal chiamante. L'SDK può ritentare alcune letture secondo la propria policy: questi timeout non sono una deadline totale, e il modulo non aggiunge una seconda policy di retry.
+The `paper()` and `from_env()` factories mount an `HTTPAdapter` with connection timeout of 5 seconds and read timeout of 30 seconds per request. The client passed directly to the constructor remains configured by the caller. The SDK may retry some reads according to its own policy: these timeouts are not a total deadline, and the module does not add a second retry policy.
 
-Alpaca SDK 0.44 non espone un parametro pubblico per questo timeout: il montaggio dell'adapter usa `client._session`, un dettaglio privato confinato in `alpaca.py`. Questa piccola dipendenza dall'implementazione dell'SDK richiede di rieseguire il test di regressione sul timeout a ogni upgrade del client.
+Alpaca SDK 0.44 does not expose a public parameter for this timeout: adapter mounting uses `client._session`, a private detail confined in `alpaca.py`. This small dependency on the SDK implementation requires re-running the timeout regression test at every client upgrade.
 
-Le tre letture sono richieste distinte, non una fotografia atomica del conto. Questo slice non offre streaming, riconciliazione periodica o storico persistente.
+The three reads are distinct requests, not an atomic snapshot of the account. This slice does not offer streaming, periodic reconciliation or persistent history.
 
-## Test e verifiche
+## Tests and checks
 
 ```bash
 uv sync --locked
@@ -93,14 +93,14 @@ uv run ruff format --check .
 uv run mypy
 ```
 
-Verifica del 2026-10-31: **25 test offline passati e 1 test di integrazione saltato**. La suite offline attraversa il contratto con il vero SDK e HTTP simulato: controlla mapping, importi, filtri, gambe e timestamp, configurazione paper ed errori. Le regressioni su JSON invalido con HTTP 200 e timeout delle factory sono state verificate passando prima dal test fallito alla correzione funzionante (RED → GREEN). Non richiede chiavi. `mypy` verifica il package broker in modalità strict.
+Verification of 2026-10-31: **25 offline tests passed and 1 integration test skipped**. The offline suite traverses the contract with the real SDK and simulated HTTP: checks mapping, amounts, filters, legs and timestamps, paper configuration and errors. Regressions on invalid JSON with HTTP 200 and factory timeouts were verified by first going from the failing test to the working fix (RED → GREEN). It does not require keys. `mypy` verifies the broker package in strict mode.
 
-La prova sul servizio paper è separata ed esplicita. Copiare `.env.example` dalla radice in `.env` e compilare le due chiavi paper soltanto sul computer locale; non inviarle in chat. Il file `.env` è escluso da Git. Poi eseguire:
+The test on the paper service is separate and explicit. Copy `.env.example` from the root into `.env` and fill in the two paper keys only on the local computer; do not send them in chat. The `.env` file is excluded from Git. Then run:
 
 ```bash
 uv run --env-file .env pytest --alpaca-paper tests/integration -q
 ```
 
-Senza `--alpaca-paper` il test d'integrazione viene saltato. Con il flag, l'assenza delle credenziali provoca un errore. Il test legge soltanto e non effettua ordini. Nessuna prova su conto Alpaca è stata eseguita in questa sessione: le credenziali non erano disponibili. Gli esempi con connessione non sono pertanto verificati sul servizio.
+Without `--alpaca-paper` the integration test is skipped. With the flag, missing credentials cause an error. The test reads only and does not place orders. No test on an Alpaca account was performed in this session: credentials were not available. Connection examples are therefore not verified against the service.
 
-Per limiti della simulazione, API e vincoli dei futuri ordini vedere la [ricerca ufficiale Alpaca](research/alpaca-broker.md). Il comportamento implementato è distinto dal piano più ampio della [wiki execution](../wiki/system/execution/execution.md).
+For simulation limits, API and constraints of future orders see the [official Alpaca research](research/alpaca-broker.md). The implemented behavior is distinct from the broader plan of the [wiki execution](../wiki/system/execution/execution.md).

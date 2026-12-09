@@ -1,1 +1,1 @@
-"""Interfacce utente e comandi applicativi."""
+"""User interfaces and application commands."""

@@ -1,4 +1,4 @@
-// Development only. Answers the Portafoglio reads and commands the Runtime does not expose yet, with synthetic
+// Development only. Answers the Portfolio reads and commands the Runtime does not expose yet, with synthetic
 // data shaped exactly like the contract in .scratch/cockpit/handoff-backend-portfolio.md, so every state of
 // the page can be designed before `portafoglio-backend` lands. Enabled only by `COCKPIT_PORTFOLIO_FIXTURES=1` on
 // `vite` (serve): it never reaches a build. It also overrides `equity_history`, `trades` and SPY daily `bars`
@@ -24,14 +24,14 @@ const state = {
   cash: 60_840,
   halted: false,
   positions: [
-    { ticker: "NVDA", qty: 65, avg: 128.4, px: 141.2, sector: "Tecnologia", stop: 132, target: 158, agent: "technical_analyst", daysAgo: 21, tradeId: 101 },
-    { ticker: "MSFT", qty: 18, avg: 412, px: 421.5, sector: "Tecnologia", stop: 398, target: 455, agent: "portfolio_manager", daysAgo: 34, tradeId: 102 },
-    { ticker: "AMD", qty: 45, avg: 152, px: 146.3, sector: "Tecnologia", stop: 141, target: 172, agent: "technical_analyst", daysAgo: 9, tradeId: 103 },
-    { ticker: "AAPL", qty: 30, avg: 236.72, px: 229, sector: "Tecnologia", stop: 224, target: 255, agent: "market_analyst", daysAgo: 4, tradeId: 104 },
-    { ticker: "LLY", qty: 6, avg: 774.62, px: 812, sector: "Sanità", stop: 760, target: 860, agent: "fundamental_analyst", daysAgo: 9, tradeId: 105 },
-    { ticker: "UNH", qty: 10, avg: 518, px: 531, sector: "Sanità", stop: 498, target: 570, agent: "fundamental_analyst", daysAgo: 47, tradeId: 106 },
-    { ticker: "JPM", qty: 28, avg: 248, px: 262, sector: "Finanza", stop: 241, target: 280, agent: "market_analyst", daysAgo: 16, tradeId: 107 },
-    { ticker: "XOM", qty: 40, avg: 116, px: 112.8, sector: "Energia", stop: 109, target: 126, agent: null, daysAgo: 12, tradeId: 108 },
+    { ticker: "NVDA", qty: 65, avg: 128.4, px: 141.2, sector: "Technology", stop: 132, target: 158, agent: "technical_analyst", daysAgo: 21, tradeId: 101 },
+    { ticker: "MSFT", qty: 18, avg: 412, px: 421.5, sector: "Technology", stop: 398, target: 455, agent: "portfolio_manager", daysAgo: 34, tradeId: 102 },
+    { ticker: "AMD", qty: 45, avg: 152, px: 146.3, sector: "Technology", stop: 141, target: 172, agent: "technical_analyst", daysAgo: 9, tradeId: 103 },
+    { ticker: "AAPL", qty: 30, avg: 236.72, px: 229, sector: "Technology", stop: 224, target: 255, agent: "market_analyst", daysAgo: 4, tradeId: 104 },
+    { ticker: "LLY", qty: 6, avg: 774.62, px: 812, sector: "Healthcare", stop: 760, target: 860, agent: "fundamental_analyst", daysAgo: 9, tradeId: 105 },
+    { ticker: "UNH", qty: 10, avg: 518, px: 531, sector: "Healthcare", stop: 498, target: 570, agent: "fundamental_analyst", daysAgo: 47, tradeId: 106 },
+    { ticker: "JPM", qty: 28, avg: 248, px: 262, sector: "Finance", stop: 241, target: 280, agent: "market_analyst", daysAgo: 16, tradeId: 107 },
+    { ticker: "XOM", qty: 40, avg: 116, px: 112.8, sector: "Energy", stop: 109, target: 126, agent: null, daysAgo: 12, tradeId: 108 },
   ] as Pos[],
   limits: {
     max_risk_per_trade_fraction: 0.01,
@@ -46,8 +46,8 @@ const state = {
   updatedTs: iso(Date.now() - 6 * DAY),
   updatedBy: "cockpit",
   history: [
-    { version: 3, ts: iso(Date.now() - 6 * DAY), actor: "cockpit", reason: "Riduco il peso massimo dopo la volatilità di ottobre", before: { max_position_fraction: 0.12 }, after: { max_position_fraction: 0.1 } },
-    { version: 2, ts: iso(Date.now() - 41 * DAY), actor: "cockpit", reason: "R:R minimo più severo per i breakout", before: { min_risk_reward_ratio: 1.3 }, after: { min_risk_reward_ratio: 1.5 } },
+    { version: 3, ts: iso(Date.now() - 6 * DAY), actor: "cockpit", reason: "I reduce the max weight after October volatility", before: { max_position_fraction: 0.12 }, after: { max_position_fraction: 0.1 } },
+    { version: 2, ts: iso(Date.now() - 41 * DAY), actor: "cockpit", reason: "Stricter min R:R for breakouts", before: { min_risk_reward_ratio: 1.3 }, after: { min_risk_reward_ratio: 1.5 } },
   ] as { version: number; ts: string; actor: string; reason: string; before: Record<string, number>; after: Record<string, number> }[],
   closedExtra: [] as Record<string, unknown>[],
 };
@@ -117,7 +117,7 @@ function spyBars() {
 }
 
 const AGENTS = ["technical_analyst", "portfolio_manager", "market_analyst", "fundamental_analyst", "sentiment_analyst"];
-const SECTOR: Record<string, string> = { NVDA: "Tecnologia", MSFT: "Tecnologia", AMD: "Tecnologia", AAPL: "Tecnologia", META: "Tecnologia", LLY: "Sanità", UNH: "Sanità", JPM: "Finanza", GS: "Finanza", XOM: "Energia", CVX: "Energia", TSLA: "Consumi", COST: "Consumi" };
+const SECTOR: Record<string, string> = { NVDA: "Technology", MSFT: "Technology", AMD: "Technology", AAPL: "Technology", META: "Technology", LLY: "Healthcare", UNH: "Healthcare", JPM: "Finance", GS: "Finance", XOM: "Energy", CVX: "Energy", TSLA: "Consumer", COST: "Consumer" };
 
 function closedTrades() {
   const r = rng(23);
@@ -273,7 +273,7 @@ function performance(period: string) {
     maxDD = Math.min(maxDD, p.equity / peak - 1);
   }
   const enoughRet = rets.length >= MIN;
-  if (!enoughRet) for (const m of ["volatility_annualized", "sharpe", "sortino"]) insufficient.push({ metric: m, reason: `Servono almeno ${MIN} rendimenti giornalieri (ora ${rets.length}).`, min_observations: MIN });
+  if (!enoughRet) for (const m of ["volatility_annualized", "sharpe", "sortino"]) insufficient.push({ metric: m, reason: `Need at least ${MIN} daily returns (now ${rets.length}).`, min_observations: MIN });
   const vol = enoughRet ? std(rets) * Math.sqrt(252) : null;
   const downside = rets.filter((x) => x < 0);
   const dd = downside.length > 1 ? Math.sqrt(downside.reduce((a, x) => a + x * x, 0) / rets.length) * Math.sqrt(252) : null;
@@ -281,7 +281,7 @@ function performance(period: string) {
   const pnls = trades.map((t) => Number(t.pnl));
   const MIN_T = 5;
   const enoughT = trades.length >= MIN_T;
-  if (!enoughT) for (const m of ["win_rate", "profit_factor", "expectancy", "expectancy_r"]) insufficient.push({ metric: m, reason: `Servono almeno ${MIN_T} trade chiusi nel periodo (ora ${trades.length}).`, min_observations: MIN_T });
+  if (!enoughT) for (const m of ["win_rate", "profit_factor", "expectancy", "expectancy_r"]) insufficient.push({ metric: m, reason: `Need at least ${MIN_T} closed trades in the period (now ${trades.length}).`, min_observations: MIN_T });
   const wins = pnls.filter((x) => x > 0);
   const losses = pnls.filter((x) => x < 0);
   let benchmark = null;
@@ -298,7 +298,7 @@ function performance(period: string) {
       const cov = a.reduce((x, v, i) => x + (v - ma) * (b[i] - mb), 0) / (n - 1);
       beta = cov / std(b) ** 2;
       corr = cov / (std(a) * std(b));
-    } else insufficient.push({ metric: "beta", reason: `Servono almeno ${MIN} giorni allineati con SPY.`, min_observations: MIN });
+    } else insufficient.push({ metric: "beta", reason: `Need at least ${MIN} days aligned with SPY.`, min_observations: MIN });
     benchmark = { ticker: "SPY", return_fraction: +(spy[spy.length - 1].close / spy[0].close - 1).toFixed(5), beta: beta === null ? null : +beta.toFixed(3), correlation: corr === null ? null : +corr.toFixed(3) };
   }
   const last = pts[pts.length - 1];
@@ -334,9 +334,9 @@ function attribution(period: string) {
   const agent = new Map<string, { pnl: number; trades: number }>();
   const add = (ticker: string, pnl: number, who: string | null) => {
     pos.set(ticker, (pos.get(ticker) ?? 0) + pnl);
-    const s = SECTOR[ticker] ?? "Altro";
+    const s = SECTOR[ticker] ?? "Other";
     sec.set(s, (sec.get(s) ?? 0) + pnl);
-    const k = who ?? "sconosciuto";
+    const k = who ?? "unknown";
     const a = agent.get(k) ?? { pnl: 0, trades: 0 };
     agent.set(k, { pnl: a.pnl + pnl, trades: a.trades + 1 });
   };
@@ -362,13 +362,13 @@ function usage() {
   const minRR = rrs.sort((a, b) => a.rr - b.rr)[0];
   const cash = state.cash / eq;
   return [
-    { limit: "max_risk_per_trade_fraction", current: risky?.open_risk_fraction ?? null, threshold: L.max_risk_per_trade_fraction, status: status(risky?.open_risk_fraction ?? null, L.max_risk_per_trade_fraction), detail: risky ? `Rischio aperto più alto: ${risky.ticker}` : null },
-    { limit: "max_position_fraction", current: top?.weight ?? null, threshold: L.max_position_fraction, status: status(top?.weight ?? null, L.max_position_fraction), detail: top ? `Posizione più pesante: ${top.ticker}` : null },
-    { limit: "max_sector_fraction", current: sec?.weight ?? null, threshold: L.max_sector_fraction, status: status(sec?.weight ?? null, L.max_sector_fraction), detail: sec ? `Settore più esposto: ${sec.sector}` : null },
+    { limit: "max_risk_per_trade_fraction", current: risky?.open_risk_fraction ?? null, threshold: L.max_risk_per_trade_fraction, status: status(risky?.open_risk_fraction ?? null, L.max_risk_per_trade_fraction), detail: risky ? `Highest open risk: ${risky.ticker}` : null },
+    { limit: "max_position_fraction", current: top?.weight ?? null, threshold: L.max_position_fraction, status: status(top?.weight ?? null, L.max_position_fraction), detail: top ? `Heaviest position: ${top.ticker}` : null },
+    { limit: "max_sector_fraction", current: sec?.weight ?? null, threshold: L.max_sector_fraction, status: status(sec?.weight ?? null, L.max_sector_fraction), detail: sec ? `Most exposed sector: ${sec.sector}` : null },
     { limit: "max_open_positions", current: pos.length, threshold: L.max_open_positions, status: status(pos.length, L.max_open_positions), detail: null },
     { limit: "min_cash_reserve_fraction", current: +cash.toFixed(5), threshold: L.min_cash_reserve_fraction, status: status(cash, L.min_cash_reserve_fraction, true), detail: null },
-    { limit: "min_risk_reward_ratio", current: minRR ? +minRR.rr.toFixed(2) : null, threshold: L.min_risk_reward_ratio, status: status(minRR?.rr ?? null, L.min_risk_reward_ratio, true), detail: minRR ? `R:R residuo più basso: ${minRR.t}` : null },
-    { limit: "earnings_embargo_days", current: null, threshold: L.earnings_embargo_days, status: "ok", detail: "Nessuna trimestrale entro la finestra" },
+    { limit: "min_risk_reward_ratio", current: minRR ? +minRR.rr.toFixed(2) : null, threshold: L.min_risk_reward_ratio, status: status(minRR?.rr ?? null, L.min_risk_reward_ratio, true), detail: minRR ? `Lowest residual R:R: ${minRR.t}` : null },
+    { limit: "earnings_embargo_days", current: null, threshold: L.earnings_embargo_days, status: "ok", detail: "No earnings within the window" },
   ];
 }
 
@@ -376,14 +376,14 @@ function riskLimits() {
   return { version: state.version, updated_ts: state.updatedTs, updated_by: state.updatedBy, limits: state.limits, bounds: BOUNDS, usage: usage() };
 }
 
-const pct = (v: number) => `${(v * 100).toFixed(2).replace(".", ",")}%`;
+const pct = (v: number) => `${(v * 100).toFixed(2)}%`;
 
 function closePosition(p: Record<string, unknown>) {
   const pos = state.positions.find((x) => x.ticker === String(p.ticker).toUpperCase());
-  if (!pos) return { ok: false, data: {}, reasons: [`Nessuna posizione aperta su ${p.ticker}`] };
-  if (state.halted) return { ok: false, data: {}, reasons: ["Halt attivo: nessun ordine può partire"] };
+  if (!pos) return { ok: false, data: {}, reasons: [`No open position on ${p.ticker}`] };
+  if (state.halted) return { ok: false, data: {}, reasons: ["Halt active: no order can be placed"] };
   const qty = p.qty === null || p.qty === undefined ? pos.qty : Number(p.qty);
-  if (!(qty > 0) || qty > pos.qty) return { ok: false, data: {}, reasons: [`Quantità non valida: tra 1 e ${pos.qty}`] };
+  if (!(qty > 0) || qty > pos.qty) return { ok: false, data: {}, reasons: [`Invalid quantity: between 1 and ${pos.qty}`] };
   const price = p.order_type === "limit" && p.limit_price ? Number(p.limit_price) : pos.px;
   // Field names as the Runtime's preview_close returns them (execution/position_exits.py).
   const preview = { ticker: pos.ticker, qty, qty_remaining_after: pos.qty - qty, order_type: p.order_type, limit_price: p.limit_price ?? null, reference_price: price, estimated_value: +(qty * price).toFixed(2), estimated_realized_pnl: +((price - pos.avg) * qty).toFixed(2), closes_position: qty >= pos.qty, risk_gate: { allowed: true, reasons: [] as string[] } };
@@ -397,16 +397,16 @@ function closePosition(p: Record<string, unknown>) {
 
 function modifyExit(p: Record<string, unknown>) {
   const pos = state.positions.find((x) => x.ticker === String(p.ticker).toUpperCase());
-  if (!pos) return { ok: false, data: {}, reasons: [`Nessuna posizione aperta su ${p.ticker}`] };
+  if (!pos) return { ok: false, data: {}, reasons: [`No open position on ${p.ticker}`] };
   const stop = p.stop_price === null || p.stop_price === undefined ? pos.stop : Number(p.stop_price);
   const target = p.target_price === null || p.target_price === undefined ? pos.target : Number(p.target_price);
   const eq = equity();
   const before = Math.max(0, (pos.px - pos.stop) * pos.qty);
   const after = Math.max(0, (pos.px - stop) * pos.qty);
   const reasons: string[] = [];
-  if (stop >= pos.px) reasons.push(`Lo stop deve stare sotto il prezzo corrente (${pos.px})`);
-  if (target <= pos.px) reasons.push(`Il target deve stare sopra il prezzo corrente (${pos.px})`);
-  if (stop < pos.stop && after / eq > state.limits.max_risk_per_trade_fraction) reasons.push(`Rischio per trade ${pct(after / eq)} oltre il limite ${pct(state.limits.max_risk_per_trade_fraction)}`);
+  if (stop >= pos.px) reasons.push(`The stop must be below the current price (${pos.px})`);
+  if (target <= pos.px) reasons.push(`The target must be above the current price (${pos.px})`);
+  if (stop < pos.stop && after / eq > state.limits.max_risk_per_trade_fraction) reasons.push(`Trade risk ${pct(after / eq)} over the limit ${pct(state.limits.max_risk_per_trade_fraction)}`);
   // Field names as the Runtime's preview_modify returns them.
   const preview = { ticker: pos.ticker, stop_price: stop, target_price: target, previous_stop_price: pos.stop, previous_target_price: pos.target, widening_stop: stop < pos.stop, tightening_stop: stop > pos.stop, open_risk_before: +before.toFixed(2), open_risk: +after.toFixed(2), open_risk_fraction: +(after / eq).toFixed(5), risk_gate: { allowed: reasons.length === 0, reasons } };
   if (p.dry_run) return { ok: true, data: preview, reasons: [] };
@@ -420,11 +420,11 @@ function updateLimits(p: Record<string, unknown>) {
   const next = (p.limits ?? {}) as Record<string, number>;
   const reason = String(p.reason ?? "").trim();
   const reasons: string[] = [];
-  if (!reason) reasons.push("Il motivo è obbligatorio");
+  if (!reason) reasons.push("The reason is mandatory");
   for (const [k, v] of Object.entries(next)) {
     const b = BOUNDS[k];
-    if (!b) reasons.push(`Limite sconosciuto: ${k}`);
-    else if (!(v >= b.min && v <= b.max)) reasons.push(`${k}: ${v} fuori dall'intervallo ${b.min}–${b.max}`);
+    if (!b) reasons.push(`Unknown limit: ${k}`);
+    else if (!(v >= b.min && v <= b.max)) reasons.push(`${k}: ${v} out of range ${b.min}–${b.max}`);
   }
   if (reasons.length) return { ok: false, data: {}, reasons };
   const before: Record<string, number> = {};
@@ -462,7 +462,7 @@ export function portfolioFixtures(): Plugin {
     name: "cockpit-portfolio-fixtures",
     apply: "serve",
     configureServer(server) {
-      server.config.logger.info("  ⚠ Portafoglio: fixture di sviluppo attive per le letture e i comandi del contratto (COCKPIT_PORTFOLIO_FIXTURES=1)");
+      server.config.logger.info("  ⚠ Portfolio: development fixtures active for contract reads and commands (COCKPIT_PORTFOLIO_FIXTURES=1)");
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://dev");
         const read = url.pathname.match(/^\/v1\/read\/([a-z_]+)$/)?.[1];

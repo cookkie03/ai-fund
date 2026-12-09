@@ -1,13 +1,12 @@
-"""Limiti del Risk Gate versionati nel DB.
+"""Risk Gate limits versioned in the DB.
 
-`office.toml` resta il default iniziale (versione 0, virtuale). Ogni modifica dal cockpit crea una
-nuova versione in `risk_limits_versions` con attore, motivo, prima e dopo. Il Risk Gate legge la
-versione attiva a ogni valutazione tramite `active_gate_limits`, mai una copia presa all'avvio.
+`office.toml` remains the initial default (version 0, virtual). Every change from the cockpit creates a
+new version in `risk_limits_versions` with actor, reason, before and after. The Risk Gate reads the
+active version at every evaluation via `active_gate_limits`, never a copy taken at startup.
 
-Oltre alle soglie numeriche (`LIMIT_FIELDS`), ogni versione conserva un flag `enabled` per guardia
-(chiavi `rule.<nome>.enabled`, raccolte in `RULE_FIELDS`). Le versioni prive di flag si leggono come
-abilitate (manca il flag = enabled). `guard_system_halt` non ha flag: è sempre accesa (arresto di
-emergenza).
+In addition to the numeric thresholds (`LIMIT_FIELDS`), every version keeps an `enabled` flag per guard
+(keys `rule.<name>.enabled`, collected in `RULE_FIELDS`). Versions without flags are read as enabled
+(missing flag = enabled). `guard_system_halt` has no flag: it is always on (emergency stop).
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from execution.risk_gate import RiskGateLimits
 if TYPE_CHECKING:
     from storage.office_db import OfficeDB
 
-# nome API -> (attributo di RiskGateLimits, tipo)
+# API name -> (RiskGateLimits attribute, type)
 LIMIT_FIELDS: dict[str, tuple[str, type]] = {
     "max_risk_per_trade_fraction": ("max_risk_per_trade", float),
     "max_position_fraction": ("max_position_size", float),
@@ -33,7 +32,7 @@ LIMIT_FIELDS: dict[str, tuple[str, type]] = {
     "earnings_embargo_days": ("earnings_blackout_trading_days", int),
 }
 
-# Limiti prudenti ammessi per le modifiche dal cockpit (min, max inclusi).
+# Prudent bounds allowed for changes from the cockpit (min, max included).
 BOUNDS: dict[str, tuple[float, float]] = {
     "max_risk_per_trade_fraction": (0.001, 0.05),
     "max_position_fraction": (0.01, 0.25),
@@ -44,8 +43,8 @@ BOUNDS: dict[str, tuple[float, float]] = {
     "earnings_embargo_days": (0, 10),
 }
 
-# Chiave API -> chiave letta su RiskGateContext.enabled. Una per guardia; system_halt è esclusa
-# (sempre accesa, lucchetto in UI).
+# API key -> key read on RiskGateContext.enabled. One per guard; system_halt is excluded
+# (always on, locked in the UI).
 RULE_FIELDS: dict[str, str] = {
     "rule.no_short.enabled": "rule.no_short.enabled",
     "rule.earnings_embargo.enabled": "rule.earnings_embargo.enabled",
@@ -59,11 +58,11 @@ RULE_FIELDS: dict[str, str] = {
 
 
 def rule_defaults() -> dict[str, bool]:
-    """Ogni guardia parte abilitata; le versioni senza flag si leggono come enabled."""
+    """Every guard starts enabled; versions without flags are read as enabled."""
     return {key: True for key in RULE_FIELDS}
 
-# Descrizione leggibile di ogni regola, con le soglie che la compongono (vuoto per le regole pure
-# attiva/disattiva). `locked` impedisce di spegnerla (system_halt).
+# Human-readable description of every rule, with the thresholds it is made of (empty for pure
+# on/off rules). `locked` prevents turning it off (system_halt).
 RULE_METADATA: dict[str, dict[str, Any]] = {
     "rule.no_short.enabled": {
         "label": "No short",
@@ -121,7 +120,7 @@ RULE_METADATA: dict[str, dict[str, Any]] = {
     },
 }
 
-# Passo e unità di misura per ogni soglia numerica, usati dal frontend per gli input.
+# Step and unit of measure for every numeric threshold, used by the frontend for inputs.
 THRESHOLD_META: dict[str, dict[str, Any]] = {
     "max_risk_per_trade_fraction": {"step": 0.001, "unit": "fraction"},
     "max_position_fraction": {"step": 0.001, "unit": "fraction"},
@@ -134,7 +133,7 @@ THRESHOLD_META: dict[str, dict[str, Any]] = {
 
 
 class LimitsValidationError(ValueError):
-    """Valori fuori dai bounds o campi sconosciuti; `reasons` elenca ogni violazione."""
+    """Values outside bounds or unknown fields; `reasons` lists every violation."""
 
     def __init__(self, reasons: list[str]) -> None:
         super().__init__("; ".join(reasons))
@@ -150,7 +149,7 @@ class ActiveLimits:
 
 
 def defaults_from_settings(settings_limits: Any) -> dict[str, Any]:
-    """Soglie numeriche da office.toml, più i flag di tutte le regole (default enabled)."""
+    """Numeric thresholds from office.toml, plus the flags of all rules (default enabled)."""
     limits = {name: typ(getattr(settings_limits, name)) for name, (_, typ) in LIMIT_FIELDS.items()}
     limits.update(rule_defaults())
     return limits
@@ -161,32 +160,32 @@ def bounds_payload() -> dict[str, dict[str, float]]:
 
 
 def validate_partial(partial: dict[str, Any]) -> dict[str, Any]:
-    """Valida e normalizza un aggiornamento parziale (soglie o flag enabled); solleva LimitsValidationError."""
+    """Validates and normalizes a partial update (thresholds or enabled flags); raises LimitsValidationError."""
     reasons: list[str] = []
     clean: dict[str, Any] = {}
     if not partial:
-        raise LimitsValidationError(["Nessun limite da modificare"])
+        raise LimitsValidationError(["No limits to change"])
     for name, raw in partial.items():
         if name in RULE_FIELDS:
             if not isinstance(raw, bool):
-                reasons.append(f"{name}: deve essere true/false ({raw!r})")
+                reasons.append(f"{name}: must be true/false ({raw!r})")
                 continue
             clean[name] = raw
             continue
         if name not in LIMIT_FIELDS:
-            reasons.append(f"Limite sconosciuto: {name}")
+            reasons.append(f"Unknown limit: {name}")
             continue
         typ = LIMIT_FIELDS[name][1]
         lo, hi = BOUNDS[name]
         if isinstance(raw, bool) or not isinstance(raw, (int, float)):
-            reasons.append(f"{name}: valore non numerico ({raw!r})")
+            reasons.append(f"{name}: non-numeric value ({raw!r})")
             continue
         if typ is int and float(raw) != int(raw):
-            reasons.append(f"{name}: deve essere un intero ({raw!r})")
+            reasons.append(f"{name}: must be an integer ({raw!r})")
             continue
         value = typ(raw)
         if value < lo or value > hi:
-            reasons.append(f"{name}: {value} fuori dai bounds [{lo}, {hi}]")
+            reasons.append(f"{name}: {value} outside bounds [{lo}, {hi}]")
             continue
         clean[name] = value
     if reasons:
@@ -195,7 +194,7 @@ def validate_partial(partial: dict[str, Any]) -> dict[str, Any]:
 
 
 class ConnRiskLimitsReader:
-    """Lettura delle versioni su una connessione SQLite qualsiasi (anche read-only)."""
+    """Reads versions on any SQLite connection (even read-only)."""
 
     event_log = None
 
@@ -216,7 +215,7 @@ class ConnRiskLimitsReader:
 
 
 class RiskLimitsStore:
-    """Accesso ai limiti attivi e alla cronologia delle versioni."""
+    """Access to active limits and version history."""
 
     def __init__(self, db: OfficeDB, defaults: dict[str, float | int]) -> None:
         self.db = db
@@ -233,18 +232,18 @@ class RiskLimitsStore:
         return gate_limits_from(self.active().limits)
 
     def update(self, partial: dict[str, Any], reason: str, actor: str) -> ActiveLimits:
-        """Crea una nuova versione, una voce di Inbox e l'evento `risk_limits.updated`.
+        """Creates a new version, an Inbox entry and the `risk_limits.updated` event.
 
-        Va chiamato dentro `db.transaction()`: l'evento arriva sul bus solo al commit.
+        Must be called inside `db.transaction()`: the event reaches the bus only on commit.
         """
         clean = validate_partial(partial)
         if not reason or not reason.strip():
-            raise LimitsValidationError(["Il motivo è obbligatorio"])
+            raise LimitsValidationError(["Reason is mandatory"])
         before = self.active()
         after = {**before.limits, **clean}
         changed = {k: v for k, v in clean.items() if before.limits.get(k) != v}
         if not changed:
-            raise LimitsValidationError(["Nessuna differenza rispetto ai limiti attivi"])
+            raise LimitsValidationError(["No difference from active limits"])
         version = self.db.insert_risk_limits_version(
             actor=actor,
             reason=reason.strip(),
@@ -253,7 +252,7 @@ class RiskLimitsStore:
         )
         summary = ", ".join(f"{k} {before.limits[k]} → {v}" for k, v in changed.items())
         self.db.add_inbox(
-            "risk_limits_updated", f"Limiti di rischio v{version} ({actor}): {summary}. {reason}"
+            "risk_limits_updated", f"Risk limits v{version} ({actor}): {summary}. {reason}"
         )
         active = self.active()
         if self.db.event_log is not None:
@@ -301,16 +300,16 @@ def gate_limits_from(limits: dict[str, float | int]) -> RiskGateLimits:
 
 
 def enabled_from(limits: dict[str, Any]) -> dict[str, bool]:
-    """Flag enabled per guardia dal dizionario limiti (manca il flag = enabled)."""
+    """Enabled flag per guard from the limits dictionary (missing flag = enabled)."""
     return {key: bool(limits.get(key, True)) for key in RULE_FIELDS}
 
 
 def active_gate_limits(db: OfficeDB, settings_limits: Any) -> RiskGateLimits:
-    """Limiti da passare al Risk Gate: versione attiva nel DB, altrimenti default di office.toml."""
+    """Limits to pass to the Risk Gate: active version in the DB, otherwise office.toml defaults."""
     return RiskLimitsStore(db, defaults_from_settings(settings_limits)).gate_limits()
 
 
 def active_gate_enabled(db: OfficeDB, settings_limits: Any) -> dict[str, bool]:
-    """Flag `rule.<nome>.enabled` attivi per il contesto del Risk Gate."""
+    """Active `rule.<name>.enabled` flags for the Risk Gate context."""
     store = RiskLimitsStore(db, defaults_from_settings(settings_limits))
     return enabled_from(store.active().limits)

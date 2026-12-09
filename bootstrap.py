@@ -226,7 +226,7 @@ class CacheMarketDataAdapter:
         """Latest daily bar as a quote. Raises if no real data exists: never invents a price."""
         bars = self.cache.get("prices_ohlcv", key=symbol.upper(), interval="1d")
         if not bars:
-            raise RuntimeError(f"nessun dato di prezzo disponibile per {symbol.upper()}")
+            raise RuntimeError(f"no price data available for {symbol.upper()}")
         latest = bars[-1]
         return {
             "symbol": symbol.upper(),
@@ -253,21 +253,21 @@ class CacheMarketDataAdapter:
             items = self.cache.get("news", key=key)
             return list(items)[:limit]
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def ratings(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         try:
             return list(self.cache.get("ratings", key=symbol.upper()))
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def insiders(self, symbol: str, limit: int = 20) -> list[dict[str, Any]]:
         try:
             return list(self.cache.get("insider", key=symbol.upper()))[:limit]
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def financials(self, symbol: str) -> dict[str, Any] | list[dict[str, Any]]:
@@ -277,28 +277,28 @@ class CacheMarketDataAdapter:
                 return res[0]
             return list(res)
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return {}
 
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         try:
             return list(self.cache.get("earnings", key=symbol.upper()))
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def macro(self, series_id: str) -> list[dict[str, Any]] | dict[str, Any]:
         try:
             return list(self.cache.get("macro_series", key=series_id))
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def econ_calendar(self, limit: int = 20) -> list[dict[str, Any]]:
         try:
             return list(self.cache.get("econ_calendar"))[:limit]
         except Exception as exc:
-            logger.warning("dati non disponibili: %s", exc)
+            logger.warning("data unavailable: %s", exc)
             return []
 
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
@@ -350,7 +350,7 @@ class AlpacaBracketAdapter:
             is_stop = "stop" in order_type
             if (kind == "stop") == is_stop:
                 return str(leg.id)
-        raise RuntimeError(f"gamba {kind} non trovata per l'ordine {parent_id}")
+        raise RuntimeError(f"leg {kind} not found for order {parent_id}")
 
     def modify_stop(self, broker_order_id: str, stop: Decimal) -> None:
         from alpaca.trading.requests import ReplaceOrderRequest
@@ -380,9 +380,9 @@ class AlpacaBracketAdapter:
         residual_stop: Decimal | None,
         residual_target: Decimal | None,
     ) -> Any:
-        """Vende `qty` e ripristina la protezione OCO sulla quantità residua.
+        """Sells `qty` and restores OCO protection on the residual quantity.
 
-        Non ancora verificato su un conto paper reale: i test usano un client finto.
+        Not yet verified on a real paper account: tests use a fake client.
         """
         from alpaca.trading.enums import OrderSide, TimeInForce
         from alpaca.trading.requests import (
@@ -398,7 +398,7 @@ class AlpacaBracketAdapter:
             for kind in ("stop", "tp"):
                 try:
                     self._client.cancel_order_by_id(self._leg_id(bracket_order_id, kind))
-                except Exception:  # gamba già cancellata dal fratello OCO
+                except Exception:  # leg already cancelled by the OCO sibling
                     pass
         if order_type == "limit":
             req: Any = LimitOrderRequest(
@@ -462,11 +462,11 @@ class AlpacaBracketAdapter:
 
 
 def _openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Credenziali OpenBB del conto: ``OPENBB_<CAMPO_MAIUSCOLO>`` dall'env del conto.
+    """OpenBB account credentials: ``OPENBB_<UPPER_FIELD>`` from the account env.
 
-    Considera tutti i campi di ``obb.user.credentials``. Con un ``env``
-    esplicito (il conto) legge solo quello, mai lo store globale dei segreti.
-    Non espone mai i valori.
+    Considers all fields of ``obb.user.credentials``. With an explicit ``env``
+    (the account) it reads only that one, never the global secrets store.
+    Never exposes the values.
     """
     from openbb import obb
 
@@ -487,10 +487,10 @@ def _openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
 
 
 def _make_earnings_fetcher(method: Any) -> Any:
-    """Adatta ``get_earnings_calendar`` al contratto del fetcher di DataCache.
+    """Adapts ``get_earnings_calendar`` to the DataCache fetcher contract.
 
-    Il cache chiama ``fetcher(symbol)`` per kind ``earnings``: traduce il
-    simbolo nella lista ``tickers`` del comando OpenBB.
+    The cache calls ``fetcher(symbol)`` for kind ``earnings``: it translates
+    the symbol into the ``tickers`` list of the OpenBB command.
     """
 
     def fetcher(symbol: str | None = None, **kwargs: Any) -> Any:
@@ -501,28 +501,28 @@ def _make_earnings_fetcher(method: Any) -> Any:
 
 
 def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> DataCache:
-    """Lazily importa i provider dati e popola DataCache.
+    """Lazily imports data providers and populates DataCache.
 
-    Tutti i dati coperti da OpenBB (prezzi OHLCV, fondamentali, calendario
-    macro e calendario utili) passano attraverso OpenBB, mai attraverso adapter
-    Yahoo diretti. Il vendor per tipo di dato è letto dalle impostazioni
-    dell'ufficio (chiavi ``data.vendor.*``, section ``dati``, apply
-    ``restart``), con default yfinance dove applicabile. Non esiste più lo
-    switch ``DATA_PRICES_PROVIDER``.
+    All data covered by OpenBB (OHLCV prices, fundamentals, macro calendar and
+    earnings calendar) goes through OpenBB, never through direct Yahoo adapters.
+    The vendor per data type is read from the office settings (keys
+    ``data.vendor.*``, section ``data``, apply ``restart``), defaulting to
+    yfinance where applicable. The ``DATA_PRICES_PROVIDER`` switch no longer
+    exists.
 
-    Le notizie restano su Alpaca + RSS a meno che ``data.vendor.news`` non
-    selezioni un vendor OpenBB.
+    News stays on Alpaca + RSS unless ``data.vendor.news`` selects an OpenBB
+    vendor.
     """
     providers: dict[str, Callable[..., Any]] = {}
     env_map = os.environ if env is None else env
 
-    # Vendor per tipo di dato dalle impostazioni dell'ufficio.
+    # Vendor per data type from office settings.
     try:
         from config.settings_store import SettingsStore
 
         toml_path = Path("config/office.toml")
         defaults = load_office_settings(toml_path) if toml_path.is_file() else OfficeSettings()
-        # Le scelte fatte dal cockpit (settings_versions nel DB) prevalgono sui default.
+        # Choices made in the cockpit (settings_versions in the DB) prevail over the defaults.
         active = SettingsStore(db, defaults).active_dict()
         vendor_prices = str(get_nested(active, "data.vendor.prices") or "yfinance")
         vendor_fundamentals = str(get_nested(active, "data.vendor.fundamentals") or "yfinance")
@@ -588,23 +588,23 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
                 symbol_resolver=symbol_resolver,
             )
 
-        # Prezzi OHLCV (default yfinance, keyless).
+        # OHLCV prices (default yfinance, keyless).
         prov = make_provider(vendor_prices)
         providers["prices_ohlcv"] = adapt_market_data_provider(prov)
-        logger.info("provider prezzi: openbb:%s", vendor_prices)
+        logger.info("provider prices: openbb:%s", vendor_prices)
 
-        # Fondamentali (default yfinance, keyless).
+        # Fundamentals (default yfinance, keyless).
         fund_prov = make_provider(vendor_fundamentals)
         providers["fundamentals"] = adapt_fundamentals_provider(fund_prov)
-        logger.info("provider fondamentali: openbb:%s", vendor_fundamentals)
+        logger.info("provider fundamentals: openbb:%s", vendor_fundamentals)
 
-        # Calendari macro (default nasdaq) e utili (default nasdaq),
-        # entrambi senza chiavi a pagamento.
+        # Macro calendars (default nasdaq) and earnings (default nasdaq),
+        # both without paid keys.
         providers["econ_calendar"] = make_provider(vendor_macro).get_econ_calendar
         providers["earnings"] = _make_earnings_fetcher(
             make_provider(vendor_earnings).get_earnings_calendar
         )
-        logger.info("provider calendari: macro openbb:%s, utili openbb:%s", vendor_macro, vendor_earnings)
+        logger.info("provider calendars: macro openbb:%s, earnings openbb:%s", vendor_macro, vendor_earnings)
 
         # Macro series basket: FRED (fred_series) when the account holds a
         # fred_api_key, otherwise keyless OECD / Federal Reserve / IMF.
@@ -630,9 +630,9 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
         providers["sector_performance"] = make_provider(vendor_sector_perf).get_sector_performance
         logger.info("provider sector_performance: openbb:%s", vendor_sector_perf)
     except Exception as exc:
-        logger.warning("provider OpenBB non disponibile: %s", exc)
+        logger.warning("provider OpenBB unavailable: %s", exc)
 
-    # News: Alpaca + RSS di default, OpenBB solo se un vendor è selezionato.
+    # News: Alpaca + RSS by default, OpenBB only if a vendor is selected.
     if vendor_news != "alpaca":
         try:
             from openbb import obb as _obb
@@ -651,7 +651,7 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             )
             logger.info("provider news: openbb:%s", vendor_news)
         except Exception as exc:
-            logger.warning("provider news OpenBB non disponibile: %s", exc)
+            logger.warning("provider news OpenBB unavailable: %s", exc)
     else:
         try:
             from data.providers.alpaca_news import AlpacaNewsProvider
@@ -660,7 +660,7 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
             api_key = env_map.get("ALPACA_API_KEY", "")
             secret_key = env_map.get("ALPACA_SECRET_KEY", "")
             if not (api_key and secret_key):
-                raise RuntimeError("ALPACA_API_KEY/ALPACA_SECRET_KEY mancanti")
+                raise RuntimeError("ALPACA_API_KEY/ALPACA_SECRET_KEY missing")
             from alpaca.data.historical.news import NewsClient
 
             news_prov = AlpacaNewsProvider(NewsClient(api_key=api_key, secret_key=secret_key))
@@ -668,7 +668,7 @@ def _lazy_init_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) ->
                 news_prov, siblings=issuer_siblings.siblings
             )
         except Exception as exc:
-            logger.warning("provider news non disponibile: %s", exc)
+            logger.warning("provider news unavailable: %s", exc)
 
     return DataCache(db=db, providers=providers)
 
@@ -684,7 +684,7 @@ def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettin
 
         return SettingsStore(db, defaults).active_settings()
     except Exception:
-        logger.exception("impostazioni salvate non applicabili, uso i default")
+        logger.exception("saved settings not applicable, using defaults")
         return defaults
 
 

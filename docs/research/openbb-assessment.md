@@ -1,5 +1,5 @@
 ---
-title: "OpenBB — valutazione multivendor"
+title: "OpenBB — multi-vendor assessment"
 type: research
 status: active
 area: software
@@ -7,186 +7,186 @@ created: 2026-10-31
 updated: 2026-10-31
 ---
 
-# OpenBB — spiegazione e valutazione multivendor
+# OpenBB — explanation and multi-vendor assessment
 
-**Stato del documento:** ricerca ufficiale datata al 2026-10-31; la raccomandazione è una proposta tecnica per l'MVP, non una decisione chiusa né un'implementazione.
+**Document status:** official research dated 2026-10-31; the recommendation is a technical proposal for the MVP, not a closed decision nor an implementation.
 
-## 1. Risposta breve
+## 1. Short answer
 
-OpenBB non è il fornitore dei dati e non rende automaticamente vendor agnostic il nostro sistema. È una piattaforma/toolkit open-source che installa e registra integrazioni verso provider esterni e presenta i loro dati tramite SDK Python, REST, MCP, CLI e interfacce UI/prodotti distinti.
+OpenBB is not the data provider and does not automatically make our system vendor agnostic. It is an open-source platform/toolkit that installs and registers integrations toward external providers and presents their data via Python SDK, REST, MCP, CLI and distinct UI/product interfaces.
 
-**Raccomandazione:** mantenere il requisito vendor agnostic e scegliere **ibrido, non OpenBB-first runtime**:
+**Recommendation:** keep the vendor agnostic requirement and choose **hybrid, not OpenBB-first runtime**:
 
-- usare OpenBB come catalogo/esploratore e, solo dove conviene, come un adapter interno tra gli adapter del progetto;
-- usare adapter diretti per broker, quote live, capacità con requisiti di latenza/freshness stretti e provider per i quali servono controllo fine, errori e costi;
-- esporre agli agenti solo le nostre capability e i nostri modelli normalizzati;
-- trattare la selezione/fallback come policy del progetto, non delegarla a OpenBB.
+- use OpenBB as catalog/explorer and, only where convenient, as an internal adapter among the project's adapters;
+- use direct adapters for broker, live quotes, capabilities with strict latency/freshness requirements and providers for which fine control, errors and costs are needed;
+- expose to agents only our capabilities and our normalized models;
+- treat selection/fallback as project policy, not delegate it to OpenBB.
 
-Questa scelta conserva l'utilità di OpenBB senza rendere il suo catalogo, i suoi namespace, le sue dipendenze o i suoi provider impliciti parte del contratto applicativo.
+This choice preserves OpenBB's utility without making its catalog, namespaces, dependencies or providers implicit part of the application contract.
 
-## 2. Prima distinzione: prodotti, piattaforma e provider
+## 2. First distinction: products, platform and provider
 
 ### Open Data Platform / SDK Platform
 
-La documentazione ufficiale descrive ODP come un toolkit open-source di integrazione dati. ODP Python fornisce pacchetti per SDK, REST e MCP; ODP CLI espone l'accesso da terminale; ODP Desktop amministra ambienti Python e servizi backend. La pagina ufficiale presenta Workspace ed Excel come destinazioni analyst-facing, non come sinonimi del runtime SDK.
+Official documentation describes ODP as an open-source data integration toolkit. ODP Python provides packages for SDK, REST and MCP; ODP CLI exposes terminal access; ODP Desktop administers Python environments and backend services. The official page presents Workspace and Excel as analyst-facing destinations, not as synonyms of the SDK runtime.
 
-Quindi il percorso concettuale è:
+So the conceptual path is:
 
 ```text
-nostra capability
-  -> nostro adapter OpenBB (opzionale)
+our capability
+  -> our OpenBB adapter (optional)
       -> OpenBB Platform / ODP
-          -> adapter OpenBB del provider
-              -> API/servizio del provider sottostante
+          -> provider's OpenBB adapter
+              -> underlying provider API/service
 ```
 
-OpenBB resta un ulteriore strato software. Il provider sottostante determina disponibilità, limiti d'uso, termini del dato e spesso la chiave API.
+OpenBB remains an additional software layer. The underlying provider determines availability, usage limits, data terms and often the API key.
 
-### Aggregatore versus fornitore sottostante
+### Aggregator versus underlying provider
 
-OpenBB registra comandi e provider package. In V5, per esempio, `openbb-fred` espone il namespace `obb.fred` e `openbb-cboe` espone `obb.cboe`; il parametro `provider=` identifica il provider registrato. Questo non significa che OpenBB possieda o garantisca il dato: la richiesta arriva al servizio esterno e le sue regole restano applicabili.
+OpenBB registers commands and provider packages. In V5, for example, `openbb-fred` exposes the `obb.fred` namespace and `openbb-cboe` exposes `obb.cboe`; the `provider=` parameter identifies the registered provider. This does not mean OpenBB owns or guarantees the data: the request reaches the external service and its rules remain applicable.
 
-Per il nostro dominio, la provenienza deve quindi conservare almeno:
+For our domain, provenance must therefore preserve at least:
 
-- provider effettivo e, se applicabile, adapter OpenBB;
-- timestamp di raccolta e data di riferimento;
-- parametri/range e qualità/freshness osservate;
-- identificativo/dedup key secondo i contratti del progetto;
-- termini/licenza applicabili alla fonte sottostante.
+- actual provider and, where applicable, OpenBB adapter;
+- collection timestamp and reference date;
+- parameters/range and observed quality/freshness;
+- identifier/dedup key according to project contracts;
+- terms/license applicable to the underlying source.
 
-La normalizzazione OpenBB è utile come punto di partenza, ma non va assunta come modello di dominio definitivo: il nostro modello normalizzato deve proteggere agenti, capability e persistenza dai cambi di provider e di OpenBB.
+OpenBB normalization is useful as a starting point, but must not be assumed as the definitive domain model: our normalized model must protect agents, capabilities and persistence from provider and OpenBB changes.
 
-## 3. Esempio concreto: richiesta -> dato normalizzato
+## 3. Concrete example: request -> normalized data
 
-Richiesta applicativa: `get_ohlcv_history(AAPL, 2025-01-01, 2025-01-31)`.
+Application request: `get_ohlcv_history(AAPL, 2025-01-01, 2025-01-31)`.
 
 ```text
 MarketDataCapability.get_ohlcv_history(request)
-  -> policy del progetto: freshness, licenza, provider preferito/fallback
-  -> OpenBBMarketDataAdapter (se scelto per questa capability)
+  -> project policy: freshness, license, preferred/fallback provider
+  -> OpenBBMarketDataAdapter (if chosen for this capability)
        -> obb.<provider>.<command>(symbol="AAPL", ...)
-       -> API del provider sottostante
-  oppure
+       -> underlying provider API
+  or
   -> DirectMarketDataAdapter (broker, yfinance, Twelve Data, ...)
-  -> mapping nel nostro OhlcvBar + Provenance
-  -> dedup/persistenza nel DB
-  -> capability restituisce il modello del progetto
+  -> mapping to our OhlcvBar + Provenance
+  -> dedup/persistence in DB
+  -> capability returns the project model
 ```
 
-L'agente non deve conoscere `obb.fred`, `obb.cboe`, `provider=...`, SDK diretti o chiavi API. Se domani la policy passa da OpenBB/FRED a un adapter diretto, cambia il wiring e non il contratto dell'agente.
+The agent must not know `obb.fred`, `obb.cboe`, `provider=...`, direct SDKs or API keys. If tomorrow the policy moves from OpenBB/FRED to a direct adapter, the wiring changes and not the agent's contract.
 
-## 4. Copertura e normalizzazione
+## 4. Coverage and normalization
 
-OpenBB consente di ispezionare la copertura degli integration package installati con `obb.coverage.providers`. I provider package sono installabili e rimovibili indipendentemente; dopo una modifica la documentazione richiede `openbb-build` oppure un riavvio Python per rigenerare il client.
+OpenBB allows inspecting coverage of installed integration packages with `obb.coverage.providers`. Provider packages are installable and removable independently; after a change the documentation requires `openbb-build` or a Python restart to regenerate the client.
 
-Questo è utile per catalogare:
+This is useful to catalog:
 
-- quali provider/package sono disponibili nell'ambiente;
-- quali comandi espongono;
-- quali credenziali sono richieste;
-- quali capacità possono essere candidate per una capability del progetto.
+- which provider/packages are available in the environment;
+- which commands they expose;
+- which credentials are required;
+- which capabilities can be candidates for a project capability.
 
-Non è sufficiente per dichiarare copertura di produzione: la copertura effettiva dipende dal provider, dal piano, dalla chiave, dal periodo/mercato e dai limiti operativi. Dovremo testare risposta, completezza, timestamp, timezone, corporate actions e semantica degli errori contro fixture nostre.
+This is not sufficient to declare production coverage: actual coverage depends on the provider, plan, key, period/market and operational limits. We must test response, completeness, timestamp, timezone, corporate actions and error semantics against our own fixtures.
 
-## 5. Licenza, piani, chiavi e costi
+## 5. License, plans, keys and costs
 
-### Software OpenBB
+### OpenBB software
 
-La FAQ ufficiale V5 indica Apache-2.0 per il repository e i package V5, con obblighi di conservazione degli avvisi e documentazione delle modifiche. La documentazione storica V4 indica AGPL-3.0-only: non bisogna mescolare le due epoche né usare package V4 incompatibili con il runtime V5.
+Official V5 FAQ indicates Apache-2.0 for the repository and V5 packages, with obligations to preserve notices and document changes. Historical V4 documentation indicates AGPL-3.0-only: the two eras must not be mixed nor V4 packages incompatible with V5 runtime used.
 
-La licenza del software OpenBB non concede i diritti sul dato dei provider. Ogni fonte mantiene termini, limiti di redistribuzione e condizioni commerciali proprie.
+OpenBB software license does not grant rights on provider data. Each source maintains its own terms, redistribution limits and commercial conditions.
 
-### Provider e credenziali
+### Provider and credentials
 
-La documentazione V5 mostra credenziali provider-specifiche, ad esempio `FRED_API_KEY`, e supporta assegnazione in sessione, variabili d'ambiente e `~/.openbb_platform/user_settings.json`. L'installazione non elimina la necessità di account o piani del provider.
+V5 documentation shows provider-specific credentials, for example `FRED_API_KEY`, and supports session assignment, environment variables and `~/.openbb_platform/user_settings.json`. Installation does not eliminate the need for provider accounts or plans.
 
-Il progetto non deve stampare o incorporare segreti. La configurazione deve rimanere nel nostro modulo di config/adapter; il DB deve registrare provenienza e metadati, non chiavi.
+The project must not print or embed secrets. Configuration must remain in our config/adapter module; the DB must record provenance and metadata, not keys.
 
-### OpenBB Workspace e costi
+### OpenBB Workspace and costs
 
-La pagina ufficiale dei prezzi riguarda Workspace e mostra piani/prodotti separati (Community, Lite, Pro e Snowflake). Non è una prova di un prezzo per ODP Python, né rende gratuiti i provider sottostanti. Per questo assessment non assumiamo un abbonamento Workspace: il runtime candidato è ODP Python/SDK, con costi da valutare provider per provider.
+The official pricing page concerns Workspace and shows separate plans/products (Community, Lite, Pro and Snowflake). It is not proof of a price for ODP Python, nor does it make underlying providers free. For this assessment we do not assume a Workspace subscription: the candidate runtime is ODP Python/SDK, with costs to evaluate provider by provider.
 
-## 6. Installazione e dipendenze
+## 6. Installation and dependencies
 
-La documentazione V5 richiede Python `>=3.10,<4` per i package documentati. Il package `openbb-core` fornisce runtime, namespace `openbb`, REST application e `openbb-build`, ma non fornisce dati. I provider package aggiungono integrazioni e dipendenze; `openbb` è una distribuzione ombrello che installa runtime, provider elencati e tooling.
+V5 documentation requires Python `>=3.10,<4` for documented packages. The `openbb-core` package provides runtime, `openbb` namespace, REST application and `openbb-build`, but does not provide data. Provider packages add integrations and dependencies; `openbb` is an umbrella distribution that installs runtime, listed providers and tooling.
 
-È possibile installare package selettivi, per esempio `openbb-core openbb-cboe openbb-imf`, invece dell'ombrello completo. Alcune estensioni analitiche richiedono installazione separata. La documentazione sconsiglia di mescolare package V4 e V5 e raccomanda un ambiente pulito per la migrazione.
+Selective packages can be installed, for example `openbb-core openbb-cboe openbb-imf`, instead of the full umbrella. Some analytical extensions require separate installation. Documentation discourages mixing V4 and V5 packages and recommends a clean environment for migration.
 
-**Implicazione architetturale:** introdurre OpenBB aggiunge un albero di dipendenze, generazione del client e vincoli di versione. Non va installato solo perché compare nel catalogo: prima serve una capability concreta per cui il suo adapter riduca davvero lavoro o aumenti copertura.
+**Architectural implication:** introducing OpenBB adds a dependency tree, client generation and version constraints. It must not be installed just because it appears in the catalog: first a concrete capability is needed for which its adapter truly reduces work or increases coverage.
 
-## 7. Errori e fallback: cosa OpenBB fa e cosa non fa
+## 7. Errors and fallback: what OpenBB does and does not do
 
-La documentazione ufficiale distingue, tra gli altri:
+Official documentation distinguishes, among others:
 
-- `OpenBBError` e credenziali assenti;
-- `EmptyDataError` per dati vuoti;
-- `UnauthorizedError` per autorizzazione provider;
-- errori di validazione degli input;
-- eccezioni inattese.
+- `OpenBBError` and missing credentials;
+- `EmptyDataError` for empty data;
+- `UnauthorizedError` for provider authorization;
+- input validation errors;
+- unexpected exceptions.
 
-Nel REST mapping questi casi possono diventare HTTP 400, 204, 502, 422 o 500. I warning possono essere restituiti nel risultato (`result.warnings`) senza essere stampati; il debug mode può preservare traceback completi.
+In REST mapping these cases can become HTTP 400, 204, 502, 422 or 500. Warnings can be returned in the result (`result.warnings`) without being printed; debug mode can preserve full tracebacks.
 
-Il cosiddetto provider fallback V5 **non è un retry resiliente**: senza provider esplicito, OpenBB sceglie il primo provider configurato/ammissibile con le credenziali richieste (altrimenti segue la lista/installazione secondo le regole documentate). Se nessuno è idoneo, riporta `Provider fallback failed.` La documentazione non descrive un passaggio automatico a un altro provider dopo un timeout, una risposta vuota, un errore di qualità o un errore di rate limit.
+The so-called V5 provider fallback **is not a resilient retry**: without an explicit provider, OpenBB chooses the first configured/admissible provider with the requested credentials (otherwise it follows the list/installation according to documented rules). If none is suitable, it reports `Provider fallback failed.` Documentation does not describe an automatic switch to another provider after a timeout, an empty response, a quality error or a rate limit error.
 
-Per il progetto il fallback deve quindi stare nel nostro adapter/orchestrator e distinguere almeno:
+For the project, fallback must therefore reside in our adapter/orchestrator and distinguish at least:
 
-1. provider non configurato/non autorizzato;
-2. provider temporaneamente indisponibile o rate-limited;
-3. risposta vuota ma valida;
-4. risposta invalida/incompleta/stale;
-5. errore non retryable o licenza insufficiente.
+1. provider not configured/not authorized;
+2. provider temporarily unavailable or rate-limited;
+3. empty but valid response;
+4. invalid/incomplete/stale response;
+5. non-retryable error or insufficient license.
 
-OpenBB può essere una strategia tra le candidate, non il decisore finale.
+OpenBB can be a strategy among candidates, not the final decision maker.
 
 ## 8. Versioning
 
-V5 usa namespace provider-specifici come `obb.fred` e `obb.sec`, mentre la documentazione V4 usa namespace condivisi per asset class come `obb.equity`. Le due forme non sono intercambiabili. Inoltre package provider, client generato e core devono restare compatibili.
+V5 uses provider-specific namespaces like `obb.fred` and `obb.sec`, while V4 documentation uses shared namespaces per asset class like `obb.equity`. The two forms are not interchangeable. Moreover provider package, generated client and core must remain compatible.
 
-Il nostro adapter deve quindi:
+Our adapter must therefore:
 
-- pin-nare le versioni nel lockfile quando e se OpenBB viene adottato;
-- isolare import e namespace OpenBB in un modulo;
-- avere contract test contro fake/fixture, senza chiamate autentiche nei test offline;
-- mappare errori e modelli OpenBB in errori/modelli nostri;
-- permettere di rimuovere OpenBB senza riscrivere capability e agenti.
+- pin versions in the lockfile when and if OpenBB is adopted;
+- isolate OpenBB imports and namespace in a module;
+- have contract tests against fake/fixture, without authenticated calls in offline tests;
+- map OpenBB errors and models to our errors and models;
+- allow removing OpenBB without rewriting capabilities and agents.
 
-## 9. Confronto delle tre strategie
+## 9. Comparison of the three strategies
 
-| Strategia | Vantaggi | Costi/rischi | Valutazione |
+| Strategy | Advantages | Costs/risks | Evaluation |
 |---|---|---|---|
-| **OpenBB dietro nostro adapter** | Catalogo ampio, provider package già integrati, una superficie tecnica da esplorare | Dipendenze e versioning OpenBB; copertura/semantica non garantite; fallback non resiliente; doppio mapping | Buona per capability batch/storiche selezionate, dopo test |
-| **SDK diretti dietro adapter nostri** | Controllo su freshness, errori, rate limit, licenza e costi; dipendenze mirate; broker/live più naturali | Più lavoro di integrazione e manutenzione per ogni provider | Necessaria per broker, live/decision-critical e casi con requisiti stretti |
-| **Ibrida** | Conserva catalogo e integrazioni OpenBB dove danno leverage, senza imporre OpenBB al runtime | Richiede una policy chiara e due famiglie di adapter | Scelta raccomandata per questo MVP |
+| **OpenBB behind our adapter** | Wide catalog, provider packages already integrated, one technical surface to explore | OpenBB dependencies and versioning; coverage/semantics not guaranteed; non-resilient fallback; double mapping | Good for selected batch/historical capabilities, after testing |
+| **Direct SDKs behind our adapters** | Control over freshness, errors, rate limit, license and costs; targeted dependencies; more natural broker/live | More integration and maintenance work per provider | Necessary for broker, live/decision-critical and strict-requirement cases |
+| **Hybrid** | Preserves OpenBB catalog and integrations where they give leverage, without imposing OpenBB on runtime | Requires a clear policy and two adapter families | Recommended choice for this MVP |
 
-## 10. Decisione proposta e prossimi criteri
+## 10. Proposed decision and next criteria
 
-**Proposta delegata:** declassare “OpenBB-first” da regola runtime a **OpenBB-first per catalogazione e valutazione**, con adozione runtime per capability caso per caso.
+**Delegated proposal:** demote "OpenBB-first" from runtime rule to **OpenBB-first for cataloging and evaluation**, with runtime adoption per capability case by case.
 
-Una capability può scegliere OpenBB dietro adapter solo se i test dimostrano un vantaggio concreto su copertura, tempo d'integrazione, qualità o costo totale. In ogni caso restano nostri:
+A capability can choose OpenBB behind an adapter only if tests demonstrate a concrete advantage on coverage, integration time, quality or total cost. In any case ours remain:
 
-- interfaccia della capability;
-- modelli normalizzati e provenance;
-- persistenza, dedup e retention;
-- policy di freshness e fallback;
-- classificazione errori e osservabilità;
-- pinning/versioning e test offline.
+- capability interface;
+- normalized models and provenance;
+- persistence, dedup and retention;
+- freshness and fallback policy;
+- error classification and observability;
+- pinning/versioning and offline tests.
 
-Prima di aggiungere la dipendenza OpenBB al progetto, valutare una capability rappresentativa (per esempio fondamentali o una serie macro) con una matrice provider che registri: copertura, qualità, freshness, licenza, chiavi, costi, rate limit, failure modes, dipendenze e facilità di rimozione. Quote live e dati conto restano candidati naturali per adapter broker diretti secondo la policy wiki.
+Before adding the OpenBB dependency to the project, evaluate a representative capability (for example fundamentals or a macro series) with a provider matrix that records: coverage, quality, freshness, license, keys, costs, rate limit, failure modes, dependencies and ease of removal. Live quotes and account data remain natural candidates for direct broker adapters according to wiki policy.
 
-## Fonti ufficiali consultate (2026-10-31)
+## Official sources consulted (2026-10-31)
 
 - OpenBB ODP overview: <https://docs.openbb.co/odp>
-- Installazione ODP Python V5: <https://docs.openbb.co/odp/python/installation>
-- Provider, namespace, credenziali e coverage: <https://docs.openbb.co/odp/python/extensions/providers>
-- Settings e configurazione: <https://docs.openbb.co/odp/python/settings>
-- Warnings ed errors: <https://docs.openbb.co/odp/python/user-guide/warnings-and-errors>
-- Preferences, defaults e provider selection: <https://docs.openbb.co/odp/python/user-guide/preferences-and-defaults>
-- Licenza V5 e distinzione V4: <https://docs.openbb.co/odp/python/faqs/license>
-- Prezzi Workspace: <https://openbb.co/pricing/>
+- ODP Python V5 installation: <https://docs.openbb.co/odp/python/installation>
+- Providers, namespaces, credentials and coverage: <https://docs.openbb.co/odp/python/extensions/providers>
+- Settings and configuration: <https://docs.openbb.co/odp/python/settings>
+- Warnings and errors: <https://docs.openbb.co/odp/python/user-guide/warnings-and-errors>
+- Preferences, defaults and provider selection: <https://docs.openbb.co/odp/python/user-guide/preferences-and-defaults>
+- V5 license and V4 distinction: <https://docs.openbb.co/odp/python/faqs/license>
+- Workspace pricing: <https://openbb.co/pricing/>
 
-## Limiti della ricerca
+## Research limits
 
-- Le fonti ufficiali descrivono interfacce, package e regole generali; non sostituiscono test di copertura sul simbolo/periodo/capability scelti.
-- Non sono state installate dipendenze, configurate chiavi o chiamate API provider.
-- I prezzi e i termini dei provider sottostanti non sono deducibili dalla documentazione OpenBB e vanno verificati sui siti ufficiali dei singoli provider prima di una scelta runtime.
-- Questa pagina è una proposta/ricerca; non attesta che OpenBB sia presente o funzionante nel repository.
+- Official sources describe interfaces, packages and general rules; they do not substitute coverage tests on the chosen symbol/period/capability.
+- No dependencies have been installed, keys configured or provider API calls made.
+- Underlying provider prices and terms are not deducible from OpenBB documentation and must be verified on each provider's official websites before a runtime choice.
+- This page is a proposal/research; it does not attest that OpenBB is present or working in the repository.

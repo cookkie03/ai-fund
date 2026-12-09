@@ -46,17 +46,17 @@ def test_settings_store_defaults_and_validation(db):
 
 def test_prompt_versioning_and_diff(db):
     from prompts.loader import compute_prompt_diff, load_prompt_full
-    v1, chars1 = db.insert_prompt_version("portfolio_manager", "luca", "v1", "Sei il Portfolio Manager v1.")
-    v2, chars2 = db.insert_prompt_version("portfolio_manager", "luca", "v2", "Sei il Portfolio Manager v2.")
+    v1, chars1 = db.insert_prompt_version("portfolio_manager", "luca", "v1", "You are the Portfolio Manager v1.")
+    v2, chars2 = db.insert_prompt_version("portfolio_manager", "luca", "v2", "You are the Portfolio Manager v2.")
     assert v2 == 2
 
     text, _, ver, is_def = load_prompt_full("portfolio_manager", db=db)
     assert ver == 2
     assert "v2" in text
 
-    diff = compute_prompt_diff("Sei il Portfolio Manager v1.", "Sei il Portfolio Manager v2.")
-    assert "-Sei il Portfolio Manager v1." in diff
-    assert "+Sei il Portfolio Manager v2." in diff
+    diff = compute_prompt_diff("You are the Portfolio Manager v1.", "You are the Portfolio Manager v2.")
+    assert "-You are the Portfolio Manager v1." in diff
+    assert "+You are the Portfolio Manager v2." in diff
 
 
 def test_secrets_manager_permissions_and_no_leakage(tmp_path, monkeypatch):

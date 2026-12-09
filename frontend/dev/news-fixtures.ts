@@ -1,5 +1,5 @@
 // Development only. Answers the news reads and commands the Runtime does not expose yet with synthetic data
-// shaped exactly like the contract (.scratch/news/handoff-backend.md), so every state of /notizie can be
+// shaped exactly like the contract (.scratch/news/handoff-backend.md), so every state of /news can be
 // designed and checked before the backend lands. Enabled only by `COCKPIT_NEWS_FIXTURES=1` on `vite` (serve):
 // it never reaches a build. It also serves `/v1/dev/news-events`, a synthetic SSE stream with new items.
 //
@@ -21,29 +21,29 @@ const WATCHLIST = ["AMD", "TSLA", "META"];
 const SOURCES: Row[] = [
   { id: 1, provider: "alpaca", name: "Alpaca News (Benzinga)", url: null, enabled: true, status: "ok", last_error: null },
   { id: 2, provider: "rss", name: "Reuters Business", url: "https://feeds.reuters.com/reuters/businessNews", enabled: true, status: "ok", last_error: null },
-  { id: 3, provider: "rss", name: "Il Sole 24 Ore · Finanza", url: "https://www.ilsole24ore.com/rss/finanza.xml", enabled: true, status: "error", last_error: "HTTP 403 dal feed (ultimi 3 tentativi); ultimo successo 2 giorni fa" },
+  { id: 3, provider: "rss", name: "Il Sole 24 Ore · Finanza", url: "https://www.ilsole24ore.com/rss/finanza.xml", enabled: true, status: "error", last_error: "HTTP 403 from the feed (last 3 attempts); last success 2 days ago" },
   { id: 4, provider: "rss", name: "CNBC Top News", url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", enabled: false, status: "ok", last_error: null },
-  { id: 5, provider: "openbb", name: "OpenBB · società e mondo", url: null, enabled: true, status: "unavailable", last_error: "Extra openbb non installato nel Runtime (uv sync --extra openbb)" },
+  { id: 5, provider: "openbb", name: "OpenBB · companies and the world", url: null, enabled: true, status: "unavailable", last_error: "Extra openbb not installed in the Runtime (uv sync --extra openbb)" },
 ];
 
 // Headlines are synthetic but written like the wire: [ticker(s), themes, headline, summary | null, full text?]
 const WIRE: [string[], string[], string, string | null, boolean][] = [
-  [["NVDA"], ["semiconductors", "ai"], "Nvidia, ordini di Blackwell oltre le attese: i fornitori asiatici alzano la produzione del 20%", "I fornitori di packaging avanzato a Taiwan segnalano ordini superiori ai piani per il primo trimestre, con consegne anticipate a gennaio.", true],
-  [["AAPL"], ["consumer", "regulation"], "Apple, la Commissione UE apre una nuova istruttoria sull'App Store dopo il DMA", "Bruxelles chiede documenti sulle commissioni applicate agli sviluppatori che usano pagamenti esterni.", true],
-  [["MSFT"], ["ai", "cloud"], "Microsoft firma un accordo pluriennale per capacità di calcolo con un operatore nucleare in Pennsylvania", null, false],
-  [["AMD"], ["semiconductors"], "AMD presenta gli acceleratori MI400: consegne ai primi clienti hyperscaler nel secondo trimestre", "La società conferma la roadmap annuale e indica una capacità produttiva in crescita presso TSMC.", true],
-  [["TSLA"], ["autos", "ev"], "Tesla, consegne in Cina in calo del 9% su base mensile secondo i dati preliminari della CPCA", "I dati non includono le esportazioni dallo stabilimento di Shanghai.", false],
-  [[], ["macro", "fed"], "Fed, i verbali di novembre: la maggioranza vede spazio per un altro taglio se l'inflazione dei servizi rallenta", "Diversi partecipanti hanno espresso cautela sul ritmo dei tagli, citando la tenuta del mercato del lavoro.", true],
-  [["JPM"], ["banks"], "JPMorgan alza la guidance sul margine di interesse netto per il 2027 all'investor day", null, false],
-  [["META"], ["ai", "advertising"], "Meta, la spesa in conto capitale 2027 potrebbe superare i 100 miliardi secondo due analisti sell-side", "Le stime riflettono la costruzione di nuovi data center in Louisiana e Ohio.", false],
-  [["XOM", "CVX"], ["energy", "oil"], "Petrolio, il Brent scende sotto 70 dollari dopo l'aumento delle scorte USA superiore alle attese", "L'EIA riporta un aumento di 4,1 milioni di barili contro un consenso di 1,2 milioni.", false],
-  [["NVDA", "AMD"], ["semiconductors", "regulation"], "Washington valuta nuovi limiti all'export di chip verso il Medio Oriente, dicono fonti vicine al dossier", "Le regole riguarderebbero gli acceleratori di fascia alta e richiederebbero licenze caso per caso.", true],
-  [[], ["macro", "inflation"], "Eurozona, inflazione di novembre stimata al 2,1%: core stabile al 2,5%", null, false],
-  [["AAPL"], ["consumer"], "Apple, i tempi di consegna di iPhone 18 Pro si accorciano negli Stati Uniti: segnale di domanda più debole", "Lo indica un monitoraggio settimanale dei tempi di spedizione sul sito Apple in 30 paesi.", false],
-  [["MSFT"], ["cloud"], "Azure, interruzione di servizio di due ore in Europa occidentale: risolta, cause in analisi", null, false],
-  [["GOOGL"], ["ai", "regulation"], "Alphabet, il giudice fissa a marzo l'udienza sui rimedi nel caso search", null, false],
-  [["TSLA"], ["autos", "ai"], "Tesla avvia il servizio robotaxi a Phoenix con 50 veicoli senza supervisione a bordo", "Il servizio è limitato a una zona di 80 chilometri quadrati e a utenti invitati.", true],
-  [["AMZN"], ["consumer", "cloud"], "Amazon, AWS annuncia nuovi chip Trainium 3 disponibili a inizio 2027", null, false],
+  [["NVDA"], ["semiconductors", "ai"], "Nvidia, Blackwell orders beat expectations: Asian suppliers raise production by 20%", "Advanced packaging suppliers in Taiwan report orders above plans for the first quarter, with deliveries brought forward to January.", true],
+  [["AAPL"], ["consumer", "regulation"], "Apple, the European Commission opens a new investigation into the App Store after the DMA", "Brussels requests documents on fees applied to developers using external payments.", true],
+  [["MSFT"], ["ai", "cloud"], "Microsoft signs a multi-year agreement for compute capacity with a nuclear operator in Pennsylvania", null, false],
+  [["AMD"], ["semiconductors"], "AMD presents the MI400 accelerators: deliveries to the first hyperscaler customers in the second quarter", "The company confirms the annual roadmap and indicates growing production capacity at TSMC.", true],
+  [["TSLA"], ["autos", "ev"], "Tesla, China deliveries down 9% month-on-month according to preliminary CPCA data", "The data does not include exports from the Shanghai plant.", false],
+  [[], ["macro", "fed"], "Fed, November minutes: the majority sees room for another cut if services inflation slows", "Several participants expressed caution on the pace of cuts, citing the strength of the labor market.", true],
+  [["JPM"], ["banks"], "JPMorgan raises guidance on net interest margin for 2027 at the investor day", null, false],
+  [["META"], ["ai", "advertising"], "Meta, 2027 capital spending could exceed 100 billion according to two sell-side analysts", "The estimates reflect the construction of new data centers in Louisiana and Ohio.", false],
+  [["XOM", "CVX"], ["energy", "oil"], "Oil, Brent falls below 70 dollars after US inventories rise more than expected", "The EIA reports an increase of 4.1 million barrels against a consensus of 1.2 million.", false],
+  [["NVDA", "AMD"], ["semiconductors", "regulation"], "Washington considers new chip export limits to the Middle East, sources close to the matter say", "The rules would concern high-end accelerators and require case-by-case licenses.", true],
+  [[], ["macro", "inflation"], "Eurozone, November inflation estimated at 2.1%: core stable at 2.5%", null, false],
+  [["AAPL"], ["consumer"], "Apple, iPhone 18 Pro delivery times shorten in the United States: sign of weaker demand", "This is indicated by a weekly monitoring of shipping times on the Apple website in 30 countries.", false],
+  [["MSFT"], ["cloud"], "Azure, two-hour service outage in Western Europe: resolved, causes under analysis", null, false],
+  [["GOOGL"], ["ai", "regulation"], "Alphabet, the judge sets for March the hearing on remedies in the search case", null, false],
+  [["TSLA"], ["autos", "ai"], "Tesla launches the robotaxi service in Phoenix with 50 vehicles without supervision on board", "The service is limited to an 80-square-kilometer area and invited users.", true],
+  [["AMZN"], ["consumer", "cloud"], "Amazon, AWS announces new Trainium 3 chips available in early 2027", null, false],
 ];
 
 const PROVIDER_OF = (sourceId: number) => (sourceId === 1 ? "alpaca" : sourceId === 5 ? "openbb" : "rss");
@@ -68,8 +68,8 @@ function buildItems(): Item[] {
     if (cites)
       usage.push({ agent: "sentiment_analyst", kind: "cited", ts: new Date(published + 25 * MIN).toISOString(), cycle_id: 30 + (i % 12), chat_id: 100 + i, topic: tickers[0] ?? "macro", note: null });
     if (i === 1)
-      usage.push({ agent: "ticker:AAPL", kind: "forwarded", ts: new Date(published + 40 * MIN).toISOString(), cycle_id: null, chat_id: 220, topic: "AAPL", note: "Rischio regolatorio sottovalutato nella tesi: pesalo prima della prossima revisione." });
-    const variant = i >= WIRE.length ? ` (${Math.floor(i / WIRE.length) + 1}° aggiornamento)` : "";
+      usage.push({ agent: "ticker:AAPL", kind: "forwarded", ts: new Date(published + 40 * MIN).toISOString(), cycle_id: null, chat_id: 220, topic: "AAPL", note: "Regulatory risk underestimated in the thesis: weigh it before the next review." });
+    const variant = i >= WIRE.length ? ` (update ${Math.floor(i / WIRE.length) + 1})` : "";
     items.push({
       id: 5000 - i,
       headline: w[2] + variant,
@@ -95,9 +95,9 @@ function buildItems(): Item[] {
 function fullText(headline: string, summary: string | null): string {
   return [
     summary ?? headline,
-    "Secondo le persone informate, le discussioni sono in una fase avanzata ma i termini potrebbero ancora cambiare. Le società coinvolte non hanno commentato.",
-    "Gli analisti interpellati sottolineano che l'effetto sui conti del prossimo trimestre sarebbe limitato, mentre il segnale sulla domanda dell'intero 2027 resta il punto da seguire. Alcuni desk hanno già rivisto le stime di consenso.",
-    "Il titolo ha reagito nelle contrattazioni pre-mercato, con volumi superiori alla media delle ultime venti sedute.",
+    "According to people close to the matter, discussions are at an advanced stage but terms could still change. The companies involved have not commented.",
+    "Analysts consulted stress that the impact on next quarter's results would be limited, while the signal on 2027 demand remains the point to follow. Some desks have already revised consensus estimates.",
+    "The stock reacted in pre-market trading, with volumes above the average of the last twenty sessions.",
   ].join("\n\n");
 }
 
@@ -127,7 +127,7 @@ function ingest() {
   const now = Date.now();
   state.items.unshift({
     id,
-    headline: `${w[2]} · aggiornamento delle ${new Date(now).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`,
+    headline: `${w[2]} · update at ${new Date(now).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}`,
     summary: w[3],
     url: `https://news.example.com/${id}`,
     source: "Alpaca News (Benzinga)",
@@ -162,18 +162,18 @@ function calendar(from: number, to: number): Row[] {
     return d.toISOString();
   };
   const rows: Row[] = [
-    { id: "m1", kind: "macro", ts: day(0, 13, 30), title: "Richieste iniziali di sussidi di disoccupazione", country: "US", ticker: null, importance: "medium", actual: "214K", forecast: "220K", previous: "223K", source: "OpenBB · economy.calendar" },
-    { id: "m2", kind: "macro", ts: day(0, 19, 0), title: "Verbali FOMC", country: "US", ticker: null, importance: "high", actual: null, forecast: null, previous: null, source: "OpenBB · economy.calendar" },
-    { id: "e1", kind: "earnings", ts: day(0, 21, 5), title: "Trimestrale Q3 FY27", country: "US", ticker: "NVDA", importance: "high", actual: null, forecast: "EPS 1,12", previous: "EPS 0,81", source: "OpenBB · equity.calendar.earnings" },
-    { id: "m3", kind: "macro", ts: day(1, 10, 0), title: "Inflazione Eurozona (stima flash)", country: "EU", ticker: null, importance: "high", actual: null, forecast: "2,1%", previous: "2,0%", source: "OpenBB · economy.calendar" },
-    { id: "e2", kind: "earnings", ts: day(1, 12, 30), title: "Trimestrale Q4", country: "US", ticker: "CRM", importance: "medium", actual: null, forecast: "EPS 2,71", previous: "EPS 2,41", source: "OpenBB · equity.calendar.earnings" },
-    { id: "m4", kind: "macro", ts: day(2, 13, 30), title: "PCE core (m/m)", country: "US", ticker: null, importance: "high", actual: null, forecast: "0,2%", previous: "0,3%", source: "OpenBB · economy.calendar" },
-    { id: "m5", kind: "macro", ts: day(2, 15, 0), title: "Fiducia dei consumatori Michigan (finale)", country: "US", ticker: null, importance: "low", actual: null, forecast: "71,8", previous: "71,6", source: "OpenBB · economy.calendar" },
-    { id: "e3", kind: "earnings", ts: day(3, 21, 0), title: "Trimestrale Q4", country: "US", ticker: "AMD", importance: "high", actual: null, forecast: "EPS 1,04", previous: "EPS 0,92", source: "OpenBB · equity.calendar.earnings" },
-    { id: "m6", kind: "macro", ts: day(4, 13, 30), title: "Rapporto sull'occupazione (non agricoli)", country: "US", ticker: null, importance: "high", actual: null, forecast: "165K", previous: "142K", source: "OpenBB · economy.calendar" },
-    { id: "m7", kind: "macro", ts: day(4, 13, 30), title: "Tasso di disoccupazione", country: "US", ticker: null, importance: "medium", actual: null, forecast: "4,1%", previous: "4,1%", source: "OpenBB · economy.calendar" },
-    { id: "e4", kind: "earnings", ts: day(6, 12, 0), title: "Trimestrale Q4", country: "US", ticker: "COST", importance: "low", actual: null, forecast: "EPS 4,25", previous: "EPS 3,98", source: "OpenBB · equity.calendar.earnings" },
-    { id: "m8", kind: "macro", ts: day(7, 13, 30), title: "CPI (a/a)", country: "US", ticker: null, importance: "high", actual: null, forecast: "2,8%", previous: "2,9%", source: "OpenBB · economy.calendar" },
+    { id: "m1", kind: "macro", ts: day(0, 13, 30), title: "Initial jobless claims", country: "US", ticker: null, importance: "medium", actual: "214K", forecast: "220K", previous: "223K", source: "OpenBB · economy.calendar" },
+    { id: "m2", kind: "macro", ts: day(0, 19, 0), title: "FOMC minutes", country: "US", ticker: null, importance: "high", actual: null, forecast: null, previous: null, source: "OpenBB · economy.calendar" },
+    { id: "e1", kind: "earnings", ts: day(0, 21, 5), title: "Q3 FY27 earnings", country: "US", ticker: "NVDA", importance: "high", actual: null, forecast: "EPS 1.12", previous: "EPS 0.81", source: "OpenBB · equity.calendar.earnings" },
+    { id: "m3", kind: "macro", ts: day(1, 10, 0), title: "Eurozone inflation (flash estimate)", country: "EU", ticker: null, importance: "high", actual: null, forecast: "2.1%", previous: "2.0%", source: "OpenBB · economy.calendar" },
+    { id: "e2", kind: "earnings", ts: day(1, 12, 30), title: "Q4 earnings", country: "US", ticker: "CRM", importance: "medium", actual: null, forecast: "EPS 2.71", previous: "EPS 2.41", source: "OpenBB · equity.calendar.earnings" },
+    { id: "m4", kind: "macro", ts: day(2, 13, 30), title: "PCE core (m/m)", country: "US", ticker: null, importance: "high", actual: null, forecast: "0.2%", previous: "0.3%", source: "OpenBB · economy.calendar" },
+    { id: "m5", kind: "macro", ts: day(2, 15, 0), title: "Michigan consumer confidence (final)", country: "US", ticker: null, importance: "low", actual: null, forecast: "71.8", previous: "71.6", source: "OpenBB · economy.calendar" },
+    { id: "e3", kind: "earnings", ts: day(3, 21, 0), title: "Q4 earnings", country: "US", ticker: "AMD", importance: "high", actual: null, forecast: "EPS 1.04", previous: "EPS 0.92", source: "OpenBB · equity.calendar.earnings" },
+    { id: "m6", kind: "macro", ts: day(4, 13, 30), title: "Nonfarm payrolls report", country: "US", ticker: null, importance: "high", actual: null, forecast: "165K", previous: "142K", source: "OpenBB · economy.calendar" },
+    { id: "m7", kind: "macro", ts: day(4, 13, 30), title: "Unemployment rate", country: "US", ticker: null, importance: "medium", actual: null, forecast: "4.1%", previous: "4.1%", source: "OpenBB · economy.calendar" },
+    { id: "e4", kind: "earnings", ts: day(6, 12, 0), title: "Q4 earnings", country: "US", ticker: "COST", importance: "low", actual: null, forecast: "EPS 4.25", previous: "EPS 3.98", source: "OpenBB · equity.calendar.earnings" },
+    { id: "m8", kind: "macro", ts: day(7, 13, 30), title: "CPI (y/y)", country: "US", ticker: null, importance: "high", actual: null, forecast: "2.8%", previous: "2.9%", source: "OpenBB · economy.calendar" },
   ];
   return rows
     .filter((r) => {
@@ -237,7 +237,7 @@ export function newsFixtures(): Plugin {
     name: "cockpit-news-fixtures",
     apply: "serve",
     configureServer(server) {
-      server.config.logger.info("  ⚠ Notizie: fixture di sviluppo attive per news, news_item, news_sources, calendar e comandi (COCKPIT_NEWS_FIXTURES=1)");
+      server.config.logger.info("  ⚠ News: development fixtures active for news, news_item, news_sources, calendar and commands (COCKPIT_NEWS_FIXTURES=1)");
       const timer = setInterval(ingest, 25_000);
       server.httpServer?.on("close", () => clearInterval(timer));
       server.middlewares.use(async (req, res, next) => {
@@ -290,9 +290,9 @@ export function newsFixtures(): Plugin {
           const it = state.items.find((x) => x.id === Number(body.news_id));
           const to = (body.to ?? {}) as Row;
           const note = typeof body.note === "string" ? body.note.trim() : "";
-          if (m.has("refuse")) return send(res, 200, refused("Halt attivo: gli inoltri agli agenti sono sospesi fino a resume"));
-          if (!it) return send(res, 200, refused(`Notizia ${String(body.news_id)} non trovata`));
-          if (!note) return send(res, 200, refused("La nota è obbligatoria"));
+          if (m.has("refuse")) return send(res, 200, refused("Halt active: forwarding to agents is suspended until resume"));
+          if (!it) return send(res, 200, refused(`News item ${String(body.news_id)} not found`));
+          if (!note) return send(res, 200, refused("The note is mandatory"));
           const agent = typeof to.ticker === "string" ? `ticker:${to.ticker.toUpperCase()}` : String(to.agent ?? "");
           it.usage_detail.push({ agent, kind: "forwarded", ts: new Date().toISOString(), cycle_id: null, chat_id: 999, topic: typeof to.ticker === "string" ? to.ticker.toUpperCase() : "cockpit", note });
           setTimeout(() => emit("news.used", { news_id: it.id, agent, kind: "forwarded" }), 50);
@@ -300,8 +300,8 @@ export function newsFixtures(): Plugin {
         }
         if (name === "add_news_source") {
           const u = String(body.url ?? "");
-          if (!/^https?:\/\//i.test(u)) return send(res, 200, refused("Solo feed http(s)"));
-          if (state.sources.some((s) => s.url === u)) return send(res, 200, refused("Feed già presente"));
+          if (!/^https?:\/\//i.test(u)) return send(res, 200, refused("http(s) feeds only"));
+          if (state.sources.some((s) => s.url === u)) return send(res, 200, refused("Feed already present"));
           const id = Math.max(...state.sources.map((s) => s.id as number)) + 1;
           const source = { id, provider: "rss", name: String(body.name || new URL(u).hostname), url: u, enabled: true, status: "ok", last_error: null };
           state.sources.push(source);
@@ -313,10 +313,10 @@ export function newsFixtures(): Plugin {
           setTimeout(() => emit("news.source", { source: s ?? null }), 400);
           return send(res, 200, ok({}));
         }
-        if (!s) return send(res, 200, refused(`Fonte ${String(body.source_id)} non trovata`));
+        if (!s) return send(res, 200, refused(`Source ${String(body.source_id)} not found`));
         if (name === "set_news_source_enabled") s.enabled = body.enabled === true;
         if (name === "remove_news_source") {
-          if (s.provider !== "rss") return send(res, 200, refused("Si possono togliere solo i feed RSS"));
+          if (s.provider !== "rss") return send(res, 200, refused("Only RSS feeds can be removed"));
           state.sources = state.sources.filter((x) => x !== s);
         }
         setTimeout(() => emit("news.source", { source: s }), 50);

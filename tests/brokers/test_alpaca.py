@@ -1,4 +1,4 @@
-"""Test del contratto pubblico, attraverso il vero SDK e HTTP simulato."""
+"""Test of the public contract, through the real SDK and simulated HTTP."""
 
 from decimal import Decimal
 

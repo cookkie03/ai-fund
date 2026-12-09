@@ -1,4 +1,4 @@
-"""Conto deterministico vuoto: utile per sviluppare senza credenziali o rete."""
+"""Empty deterministic account: useful for developing without credentials or network."""
 
 from dataclasses import dataclass
 

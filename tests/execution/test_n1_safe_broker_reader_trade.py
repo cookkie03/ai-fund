@@ -228,4 +228,4 @@ def test_n1_closed_position_without_fill_uses_reconciled_unknown_and_inbox(tmp_p
 
     # Check inbox message added
     inbox = db.list_inbox()
-    assert any("reconciled_unknown" in item["text"] or "riconciliazione" in item["text"] for item in inbox)
+    assert any("reconciliation" in item["text"] for item in inbox)

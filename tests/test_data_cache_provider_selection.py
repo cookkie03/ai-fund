@@ -1,4 +1,4 @@
-"""Test per il cablaggio di _lazy_init_data_cache: tutto OpenBB, niente Yahoo."""
+"""Test for _lazy_init_data_cache wiring: all OpenBB, no Yahoo."""
 
 from pathlib import Path
 from typing import Any
@@ -33,7 +33,7 @@ class _FakeGateway:
 
 
 class _FakeProvider:
-    """Registra il vendor con cui è costruito e restituisce dati finti."""
+    """Registers the vendor it is built with and returns fake data."""
 
     constructed: list[str] = []
 
@@ -114,12 +114,12 @@ def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     db = OfficeDB(tmp_path / "x.db")
     try:
         cache = _lazy_init_data_cache(db, {})
-        # Prezzi, fondamentali e calendari sono registrati e backed da OpenBB.
+        # Prices, fundamentals and calendars are registered and backed by OpenBB.
         for kind in ("prices_ohlcv", "fundamentals", "econ_calendar", "earnings"):
-            assert kind in cache.providers, f"kind mancante: {kind}"
-        # News resta su Alpaca (nessuna chiave -> non registrata, nessun errore).
+            assert kind in cache.providers, f"kind missing: {kind}"
+        # News stays on Alpaca (no key -> not registered, no error).
         assert "news" not in cache.providers
-        # I vendor costruiti: yfinance, yfinance, nasdaq (macro), nasdaq (utili).
+        # The built vendors: yfinance, yfinance, nasdaq (macro), nasdaq (earnings).
         assert _FakeProvider.constructed[:4] == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
         # The extractors set covers every DB area of the canvas, keyless by default.
         for kind in ("macro_series", "insider", "ratios", "ratings", "securities", "sector_performance"):
@@ -145,9 +145,9 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
         assert "fundamentals" in cache.providers
         assert "econ_calendar" in cache.providers
         assert "earnings" in cache.providers
-        # News: vendor OpenBB selezionato -> registrato.
+        # News: OpenBB vendor selected -> registered.
         assert "news" in cache.providers
-        # I vendor sono quelli impostati via settings (nessun env switch).
+        # The vendors are those set via settings (no env switch).
         assert _FakeProvider.constructed[:4] == ["fmp", "sec", "fred", "fmp"]
         assert _FakeProvider.constructed[-1] == "benzinga"
     finally:
@@ -162,7 +162,7 @@ def test_openbb_fetcher_uses_configured_vendor(monkeypatch: pytest.MonkeyPatch, 
     db = OfficeDB(tmp_path / "x.db")
     try:
         cache = _lazy_init_data_cache(db, {})
-        # Il fetcher prezzi chiama il provider con il vendor configurato (fmp).
+        # The price fetcher calls the provider with the configured vendor (fmp).
         result = cache.providers["prices_ohlcv"]("AAPL")
         assert result == [{"provider": "fmp", "symbol": "AAPL"}]
         assert _FakeProvider.constructed[0] == "fmp"
@@ -171,7 +171,7 @@ def test_openbb_fetcher_uses_configured_vendor(monkeypatch: pytest.MonkeyPatch, 
 
 
 def test_no_data_prices_provider_env_switch(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    # DATA_PRICES_PROVIDER non deve più influenzare la selezione.
+    # DATA_PRICES_PROVIDER no longer influences the selection.
     _patch_openbb(
         monkeypatch,
         {"prices": "yfinance", "fundamentals": "yfinance", "news": "alpaca", "macro_calendar": "nasdaq", "earnings_calendar": "nasdaq"},

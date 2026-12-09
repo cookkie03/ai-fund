@@ -1,19 +1,19 @@
-# Note wiki — sessione frontend Opus (shell + Terminale)
+# Wiki notes — frontend Opus session (shell + Terminal)
 
-Cose che andrebbero aggiornate in wiki (non modificata da questa sessione):
+Things that should be updated in wiki (not modified by this session):
 
-## Backend: difetti/lacune trovati dal frontend
-- **SSE `/v1/events`**: gli header HTTP partono solo al primo `yield` (evento o `: ping` dopo 15 s). Un Runtime quieto lascia il browser in "connecting" fino a 15 s. Fix suggerito: `yield ": connected\n\n"` subito all'apertura in `runtime/http.py`. Il cockpit tratta il primo tentativo come "Connessione…" neutro.
-- **`OrderDTO`** legge `qty/limit_price/stop_loss` dal draft, ma il draft salva `quantity/entry/stop/take_profit/risk_reward/risk_amount/notional` → nel DTO `qty=0`, `limit_price=None`. Il frontend legge prima `draft_json` (`frontend/src/lib/orders.ts: orderFigures`). Da allineare in `runtime/queries.py`.
-- **Approval mode** (manual/auto) non esposto in `/v1/health`: il cockpit non può dire se un ordine aspetta Luca o parte da solo. Suggerito campo `approval_mode` in health.
-- **Nessun endpoint quote**: prezzo e variazione della watchlist sono derivati dalle barre 1h (`useWatchBars`). Un `GET /v1/read/quotes?tickers=` eviterebbe N richieste.
-- **Nessun registry dei Runtime**: gli account del cockpit vengono da `VITE_COCKPIT_RUNTIMES` (JSON `[{id,label,url}]`), default il proxy locale.
-- `approve_order` durante Halt risponde `ok:false, status:"deferred", reasons:["System is halted"]` e l'ordine parte alla ripresa: da documentare (il cockpit disabilita Approva durante Halt).
+## Backend: defects/gaps found by frontend
+- **SSE `/v1/events`**: HTTP headers start only at first `yield` (event or `: ping` after 15 s). A quiet Runtime leaves the browser in "connecting" for up to 15 s. Suggested fix: `yield ": connected\n\n"` immediately on opening in `runtime/http.py`. The cockpit treats the first attempt as neutral "Connecting…".
+- **`OrderDTO`** reads `qty/limit_price/stop_loss` from draft, but draft saves `quantity/entry/stop/take_profit/risk_reward/risk_amount/notional` → in DTO `qty=0`, `limit_price=None`. Frontend reads `draft_json` first (`frontend/src/lib/orders.ts: orderFigures`). Align in `runtime/queries.py`.
+- **Approval mode** (manual/auto) not exposed in `/v1/health`: cockpit can't tell whether an order awaits Luca or goes automatically. Suggested `approval_mode` field in health.
+- **No quote endpoint**: watchlist price and change derived from 1h bars (`useWatchBars`). A `GET /v1/read/quotes?tickers=` would avoid N requests.
+- **No Runtime registry**: cockpit accounts come from `VITE_COCKPIT_RUNTIMES` (JSON `[{id,label,url}]`), default local proxy.
+- `approve_order` during Halt responds `ok:false, status:"deferred", reasons:["System is halted"]` and the order goes at resumption: to document (cockpit disables Approve during Halt).
 
-## Frontend (nuova pagina wiki "Cockpit")
-- Stack: React 19, Vite 8, Tailwind 4, shadcn (radix), TanStack Query 5, lightweight-charts 5.3 + lightweight-charts-drawing 0.11, Inter. `frontend/` sostituito per intero (vecchia bozza rimossa).
-- Avvio sviluppo: `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit-opus.db` (riseed a ogni avvio, `--approval-mode manual|auto`), poi `cd frontend && npm run dev` (porta `COCKPIT_PORT`, default 5174; proxy `/v1` → `COCKPIT_RUNTIME_URL`, default `http://127.0.0.1:8766`).
-- Scenario dev (`scripts/dev_cockpit_scenario.py`): barre 15m NYSE deterministiche per AAPL NVDA MSFT AMD JPM XOM LLY TSLA GOOGL META AMZN; simboli sconosciuti → nessuna barra (stato "ticker senza dati"). Watchlist con autori misti, annotazioni firmate, ordini in tutti gli stati, trade aperti/chiusi, equity 60 g, inbox. Solo sviluppo: mai in produzione.
-- Concetti UI: autore come colore+monogramma (Luca ambra; agenti), "livelli autore" sul grafico (mostra/nasconde/evidenzia i disegni per autore), disegni degli agenti bloccati, quelli di Luca salvati come annotazioni `added_by=cockpit`.
-- Freschezza: Live / Connessione… / Dati vecchi (>30 s senza sync o stream in riconnessione) / Runtime irraggiungibile (banner, contenuti desaturati, comandi sospesi).
-- Design system: `DESIGN.md` + `.impeccable/design.json` nel repo.
+## Frontend (new wiki page "Cockpit")
+- Stack: React 19, Vite 8, Tailwind 4, shadcn (radix), TanStack Query 5, lightweight-charts 5.3 + lightweight-charts-drawing 0.11, Inter. `frontend/` replaced entirely (old draft removed).
+- Dev startup: `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit-opus.db` (re-seed at every start, `--approval-mode manual|auto`), then `cd frontend && npm run dev` (port `COCKPIT_PORT`, default 5174; proxy `/v1` → `COCKPIT_RUNTIME_URL`, default `http://127.0.0.1:8766`).
+- Dev scenario (`scripts/dev_cockpit_scenario.py`): deterministic 15m NYSE bars for AAPL NVDA MSFT AMD JPM XOM LLY TSLA GOOGL META AMZN; unknown symbols → no bars ("ticker without data" state). Watchlist with mixed authors, signed annotations, orders in all states, open/closed trades, 60-day equity, inbox. Development only: never in production.
+- UI concepts: author as color+monogram (Luca amber; agents), "author levels" on chart (show/hide/highlight drawings by author), agent drawings locked, Luca's saved as annotations `added_by=cockpit`.
+- Freshness: Live / Connecting… / Stale (>30 s without sync or stream reconnecting) / Runtime unreachable (banner, desaturated content, suspended commands).
+- Design system: `DESIGN.md` + `.impeccable/design.json` in repo.

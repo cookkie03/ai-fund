@@ -1,14 +1,14 @@
-# Handoff: pagina Portafoglio del cockpit (Impeccable, code-led)
+# Handoff: Portfolio cockpit page (Impeccable, code-led)
 
-Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (shell, Terminale e Ufficio in stile Legend, già uniti). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: commit sul tuo branch (non su `feat/cockpit-frontend`: l'unione la decide Luca).
+Repo `/home/luca/trading-agent`, starting branch `feat/cockpit-frontend` (shell, Terminal and Office in Legend style, already merged). Reply in English, concise, action before explanation. At the end: commit on your branch (not on `feat/cockpit-frontend`: the merge is decided by Luca).
 
-## Da leggere prima
+## To read before
 
-`PRODUCT.md`, `docs/frontend.md`, `.scratch/cockpit/brief-portfolio.md` (brief confermato da Luca), **`.scratch/cockpit/handoff-backend-portfolio.md` (contratto JSON vincolante)**, `DESIGN.md` e `.impeccable/design.json` (sistema Legend), `docs/dashboard.md`, il codice esistente in `frontend/src/` (shell, Terminale, Ufficio: `features/office/` è il modello per adattatori e fonti oneste).
+`PRODUCT.md`, `docs/frontend.md`, `.scratch/cockpit/brief-portfolio.md` (brief confirmed by Luca), **`.scratch/cockpit/handoff-backend-portfolio.md` (binding JSON contract)**, `DESIGN.md` and `.impeccable/design.json` (Legend system), `docs/dashboard.md`, existing code in `frontend/src/` (shell, Terminal, Office: `features/office/` is the model for adapters and honest sources).
 
-## Ambiente
+## Environment
 
-PC Linux headless (`192.168.68.107`, utente `luca`); Luca usa un MacBook e vuole l'esperienza Impeccable completa. Pagine Impeccable servite con `IMPECCABLE_QUESTION_FORCE=1`. Porte libere per te: Runtime sintetico **8769** (`uv run python scripts/dev_cockpit_server.py --port 8769 --db data/dev-cockpit-portafoglio-fe.db`), Vite **5178** (`COCKPIT_PORT=5178 COCKPIT_RUNTIME_URL=http://127.0.0.1:8769 npx vite`). Controlla prima con `ss -ltn` che siano libere. Comandi per Luca sul Mac:
+Headless Linux PC (`192.168.68.107`, user `luca`); Luca uses a MacBook and wants the full Impeccable experience. Impeccable pages served with `IMPECCABLE_QUESTION_FORCE=1`. Free ports for you: synthetic Runtime **8769** (`uv run python scripts/dev_cockpit_server.py --port 8769 --db data/dev-cockpit-portafoglio-fe.db`), Vite **5178** (`COCKPIT_PORT=5178 COCKPIT_RUNTIME_URL=http://127.0.0.1:8769 npx vite`). Check they're free with `ss -ltn` first. Luca's commands on Mac:
 
 ```bash
 ssh -N -L 5178:127.0.0.1:5178 luca@192.168.68.107
@@ -17,31 +17,31 @@ ssh -N -L 5178:127.0.0.1:5178 luca@192.168.68.107
 open http://127.0.0.1:5178/portafoglio
 ```
 
-## Decisioni già prese (non rimetterle in discussione)
+## Decisions already made (do not reopen)
 
-- Mode **Operate**, build **code-led**, mondo **Legend**: estendi `DESIGN.md`, nessuna nuova direzione. Riferimenti: informazione professionale prima (IBKR Portfolio Analyst come asticella dei contenuti), sensazione moderna di Revolut e Trade Republic senza la loro povertà di dati; rifinitura Robinhood Legend, macOS Borsa, Linear.
-- Struttura: **panoramica in alto + schede** Posizioni, Operazioni, Performance (con attribuzione per posizione, settore, agente), Rischio e vincoli.
-- Vincoli di rischio **modificabili subito** con conferma, motivo e storico.
-- Azioni: approva/rifiuta ordini, chiudi o riduci posizione, modifica stop e target (con anteprima `dry_run` e conferma), chiedi a un agente (apre `/ufficio/<agente>` sul topic del ticker).
-- Grafici: curva equity e benchmark con TradingView lightweight-charts (già nel progetto, stile Legend del Terminale); allocazione con un grafico semplice e leggibile (barre orizzontali con soglia, non torte decorative). Segui la skill `dataviz`.
-- Colori finanziari standard per PnL; numeri tabulari; il Risk Gate visibile dove ci sono ordini.
+- Mode **Operate**, build **code-led**, world **Legend** existing: extend `DESIGN.md` system, no new direction. References: professional information first (IBKR Portfolio Analyst as content bar), modern Revolut and Trade Republic feel without their data poverty; Robinhood Legend refinement, macOS Stocks, Linear.
+- Structure: **overview at top + tabs** Positions, Operations, Performance (with attribution by position, sector, agent), Risk and constraints.
+- Risk constraints **modifiable immediately** with confirmation, reason and history.
+- Actions: approve/reject orders, close or reduce position, modify stop and target (with `dry_run` preview and confirmation), ask an agent (opens `/ufficio/<agent>` on ticker topic).
+- Charts: equity curve and benchmark with TradingView lightweight-charts (already in project, Terminal Legend style); allocation with a simple readable chart (horizontal bars with threshold, no decorative pies). Follow the `dataviz` skill.
+- Standard financial colors for P&L; tabular numbers; Risk Gate visible where there are orders.
 
-## Flusso Impeccable
+## Impeccable flow
 
-1. `.claude/skills/impeccable/scripts/impeccable context --target frontend/src` una volta, poi `reference/new-work.md`; surface brief del Portafoglio con `impeccable surface-brief write`.
-2. `reference/craft-floor.md` prima di ogni modifica UI.
-3. Costruisci panoramica, schede, azioni, dialoghi di conferma e tutti gli stati del brief, desktop e 390 px.
-4. Verifica: first-viewport desktop e 390 px, `impeccable detect`, screenshot Playwright, finish review, `/impeccable critique`, `/impeccable audit`, aggiornamento di `DESIGN.md`. Se i subagenti non rispondono, valutazioni inline secondo le rubric e dillo nel report.
+1. `.claude/skills/impeccable/scripts/impeccable context --target frontend/src` once, then `reference/new-work.md`; Portfolio surface brief with `impeccable surface-brief write`.
+2. Read `reference/craft-floor.md` before every UI change.
+3. Build overview, tabs, actions, confirmation dialogs and all brief states, desktop and 390 px.
+4. Verify: first-viewport desktop and 390 px, `impeccable detect`, Playwright screenshots, finish review, `/impeccable critique`, `/impeccable audit` and `DESIGN.md` update. If subagents don't respond, inline evaluations per rubric.
 
-## Dipendenze dal backend
+## Backend dependencies
 
-Un'altra sessione implementa endpoint, comandi, eventi e scenario del handoff backend. Finché non arrivano: usa le letture esistenti (`portfolio`, `orders`, `trades`, `equity_history`, `bars`, `approve_order`, `reject_order`) e metti il resto dietro adattatori tipizzati **con esattamente i nomi del contratto** (niente varianti inventate). Dati mancanti → stato "non disponibile" che nomina l'endpoint; nessun dato finto in produzione. Le eventuali fixture di sviluppo solo dietro una variabile d'ambiente del dev server, come `COCKPIT_OFFICE_FIXTURES`.
+Another session implements endpoints, commands, events and dev scenario of backend handoff. Until they arrive: use existing reads (`portfolio`, `orders`, `trades`, `equity_history`, `bars`, `approve_order`, `reject_order`) and put the rest behind typed adapters **with exactly the contract names** (no invented variants). Missing data → "unavailable" state naming the endpoint; no fake data in production. Possible dev fixtures only behind a dev server env variable, like `COCKPIT_OFFICE_FIXTURES`.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere sorgenti; `graphify update .` dopo modifiche.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non toccare `runtime/`, `storage/`, `execution/`, `scripts/`, `config/`: lo fa l'altra sessione.
-- Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
-- Annota in `.scratch/cockpit/wiki-notes-portfolio-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- graphify: `graphify query "<question>"` before reading sources; `graphify update .` after changes.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not touch `runtime/`, `storage/`, `execution/`, `scripts/`, `config/`: the other session does it.
+- Do not commit `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
+- Annotate in `.scratch/cockpit/wiki-notes-portfolio-frontend.md` what to register in the wiki and which adapters await the backend.

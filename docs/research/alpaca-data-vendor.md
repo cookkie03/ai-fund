@@ -1,33 +1,33 @@
-# Alpaca come vendor dati
+# Alpaca as data vendor
 
-**Ricerca su fonti ufficiali Alpaca verificata il 2026-10-31.** Questa scheda riguarda Alpaca come fonte di dati, separata dall'uso della Trading API per conto, posizioni e ordini. Piani, entitlements e condizioni commerciali possono cambiare: vanno verificati prima di ogni uso produttivo.
+**Alpaca official sources research verified on 2026-10-31.** This sheet concerns Alpaca as a data source, separate from Trading API use for accounts, positions and orders. Plans, entitlements and commercial terms may change: they must be verified before each production use.
 
-## Sintesi operativa
+## Operational summary
 
-Alpaca può essere un adapter diretto del nostro `MarketDataProvider` per equities, crypto, options, news e corporate actions. Non è però una fonte universale:
+Alpaca can be a direct adapter of our `MarketDataProvider` for equities, crypto, options, news and corporate actions. It is not, however, a universal source:
 
-- il piano Basic per equities è IEX-only, quindi non rappresenta automaticamente il mercato USA completo;
-- il feed options `indicative` non equivale a OPRA: le quote sono derivate e i trade indicativi sono ritardati;
-- i fundamentals non risultano documentati, nelle fonti consultate, come prodotto API dedicato equivalente a un fundamentals provider;
-- le corporate actions possono arrivare o diventare disponibili in ritardo;
-- la pagina ufficiale di supporto consultata afferma che i dati API Alpaca non possono essere redistribuiti.
+- the Basic plan for equities is IEX-only, so it does not automatically represent the full US market;
+- the options `indicative` feed is not equivalent to OPRA: quotes are derived and indicative trades are delayed;
+- fundamentals are not documented, in the consulted sources, as a dedicated API product equivalent to a fundamentals provider;
+- corporate actions may arrive or become available with delay;
+- the official support page consulted states that Alpaca API data cannot be redistributed.
 
-Per il progetto: Alpaca è adatta come sorgente interna/paper-trading e come adapter candidato per dati decisionali, ma la policy di feed, freshness, entitlement e licensing deve restare nel nostro codice.
+For the project: Alpaca is suitable as internal/paper-trading source and as candidate adapter for decision data, but feed, freshness, entitlement and licensing policy must remain in our code.
 
-## Capacità e endpoint
+## Capabilities and endpoints
 
-| Capacità | Accesso documentato | Note per l'adapter |
+| Capability | Documented access | Adapter notes |
 |---|---|---|
-| Equities storico | REST Market Data API, stock bars/trades/quotes/snapshots | Lo storico equities è documentato dal 2016; il feed va scelto esplicitamente. |
-| Equities real-time | WebSocket stock stream | Basic: IEX; Algo Trader Plus: accesso SIP secondo piano. Non assumere market-wide coverage dal possesso delle credenziali. |
-| Crypto storico/real-time | REST e WebSocket crypto | Lo storico crypto è l'eccezione indicata alla regola generale di autenticazione. |
-| Options storico | `GET https://data.alpaca.markets/v1beta1/options/bars` e endpoint trade/quote/snapshot/chain | Copertura storica indicata da febbraio 2024. |
-| Options real-time | `wss://stream.data.alpaca.markets/v1beta1/{feed}` | Feed `indicative` o `opra`; OPRA richiede entitlement. Protocollo documentato MessagePack. |
-| News | `GET https://data.alpaca.markets/v1beta1/news` e WebSocket news | Filtri per simbolo/intervallo, paginazione e contenuto completo opzionale. La data storica 2015 appare in documentazione più vecchia e non va trattata come garanzia corrente. |
-| Corporate actions | REST corporate actions e stream SSE | Azioni documentate: dividendi, split, fusioni, spin-off, diritti e rimozioni. Alpaca non garantisce il momento di creazione/disponibilità. |
-| Fundamentals | Nessun prodotto API dedicato chiaramente identificato nelle fonti consultate | Non usare Alpaca come unico adapter fundamentals senza una verifica ulteriore o una fonte complementare. |
+| Historical equities | REST Market Data API, stock bars/trades/quotes/snapshots | Historical equities documented since 2016; feed must be chosen explicitly. |
+| Real-time equities | WebSocket stock stream | Basic: IEX; Algo Trader Plus: SIP access per plan. Do not assume market-wide coverage from credential possession. |
+| Historical/real-time crypto | REST and WebSocket crypto | Historical crypto is the exception indicated to the general authentication rule. |
+| Historical options | `GET https://data.alpaca.markets/v1beta1/options/bars` and trade/quote/snapshot/chain endpoints | Historical coverage indicated from February 2024. |
+| Real-time options | `wss://stream.data.alpaca.markets/v1beta1/{feed}` | `indicative` or `opra` feed; OPRA requires entitlement. Documented MessagePack protocol. |
+| News | `GET https://data.alpaca.markets/v1beta1/news` and WebSocket news | Symbol/interval filters, pagination and optional full content. Historical date 2015 appears in older documentation and must not be treated as current guarantee. |
+| Corporate actions | REST corporate actions and SSE stream | Documented actions: dividends, splits, mergers, spin-offs, rights and removals. Alpaca does not guarantee creation/availability timing. |
+| Fundamentals | No dedicated API product clearly identified in consulted sources | Do not use Alpaca as sole fundamentals adapter without further verification or a complementary source. |
 
-Fonti ufficiali:
+Official sources:
 
 - [About Market Data API](https://docs.alpaca.markets/docs/about-market-data-api)
 - [Getting Started with Alpaca Market Data](https://docs.alpaca.markets/docs/getting-started-with-alpaca-market-data)
@@ -38,36 +38,36 @@ Fonti ufficiali:
 - [Corporate actions reference](https://docs.alpaca.markets/us/reference/corporateactions-1)
 - [Corporate Actions SSE changelog](https://docs.alpaca.markets/us/v1.1/changelog/2026-07-20-corporate-actions-b7b8e98)
 
-## Piani, feed e limiti
+## Plans, feeds and limits
 
-La pagina ufficiale Market Data consultata riporta, come valori da riverificare prima dell'uso:
+The official Market Data page consulted reports, as values to re-verify before use:
 
-| Piano | Equities | WebSocket equities | Storico/API | Options |
+| Plan | Equities | WebSocket equities | History/API | Options |
 |---|---|---:|---:|---|
-| Basic | real-time IEX | 30 simboli | dal 2016; storico SIP recente limitato agli ultimi 15 minuti | indicative |
-| Algo Trader Plus | SIP secondo entitlement | simboli illimitati | 10.000 chiamate/min; nessuna limitazione SIP recente indicata | OPRA; quote WebSocket 1.000 |
+| Basic | real-time IEX | 30 symbols | since 2016; recent SIP history limited to the last 15 minutes | indicative |
+| Algo Trader Plus | SIP according to entitlement | unlimited symbols | 10,000 calls/min; no recent SIP limitation indicated | OPRA; WebSocket 1,000 quotes |
 
-Valori riportati dalla stessa documentazione: Basic 200 chiamate/min e Algo Trader Plus 10.000 chiamate/min per API storiche; options WebSocket 200 quote Basic e 1.000 quote Algo Trader Plus. La Broker API ha limiti propri e può avere limiti personalizzati per correspondent: [Broker API rate limits](https://docs.alpaca.markets/us/docs/broker-api-rate-limits).
+Values reported by the same documentation: Basic 200 calls/min and Algo Trader Plus 10,000 calls/min for historical APIs; options WebSocket 200 quotes on Basic and 1,000 quotes on Algo Trader Plus. The Broker API has its own limits and may have custom limits per correspondent: [Broker API rate limits](https://docs.alpaca.markets/us/docs/broker-api-rate-limits).
 
-Il feed non deve essere implicito. Il nostro adapter dovrebbe rendere espliciti `iex`, `sip` o `delayed_sip` e registrare il feed nella provenance. Senza entitlement SIP, le query storiche SIP devono rispettare il ritardo minimo documentato; gli stream non inclusi nel piano possono fallire in autenticazione. Sono documentati anche limiti sulle connessioni simultanee.
+The feed must not be implicit. Our adapter should make `iex`, `sip` or `delayed_sip` explicit and record the feed in the provenance. Without SIP entitlement, SIP historical queries must respect the documented minimum delay; streams not included in the plan may fail at authentication. Limits on simultaneous connections are also documented.
 
-## Licensing e redistribuzione
+## Licensing and redistribution
 
-La pagina ufficiale [Can I redistribute Alpaca API data via my platform?](https://alpaca.markets/support/redistribute-alpaca-api), indicata come novembre 2022, risponde che i dati Alpaca API non possono essere redistribuiti. Non va quindi progettato un dashboard/data product multiutente o pubblico assumendo che il piano individuale conceda tale diritto. Per redistribuzione, visualizzazione a clienti o uso commerciale serve una verifica scritta con Alpaca e degli obblighi dei provider/mercati sottostanti.
+The official page [Can I redistribute Alpaca API data via my platform?](https://alpaca.markets/support/redistribute-alpaca-api), dated November 2022, answers that Alpaca API data cannot be redistributed. A multi-user or public dashboard/data product must therefore not be designed assuming the individual plan grants that right. For redistribution, display to customers or commercial use, a written verification with Alpaca and the obligations of the underlying providers/markets are required.
 
-## SDK e conseguenze architetturali
+## SDK and architectural consequences
 
-Alpaca documenta SDK per [Python](https://alpaca.markets/sdks/python/), Go, Node.js e C#/.NET nella pagina [SDKs and Tools](https://docs.alpaca.markets/docs/sdks-and-tools). La parità tra SDK, endpoint recenti, feed e protocolli non è automatica: corporate-action SSE e options MessagePack devono essere verificati nella versione SDK scelta.
+Alpaca documents SDKs for [Python](https://alpaca.markets/sdks/python/), Go, Node.js and C#/.NET on the [SDKs and Tools](https://docs.alpaca.markets/docs/sdks-and-tools) page. Parity between SDKs, recent endpoints, feeds and protocols is not automatic: corporate-action SSE and options MessagePack must be verified in the chosen SDK version.
 
-Il modulo diretto Alpaca futuro dovrebbe quindi:
+The future direct Alpaca module should therefore:
 
-1. implementare il contratto interno, non esporre `alpaca-py` agli agenti;
-2. separare equities, news, corporate actions e options come capability interne;
-3. rendere espliciti feed, piano/entitlement e timestamp di raccolta;
-4. fallire in modo leggibile quando il feed non è autorizzato o la freshness non è sufficiente;
-5. mantenere provenance e raw payload nello storage;
-6. non offrire redistribuzione senza una decisione/licenza esplicita.
+1. implement the internal contract, not expose `alpaca-py` to the agents;
+2. separate equities, news, corporate actions and options as internal capabilities;
+3. make feed, plan/entitlement and collection timestamps explicit;
+4. fail readably when the feed is not authorized or freshness is insufficient;
+5. keep provenance and raw payload in storage;
+6. not offer redistribution without an explicit decision/license.
 
-## Decisione proposta
+## Proposed decision
 
-Usare Alpaca come adapter diretto complementare a `OpenBBProvider`, iniziando da equities storico/real-time e news solo dopo aver definito i contratti interni e la policy di freshness. Tenere corporate actions come sorgente di eventi con ritardo potenziale. Non trattare Alpaca come fonte fundamentals primaria né come fonte automaticamente redistribuibile.
+Use Alpaca as a direct adapter complementary to `OpenBBProvider`, starting with historical/real-time equities and news only after defining the internal contracts and the freshness policy. Keep corporate actions as an event source with potential delay. Do not treat Alpaca as a primary fundamentals source nor as an automatically redistributable source.

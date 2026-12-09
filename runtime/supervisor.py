@@ -1,8 +1,8 @@
-"""Supervisore multi-conto: tiene un Runtime per conto nel medesimo processo.
+"""Multi-account supervisor: holds one Runtime per account in the same process.
 
-Gestisce il ciclo di vita di ogni conto (avvio, riavvio, arresto), calcola lo
-stato (`needs_setup`, `running`, `error`, `stopped`) e espone il primo conto
-in esecuzione per le rotte legacy `/v1/…` (CLI compatibilità).
+Manages the lifecycle of each account (start, restart, stop), computes its
+status (`needs_setup`, `running`, `error`, `stopped`) and exposes the first
+running account for the legacy `/v1/…` routes (CLI compatibility).
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# Chiavi restituite in `missing` quando il conto non può partire.
+# Keys returned in `missing` when the account cannot start.
 _MISSING_BROKER_KEY = "broker_key"
 _MISSING_BROKER_SECRET = "broker_secret"
 _MISSING_BROKER_URL = "broker_url"
@@ -32,7 +32,7 @@ _MISSING_LLM_ENDPOINT = "llm_endpoint"
 
 
 class _AccountRuntime:
-    """Stato e istanza di Runtime per un singolo conto."""
+    """Status and Runtime instance for a single account."""
 
     def __init__(self, account_id: str) -> None:
         self.account_id = account_id
@@ -58,7 +58,7 @@ class _AccountRuntime:
 
 
 class Supervisor:
-    """Tiene un Runtime per conto e ne gestisce il ciclo di vita."""
+    """Holds one Runtime per account and manages its lifecycle."""
 
     def __init__(self, store: ControlStore) -> None:
         self.store = store
@@ -68,7 +68,7 @@ class Supervisor:
     # ------------------------------------------------------------------ start
 
     def start_all(self) -> None:
-        """Avvia tutti i conti configurati; quelli incompleti restano needs_setup."""
+        """Starts all configured accounts; incomplete ones remain needs_setup."""
         with self._lock:
             migrate_legacy_store(self.store)
             for account in self.store.list_accounts():
@@ -87,7 +87,7 @@ class Supervisor:
             ar.missing = missing
             self._runtimes[aid] = ar
             logger.warning(
-                "Conto %s (%s) non può partire: manca %s",
+                "Account %s (%s) cannot start: missing %s",
                 aid,
                 account.name,
                 ", ".join(missing),
@@ -106,19 +106,19 @@ class Supervisor:
             thread = threading.Thread(target=rt.scheduler.run, daemon=True)
             ar.scheduler_thread = thread
             thread.start()
-            logger.info("Conto %s (%s) avviato (%s)", aid, account.name, account.db_path)
-        except Exception as exc:  # noqa: BLE001 - il conto resta in error, il processo continua
+            logger.info("Account %s (%s) started (%s)", aid, account.name, account.db_path)
+        except Exception as exc:  # noqa: BLE001 - the account stays in error, the process continues
             detail = str(exc)
             ar = _AccountRuntime(aid)
             ar.status = "error"
             ar.status_detail = detail
             self._runtimes[aid] = ar
             logger.exception(
-                "Impossibile avviare il conto %s (%s): %s", aid, account.name, detail
+                "Unable to start account %s (%s): %s", aid, account.name, detail
             )
 
     def _compute_missing(self, account: Any) -> list[str]:
-        """Restituisce cosa impedisce al conto di partire (nessun segreto)."""
+        """Returns what prevents the account from starting (no secrets)."""
         missing: list[str] = []
         if not account.broker_url:
             missing.append(_MISSING_BROKER_URL)
@@ -134,7 +134,7 @@ class Supervisor:
         return missing
 
     def _build_runtime(self, account: Any) -> Runtime:
-        """Costruisce un Runtime isolato per il conto con il proprio env mapping."""
+        """Builds an isolated Runtime for the account with its own env mapping."""
         from runtime.core import Runtime
 
         env = account_env_mapping(account, self.store)
@@ -144,9 +144,9 @@ class Supervisor:
     # ------------------------------------------------------------------ restart
 
     def restart(self, account_id: str) -> _AccountRuntime | None:
-        """Ferma il Runtime del conto (se presente) e lo ricostruisce.
+        """Stops the account's Runtime (if present) and rebuilds it.
 
-        Restituisce lo stato aggiornato del conto, o None se il conto non esiste.
+        Returns the updated account status, or None if the account does not exist.
         """
         with self._lock:
             account = self.store.get_account(account_id)
@@ -177,21 +177,21 @@ class Supervisor:
                 thread = threading.Thread(target=rt.scheduler.run, daemon=True)
                 ar.scheduler_thread = thread
                 thread.start()
-                logger.info("Conto %s riavviato (%s)", account_id, account.db_path)
+                logger.info("Account %s restarted (%s)", account_id, account.db_path)
             except Exception as exc:  # noqa: BLE001
                 detail = str(exc)
                 ar = _AccountRuntime(account_id)
                 ar.status = "error"
                 ar.status_detail = detail
                 self._runtimes[account_id] = ar
-                logger.exception("Impossibile riavviare il conto %s: %s", account_id, detail)
+                logger.exception("Unable to restart account %s: %s", account_id, detail)
             return self._runtimes[account_id]
 
     def restart_if_running(self, account_id: str) -> _AccountRuntime | None:
-        """Riavvia il conto solo se il suo runtime è attivo (status ``running``).
+        """Restarts the account only if its runtime is active (status ``running``).
 
-        Un conto ``stopped`` / ``needs_setup`` non viene avviato da queste
-        modifiche: riprende il cambiamento al suo prossimo avvio.
+        A ``stopped`` / ``needs_setup`` account is not started by these
+        changes: it picks up the change at its next start.
         """
         with self._lock:
             ar = self._runtimes.get(account_id)
@@ -200,14 +200,14 @@ class Supervisor:
             return self.restart(account_id)
 
     def _stop_account_runtime(self, ar: _AccountRuntime) -> None:
-        """Ferma scheduler e Runtime di un conto, rilasciando il lock del DB."""
+        """Stops scheduler and Runtime of an account, releasing the DB lock."""
         if ar.scheduler_thread is not None:
             try:
                 if ar.runtime is not None:
                     ar.runtime.scheduler.stop()
             except Exception:
                 logger.exception(
-                    "Errore nello stop del scheduler del conto %s", ar.account_id
+                    "Error stopping the scheduler of account %s", ar.account_id
                 )
             try:
                 ar.scheduler_thread.join(timeout=5.0)
@@ -218,13 +218,13 @@ class Supervisor:
                 ar.runtime.stop()
             except Exception:
                 logger.exception(
-                    "Errore nello stop del Runtime del conto %s", ar.account_id
+                    "Error stopping the Runtime of account %s", ar.account_id
                 )
 
     # ------------------------------------------------------------------ stop all
 
     def stop_all(self) -> None:
-        """Ferma tutti i Runtime rilasciando i lock dei DB."""
+        """Stops all Runtimes releasing the DB locks."""
         with self._lock:
             for ar in list(self._runtimes.values()):
                 self._stop_account_runtime(ar)
@@ -245,7 +245,7 @@ class Supervisor:
             return ar
 
     def first_running(self) -> Runtime | None:
-        """Restituisce il primo Runtime in esecuzione (per le rotte legacy /v1/…)."""
+        """Returns the first running Runtime (for the legacy /v1/… routes)."""
         with self._lock:
             for ar in self._runtimes.values():
                 if ar.status == "running" and ar.runtime is not None:
@@ -261,14 +261,14 @@ class Supervisor:
         return ar is not None and ar.status == "running" and ar.runtime is not None
 
     def account_env(self, account_id: str) -> dict[str, str] | None:
-        """Restituisce l'env mapping del conto (per i test di isolamento)."""
+        """Returns the account's env mapping (for isolation tests)."""
         account = self.store.get_account(account_id)
         if account is None:
             return None
         return account_env_mapping(account, self.store)
 
     def pending_restart_for(self, account_id: str) -> bool:
-        """True se la configurazione è cambiata dopo l'avvio del conto."""
+        """True if the configuration changed after the account started."""
         ar = self._runtimes.get(account_id)
         if ar is None or ar.runtime is None:
             return False

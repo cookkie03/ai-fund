@@ -1,8 +1,8 @@
-"""Gateway unico verso OpenBB con credenziali per account e isolamento in un singolo processo.
+"""Single OpenBB gateway with per-account credentials and isolation in a single process.
 
-Il gateway applica le credenziali del proprio conto immediatamente prima di ogni
-chiamata, sotto un lock di modulo, ed esegue la chiamata dentro lo stesso lock,
-così che due conti nello stesso processo non vedano mai le chiavi dell'altro.
+The gateway applies its account's credentials immediately before every
+call, under a module lock, and executes the call within the same lock,
+so that two accounts in the same process never see each other's keys.
 """
 
 from __future__ import annotations
@@ -14,46 +14,46 @@ from typing import Any
 
 
 class OpenBBGatewayError(RuntimeError):
-    """Errore esplicito del gateway OpenBB (route, provider, esecuzione)."""
+    """Explicit OpenBB gateway error (route, provider, execution)."""
 
 
 class OpenBBGateway:
-    """Gateway unico verso OpenBB.
+    """Single OpenBB gateway.
 
-    ``obb`` è il singleton importato da ``openbb`` e viene iniettato così da
-    poterlo sostituire con un falso nei test.
+    ``obb`` is the singleton imported from ``openbb`` and is injected so it can
+    be replaced with a fake in tests.
 
-    Le credenziali per account vengono passate a ``run`` (o applicate
-    preventivamente con ``apply_credentials``) e scritte su
-    ``obb.user.credentials`` sotto un lock di module, garantendo che in un
-    singolo processo con più conti ogni chiamata veda solo le proprie chiavi.
+    Per-account credentials are passed to ``run`` (or applied in advance with
+    ``apply_credentials``) and written to ``obb.user.credentials`` under a
+    module lock, guaranteeing that in a single process with multiple accounts
+    every call sees only its own keys.
     """
 
     _credential_lock = threading.RLock()
 
     def __init__(self, obb: Any, credentials: Mapping[str, str] | None = None) -> None:
         self._obb = obb
-        # Credenziali del conto che possiede questo gateway. Se impostate, prima
-        # di ogni chiamata sostituiscono TUTTO obb.user.credentials (i campi non
-        # presenti tornano a None), così un conto non vede mai le chiavi di un
-        # altro né quelle caricate da ~/.openbb_platform.
+        # Credentials of the account that owns this gateway. If set, before
+        # every call they replace ALL of obb.user.credentials (missing fields
+        # fall back to None), so an account never sees another account's keys
+        # nor those loaded from ~/.openbb_platform.
         self._credentials = dict(credentials) if credentials is not None else None
 
-    # --- credenziali -----------------------------------------------------
+    # --- credentials -----------------------------------------------------
 
     def apply_credentials(self, mapping: Mapping[str, str]) -> None:
-        """Applica una mappa ``{campo_credenziale: valore}`` a ``obb.user.credentials``.
+        """Applies a map ``{credential_field: value}`` to ``obb.user.credentials``.
 
-        È l'unico punto in cui le credenziali vengono scritte su OpenBB. Viene
-        eseguita sotto il lock di module per non sovrapporre credenziali di
-        conti diversi nello stesso processo.
+        It is the only point where credentials are written to OpenBB. It is
+        executed under the module lock so as not to overlap credentials of
+        different accounts in the same process.
         """
         credentials = self._obb.user.credentials
         with self._credential_lock:
             for field, value in mapping.items():
                 if not hasattr(credentials, field):
                     raise OpenBBGatewayError(
-                        f"Campo di credenziale OpenBB sconosciuto: {field!r}"
+                        f"Unknown OpenBB credential field: {field!r}"
                     )
                 setattr(credentials, field, value)
 
@@ -64,11 +64,11 @@ class OpenBBGateway:
         provider: str,
         **params: Any,
     ) -> list[dict[str, Any]]:
-        """Applica le credenziali del conto ed esegue il comando OpenBB sotto lock.
+        """Applies the account's credentials and executes the OpenBB command under lock.
 
-        Le credenziali vengono applicate subito prima della chiamata e la
-        chiamata stessa avviene dentro lo stesso lock, così nessun altro conto
-        può sovrascrivere ``obb.user.credentials`` nel frattempo.
+        Credentials are applied immediately before the call and the call itself
+        happens within the same lock, so no other account can overwrite
+        ``obb.user.credentials`` in the meantime.
         """
         with self._credential_lock:
             self._replace_all_credentials(credentials)
@@ -80,10 +80,9 @@ class OpenBBGateway:
         provider: str,
         **params: Any,
     ) -> list[dict[str, Any]]:
-        """Esegue un comando OpenBB usando le credenziali già applicate.
+        """Executes an OpenBB command using already-applied credentials.
 
-        Mantenuta per compatibilità; le nuove chiamate per-conto usano
-        ``run_with_credentials``.
+        Kept for compatibility; per-account calls use ``run_with_credentials``.
         """
         with self._credential_lock:
             if self._credentials is not None:
@@ -91,7 +90,7 @@ class OpenBBGateway:
             return self._run_unlocked(route, provider, **params)
 
     def _replace_all_credentials(self, mapping: Mapping[str, str]) -> None:
-        """Imposta ``mapping`` e azzera ogni altro campo di credenziale (sotto lock)."""
+        """Sets ``mapping`` and zeroes out every other credential field (under lock)."""
         credentials = self._obb.user.credentials
         fields = getattr(type(credentials), "model_fields", None)
         names = list(fields) if isinstance(fields, dict) else [
@@ -102,7 +101,7 @@ class OpenBBGateway:
                 setattr(credentials, name, None)
         self.apply_credentials(mapping)
 
-    # --- esecuzione comandi ----------------------------------------------
+    # --- command execution ----------------------------------------------
 
     def _run_unlocked(
         self,
@@ -110,10 +109,10 @@ class OpenBBGateway:
         provider: str,
         **params: Any,
     ) -> list[dict[str, Any]]:
-        """Esegue il comando OpenBB presupponendo di essere già dentro il lock."""
+        """Executes the OpenBB command assuming it is already within the lock."""
         route_clean = route.lstrip(".")
         if not route_clean:
-            raise OpenBBGatewayError("Route vuota")
+            raise OpenBBGatewayError("Empty route")
 
         commands_map: dict[str, list[str]] = (
             getattr(self._obb.coverage, "commands", {}) or {}
@@ -121,12 +120,12 @@ class OpenBBGateway:
         serving = commands_map.get("." + route_clean)
         if serving is None:
             raise OpenBBGatewayError(
-                f"Route OpenBB sconosciuta: {route_clean!r}"
+                f"Unknown OpenBB route: {route_clean!r}"
             )
         if provider not in serving:
             raise OpenBBGatewayError(
-                f"Il provider {provider!r} non serve la route {route_clean!r} "
-                f"(provider disponibili: {', '.join(serving)})"
+                f"The provider {provider!r} does not serve the route {route_clean!r} "
+                f"(available providers: {', '.join(serving)})"
             )
 
         callable_cmd = self._resolve_command(route_clean)
@@ -134,33 +133,33 @@ class OpenBBGateway:
             response = callable_cmd(provider=provider, **params)
         except TypeError as exc:
             raise OpenBBGatewayError(
-                f"Impossibile eseguire {route_clean!r} con provider {provider!r}: {exc}"
+                f"Unable to execute {route_clean!r} with provider {provider!r}: {exc}"
             ) from exc
-        except Exception as exc:  # noqa: BLE001 - errori di rete/provider diventano errori espliciti
+        except Exception as exc:  # noqa: BLE001 - network/provider errors become explicit errors
             raise OpenBBGatewayError(
-                f"Esecuzione OpenBB fallita per {route_clean!r} "
+                f"OpenBB execution failed for {route_clean!r} "
                 f"(provider {provider!r}): {exc}"
             ) from exc
 
         return self._to_records(response)
 
     def _resolve_command(self, route_clean: str) -> Any:
-        """Risolve l'oggetto callable ``obb.<route>`` da una rotta a punti."""
+        """Resolves the callable ``obb.<route>`` from a dotted route."""
         obj: Any = self._obb
         for part in route_clean.split("."):
             if not hasattr(obj, part):
-                raise OpenBBGatewayError(f"Route OpenBB sconosciuta: {route_clean!r}")
+                raise OpenBBGatewayError(f"Unknown OpenBB route: {route_clean!r}")
             obj = getattr(obj, part)
         if not callable(obj):
-            raise OpenBBGatewayError(f"Route OpenBB non eseguibile: {route_clean!r}")
+            raise OpenBBGatewayError(f"OpenBB route not executable: {route_clean!r}")
         return obj
 
     @staticmethod
     def _to_records(response: Any) -> list[dict[str, Any]]:
-        """Converte una risposta OpenBB in lista di dizionari plain."""
+        """Converts an OpenBB response into a list of plain dicts."""
         dataframe = getattr(response, "to_df", None)
         if dataframe is None:
-            raise OpenBBGatewayError("Risposta OpenBB senza metodo to_df()")
+            raise OpenBBGatewayError("OpenBB response has no to_df() method")
         df = dataframe()
         if hasattr(df, "reset_index"):
             df = df.reset_index()
@@ -170,12 +169,12 @@ class OpenBBGateway:
                 if "Date" in record and "date" not in record:
                     record["date"] = record.pop("Date")
             return [_normalize_record(record) for record in records]
-        # to_df() ha già restituito una lista di record.
+        # to_df() already returned a list of records.
         return [_normalize_record(record) for record in df]
 
 
 def _normalize_record(record: dict[str, Any]) -> dict[str, Any]:
-    """Normalizza le date di un record a datetime UTC consapevoli del fuso."""
+    """Normalizes record dates to timezone-aware UTC datetimes."""
     normalized: dict[str, Any] = {}
     for key, value in record.items():
         normalized[key] = _as_utc_optional(value)
@@ -183,7 +182,7 @@ def _normalize_record(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def _as_utc_optional(value: Any) -> Any:
-    """Converte un valore data/datetime a datetime UTC, altrimenti lo restituisce invariato."""
+    """Converts a date/datetime value to a UTC datetime, otherwise returns it unchanged."""
     if isinstance(value, date) and not isinstance(value, datetime):
         value = datetime.combine(value, time.min)
     elif hasattr(value, "to_pydatetime"):

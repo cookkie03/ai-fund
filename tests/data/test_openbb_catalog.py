@@ -1,10 +1,10 @@
-"""Test per data.openbb_catalog: catalogo da obb finto, solo dati plain."""
+"""Test for data.openbb_catalog: catalog from fake obb, plain data only."""
 
 from data.openbb_catalog import CatalogCommand, CatalogVendor, load_openbb_catalog
 
 
 class _FakeCredentials:
-    """Mima obb.user.credentials con i campi di credenziale OpenBB."""
+    """Mimics obb.user.credentials with OpenBB credential fields."""
 
     model_fields = {
         "fmp_api_key": None,
@@ -44,16 +44,16 @@ class _FakeObb:
 def test_catalog_from_fake_obb_is_plain_data():
     catalog = load_openbb_catalog(_FakeObb())
 
-    # Nessun tipo OpenBB: solo dataclass/dizionari.
+    # No OpenBB types: dataclasses/dicts only.
     assert isinstance(catalog.vendors, list)
     assert isinstance(catalog.commands, list)
     assert isinstance(catalog.domains, dict)
 
-    # Tutti i vendor presenti.
+    # All vendors present.
     vendor_names = [v.name for v in catalog.vendors]
     assert vendor_names == ["fmp", "fred", "sec", "yfinance"]
 
-    # yfinance è keyless: nessuna credenziale.
+    # yfinance is keyless: no credentials.
     yfinance = next(v for v in catalog.vendors if v.name == "yfinance")
     assert yfinance.commands == [
         "equity.fundamental.metrics",
@@ -62,15 +62,15 @@ def test_catalog_from_fake_obb_is_plain_data():
     ]
     assert yfinance.credentials == []
 
-    # fmp richiede fmp_api_key.
+    # fmp requires fmp_api_key.
     fmp = next(v for v in catalog.vendors if v.name == "fmp")
     assert fmp.credentials == ["fmp_api_key"]
 
-    # fred richiede fred_api_key.
+    # fred requires fred_api_key.
     fred = next(v for v in catalog.vendors if v.name == "fred")
     assert fred.credentials == ["fred_api_key"]
 
-    # Comandi con provider e dominio.
+    # Commands with provider and domain.
     hist = next(c for c in catalog.commands if c.route == "equity.price.historical")
     assert hist.providers == ["fmp", "yfinance"]
     assert hist.domain == "equity"

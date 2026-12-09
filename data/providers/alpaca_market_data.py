@@ -1,4 +1,4 @@
-"""Adapter Alpaca Market Data verso il contratto interno."""
+"""Alpaca Market Data adapter to the internal contract."""
 
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
@@ -22,10 +22,10 @@ _INTERVALS: dict[str, TimeFrame] = {
 
 
 class AlpacaMarketDataProvider:
-    """Normalizza barre equities storiche con feed e provenienza espliciti.
+    """Normalizes historical equity bars with explicit feed and provenance.
 
-    L'SDK resta confinato all'adapter: il resto del sistema riceve solo
-    ``PriceBar`` e non deve conoscere i tipi Alpaca.
+    The SDK stays confined to the adapter: the rest of the system receives
+    only ``PriceBar`` and does not need to know Alpaca types.
     """
 
     def __init__(

@@ -328,12 +328,12 @@ const inbox = [
 // ---------------------------------------------------------------- agents and chats
 
 const AGENT_ROWS = [
-  { name: "portfolio_manager", role: "Portfolio Manager", status: "working", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Decide sulla bozza NVDA" }, ago: 2 * MIN, usage: { tokens_in: 412_300, tokens_out: 38_900, cost: 1.84, calls: 41 } },
-  { name: "market_analyst", role: "Market Analyst", status: "waiting", current: { kind: "task", id: 14, ticker: "MSFT", label: "Task in coda alle 16:30" }, ago: 38 * MIN, usage: { tokens_in: 120_800, tokens_out: 9_700, cost: 0.41, calls: 18 } },
+  { name: "portfolio_manager", role: "Portfolio Manager", status: "working", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Deciding on the NVDA draft" }, ago: 2 * MIN, usage: { tokens_in: 412_300, tokens_out: 38_900, cost: 1.84, calls: 41 } },
+  { name: "market_analyst", role: "Market Analyst", status: "waiting", current: { kind: "task", id: 14, ticker: "MSFT", label: "Task queued at 16:30" }, ago: 38 * MIN, usage: { tokens_in: 120_800, tokens_out: 9_700, cost: 0.41, calls: 18 } },
   { name: "sentiment_analyst", role: "Sentiment Analyst", status: "idle", current: null, ago: 3 * 60 * MIN, usage: { tokens_in: 64_200, tokens_out: 5_100, cost: 0.19, calls: 9 } },
-  { name: "technical_analyst", role: "Technical Analyst", status: "working", current: { kind: "cycle", id: 3, ticker: "AMD", label: "Rilegge il supporto su AMD" }, ago: 25_000, usage: { tokens_in: 268_100, tokens_out: 21_400, cost: 0.96, calls: 57 } },
+  { name: "technical_analyst", role: "Technical Analyst", status: "working", current: { kind: "cycle", id: 3, ticker: "AMD", label: "Re-checking the AMD support" }, ago: 25_000, usage: { tokens_in: 268_100, tokens_out: 21_400, cost: 0.96, calls: 57 } },
   { name: "fundamental_analyst", role: "Fundamental Analyst", status: "idle", current: null, ago: 26 * 60 * MIN, usage: { tokens_in: 0, tokens_out: 0, cost: 0, calls: 0 } },
-  { name: "risk_analyst", role: "Risk Analyst", status: "waiting", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Attende la bozza del PM" }, ago: 11 * MIN, usage: { tokens_in: 88_000, tokens_out: 6_300, cost: 0.27, calls: 12 } },
+  { name: "risk_analyst", role: "Risk Analyst", status: "waiting", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Waiting for the PM draft" }, ago: 11 * MIN, usage: { tokens_in: 88_000, tokens_out: 6_300, cost: 0.27, calls: 12 } },
 ];
 
 function agentsRead() {
@@ -357,7 +357,7 @@ function agentsRead() {
     role: "Ticker agent",
     model: "demo-model",
     status: i === 0 ? "working" : i === 1 ? "waiting" : "idle",
-    current: i === 0 ? { kind: "cycle", id: 2, ticker, label: "Bozza dell'ordine in corso" } : null,
+    current: i === 0 ? { kind: "cycle", id: 2, ticker, label: "Order draft in progress" } : null,
     last_activity_ts: iso(NOW - (i + 1) * 7 * MIN),
     today: { tokens_in: 52_000 - i * 9_000, tokens_out: 4_100, cost: 0.18, calls: 11 - i * 2 },
   }));
@@ -366,22 +366,22 @@ function agentsRead() {
 
 const CHAT: Record<string, { author: string; text: string; ago: number }[]> = {
   NVDA: [
-    { author: "portfolio_manager", text: "NVDA ha superato il massimo di periodo con volume doppio rispetto alla media a 20 sedute. Technical: quanto è teso lo stop?", ago: 52 * MIN },
-    { author: "technical_analyst", text: "Il supporto a 132 tiene da nove sedute. L'ATR orario è 2,4: uno stop a 132,0 lascia 3,2 ATR di respiro. R:R a target 158 è 1,9.", ago: 44 * MIN },
-    { author: "risk_analyst", text: "Rischio per trade 0,9%: entro il limite dell'1%. Settore tecnologia al 41%: sopra la soglia di attenzione, ma il gate resta sotto il 30% sulla singola posizione.", ago: 31 * MIN },
-    { author: "luca", text: "Ok al setup, ma non oltre 65 pezzi: non voglio superare il 10% del portafoglio sul singolo titolo.", ago: 18 * MIN },
-    { author: "portfolio_manager", text: "Ricevuto: 65 pezzi, ingresso limite 141,0, stop 132,0, target 158,0. Bozza inviata al Risk Gate.", ago: 9 * MIN },
+    { author: "portfolio_manager", text: "NVDA has surpassed the period high with double the volume vs the 20-session average. Technical: how tight is the stop?", ago: 52 * MIN },
+    { author: "technical_analyst", text: "The 132 support has held for nine sessions. Hourly ATR is 2.4: a stop at 132.0 leaves 3.2 ATR of room. R:R at target 158 is 1.9.", ago: 44 * MIN },
+    { author: "risk_analyst", text: "Risk per trade 0.9%: within the 1% limit. Technology sector at 41%: above the attention threshold, but the gate stays under 30% on the single position.", ago: 31 * MIN },
+    { author: "luca", text: "OK on the setup, but no more than 65 shares: I don't want to exceed 10% of the portfolio on a single stock.", ago: 18 * MIN },
+    { author: "portfolio_manager", text: "Acknowledged: 65 shares, limit entry 141.0, stop 132.0, target 158.0. Draft sent to the Risk Gate.", ago: 9 * MIN },
   ],
   AMD: [
-    { author: "portfolio_manager", text: "AMD ha ritracciato sul supporto a 146. Vale la pena aggiungere o aspettare la chiusura della barra?", ago: 3 * HOUR },
-    { author: "technical_analyst", text: "RSI 14 a 38, non ancora ipervenduto. Aspetterei la chiusura oraria sotto 145,5 per il secondo ingresso.", ago: 2.5 * HOUR },
+    { author: "portfolio_manager", text: "AMD has pulled back to the 146 support. Worth adding or waiting for the bar close?", ago: 3 * HOUR },
+    { author: "technical_analyst", text: "RSI 14 at 38, not yet oversold. I'd wait for the hourly close below 145.5 for the second entry.", ago: 2.5 * HOUR },
   ],
   cockpit: [
-    { author: "luca", text: "Che cosa hai in coda per oggi?", ago: 5 * HOUR },
-    { author: "portfolio_manager", text: "Due proposte in attesa di decisione (AVGO, GOOGL), il ciclo NVDA in corso e il refresh dati delle 15:30.", ago: 4.8 * HOUR },
+    { author: "luca", text: "What do you have queued for today?", ago: 5 * HOUR },
+    { author: "portfolio_manager", text: "Two proposals awaiting decision (AVGO, GOOGL), the NVDA cycle in progress and the data refresh at 15:30.", ago: 4.8 * HOUR },
   ],
   MSFT: [
-    { author: "market_analyst", text: "La trimestrale è tra sei sedute: embargo sulle nuove entrate da due giorni di borsa prima. Nessuna azione oggi.", ago: 7 * HOUR },
+    { author: "market_analyst", text: "Earnings in six sessions: embargo on new entries two trading days before. No action today.", ago: 7 * HOUR },
   ],
 };
 
@@ -460,11 +460,11 @@ function tickerState(ticker: string) {
   return {
     ticker,
     analyses: {
-      market_analyst: `Il settore ${spec.sector} è sostenuto dai flussi istituzionali; nessun catalizzatore macro nelle prossime 48 ore.`,
-      sentiment_analyst: "Sentiment positivo ma non euforico: posizionamento degli analisti in lieve rialzo.",
-      technical_analyst: `Tendenza rialzista sopra le medie; supporto a ${round(px * 0.96)}, resistenza a ${round(px * 1.04)}.`,
-      fundamental_analyst: "Crescita dei ricavi a doppia cifra, margini stabili. Nessuna sorpresa attesa dagli utili.",
-      risk_analyst: "Volatilità nella norma; il rischio aperto resta sotto il limite dell'1% del capitale.",
+      market_analyst: `The ${spec.sector} sector is supported by institutional flows; no macro catalyst in the next 48 hours.`,
+      sentiment_analyst: "Positive but not euphoric sentiment: analyst positioning slightly up.",
+      technical_analyst: `Uptrend above the averages; support at ${round(px * 0.96)}, resistance at ${round(px * 1.04)}.`,
+      fundamental_analyst: "Double-digit revenue growth, stable margins. No surprises expected from earnings.",
+      risk_analyst: "Volatility within norm; open risk stays under the 1% capital limit.",
     },
     suggestions: { technical_analyst: { direction: "buy", conviction: 0.68 }, risk_analyst: { direction: "buy", conviction: 0.55 } },
     coefficients: { k_entry: 0.25, k_stop: 1.5, k_tp: 2.5 },
@@ -479,7 +479,7 @@ function tickerState(ticker: string) {
       risk_amount: round(px * 0.06 * 10),
       notional: round(px * 10),
     },
-    decision: { action: "defer", reason: "Attendo la chiusura della barra oraria prima di aprire una posizione.", decided_ts: iso(NOW - 4 * HOUR), status: "decided" },
+    decision: { action: "defer", reason: "Waiting for the hourly bar close before opening a position.", decided_ts: iso(NOW - 4 * HOUR), status: "decided" },
   };
 }
 
@@ -487,8 +487,8 @@ function toolCalls(agent: string | null, limit: number) {
   const rows = [
     { tool: "get_bars", params: { ticker: "AMD", timeframe: "1h", limit: 120 }, result: { ticker: "AMD", bars: 120 }, status: "ok", duration_ms: 1_420 },
     { tool: "get_indicators", params: { ticker: "NVDA", names: ["ema20", "rsi14", "atr14"] }, result: { ticker: "NVDA", indicators: 3 }, status: "ok", duration_ms: 212 },
-    { tool: "get_news", params: { ticker: "NVDA", since: "24h", limit: 10 }, result: null, status: "error", error: "Provider notizie: timeout dopo 10 s (retry 2/2)", duration_ms: 10_012 },
-    { tool: "read_state", params: { ticker: "AMD" }, result: { analyses: { technical_analyst: "Rimbalzo sul supporto, segnale debole." }, decision: null }, status: "ok", duration_ms: 46 },
+    { tool: "get_news", params: { ticker: "NVDA", since: "24h", limit: 10 }, result: null, status: "error", error: "News provider: timeout after 10 s (retry 2/2)", duration_ms: 10_012 },
+    { tool: "read_state", params: { ticker: "AMD" }, result: { analyses: { technical_analyst: "Bounce on support, weak signal." }, decision: null }, status: "ok", duration_ms: 46 },
     { tool: "upsert_annotation", params: { ticker: "AMD", drawing: { type: "horizontal_line", price: 137.2 } }, result: { ok: true, id: "ta-88" }, status: "ok", duration_ms: 31 },
   ];
   return rows.slice(0, Math.max(1, Math.min(limit, rows.length))).map((r, i) => ({
@@ -539,17 +539,17 @@ function dossier(ticker: string) {
       cash_fraction: round(CASH / equity(), 4),
     },
     desks: [
-      { agent: "market_analyst", section: "Catalysts", text: "Nessun evento macro rilevante nelle prossime 48 ore; il settore segue il ciclo dei semiconduttori.", ts: iso(NOW - 40 * MIN), reference_date: iso(NOW), confidence: 0.7, status: "active" },
-      { agent: "sentiment_analyst", section: "Positioning", text: "Sentiment in miglioramento, posizionamento degli analisti in lieve rialzo.", ts: iso(NOW - 38 * MIN), reference_date: iso(NOW), confidence: 0.6, status: "active" },
-      { agent: "technical_analyst", section: "Setup", text: `Tendenza rialzista; supporto a ${round(px * 0.94)}, resistenza a ${round(px * 1.06)}.`, ts: iso(NOW - 30 * MIN), reference_date: iso(NOW), confidence: 0.75, status: "active" },
-      { agent: "fundamental_analyst", section: "Fundamentals", text: "Ricavi in crescita a doppia cifra, margini stabili, nessuna sorpresa attesa dagli utili.", ts: iso(NOW - 26 * MIN), reference_date: iso(NOW), confidence: 0.72, status: "active" },
-      { agent: "risk_analyst", section: "Risk", text: "Rischio per trade entro l'1%; settore tecnologia sopra la soglia di attenzione.", ts: iso(NOW - 20 * MIN), reference_date: iso(NOW), confidence: 0.8, status: "active" },
+      { agent: "market_analyst", section: "Catalysts", text: "No relevant macro event in the next 48 hours; the sector follows the semiconductor cycle.", ts: iso(NOW - 40 * MIN), reference_date: iso(NOW), confidence: 0.7, status: "active" },
+      { agent: "sentiment_analyst", section: "Positioning", text: "Sentiment improving, analyst positioning slightly up.", ts: iso(NOW - 38 * MIN), reference_date: iso(NOW), confidence: 0.6, status: "active" },
+      { agent: "technical_analyst", section: "Setup", text: `Uptrend; support at ${round(px * 0.94)}, resistance at ${round(px * 1.06)}.`, ts: iso(NOW - 30 * MIN), reference_date: iso(NOW), confidence: 0.75, status: "active" },
+      { agent: "fundamental_analyst", section: "Fundamentals", text: "Double-digit revenue growth, stable margins, no surprises expected from earnings.", ts: iso(NOW - 26 * MIN), reference_date: iso(NOW), confidence: 0.72, status: "active" },
+      { agent: "risk_analyst", section: "Risk", text: "Risk per trade within 1%; technology sector above the attention threshold.", ts: iso(NOW - 20 * MIN), reference_date: iso(NOW), confidence: 0.8, status: "active" },
     ],
     thesis: {
       direction: "buy",
       conviction: 0.68,
-      pro: ["Trend rialzista confermato sul timeframe orario", "Margini stabili e revisione degli utili al rialzo"],
-      contro: ["Esposizione al settore già alta", "Volatilità sopra la media di portafoglio"],
+      pro: ["Uptrend confirmed on the hourly timeframe", "Stable margins and upward earnings revision"],
+      contro: ["Sector exposure already high", "Volatility above portfolio average"],
       time_horizon: "2–4 weeks",
       catalysts: [{ text: "Earnings release", date: iso(NOW + 12 * DAY).slice(0, 10) }],
       next_check_date: iso(NOW + DAY).slice(0, 10),
@@ -571,7 +571,7 @@ function dossier(ticker: string) {
     },
     risk: {
       verdict: "pass",
-      rationale: "Rischio per trade allo 0,9%, posizione sotto il 10%, R:R a 1,9.",
+      rationale: "Risk per trade at 0.9%, position under 10%, R:R at 1.9.",
       guardrails: [
         { rule: "Risk per trade ≤ 1%", ok: true, detail: "0.9%" },
         { rule: "Position ≤ 10% of equity", ok: true, detail: "8.0%" },
@@ -580,12 +580,12 @@ function dossier(ticker: string) {
       ],
     },
     decisions: [
-      { ts: iso(NOW - 16 * MIN), actor: "portfolio_manager", action: "propose", reason: "Setup pulito sul supporto con R:R a 1,9.", cycle_id: 2 },
-      { ts: iso(NOW - 20 * MIN), actor: "risk_analyst", action: "endorse", reason: "Rischio entro i limiti, con riserva sul settore.", cycle_id: 2 },
+      { ts: iso(NOW - 16 * MIN), actor: "portfolio_manager", action: "propose", reason: "Clean setup on support with R:R at 1.9.", cycle_id: 2 },
+      { ts: iso(NOW - 20 * MIN), actor: "risk_analyst", action: "endorse", reason: "Risk within limits, with a caveat on the sector.", cycle_id: 2 },
     ],
-    lessons: [{ ts: iso(NOW - 8 * DAY), text: "Gli ingressi sul secondo ritracciamento hanno tenuto meglio del breakout.", exit_reason: "take_profit" }],
+    lessons: [{ ts: iso(NOW - 8 * DAY), text: "Entries on the second pullback held up better than the breakout.", exit_reason: "take_profit" }],
     notes: [
-      { id: 1, author: "luca", text: "Occhio ai limiti all'export: un annuncio cambierebbe la tesi più di qualunque numero della trimestrale.", ts: iso(NOW - 26 * HOUR) },
+      { id: 1, author: "luca", text: "Watch out for export limits: an announcement would change the thesis more than any earnings number.", ts: iso(NOW - 26 * HOUR) },
     ],
     stale_count: ticker === "AAPL" ? 1 : 0,
   };
@@ -625,7 +625,7 @@ function proposals() {
       submitted_ts: d.proposal.submitted_ts,
       decided_ts: decided?.decided_ts ?? (pending ? null : iso(NOW - 12 * MIN)),
       decided_by: decided?.decided_by ?? (pending ? null : "luca"),
-      reason: decided?.reason ?? (pending ? null : "Approvo: il rischio è entro i limiti."),
+      reason: decided?.reason ?? (pending ? null : "I approve: risk is within limits."),
       cycle_id: 2,
     };
   });
@@ -710,18 +710,18 @@ const SETTINGS_SECTIONS = [
     items: [
       { key: "alerts.price.enabled", label: "Price alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
       { key: "alerts.price.atr_k", label: "Price alert ATR multiplier (k)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
-      { key: "alerts.price.volume_multiplier", label: "Volume multiplier (m)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×media", apply: "live", capital: false, overridden: false },
-      { key: "alerts.price.volume_sessions", label: "Volume sessions (N)", type: "int", value: 20, default: 20, min: 1, max: 252, options: null, unit: "sedute", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_multiplier", label: "Volume multiplier (m)", type: "float", value: 2, default: 2, min: 0.1, max: 10, options: null, unit: "×avg", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.volume_sessions", label: "Volume sessions (N)", type: "int", value: 20, default: 20, min: 1, max: 252, options: null, unit: "sessions", apply: "live", capital: false, overridden: false },
       { key: "alerts.price.level_distance_d", label: "Level distance (d)", type: "float", value: 0.5, default: 0.5, min: 0, max: 5, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
       { key: "alerts.price.gap_g", label: "Opening gap (g)", type: "float", value: 1, default: 1, min: 0, max: 10, options: null, unit: "×ATR", apply: "live", capital: false, overridden: false },
-      { key: "alerts.price.cooldown_hours", label: "Cooldown (ore)", type: "int", value: 3, default: 3, min: 0, max: 168, options: null, unit: "ore", apply: "live", capital: false, overridden: false },
+      { key: "alerts.price.cooldown_hours", label: "Cooldown (hours)", type: "int", value: 3, default: 3, min: 0, max: 168, options: null, unit: "hours", apply: "live", capital: false, overridden: false },
       { key: "alerts.earnings.enabled", label: "Earnings alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
-      { key: "alerts.earnings.window_days", label: "Earnings window (giorni)", type: "int", value: 3, default: 3, min: 1, max: 30, options: null, unit: "giorni", apply: "live", capital: false, overridden: false },
+      { key: "alerts.earnings.window_days", label: "Earnings window (days)", type: "int", value: 3, default: 3, min: 1, max: 30, options: null, unit: "days", apply: "live", capital: false, overridden: false },
       { key: "alerts.calendar.enabled", label: "Macro calendar alerts enabled", type: "bool", value: true, default: true, min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
-      { key: "alerts.calendar.countries", label: "Paesi", type: "string", value: "United States", default: "United States", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
-      { key: "alerts.calendar.importance_min", label: "Importanza minima", type: "enum", value: "high", default: "high", min: null, max: null, options: ["low", "medium", "high"], unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.countries", label: "Countries", type: "string", value: "United States", default: "United States", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.importance_min", label: "Minimum importance", type: "enum", value: "high", default: "high", min: null, max: null, options: ["low", "medium", "high"], unit: null, apply: "live", capital: false, overridden: false },
       { key: "alerts.calendar.keywords", label: "Keyword allowlist", type: "string", value: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", default: "CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM", min: null, max: null, options: null, unit: null, apply: "live", capital: false, overridden: false },
-      { key: "alerts.calendar.lead_minutes", label: "Preavviso (minuti)", type: "int", value: 30, default: 30, min: 1, max: 1440, options: null, unit: "minuti", apply: "live", capital: false, overridden: false },
+      { key: "alerts.calendar.lead_minutes", label: "Lead time (minutes)", type: "int", value: 30, default: 30, min: 1, max: 1440, options: null, unit: "minutes", apply: "live", capital: false, overridden: false },
     ],
   },
   {
@@ -784,14 +784,14 @@ type DemoMessage = {
 
 const BASE_MESSAGES: Record<number, DemoMessage[]> = {
   1: [
-    { id: 1, conversation_id: 1, author: "luca", kind: "text", text: "Cosa richiede la mia attenzione oggi?", ts: iso(NOW - 2 * DAY), context: null, refs: [], action: null },
-    { id: 2, conversation_id: 1, author: "bridge", kind: "text", text: "Due proposte in attesa, un ordine da approvare e il ciclo NVDA in corso. Nient'altro di urgente.", ts: iso(NOW - 2 * DAY + 2 * MIN), context: null, refs: [], action: null },
-    { id: 3, conversation_id: 1, author: "luca", kind: "text", text: "Mostrami la proposta AVGO.", ts: iso(NOW - 45 * MIN), context: null, refs: [], action: null },
-    { id: 4, conversation_id: 1, author: "bridge", kind: "action", text: "Ho preparato l'approvazione della proposta AVGO: 8% del capitale, R:R 1,9.", ts: iso(NOW - 40 * MIN), context: null, refs: [{ type: "proposal", id: "505", label: "AVGO" }], action: BASE_ACTIONS[0] },
+    { id: 1, conversation_id: 1, author: "luca", kind: "text", text: "What requires my attention today?", ts: iso(NOW - 2 * DAY), context: null, refs: [], action: null },
+    { id: 2, conversation_id: 1, author: "bridge", kind: "text", text: "Two proposals awaiting, an order to approve and the NVDA cycle in progress. Nothing else urgent.", ts: iso(NOW - 2 * DAY + 2 * MIN), context: null, refs: [], action: null },
+    { id: 3, conversation_id: 1, author: "luca", kind: "text", text: "Show me the AVGO proposal.", ts: iso(NOW - 45 * MIN), context: null, refs: [], action: null },
+    { id: 4, conversation_id: 1, author: "bridge", kind: "action", text: "I have prepared the AVGO proposal approval: 8% of capital, R:R 1.9.", ts: iso(NOW - 40 * MIN), context: null, refs: [{ type: "proposal", id: "505", label: "AVGO" }], action: BASE_ACTIONS[0] },
   ],
   2: [
-    { id: 11, conversation_id: 2, author: "luca", kind: "text", text: "Perché NVDA è in cima alla lista stamattina?", ts: iso(NOW - 5 * HOUR), context: null, refs: [{ type: "ticker", id: "NVDA", label: "NVDA" }], action: null },
-    { id: 12, conversation_id: 2, author: "bridge", kind: "agent_relay", text: "Volume doppio rispetto alla media a 20 sedute e tenuta del supporto a 132. Il Technical conferma il setup; il Risk segnala il settore al 41%.", ts: iso(NOW - 4 * HOUR), context: null, refs: [{ type: "agent", id: "technical_analyst", label: "Technical Analyst" }], action: null },
+    { id: 11, conversation_id: 2, author: "luca", kind: "text", text: "Why is NVDA at the top of the list this morning?", ts: iso(NOW - 5 * HOUR), context: null, refs: [{ type: "ticker", id: "NVDA", label: "NVDA" }], action: null },
+    { id: 12, conversation_id: 2, author: "bridge", kind: "agent_relay", text: "Double the volume vs the 20-session average and the 132 support holding. Technical confirms the setup; Risk flags the sector at 41%.", ts: iso(NOW - 4 * HOUR), context: null, refs: [{ type: "agent", id: "technical_analyst", label: "Technical Analyst" }], action: null },
   ],
 };
 
@@ -802,8 +802,8 @@ function conversationMessages(id: number): DemoMessage[] {
 
 function conversations() {
   const base = [
-    { id: 1, title: "Rassegna del mattino", created_ts: iso(NOW - 2 * DAY) },
-    { id: 2, title: "Perché NVDA è in cima", created_ts: iso(NOW - 5 * HOUR) },
+    { id: 1, title: "Morning review", created_ts: iso(NOW - 2 * DAY) },
+    { id: 2, title: "Why is NVDA at the top", created_ts: iso(NOW - 5 * HOUR) },
   ];
   return base.map((c) => {
     const messages = conversationMessages(c.id);
@@ -968,8 +968,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
       return { version: 4, updated_ts: iso(NOW - 48 * HOUR), updated_by: "luca", pending_restart: [], sections: SETTINGS_SECTIONS };
     case "settings_history":
       return [
-        { version: 4, ts: iso(NOW - 48 * HOUR), actor: "luca", reason: "Riduco il peso massimo dopo la volatilità di ottobre", changes: [{ key: "risk.max_position_fraction", old: 0.12, new: 0.1 }] },
-        { version: 3, ts: iso(NOW - 9 * DAY), actor: "luca", reason: "Più cicli in parallelo", changes: [{ key: "runtime.max_parallel_cycles", old: 2, new: 3 }] },
+        { version: 4, ts: iso(NOW - 48 * HOUR), actor: "luca", reason: "I reduce the max weight after October volatility", changes: [{ key: "risk.max_position_fraction", old: 0.12, new: 0.1 }] },
+        { version: 3, ts: iso(NOW - 9 * DAY), actor: "luca", reason: "More cycles in parallel", changes: [{ key: "runtime.max_parallel_cycles", old: 2, new: 3 }] },
       ];
     case "agent_configs":
       return AGENT_ROWS.map((a, i) => ({ agent: a.name, role: a.role, model: "demo-model", endpoint: "demo://local", effort: a.name === "portfolio_manager" ? "high" : "medium", daily_budget_usd: 5, today_cost: a.usage.cost, prompt_version: i === 0 ? 3 : 1, prompt_updated_ts: iso(NOW - (i + 1) * DAY) }));
@@ -979,9 +979,9 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
     }
     case "prompt_history":
       return [
-        { version: 3, ts: iso(NOW - 2 * DAY), actor: "luca", reason: "Chiarisce il confine con il Risk Gate", chars: 412 },
-        { version: 2, ts: iso(NOW - 11 * DAY), actor: "luca", reason: "Aggiunge il budget del ciclo", chars: 388 },
-        { version: 1, ts: iso(NOW - 30 * DAY), actor: "luca", reason: "Prima stesura", chars: 331 },
+        { version: 3, ts: iso(NOW - 2 * DAY), actor: "luca", reason: "Clarifies the boundary with the Risk Gate", chars: 412 },
+        { version: 2, ts: iso(NOW - 11 * DAY), actor: "luca", reason: "Adds the cycle budget", chars: 388 },
+        { version: 1, ts: iso(NOW - 30 * DAY), actor: "luca", reason: "First draft", chars: 331 },
       ];
     case "secrets":
       return [
@@ -1040,8 +1040,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
       };
     case "risk_limits_history":
       return [
-        { version: 3, ts: iso(NOW - 6 * DAY), actor: "luca", reason: "Riduco il peso massimo dopo la volatilità di ottobre", before: { max_position_fraction: 0.12 }, after: { max_position_fraction: 0.1 } },
-        { version: 2, ts: iso(NOW - 41 * DAY), actor: "luca", reason: "R:R minimo più severo per i breakout", before: { min_risk_reward_ratio: 1.3 }, after: { min_risk_reward_ratio: 1.5 } },
+        { version: 3, ts: iso(NOW - 6 * DAY), actor: "luca", reason: "I reduce the max weight after October volatility", before: { max_position_fraction: 0.12 }, after: { max_position_fraction: 0.1 } },
+        { version: 2, ts: iso(NOW - 41 * DAY), actor: "luca", reason: "Stricter min R:R for breakouts", before: { min_risk_reward_ratio: 1.3 }, after: { min_risk_reward_ratio: 1.5 } },
       ];
     case "bridge_conversations":
       return conversations();
@@ -1070,7 +1070,7 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         { id: "b4", type: "trade", ts: iso(NOW - 6 * HOUR), title: "Trade closed: MSFT", detail: "+493.6 on 14 shares", ticker: "MSFT", ref: { type: "trade", id: "210" }, severity: "info" },
       ].filter((item) => !state.briefingSeen || item.ts > state.briefingSeen);
       return {
-        since: iso(NOW - DAY), generated_ts: iso(NOW - 30 * MIN), summary_text: "Portafoglio stabile, due decisioni in attesa e un avviso sul peso del settore tecnologia.", summary_ts: iso(NOW - 30 * MIN),
+        since: iso(NOW - DAY), generated_ts: iso(NOW - 30 * MIN), summary_text: "Portfolio stable, two decisions pending and a warning on the technology sector weight.", summary_ts: iso(NOW - 30 * MIN),
         portfolio: { value: equity(), change: round(equity() - DAY_START_EQUITY), change_fraction: round(equity() / DAY_START_EQUITY - 1, 4) },
         counts: {
           trades: items.filter((i) => i.type === "trade").length,
@@ -1205,7 +1205,7 @@ export function demoCommand(name: string, payload: Record<string, unknown>): Com
         conversation_id: conversationId,
         author: "bridge",
         kind: "text",
-        text: "Questa è una demo statica: rispondo dal dataset sintetico. Portafoglio, ordini e proposte sono esempi e nessuna operazione viene inviata a un broker.",
+        text: "This is a static demo: I reply from the synthetic dataset. Portfolio, orders and proposals are examples and no operation is sent to a broker.",
         ts: iso(ts + 1_000),
         context: null,
         refs: [],

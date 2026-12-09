@@ -1,40 +1,40 @@
-# Handoff: Bridge agent e letture dell'Assistente (backend)
+# Handoff: Bridge agent and Assistant reads (backend)
 
-Repo `/home/luca/trading-agent`, branch **`assistente-frontend`** (la branch della pagina, già creata da `main` e pushata; contiene backend e frontend dell'Assistente). Lavora nel checkout principale su quella branch, oppure in un tuo worktree con un branch derivato da essa. Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: test verdi, ruff pulito, `graphify update .`, commit e push su `assistente-frontend`. Non aprire la PR e non unire su `main`: lo fa la sessione principale dopo il frontend.
+Repo `/home/luca/trading-agent`, branch **`assistente-frontend`** (the page branch, already created from `main` and pushed; contains Assistant backend and frontend). Work on the main checkout on that branch, or in a worktree with a branch derived from it. Reply in English, concise, action before explanation. At the end of the work: green tests, clean ruff, `graphify update .`, commit and push on `assistente-frontend`. Do not open the PR and do not merge into `main`: the main session does that after the frontend.
 
-**Coordinamento:** in parallelo una sessione di frontend lavora in un worktree proprio e tocca solo `frontend/`. Tu non toccare `frontend/`. Il contratto qui sotto è vincolante per entrambi.
+**Coordination:** in parallel a frontend session works in its own worktree and touches only `frontend/`. You do not touch `frontend/`. The contract below is binding for both.
 
-## Obiettivo
+## Goal
 
-Implementare il **Bridge agent** descritto in `.scratch/assistant/brief.md` (leggilo per primo): un agente vero del Runtime, interlocutore di Luca, con conversazioni multiple, tool di lettura su tutto l'ufficio, messaggi agli agenti, comandi della UI (quelli che toccano capitale solo come azione da confermare), più la lettura del **briefing** per la home.
+Implement the **Bridge agent** described in `.scratch/assistant/brief.md` (read it first): a real Runtime agent, Luca's interlocutor, with multiple conversations, read tools over the whole office, messages to agents, UI commands (capital-touching ones only as confirmable actions), plus **briefing** reads for the home.
 
-## Da leggere
+## To read
 
-- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md` (pagine del cockpit, collega jolly), `system/foundation/decision-log.md` (2026-11-20 e 2026-11-22), `system/agents/` (ruoli e memoria degli agenti; cerca «Configuration & State Agent», il vecchio nome del Bridge).
+- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md` (cockpit pages, jack-of-all-trades), `system/foundation/decision-log.md` (2026-11-20 and 2026-11-22), `system/agents/` (agent roles and memory; look for "Configuration & State Agent", the old Bridge name).
 - Repo: `AGENTS.md`, `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/adr/0004-ticker-agents.md`, `docs/dashboard.md`, `docs/office-engine.md`, `.scratch/agent-mvp/spec.md`, `runtime/commands.py`, `runtime/handlers.py`, `runtime/core.py`, `runtime/queries.py`, `runtime/http.py`, `runtime/events.py`, `runtime/jobs.py`, `workflows/office.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py`, `config/office.toml`, `config/office_settings.py`, `prompts/`.
 
-**Passo 0:** cerca nel codice e nella wiki ogni traccia dell'idea (Bridge, «Configuration & State Agent», topic `cockpit`, inbox) e riparti da quella. Riporta cosa hai trovato.
+**Step 0:** search code and wiki for every trace of the idea (Bridge, "Configuration & State Agent", topic `cockpit`, inbox) and restart from that. Report what you found.
 
-## Cosa costruire
+## What to build
 
-1. **Agente `bridge`.** Configurazione `[agents.bridge]` in `config/office.toml` (endpoint, modello, effort `high`, budget giornaliero), prompt `prompts/bridge.md` (in italiano: collega di Luca, conciso, cita le fonti con riferimenti, distingue fatti da opinioni, non promette esiti, ricorda che il Risk Gate decide). Costi e chiamate in `llm_calls` come gli altri; compare in `GET /v1/read/agents` con `kind: "core"`, `supervisor: null`.
-2. **Turni del Bridge.** Un messaggio di Luca (`bridge_say`) mette in coda un turno; il turno gira nel worker del Runtime (mai nel thread HTTP), con budget per turno e limite di passi di tool. Un solo turno attivo per conversazione; i messaggi arrivati durante un turno entrano nel turno successivo. `bridge_stop` interrompe il turno al passo successivo. Errori del modello o del budget diventano un messaggio `kind: "error"` leggibile, mai un turno appeso.
-3. **Tool del Bridge** (registrati e loggati come gli altri, con chiamate visibili in `tool_calls` con `agent = "bridge"`):
-   - **Lettura**: portafoglio e posizioni, ordini, trade, performance, limiti di rischio e loro storico, schede e proposte, agenti e loro stato, chat di qualunque agente (paginata), chiamate ai tool, costi, watchlist, annotazioni del grafico, prezzi e indicatori (stesse letture dell'ambiente degli agenti), inbox, eventi recenti, briefing. Risultati compatti: il Bridge riassume, non incolla tabelle intere.
-   - **Messaggi agli agenti**: `message_agent {agent, topic, text}` scrive nella chat dell'agente con autore `bridge` e nota «per conto di Luca». Se l'agente risponde in quella chat, la risposta rientra nella conversazione del Bridge come messaggio `kind: "agent_relay"` e fa partire un turno di sintesi. Il messaggio al PM segue la regola attuale di `Say` (crea uno Scheduled task).
-   - **Azioni senza capitale**, eseguite subito con attore `bridge` e citate nella risposta: `add_watchlist`, `remove_watchlist`, `add_dossier_note` (firmata «Bridge per Luca»), `enqueue_task`, `refresh_data`, `upsert_annotation`, `strike_annotation`, `mark_inbox_read`.
-   - **Azioni con capitale**, solo proposte: `propose_action {command, payload, summary}` con `command` in `approve_order`, `reject_order`, `close_position`, `modify_exit`, `decide_proposal`, `halt`, `resume`, `update_risk_limits`. Il Runtime valida subito il payload con il modello Pydantic del comando e, dove esiste, fa il `dry_run`/preview (es. `PositionExits`, Risk Gate) per mostrare a Luca l'esito previsto; salva l'azione `pending`. Niente esecuzione senza `bridge_action_decide`.
-4. **Briefing.** Lettura deterministica di cosa è successo da `since` (default: l'ultima `mark_briefing_seen`, altrimenti 24 h): trade eseguiti, ordini in attesa di approvazione, proposte in attesa e decise, alert, Halt/Resume, variazione del valore del portafoglio, schede cambiate, errori o fallimenti degli agenti, modifiche ai limiti. La `summary_text` la scrive il Bridge (un turno breve, cache per `since` e invalidata da nuovi eventi rilevanti, con costo tracciato); se manca o il budget è finito, `summary_text: null` e le voci bastano.
-5. **Comandi per Luca** (con `Idempotency-Key`, `X-Actor`, envelope `{ok, data, reasons}`):
-   - `bridge_say {conversation_id: int|null, text, context: {page, ticker, ref: {type, id}}|null}` → `data: {conversation_id, message_id}`. Con `conversation_id: null` crea la conversazione; il titolo provvisorio sono le prime parole, poi il Bridge lo sostituisce con uno breve dopo il primo turno.
+1. **Agent `bridge`.** Configuration `[agents.bridge]` in `config/office.toml` (endpoint, model, effort `high`, daily budget), prompt `prompts/bridge.md` (in English: Luca's colleague, concise, cites sources with references, distinguishes facts from opinions, does not promise outcomes, remembers the Risk Gate decides). Costs and calls in `llm_calls` like the others; appears in `GET /v1/read/agents` with `kind: "core"`, `supervisor: null`.
+2. **Bridge turns.** A Luca message (`bridge_say`) queues a turn; the turn runs in the Runtime worker (never in the HTTP thread), with per-turn budget and tool step limit. Only one active turn per conversation; messages arriving during a turn enter the next turn. `bridge_stop` interrupts the turn at the next step. Model or budget errors become a readable `kind: "error"` message, never a hanging turn.
+3. **Bridge tools** (registered and logged like the others, with calls visible in `tool_calls` with `agent = "bridge"`):
+   - **Read**: portfolio and positions, orders, trades, performance, risk limits and their history, dossiers and proposals, agents and their state, any agent's chat (paginated), tool calls, costs, watchlist, chart annotations, prices and indicators (same reads as the agent environment), inbox, recent events, briefing. Compact results: the Bridge summarizes, never pastes full tables.
+   - **Messages to agents**: `message_agent {agent, topic, text}` writes to the agent's chat with author `bridge` and note "on behalf of Luca". If the agent replies in that chat, the reply re-enters the Bridge conversation as message `kind: "agent_relay"` and starts a synthesis turn. The message to the PM follows the current `Say` rule (creates a Scheduled task).
+   - **No-capital actions**, executed immediately with actor `bridge` and cited in the reply: `add_watchlist`, `remove_watchlist`, `add_dossier_note` (signed "Bridge for Luca"), `enqueue_task`, `refresh_data`, `upsert_annotation`, `strike_annotation`, `mark_inbox_read`.
+   - **Capital actions**, proposals only: `propose_action {command, payload, summary}` with `command` in `approve_order`, `reject_order`, `close_position`, `modify_exit`, `decide_proposal`, `halt`, `resume`, `update_risk_limits`. The Runtime immediately validates the payload with the command's Pydantic model and, where available, performs the `dry_run`/preview (e.g. `PositionExits`, Risk Gate) to show Luca the expected outcome; saves the action as `pending`. No execution without `bridge_action_decide`.
+4. **Briefing.** Deterministic read of what happened since `since` (default: last `mark_briefing_seen`, otherwise 24 h): executed trades, orders pending approval, pending and decided proposals, alerts, Halt/Resume, portfolio value changes, dossier changes, agent errors or failures, limit changes. The `summary_text` is written by the Bridge (a short turn, cached per `since` and invalidated by new relevant events, with cost tracked); if missing or budget exhausted, `summary_text: null` and the entries suffice.
+5. **Luca commands** (with `Idempotency-Key`, `X-Actor`, envelope `{ok, data, reasons}`):
+   - `bridge_say {conversation_id: int|null, text, context: {page, ticker, ref: {type, id}}|null}` → `data: {conversation_id, message_id}`. With `conversation_id: null` creates the conversation; the provisional title is the first words, then the Bridge replaces it with a short one after the first turn.
    - `bridge_rename_conversation {conversation_id, title}`, `bridge_archive_conversation {conversation_id, archived: bool}`, `bridge_stop {conversation_id}`.
-   - `bridge_action_decide {action_id, decision: "confirm"|"dismiss", confirm: bool}`: `confirm` deve essere `true` per `decision: "confirm"`. Esegue il comando originale **dallo stesso handler** con attore `luca` (via Bridge), rifacendo tutte le validazioni (Halt, Risk Gate, limiti, stato corrente: se nel frattempo la posizione è chiusa o l'ordine non è più in attesa, rifiuta con il motivo). L'esito torna nella conversazione e il Bridge lo commenta in un turno breve. È un comando di rete se lo è il comando originale (`is_network_cmd` in `runtime/core.py`).
+   - `bridge_action_decide {action_id, decision: "confirm"|"dismiss", confirm: bool}`: `confirm` must be `true` for `decision: "confirm"`. Executes the original command **from the same handler** with actor `luca` (via Bridge), re-running all validations (Halt, Risk Gate, limits, current state: if the position is meanwhile closed or the order is no longer pending, rejects with the reason). The outcome returns to the conversation and the Bridge comments it in a short turn. It is a network command if the original command is (`is_network_cmd` in `runtime/core.py`).
    - `mark_briefing_seen {ts}`.
-6. **Eventi SSE** (tabella `events`, dal punto di scrittura reale, pubblicati al commit): `bridge.message {conversation_id, message}`, `bridge.status {conversation_id, status: "thinking"|"tool"|"idle", tool: str|null}`, `bridge.action {conversation_id, action}` (creata o cambiata di stato), `bridge.conversation {conversation}` (creata, rinominata, archiviata), `briefing.updated {since}`. Già che ci sei, emetti `tool.started` e `tool.finished` per tutti gli agenti se manca solo poco (oggi esiste solo l'esito): utile all'Ufficio e allo stato del Bridge.
+6. **SSE events** (table `events`, from the real write point, published at commit): `bridge.message {conversation_id, message}`, `bridge.status {conversation_id, status: "thinking"|"tool"|"idle", tool: str|null}`, `bridge.action {conversation_id, action}` (created or status changed), `bridge.conversation {conversation}` (created, renamed, archived), `briefing.updated {since}`. While at it, emit `tool.started` and `tool.finished` for all agents if only little is missing (today only the outcome exists): useful for the Office and Bridge state.
 
-## Contratto (vincolante: il frontend usa esattamente questi nomi)
+## Contract (binding: the frontend uses exactly these names)
 
-Se lo cambi, aggiorna questo file e `docs/dashboard.md` nello stesso commit e scrivilo nel report. Percentuali come frazioni, timestamp ISO UTC.
+If you change it, update this file and `docs/dashboard.md` in the same commit and write it in the report. Percentages as fractions, timestamps ISO UTC.
 
 ```
 Message = {id, conversation_id, author: "luca"|"bridge"|<agent id>, kind: "text"|"agent_relay"|"action"|"error",
@@ -45,9 +45,9 @@ Action  = {id, command, payload, summary, capital: true, status: "pending"|"conf
            preview: {ok, reasons: [str], detail}|null, result_reasons: [str], decided_ts|null, decided_by|null}
 ```
 
-- `GET /v1/read/bridge_conversations?limit=&q=&archived=` → `[{id, title, created_ts, updated_ts, message_count, status: "idle"|"thinking", archived, last_message: {author, text, ts}|null, pending_actions}]`, ordinate per `updated_ts` decrescente; `q` cerca in titolo e testo.
-- `GET /v1/read/bridge_conversation?id=&limit=&before=` → `{id, title, created_ts, updated_ts, status, archived, messages: [Message]}` con gli ultimi `limit` messaggi in ordine cronologico (default 100); `before` = id per paginare indietro.
-- `GET /v1/read/bridge_actions?status=` → `[Action & {conversation_id}]` (per mostrare le azioni in attesa anche fuori dalla conversazione).
+- `GET /v1/read/bridge_conversations?limit=&q=&archived=` → `[{id, title, created_ts, updated_ts, message_count, status: "idle"|"thinking", archived, last_message: {author, text, ts}|null, pending_actions}]`, sorted by `updated_ts` descending; `q` searches in title and text.
+- `GET /v1/read/bridge_conversation?id=&limit=&before=` → `{id, title, created_ts, updated_ts, status, archived, messages: [Message]}` with the last `limit` messages in chronological order (default 100); `before` = id to paginate backward.
+- `GET /v1/read/bridge_actions?status=` → `[Action & {conversation_id}]` (to show pending actions even outside the conversation).
 - `GET /v1/read/briefing?since=` →
   ```
   {since, generated_ts, summary_text|null, summary_ts|null,
@@ -56,39 +56,39 @@ Action  = {id, command, payload, summary, capital: true, status: "pending"|"conf
    items: [{id, type: "trade"|"order_pending"|"proposal_pending"|"proposal_decided"|"alert"|"halt"|"resume"|"dossier"|"agent_error"|"risk_limits",
             ts, title, detail|null, ticker|null, ref: {type, id}|null, severity: "info"|"attention"|"critical"}]}
   ```
-  `items` dal più recente, massimo 50; `id` stabile (per «chiedi al Bridge di questa voce»).
+  `items` from the most recent, max 50; `id` stable (for "ask the Bridge about this entry").
 
-Lo stato vivo del pannello laterale il frontend lo compone dalle letture esistenti (`portfolio`, `positions`, `health`, `agents`, `proposals`): nessun endpoint nuovo.
+The live state of the side panel the frontend composes from existing reads (`portfolio`, `positions`, `health`, `agents`, `proposals`): no new endpoint.
 
-## Scenario di sviluppo
+## Development scenario
 
-Estendi `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 3–4 conversazioni del Bridge (una con un `agent_relay` dal Technical, una con un'azione `pending` di `close_position` con preview, una con un'azione `executed` e una `dismissed`, una archiviata), un briefing con voci di ogni tipo e `summary_text`. In sviluppo il Bridge risponde con un **backend LLM a copione** (deterministico, nessuna chiamata di rete) così che `bridge_say` produca davvero un turno con una chiamata ai tool, un messaggio e, su parole chiave tipo «chiudi», un'azione proposta. Mai usato in produzione.
+Extend `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 3–4 Bridge conversations (one with an `agent_relay` from Technical, one with a `pending` `close_position` action with preview, one with an `executed` action and one `dismissed`, one archived), a briefing with entries of each type and `summary_text`. In development the Bridge replies with a **scripted backend LLM** (deterministic, no network calls) so that `bridge_say` actually produces a turn with a tool call, a message, and, on keywords like "close", a proposed action. Never used in production.
 
-## Verifica
+## Verification
 
-Test-first (skill `tdd`), backend LLM a copione:
-- `bridge_say` crea conversazione e turno; il turno legge con i tool e risponde; `bridge.status` passa da `thinking` a `idle`.
-- Due conversazioni in parallelo non mescolano messaggi né contesto; un secondo messaggio durante un turno entra nel successivo.
-- `message_agent` scrive nella chat dell'agente; la risposta dell'agente torna come `agent_relay`; il messaggio al PM crea lo Scheduled task.
-- Azione senza capitale eseguita subito con attore `bridge`; azione con capitale resta `pending` con preview; `bridge_action_decide` senza `confirm:true` rifiutato; con conferma esegue dallo stesso handler; Halt e Risk Gate la bloccano come farebbero dalla UI; stato cambiato nel frattempo → `failed` con motivo; `dismiss` non esegue nulla.
-- Il Bridge non può chiamare direttamente un comando con capitale (test negativo sul registro dei tool).
-- Budget finito → messaggio `error`, nessun turno appeso; `bridge_stop` interrompe.
-- Briefing: voci corrette da `since`, `mark_briefing_seen` sposta il default, `summary_text: null` senza budget.
-- Eventi pubblicati solo al commit; idempotenza dei comandi.
-Poi smoke HTTP/SSE reale sul server di sviluppo (porta **8774**, `--db data/dev-cockpit-assistente-be.db`): conversazione, turno, azione proposta e confermata, eventi visti con `curl -N /v1/events`.
+Test-first (skill `tdd`), scripted backend LLM:
+- `bridge_say` creates conversation and turn; the turn reads with tools and replies; `bridge.status` goes from `thinking` to `idle`.
+- Two conversations in parallel do not mix messages or context; a second message during a turn enters the next one.
+- `message_agent` writes to the agent's chat; the agent's reply returns as `agent_relay`; the message to the PM creates the Scheduled task.
+- Non-capital action executed immediately with actor `bridge`; capital action stays `pending` with preview; `bridge_action_decide` without `confirm:true` rejected; with confirmation it executes from the same handler; Halt and Risk Gate block it as they would from the UI; state changed meanwhile → `failed` with reason; `dismiss` does nothing.
+- The Bridge cannot directly call a capital command (negative test on the tool registry).
+- Budget exhausted → `error` message, no hanging turn; `bridge_stop` interrupts.
+- Briefing: correct entries from `since`, `mark_briefing_seen` moves the default, `summary_text: null` without budget.
+- Events published only at commit; command idempotency.
+Then real HTTP/SSE smoke test on the development server (port **8774**, `--db data/dev-cockpit-assistente-be.db`): conversation, turn, proposed and confirmed action, events seen with `curl -N /v1/events`.
 
-## Documentazione
+## Documentation
 
-ADR `docs/adr/0005-bridge-agent.md` (contesto, decisione, conseguenze: perché le azioni con capitale passano da una conferma e dallo stesso handler), `docs/dashboard.md` (endpoint, comandi, eventi), `docs/office-engine.md` dove cambia il motore. Annota in `.scratch/assistant/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+ADR `docs/adr/0005-bridge-agent.md` (context, decision, consequences: why capital actions go through confirmation and the same handler), `docs/dashboard.md` (endpoint, commands, events), `docs/office-engine.md` where the engine changes. Annotate in `.scratch/assistant/wiki-notes-backend.md` what to register in the wiki (the main session writes it).
 
-## Fuori scope
+## Out of scope
 
-`frontend/`, memoria a lungo termine delle preferenze di Luca, voce, notifiche, Telegram, pagine Notizie e Configurazioni.
+`frontend/`, Luca's long-term preference memory, voice, notifications, Telegram, News and Settings pages.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere i sorgenti; Serena per il codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non committare `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (salvo il grafo se già tracciato), `frontend/tsconfig.tsbuildinfo`.
-- Comandi: `.venv/bin/python -m pytest -q -p no:cacheprovider`, `.venv/bin/ruff check .`.
+- graphify: `graphify query "<question>"` before reading sources; Serena for code.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not commit `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (except the graph if already tracked), `frontend/tsconfig.tsbuildinfo`.
+- Commands: `.venv/bin/python -m pytest -q -p no:cacheprovider`, `.venv/bin/ruff check .`.

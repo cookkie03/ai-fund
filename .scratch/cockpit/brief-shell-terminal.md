@@ -1,48 +1,48 @@
-# Brief Impeccable: shell + Terminale (confermato da Luca il 2026-11-20)
+# Impeccable brief: shell + Terminal (confirmed by Luca on 2026-11-20)
 
-Mode: **Operate**. Build path: **code-led**. Direzione visiva: **standard di categoria** eseguito al livello dei migliori prodotti, senza metafore (scelta di Luca dopo due giri di direzioni; seed della prima mano `seed:f38469220b10fc8f`, canon scelto al secondo giro). Contesto completo: `PRODUCT.md`, `docs/frontend.md`, `docs/dashboard.md` (API del Runtime).
+Mode: **Operate**. Build path: **code-led**. Visual direction: **category standard** executed at the level of the best products, without metaphors (Luca's choice after two rounds of directions; first-hand seed `seed:f38469220b10fc8f`, canon chosen at second round). Full context: `PRODUCT.md`, `docs/frontend.md`, `docs/dashboard.md` (Runtime API).
 
-## Job e pubblico
+## Job and audience
 
-Luca, unico proprietario, entra nell'ufficio autonomo come **collega jolly** da desktop o telefono. Il motore non lo aspetta: lui osserva, indirizza e lavora sullo stesso materiale degli agenti. Il Terminale è la pagina tecnica: il grafico è l'ambiente principale del Technical Analyst, condiviso con Luca.
+Luca, sole owner, enters the autonomous office as a **jack-of-all-trades colleague** from desktop or phone. The engine doesn't wait for him: he observes, directs and works on the same material as the agents. The Terminal is the technical page: the chart is the Technical Analyst's main environment, shared with Luca.
 
-## Riferimenti di qualità
+## Quality references
 
-TradingView e Interactive Brokers TWS per il Terminale; app di Claude, Linear e Slack per pannelli agenti e Bridge. Componenti moderni e belli da applicazione professionale, tema scuro unico, numeri tabulari.
+TradingView and Interactive Brokers TWS for the Terminal; Claude app, Linear and Slack for agent panels and Bridge. Modern and beautiful professional application components, single dark theme, tabular numbers.
 
-## Shell (comune alle sei pagine)
+## Shell (common to the six pages)
 
-- Barra laterale: Assistente, Ufficio, Terminale, Notizie, Portafoglio, Configurazioni; Inbox con contatore.
-- Barra in alto: account attivo e selettore (un Runtime per account), stato Runtime e stream broker con età dei dati, orario di mercato, equity e P&L del giorno, Halt.
-- Pannello laterale apribile da ogni pagina con il **Bridge** (solo UI per ora: l'agente si implementa dopo nel Runtime) e campo per scrivere a un agente con `@agente`.
-- Halt attivo e Runtime irraggiungibile cambiano visibilmente tutta la shell.
+- Sidebar: Assistant, Office, Terminal, News, Portfolio, Settings; Inbox with counter.
+- Top bar: active account and selector (one Runtime per account), Runtime status and broker stream with data age, market hours, equity and today's P&L, Halt.
+- Side panel openable from every page with the **Bridge** (UI only for now: the agent is implemented later in the Runtime) and field to write to an agent with `@agent`.
+- Active Halt and unreachable Runtime change the entire shell visibly.
 
-## Terminale
+## Terminal
 
-- **Sinistra, watchlist condivisa**: prezzo, variazione, mini-grafico; ogni riga dice chi l'ha aggiunta (Luca o agente), quando e con quale nota. Aggiungi, togli, annota con gli stessi comandi degli agenti (`add_watchlist`, `remove_watchlist`).
-- **Centro, grafico**: candele e volumi, indicatori (es. EMA, RSI, ATR) in pannelli; sopra il grafico livelli e linee degli agenti firmati dall'autore, disegni di Luca che gli agenti leggono, entry/TP/SL/trailing dei trade aperti. Timeframe di default 1h (`bar_timeframe`). Libreria: vedi `.scratch/cockpit/chart-library.md` (ricerca in corso).
-- **Destra, attività sullo strumento** (idea iniziale, da verificare in build: Luca dubita che sia coerente): agenti che ci lavorano, ultimo ciclo, tesi corrente e coefficienti da `ticker_state`; messaggio a un agente su quel ticker.
-- **Sotto, ordini**: tab Aperti, Pendenti, Eseguiti, Trade; pendenti approvabili/rifiutabili con conferma (`approve_order` con `confirm: true`, `reject_order`) negli account in manuale, con esito del Risk Gate.
-- Niente order book.
+- **Left, shared watchlist**: price, change, mini-chart; each row says who added it (Luca or agent), when and with which note. Add, remove, annotate with the same agent commands (`add_watchlist`, `remove_watchlist`).
+- **Center, chart**: candles and volumes, indicators (e.g. EMA, RSI, ATR) in panels; above the chart, levels and lines from agents signed by author, Luca's drawings that agents read, entry/TP/SL/trailing of open trades. Default timeframe 1h (`bar_timeframe`). Library: see `.scratch/cockpit/chart-library.md` (research in progress).
+- **Right, activity on the instrument** (initial idea, to verify in build: Luca doubts it is coherent): agents working on it, last cycle, current thesis and coefficients from `ticker_state`; message to an agent on that ticker.
+- **Bottom, orders**: Open, Pending, Executed, Trades tabs; pending approvable/rejectable with confirmation (`approve_order` with `confirm: true`, `reject_order`) in manual accounts, with Risk Gate outcome.
+- No order book.
 
-## Stati
+## States
 
-Caricamento (skeleton), watchlist vuota, ticker senza dati, dati vecchi (SSE disconnesso, età visibile), rifiuto del Risk Gate o del dominio (`ok: false` con ragioni), Halt, Runtime irraggiungibile. Mai dati finti in produzione; i dati di sviluppo vengono da `build_test_office` + `Runtime` (vedi `docs/dashboard.md` §3.1).
+Loading (skeleton), empty watchlist, ticker without data, stale data (SSE disconnected, visible age), Risk Gate or domain rejection (`ok: false` with reasons), Halt, Runtime unreachable. Never fake data in production; dev data comes from `build_test_office` + `Runtime` (see `docs/dashboard.md` §3.1).
 
 ## Responsive
 
-Telefono (390 px): grafico per primo, poi watchlist, attività e ordini come schede. Tutto usabile da tastiera.
+Phone (390 px): chart first, then watchlist, activity and orders as cards. Everything usable from keyboard.
 
-## Backend necessario prima della build (nel Runtime)
+## Backend needed before build (in the Runtime)
 
-- Lettura OHLCV (e indicatori, se la libreria scelta non li calcola lato client), gli stessi dati che usano gli agenti.
-- Annotazioni del grafico: tabella, lettura e scrittura per il frontend con firma dell'autore, evento SSE a ogni modifica. I tool degli agenti sulle annotazioni vengono dopo.
-- Collegamento browser: proxy Vite verso il Runtime (niente CORS), stream SSE senza header Authorization in loopback.
+- OHLCV reading (and indicators, if the chosen library doesn't calculate them client-side), the same data used by agents.
+- Chart annotations: table, read and write for the frontend with author signature, SSE event on every modification. Agent tools on annotations come later.
+- Browser connection: Vite proxy to the Runtime (no CORS), SSE stream without Authorization header in loopback.
 
-## Fuori scope
+## Out of scope
 
-Bridge funzionante, order book, altre pagine oltre shell e Terminale, toolset del Technical sul grafico (prossime versioni).
+Working Bridge, order book, other pages beyond shell and Terminal, Technical toolset on the chart (next versions).
 
-## Chiusura (regola Impeccable)
+## Closing (Impeccable rule)
 
 Unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

@@ -960,7 +960,7 @@ class AgentEnvironment:
                         raise ValueError("Ticker recipient must match the chat topic")
                 if canonical not in _MESSAGEABLE_AGENTS and not ticker_target:
                     raise ValueError(
-                        f"destinatario sconosciuto '{to_agent}'. Validi: "
+                        f"unknown recipient '{to_agent}'. Valid: "
                         f"{', '.join(_MESSAGEABLE_AGENTS)}"
                     )
                 target_agent = canonical
@@ -1087,9 +1087,9 @@ class AgentEnvironment:
                         missing = {"technical_analyst", "risk_analyst"} - replied
                         if missing:
                             raise ValueError(
-                                "Una proposta buy/sell richiede i contributi di questo ciclo di "
-                                f"{', '.join(sorted(missing))}: scrivigli con send_message e "
-                                "proponi dopo la loro risposta (hold è sempre ammesso)."
+                                "A buy/sell proposal requires the contributions of this cycle from "
+                                f"{', '.join(sorted(missing))}: write to them with send_message and "
+                                "propose after their reply (hold is always allowed)."
                             )
                     existing = self.db.connection.execute(
                         "SELECT id FROM proposals WHERE cycle_id=? AND status IN ('pending','accepted') LIMIT 1", (cycle_id,)
@@ -1123,7 +1123,7 @@ class AgentEnvironment:
                     }, agent_name, now)
                     pm_chat = self.db.get_or_create_chat("portfolio_manager", sym)
                     self.db.append_message(chat_id=pm_chat, author=agent_name,
-                                           text=f"Proposta #{proposal_id} per {sym}: {reason.strip()}",
+                                           text=f"Proposal #{proposal_id} for {sym}: {reason.strip()}",
                                            cycle_id=cycle_id, ts=now)
                     self._increment_cycle_budget(cycle_id, "messages")
                     if self.db.event_log is not None:

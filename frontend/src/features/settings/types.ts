@@ -1,4 +1,4 @@
-// Types of the Configurazioni contract (.scratch/settings/handoff-backend.md). Field names are the contract's,
+// Types of the Settings contract (.scratch/settings/handoff-backend.md). Field names are the contract's,
 // unchanged: the adapters in api.ts pass the Runtime's JSON through and only fill gaps with null.
 
 export type { Sourced } from "@/features/office/types";
@@ -7,7 +7,7 @@ export type SettingType = "int" | "float" | "string" | "enum" | "time" | "bool";
 export type ApplyMode = "live" | "restart";
 export type SettingValue = string | number | boolean | null;
 
-/** Una soglia numerica esposta dal Risk Gate per una regola. */
+/** A numeric threshold exposed by the Risk Gate for a rule. */
 export type RiskGateThreshold = {
   key: string;
   value: number;
@@ -17,7 +17,7 @@ export type RiskGateThreshold = {
   unit: "fraction" | "days" | "count" | "ratio";
 };
 
-/** Una regola del Risk Gate con il suo flag enabled e le soglie. */
+/** A Risk Gate rule with its enabled flag and thresholds. */
 export type RiskGateRule = {
   key: string;
   label: string;
@@ -30,7 +30,7 @@ export type RiskGateRule = {
 /** `GET /v1/read/risk_gate_rules` */
 export type RiskGateRulesRead = { rules: RiskGateRule[]; version: number };
 
-/** Una riga della cronologia dei limiti di rischio. */
+/** A row of the risk limits history. */
 export type RiskGateChange = {
   version: number;
   ts: string;

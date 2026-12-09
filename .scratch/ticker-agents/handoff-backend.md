@@ -1,37 +1,37 @@
-# Handoff: agenti del ticker e scheda del ticker (backend)
+# Handoff: ticker agents and ticker card (backend)
 
-Repo `/home/luca/trading-agent`. Parti da `feat/cockpit-frontend` aggiornato, in un worktree o branch tuo (`ticker-agents-backend`). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: test verdi, ruff pulito, `graphify update .`, commit e push sul tuo branch, non su `feat/cockpit-frontend` (l'unione la decide Luca).
+Repo `/home/luca/trading-agent`. Start from updated `feat/cockpit-frontend`, in your own worktree or branch (`ticker-agents-backend`). Reply in English, concise, action before explanation. At the end: green tests, clean ruff, `graphify update .`, commit and push on your branch, not on `feat/cockpit-frontend` (the merge is decided by Luca).
 
-**Coordinamento:** il backend del Portafoglio (branch `portafoglio-backend`) tocca `runtime/queries.py`, `runtime/commands.py`, `storage/office_db.py` e lo scenario di sviluppo. Se è già unito in `feat/cockpit-frontend`, parti da lì; altrimenti tieni le modifiche a quei file piccole e localizzate e segnala nel report i punti di possibile conflitto.
+**Coordination:** the Portfolio backend (branch `portafoglio-backend`) touches `runtime/queries.py`, `runtime/commands.py`, `storage/office_db.py` and the dev scenario. If it's already merged into `feat/cockpit-frontend`, start from there; otherwise keep changes to those files small and localized and report possible conflict points in the report.
 
-## Obiettivo
+## Objective
 
-Implementare la decisione di `.scratch/ticker-agents/brief.md` (leggilo per primo): un livello intermedio di **Agenti del ticker** tra PM e specialist, e la **Scheda del ticker** (investment state) come documento persistente, strutturato e versionato, esposto dal Runtime al cockpit.
+Implement the decision in `.scratch/ticker-agents/brief.md` (read it first): an intermediate level of **Ticker Agents** between PM and specialists, and the **Ticker Card** (investment state) as a persistent, structured, versioned document exposed by the Runtime to the cockpit.
 
-## Da leggere
+## To read
 
-- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/orchestration/parallelism-design.md` (decisione a imbuto, alternativa A e B/C), `system/investment/investment-state-template.md` (campi, prima i CORE), `system/investment/state-schemas.md`, `system/investment/rating-scoring.md`, `system/foundation/ideas-log.md` ("Agente Single Ticker"), `system/agents/agent-memory.md`.
-- Repo: `.scratch/agent-mvp/spec.md` (motore attuale), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `workflows/office.py`, `workflows/cycle.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py` (`ticker_state`), `config/office.toml`, `config/office_settings.py`, prompt degli agenti.
+- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/orchestration/parallelism-design.md` (funnel decision, alternative A and B/C), `system/investment/investment-state-template.md` (fields, CORE first), `system/investment/state-schemas.md`, `system/investment/rating-scoring.md`, `system/foundation/ideas-log.md` ("Single Ticker Agent"), `system/agents/agent-memory.md`.
+- Repo: `.scratch/agent-mvp/spec.md` (current engine), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `workflows/office.py`, `workflows/cycle.py`, `tools/environment.py`, `tools/schemas.py`, `storage/office_db.py` (`ticker_state`), `config/office.toml`, `config/office_settings.py`, agent prompts.
 
-**Passo 0:** cerca nel codice e nella wiki ogni traccia già esistente dell'idea (valutatore, agente per ticker, scheda ticker, `research_state`) e riparti da quella invece di duplicarla. Riporta cosa hai trovato.
+**Step 0:** search code and wiki for every existing trace of the idea (evaluator, per-ticker agent, ticker card, `research_state`) and restart from that instead of duplicating it. Report what you found.
 
-## Cosa costruire
+## What to build
 
-1. **Ruoli.**
-   - **Agente del ticker**: identità persistente `ticker:<SYM>` (es. `ticker:NVDA`), una per ogni ticker in portafoglio o in analisi, creata alla prima apertura di un ciclo sul ticker. Configurazione unica `[agents.ticker_agent]` in `config/office.toml` (endpoint, modello, effort). Esegue il Ciclo di analisi: scrive agli specialist nella chat del ticker, raccoglie le analisi, scrive tesi e coefficienti nella scheda, **sottopone una proposta** al PM. Non può creare ordini.
-   - **Portfolio Manager**: riceve le proposte, le valuta con il contesto di portafoglio (posizioni, cassa, esposizione per settore, vincoli, altre proposte aperte) e decide: `accept` (con eventuale ridimensionamento), `defer` (con data di verifica), `reject`, `ask` (rimanda domande all'agente del ticker). Solo `accept` genera la Bozza deterministica → Risk Gate → coda di approvazione. Il PM continua ad aprire cicli (Scheduled task) e a ricevere i messaggi di Luca.
-   - Specialist invariati. `subagent` invariato.
-   - Regole esistenti preservate: Budget del ciclo, `max_parallel`, fusione degli Scheduled task, Rimando deterministico con avviso se fallisce l'agente del ticker o il PM, compattazione della chat a ogni ciclo, lezione di una riga sull'esito precedente (ora scritta nella scheda).
-2. **Scheda del ticker.** Evolvi `ticker_state` in una scheda strutturata e versionata (tabelle o JSON versionato, scegli e motiva). Ogni fatto ha `author`, `ts`, `reference_date`, `confidence` (0–1 o null), `status` (`active` | `stale` | `superseded`). Scritta solo attraverso i tool degli agenti e i comandi del Runtime, mai a mano. Marcatura deterministica `stale` oltre una soglia configurabile per sezione. Lo storico delle versioni resta leggibile. `GET /v1/read/ticker_state` continua a funzionare (alias o adattamento) per il Terminale attuale.
-3. **Tool degli agenti.** Agente del ticker: leggere e scrivere la scheda (tesi, pro/contro, catalizzatori, prossima verifica), scrivere agli specialist, `submit_proposal`. PM: leggere le proposte aperte e le schede, `decide_proposal`. Specialist: i tool attuali scrivono nelle loro sezioni della scheda. Tutti i tool registrano chiamate e costi come oggi.
-4. **Comandi per Luca** (con `Idempotency-Key`, `X-Actor`): `add_dossier_note {ticker, text}` (nota firmata da Luca nella scheda, letta dagli agenti come parere di un collega senior); `decide_proposal` disponibile anche a Luca con `confirm:true` (stesso percorso del PM, Risk Gate sovrano).
-5. **Eventi SSE** (tabella `events`, dal punto di scrittura reale): `dossier.updated {ticker, version, sections}`, `proposal.submitted`, `proposal.decided`, e `agent.status` anche per gli agenti del ticker.
+1. **Roles.**
+   - **Ticker agent**: persistent identity `ticker:<SYM>` (e.g. `ticker:NVDA`), one per ticker in portfolio or under analysis, created on first cycle opening on the ticker. Single configuration `[agents.ticker_agent]` in `config/office.toml` (endpoint, model, effort). Executes the Analysis cycle: writes to specialists in the ticker chat, collects analyses, writes thesis and coefficients in the card, **submits a proposal** to the PM. Cannot create orders.
+   - **Portfolio Manager**: receives proposals, evaluates them with portfolio context (positions, cash, sector exposure, constraints, other open proposals) and decides: `accept` (with possible resizing), `defer` (with future check date), `reject`, `ask` (questions to the ticker agent). Only `accept` generates the deterministic Draft → Risk Gate → approval queue. PM continues to open cycles (Scheduled tasks) and receive Luca's messages.
+   - Specialists unchanged. `subagent` unchanged.
+   - Existing rules preserved: Cycle Budget, `max_parallel`, Scheduled task merging, deterministic auto-deferral with notice if ticker agent or PM fails, chat compaction at each cycle, one-line lesson on previous outcome (now written in the card).
+2. **Ticker Card.** Evolve `ticker_state` into a structured, versioned card (tables or versioned JSON, choose and motivate). Each fact has `author`, `ts`, `reference_date`, `confidence` (0–1 or null), `status` (`active` | `stale` | `superseded`). Written only through agent tools and Runtime commands, never manually. Deterministic `stale` marking beyond a configurable threshold per section. Version history remains readable. `GET /v1/read/ticker_state` continues to work (alias or adaptation) for the current Terminal.
+3. **Agent tools.** Ticker agent: read and write card (thesis, pro/con, catalysts, next check), write to specialists, `submit_proposal`. PM: read open proposals and cards, `decide_proposal`. Specialists: current tools write into their card sections. All tools log calls and costs as today.
+4. **Luca commands** (with `Idempotency-Key`, `X-Actor`): `add_dossier_note {ticker, text}` (Luca-signed note in the card, read by agents as a senior colleague's opinion); `decide_proposal` also available to Luca with `confirm:true` (same path as PM, Risk Gate sovereign).
+5. **SSE events** (`events` table, from the real write point): `dossier.updated {ticker, version, sections}`, `proposal.submitted`, `proposal.decided`, and `agent.status` also for ticker agents.
 
-## Contratto (vincolante: il frontend lo usa con questi nomi esatti)
+## Contract (binding: frontend uses exactly these names)
 
-Se lo cambi, aggiorna questo file e `docs/dashboard.md` nello stesso commit e scrivilo nel report. Percentuali come frazioni, timestamp ISO UTC.
+If you change it, update this file and `docs/dashboard.md` in the same commit and write it in the report. Percentages as fractions, timestamps ISO UTC.
 
-- `GET /v1/read/agents`: a ogni elemento aggiungi `kind: "core" | "ticker"`, `ticker` (solo per `kind: "ticker"`, altrimenti `null`), `supervisor` (`"portfolio_manager"` per gli agenti del ticker, `null` per gli altri). I campi attuali restano invariati.
+- `GET /v1/read/agents`: add to each element `kind: "core" | "ticker"`, `ticker` (only for `kind: "ticker"`, otherwise `null`), `supervisor` (`"portfolio_manager"` for ticker agents, `null` for others). Current fields unchanged.
 - `GET /v1/read/dossier?ticker=` →
   ```
   {ticker, version, updated_ts, updated_by, status: "idle"|"analyzing"|"proposed"|"approved"|"declined"|"monitoring",
@@ -48,40 +48,40 @@ Se lo cambi, aggiorna questo file e `docs/dashboard.md` nello stesso commit e sc
   ```
 - `GET /v1/read/dossier_history?ticker=&limit=` → `[{version, ts, author, sections_changed: [str]}]`
 - `GET /v1/read/proposals?status=&ticker=&limit=` → `[{id, ticker, agent, status: "pending"|"accepted"|"deferred"|"rejected"|"asked", direction, conviction, sizing_fraction, risk_reward, submitted_ts, decided_ts, decided_by, reason, cycle_id}]`
-- `GET /v1/read/dossiers?limit=` → riepilogo per l'Ufficio e le liste: `[{ticker, status, direction, conviction, proposal_status, updated_ts, stale_count, invested}]`
+- `GET /v1/read/dossiers?limit=` → summary for Office and lists: `[{ticker, status, direction, conviction, proposal_status, updated_ts, stale_count, invested}]`
 
-## Scenario di sviluppo
+## Development scenario
 
-Estendi `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 4–6 agenti del ticker in stati diversi (in analisi, in attesa del PM, inattivi), schede popolate con contributi di più specialist e almeno un fatto `stale`, proposte `pending`, `accepted`, `deferred`, una nota di Luca, storico decisioni e lezioni. Mai usato in produzione.
+Extend `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 4–6 ticker agents in different states (under analysis, awaiting PM, inactive), cards populated with multiple specialist contributions and at least one `stale` fact, `pending`, `accepted`, `deferred` proposals, a Luca note, decision history and lessons. Never used in production.
 
-## Verifica
+## Verification
 
-Test-first (skill `tdd`). Test del motore con backend LLM a copione: ciclo dell'agente del ticker → proposta → decisione del PM → Bozza → Risk Gate; `defer` e `ask`; fallimento dell'agente del ticker (Rimando); due ticker in parallelo senza mescolare chat e schede; marcatura `stale`; versioning; eventi pubblicati solo al commit; `add_dossier_note` letta dall'agente al ciclo successivo. Poi smoke HTTP/SSE reale sul server di sviluppo (porta **8772**, `--db data/dev-cockpit-ticker-be.db`).
+Test-first (skill `tdd`). Scripted LLM backend engine tests: ticker agent cycle → proposal → PM decision → Draft → Risk Gate; `defer` and `ask`; ticker agent failure (auto-deferral); two tickers in parallel without mixing chats and cards; `stale` marking; versioning; events published only at commit; `add_dossier_note` read by agent at next cycle. Then real HTTP/SSE smoke test on dev server (port **8772**, `--db data/dev-cockpit-ticker-be.db`).
 
-## Documentazione
+## Documentation
 
-Nuovo ADR `docs/adr/0004-ticker-agents.md` (contesto, decisione, conseguenze), aggiornamento di `.scratch/agent-mvp/spec.md` dove cambia il comportamento, `docs/dashboard.md` (endpoint, comandi, eventi). Annota in `.scratch/ticker-agents/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+New ADR `docs/adr/0004-ticker-agents.md` (context, decision, consequences), update `.scratch/agent-mvp/spec.md` where behavior changes, `docs/dashboard.md` (endpoints, commands, events). Annotate in `.scratch/ticker-agents/wiki-notes-backend.md` what to register in the wiki (main session writes it).
 
-## Fuori scope
+## Out of scope
 
-`frontend/`, screening dell'universo e coda di priorità automatica (lascia i punti di aggancio), workspace per ticker con file e git, RAG.
+`frontend/`, universe screening and automatic priority queue (leave hooks), per-ticker workspace with files and git, RAG.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere i sorgenti; Serena per il codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non committare `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (salvo il grafo se già tracciato), `frontend/tsconfig.tsbuildinfo`.
+- graphify: `graphify query "<question>"` before reading sources; Serena for code.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not commit `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (except graph if already tracked), `frontend/tsconfig.tsbuildinfo`.
 
-## Proposta del frontend: payload di `decide_proposal` (da confermare)
+## Frontend proposal: `decide_proposal` payload (to confirm)
 
-Il contratto fissa solo `confirm:true`. Il frontend (branch `claude/ticker-agents-frontend-df5ea6`) invia, **come proposta**:
+Contract fixes only `confirm:true`. Frontend (branch `claude/ticker-agents-frontend-df5ea6`) sends, **as proposal**:
 
 ```json
-{ "proposal_id": 412, "action": "accept|defer|reject|ask", "reason": "testo obbligatorio",
+{ "proposal_id": 412, "action": "accept|defer|reject|ask", "reason": "mandatory text",
   "confirm": true, "sizing_fraction": 0.03, "next_check_date": "2026-11-24" }
 ```
 
-- `sizing_fraction` solo con `accept` e solo se Luca ridimensiona; `next_check_date` solo con `defer`.
-- Risposta attesa: envelope standard dei comandi; rifiuti in `reasons[]` (mostrati verbatim). Il frontend non legge altri campi della risposta: lo stato aggiornato arriva da `proposal.decided` e dalle read.
-- Se il backend sceglie nomi diversi, cambiare solo `frontend/src/lib/runtime/types.ts` (`decide_proposal`) e `frontend/src/features/dossier/decide-proposal.tsx`.
+- `sizing_fraction` only with `accept` and only if Luca resizes; `next_check_date` only with `defer`.
+- Expected response: standard command envelope; refusals in `reasons[]` (shown verbatim). Frontend doesn't read other response fields: updated state arrives from `proposal.decided` and reads.
+- If backend chooses different names, change only `frontend/src/lib/runtime/types.ts` (`decide_proposal`) and `frontend/src/features/dossier/decide-proposal.tsx`.

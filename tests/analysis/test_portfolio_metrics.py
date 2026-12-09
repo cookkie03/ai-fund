@@ -1,4 +1,4 @@
-"""Formule delle metriche di portafoglio su serie note (nessuna rete, nessun DB)."""
+"""Portfolio metric formulas on known series (no network, no DB)."""
 
 from __future__ import annotations
 
@@ -24,8 +24,8 @@ def _points(values, start_day=1):
 def test_drawdown_series_and_max():
     dd = drawdown_series(EQUITY)
     assert dd[0] == 0.0
-    assert dd[2] == pytest.approx(-0.1)  # 99 vs picco 110
-    assert dd[-1] == pytest.approx(-0.1)  # 108 vs picco 120
+    assert dd[2] == pytest.approx(-0.1)  # 99 vs peak 110
+    assert dd[-1] == pytest.approx(-0.1)  # 108 vs peak 120
     assert min(dd) == pytest.approx(-0.1)
 
 
@@ -55,7 +55,7 @@ def test_insufficient_observations_returns_null_with_reason():
     names = {i["metric"] for i in perf["insufficient"]}
     assert {"sharpe", "sortino", "volatility_annualized"} <= names
     assert all(i["min_observations"] == MIN_OBSERVATIONS[i["metric"]] for i in perf["insufficient"])
-    # il rendimento di periodo resta calcolabile con 2+ punti
+    # period return remains calculable with 2+ points
     assert perf["return_fraction"] == pytest.approx(0.02)
 
 
@@ -101,7 +101,7 @@ def test_profit_factor_without_losses_is_null_not_infinite():
 
 def test_benchmark_beta_correlation():
     bench = [100.0, 102.0, 101.0, 104.0, 110.0, 105.0]
-    # portafoglio = 2x i rendimenti del benchmark -> beta 2, corr 1
+    # portfolio = 2x benchmark returns -> beta 2, corr 1
     eq = [100.0]
     for i in range(1, len(bench)):
         eq.append(eq[-1] * (1 + 2 * (bench[i] / bench[i - 1] - 1)))

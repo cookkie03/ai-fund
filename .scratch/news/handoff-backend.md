@@ -1,38 +1,38 @@
-# Handoff: ambiente Notizie del Runtime (backend)
+# Handoff: Runtime News environment (backend)
 
-Repo `/home/luca/trading-agent`, branch **`notizie-frontend`** (la branch della pagina, già creata da `main` e pushata). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: test verdi, ruff pulito, `graphify update .`, commit e push su `notizie-frontend`. Non aprire la PR e non unire su `main`: lo fa la sessione principale dopo il frontend.
+Repo `/home/luca/trading-agent`, branch **`notizie-frontend`** (the page branch, already created from `main` and pushed). Reply in English, concise, action before explanation. At the end of the work: green tests, clean ruff, `graphify update .`, commit and push to `notizie-frontend`. Do not open the PR and do not merge to `main`: the main session does that after the frontend.
 
-**Quando partire e dove:** il backend del Bridge (branch `assistente-frontend`) tocca gli stessi file del Runtime (`runtime/commands.py`, `runtime/queries.py`, `runtime/core.py`, `storage/office_db.py`, scenario di sviluppo). Se `assistente-frontend` è già unito su `main`, porta `notizie-frontend` su `main` aggiornato (`git merge origin/main`) prima di iniziare. Altrimenti lavora comunque, ma tieni le modifiche a quei file piccole e localizzate e segnala nel report i punti di possibile conflitto. Se il checkout principale è occupato da un'altra sessione, lavora in un worktree tuo su `notizie-frontend`. Non toccare `frontend/`: lo fa un'altra sessione in parallelo, con il contratto qui sotto.
+**When to start and where:** the Bridge backend (branch `assistente-frontend`) touches the same Runtime files (`runtime/commands.py`, `runtime/queries.py`, `runtime/core.py`, `storage/office_db.py`, development scenario). If `assistente-frontend` is already merged to `main`, bring `notizie-frontend` up to date with `main` (`git merge origin/main`) before starting. Otherwise work anyway, but keep the changes to those files small and localized and flag the possible conflict points in the report. If the main checkout is busy with another session, work in your own worktree on `notizie-frontend`. Do not touch `frontend/`: another session does that in parallel, with the contract below.
 
-## Obiettivo
+## Goal
 
-Rendere le notizie un **ambiente del Runtime** condiviso da agenti e cockpit (leggi `.scratch/news/brief.md` per primo): ingestione da tutte le fonti in SQLite, letture per la pagina, tool degli agenti che leggono dallo stesso archivio, traccia d'uso per notizia, inoltro di Luca agli agenti, calendario macro ed earnings.
+Make news a **Runtime environment** shared by agents and cockpit (read `.scratch/news/brief.md` first): ingestion from all sources into SQLite, reads for the page, agent tools that read from the same archive, usage trace per news item, Luca's forwarding to the agents, macro and earnings calendar.
 
-## Da leggere
+## To read
 
-- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md`, `system/foundation/decision-log.md`, pagine sulle fonti dati e sul Sentiment Analyst (`grep -ril news wiki/system`).
-- Repo: `AGENTS.md`, `docs/architecture.md` («News e desk sentiment — 2026-11-02»), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `docs/storage.md`, `data/providers/alpaca_news.py`, `data/providers/openbb.py`, `data/refresh.py`, `storage/office_db.py` (tabella `news`), `storage/retention.py` (`compact_news`), `tools/environment.py` (`news_by_ticker`, `news_by_theme`), `tools/schemas.py`, `runtime/jobs.py`, `runtime/scheduler.py`, `prompts/sentiment_analyst.md`, `config/office.toml`.
+- Wiki (`/home/luca/trading-agent-wiki/wiki/`): `system/interface/frontend-module.md`, `system/foundation/decision-log.md`, pages on data sources and on the Sentiment Analyst (`grep -ril news wiki/system`).
+- Repo: `AGENTS.md`, `docs/architecture.md` («News and sentiment desk — 2026-11-02»), `docs/adr/0003-single-writer-event-driven-runtime.md`, `docs/dashboard.md`, `docs/storage.md`, `data/providers/alpaca_news.py`, `data/providers/openbb.py`, `data/refresh.py`, `storage/office_db.py` (`news` table), `storage/retention.py` (`compact_news`), `tools/environment.py` (`news_by_ticker`, `news_by_theme`), `tools/schemas.py`, `runtime/jobs.py`, `runtime/scheduler.py`, `prompts/sentiment_analyst.md`, `config/office.toml`.
 
-**Passo 0:** censisci cosa esiste (provider, tabella `news`, retention, cache in `data/refresh.py`, tool) e riparti da lì invece di duplicare. Riporta cosa hai trovato.
+**Step 0:** survey what exists (providers, `news` table, retention, cache in `data/refresh.py`, tools) and start again from there instead of duplicating. Report what you found.
 
-## Cosa costruire
+## What to build
 
-1. **Fonti** (tabella `news_sources`, configurabili via comandi, default in `config/office.toml`):
-   - `alpaca`: come oggi, con paginazione oltre le prime 50.
-   - `rss`: feed aggiunti da Luca (URL, nome). Parser robusto (RSS 2.0 e Atom), timeout, limite di dimensione, niente esecuzione di contenuti, solo `http(s)`. Usa una libreria già presente o `feedparser` come dipendenza opzionale motivata.
-   - `openbb`: notizie per società e mondo (`obb.news.company`, `obb.news.world`) tramite l'extra `openbb` già in `pyproject.toml`; se l'extra non è installato o la chiave manca, la fonte risulta `unavailable` con il motivo, senza rompere le altre.
-   - **Calendario**: macro (`obb.economy.calendar` o alternativa motivata) ed earnings (`obb.equity.calendar.earnings`, oppure Alpaca/Yahoo se più affidabili), in una tabella `calendar_events`.
-2. **Ingestione** come job del Runtime (scheduler esistente): ogni fonte con cadenza configurabile (default 15 min in seduta, 60 fuori), deduplica per URL normalizzato o hash di titolo+fonte, ticker associati in modo **deterministico** (simboli dati dal provider, cashtag, nomi delle società di portafoglio e watchlist), temi dal provider quando esistono. Nessuna chiamata LLM. Errori per fonte registrati (`last_error`) senza fermare le altre. Retention esistente (`compact_news`) invariata.
-3. **Tool degli agenti**: `news_by_ticker` e `news_by_theme` leggono dall'archivio (tutte le fonti, con `id` di ciascuna notizia nel risultato); nuovi `news_search {q, ticker, since, limit}`, `economic_calendar {from, to}`, `earnings_calendar {from, to, tickers}`. Ruoli che li ricevono: come oggi più il calendario a PM, Market e Fundamental (motiva le scelte). Aggiorna i prompt interessati con una riga ciascuno.
-4. **Traccia d'uso** (tabella `news_usage`): `read` quando una notizia compare nel risultato di un tool di un agente (con `cycle_id`, `chat_id`, `tool_call_id`), `cited` quando un agente la cita per `id` in un messaggio o in un fatto della scheda del ticker (aggiungi il campo `news_ids` facoltativo dove ha senso), `forwarded` per gli inoltri di Luca.
-5. **Comandi per Luca** (`Idempotency-Key`, `X-Actor`, envelope `{ok, data, reasons}`):
-   - `forward_news {news_id, to: {agent: str} | {ticker: str}, note: str}`: scrive nella chat del destinatario (per `ticker`, l'agente `ticker:<SYM>` nel topic del ticker; se l'agente del ticker non esiste ancora, il PM nel topic del ticker) un messaggio di Luca con titolo, fonte, link e nota; per il PM segue la regola attuale di `Say` (Scheduled task). Registra `forwarded`.
+1. **Sources** (`news_sources` table, configurable via commands, defaults in `config/office.toml`):
+   - `alpaca`: as today, with pagination beyond the first 50.
+   - `rss`: feeds added by Luca (URL, name). Robust parser (RSS 2.0 and Atom), timeout, size limit, no content execution, only `http(s)`. Use a library already present or `feedparser` as a justified optional dependency.
+   - `openbb`: company and world news (`obb.news.company`, `obb.news.world`) via the `openbb` extra already in `pyproject.toml`; if the extra is not installed or the key is missing, the source is `unavailable` with the reason, without breaking the others.
+   - **Calendar**: macro (`obb.economy.calendar` or a justified alternative) and earnings (`obb.equity.calendar.earnings`, or Alpaca/Yahoo if more reliable), in a `calendar_events` table.
+2. **Ingestion** as a Runtime job (existing scheduler): each source with configurable cadence (default 15 min during the session, 60 outside), dedupe by normalized URL or title+source hash, tickers associated **deterministically** (symbols given by the provider, cashtags, portfolio and watchlist company names), themes from the provider when they exist. No LLM call. Per-source errors recorded (`last_error`) without stopping the others. Existing retention (`compact_news`) unchanged.
+3. **Agent tools**: `news_by_ticker` and `news_by_theme` read from the archive (all sources, with each news item's `id` in the result); new `news_search {q, ticker, since, limit}`, `economic_calendar {from, to}`, `earnings_calendar {from, to, tickers}`. Roles that receive them: as today plus the calendar to PM, Market and Fundamental (justify the choices). Update the affected prompts with one line each.
+4. **Usage trace** (`news_usage` table): `read` when a news item appears in the result of an agent tool (with `cycle_id`, `chat_id`, `tool_call_id`), `cited` when an agent cites it by `id` in a message or in a fact of the ticker sheet (add the optional `news_ids` field where it makes sense), `forwarded` for Luca's forwards.
+5. **Commands for Luca** (`Idempotency-Key`, `X-Actor`, envelope `{ok, data, reasons}`):
+   - `forward_news {news_id, to: {agent: str} | {ticker: str}, note: str}`: writes into the recipient's chat (for `ticker`, the `ticker:<SYM>` agent in the ticker topic; if the ticker agent does not exist yet, the PM in the ticker topic) a message from Luca with title, source, link and note; for the PM it follows the current `Say` rule (Scheduled task). Records `forwarded`.
    - `add_news_source {provider: "rss", name, url}`, `set_news_source_enabled {source_id, enabled}`, `remove_news_source {source_id}`, `refresh_news {source_id: int|null}`.
-6. **Eventi SSE** (al commit): `news.ingested {source_id, count}`, `news.used {news_id, agent, kind}`, `news.source {source}`.
+6. **SSE events** (on commit): `news.ingested {source_id, count}`, `news.used {news_id, agent, kind}`, `news.source {source}`.
 
-## Contratto (vincolante: il frontend usa esattamente questi nomi)
+## Contract (binding: the frontend uses exactly these names)
 
-Se lo cambi, aggiorna questo file e `docs/dashboard.md` nello stesso commit e scrivilo nel report. Timestamp ISO UTC.
+If you change it, update this file and `docs/dashboard.md` in the same commit and write it in the report. ISO UTC timestamps.
 
 ```
 NewsItem = {id, headline, summary|null, url|null, source, provider: "alpaca"|"rss"|"openbb",
@@ -40,31 +40,31 @@ NewsItem = {id, headline, summary|null, url|null, source, provider: "alpaca"|"rs
             in_portfolio, in_watchlist, usage: {reads, citations, forwards}}
 ```
 
-- `GET /v1/read/news?ticker=&theme=&source_id=&provider=&scope=all|portfolio|watchlist&q=&before=&limit=` → `{items: [NewsItem], next_before: str|null}` dal più recente (default `limit` 50; `before` = `published_ts` o cursore opaco).
+- `GET /v1/read/news?ticker=&theme=&source_id=&provider=&scope=all|portfolio|watchlist&q=&before=&limit=` → `{items: [NewsItem], next_before: str|null}` from the most recent (default `limit` 50; `before` = `published_ts` or opaque cursor).
 - `GET /v1/read/news_item?id=` → `NewsItem & {full_text|null, usage_detail: [{agent, kind: "read"|"cited"|"forwarded", ts, cycle_id|null, chat_id|null, topic|null, note|null}]}`.
 - `GET /v1/read/news_sources` → `[{id, provider, name, url|null, enabled, status: "ok"|"error"|"unavailable", last_fetch_ts|null, last_error|null, items_24h}]`.
-- `GET /v1/read/calendar?from=&to=&kind=macro|earnings` → `[{id, kind: "macro"|"earnings", ts, title, country|null, ticker|null, importance: "low"|"medium"|"high"|null, actual|null, forecast|null, previous|null, source, in_portfolio, in_watchlist}]` ordinati per `ts`.
+- `GET /v1/read/calendar?from=&to=&kind=macro|earnings` → `[{id, kind: "macro"|"earnings", ts, title, country|null, ticker|null, importance: "low"|"medium"|"high"|null, actual|null, forecast|null, previous|null, source, in_portfolio, in_watchlist}]` sorted by `ts`.
 
-## Scenario di sviluppo
+## Development scenario
 
-Estendi `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 60–100 notizie da tutti e tre i provider su ticker di portafoglio, watchlist e altri; 4–5 fonti (una RSS in errore, OpenBB `unavailable` se l'extra manca); traccia d'uso con letture, citazioni e un inoltro; calendario con una settimana di eventi macro ed earnings. Nessuna rete nello scenario. Mai usato in produzione.
+Extend `scripts/dev_cockpit_scenario.py` / `dev_cockpit_server.py`: 60–100 news items from all three providers on portfolio, watchlist and other tickers; 4–5 sources (one RSS in error, OpenBB `unavailable` if the extra is missing); usage trace with reads, citations and one forward; calendar with a week of macro and earnings events. No network in the scenario. Never used in production.
 
-## Verifica
+## Verification
 
-Test-first (skill `tdd`), provider simulati: ingestione e deduplica fra fonti; paginazione Alpaca; RSS malformato, timeout e schema non `http(s)` rifiutati; OpenBB assente → `unavailable` senza rompere le altre; associazione dei ticker; tool degli agenti dall'archivio con `id`; `news_usage` per `read`, `cited`, `forwarded`; `forward_news` verso agente, verso ticker con e senza agente del ticker, verso PM (Scheduled task); comandi sulle fonti; eventi solo al commit; idempotenza. Poi una lettura reale in sola lettura di un feed RSS pubblico e di Alpaca news se le chiavi ci sono, e smoke HTTP/SSE sul server di sviluppo (porta **8776**, `--db data/dev-cockpit-notizie-be.db`).
+Test-first (skill `tdd`), simulated providers: ingestion and dedupe across sources; Alpaca pagination; malformed RSS, timeout and non-`http(s)` schema rejected; OpenBB absent → `unavailable` without breaking the others; ticker association; agent tools from the archive with `id`; `news_usage` for `read`, `cited`, `forwarded`; `forward_news` to an agent, to a ticker with and without a ticker agent, to the PM (Scheduled task); source commands; events only on commit; idempotency. Then a real read-only read of a public RSS feed and of Alpaca news if the keys are there, and HTTP/SSE smoke on the development server (port **8776**, `--db data/dev-cockpit-notizie-be.db`).
 
-## Documentazione
+## Documentation
 
-`docs/dashboard.md` (endpoint, comandi, eventi), `docs/architecture.md` (sezione notizie aggiornata), `docs/storage.md` (tabelle nuove). Annota in `.scratch/news/wiki-notes-backend.md` cosa registrare nella wiki (la scrive la sessione principale).
+`docs/dashboard.md` (endpoints, commands, events), `docs/architecture.md` (updated news section), `docs/storage.md` (new tables). Note in `.scratch/news/wiki-notes-backend.md` what to record in the wiki (the main session writes it).
 
-## Fuori scope
+## Out of scope
 
-`frontend/`, sintesi o punteggi LLM, social, scraping del testo integrale, notifiche.
+`frontend/`, LLM summaries or scores, social, full-text scraping, notifications.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere i sorgenti; Serena per il codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non committare `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (salvo il grafo se già tracciato), `frontend/tsconfig.tsbuildinfo`, chiavi o `.env`.
-- Comandi: `.venv/bin/python -m pytest -q -p no:cacheprovider`, `.venv/bin/ruff check .`.
+- graphify: `graphify query "<question>"` before reading the sources; Serena for the code.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- `claude -p` delegations: only `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not commit `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (except the graph if already tracked), `frontend/tsconfig.tsbuildinfo`, keys or `.env`.
+- Commands: `.venv/bin/python -m pytest -q -p no:cacheprovider`, `.venv/bin/ruff check .`.

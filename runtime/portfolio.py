@@ -1,8 +1,8 @@
-"""Read model del Portafoglio: posizioni, allocazione, performance, attribuzione, uso dei limiti.
+"""Portfolio read model: positions, allocation, performance, attribution, limits usage.
 
-Funzioni che leggono da una connessione SQLite (anche read-only) e restituiscono i dict del
-contratto in `docs/dashboard.md`. Importi in valuta del conto, percentuali come frazioni,
-timestamp ISO UTC. Nessuna scrittura.
+Functions that read from a SQLite connection (even read-only) and return the dicts of
+the contract in `docs/dashboard.md`. Amounts in account currency, percentages as fractions,
+ISO UTC timestamps. No writes.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from typing import Any
 from analysis.portfolio_metrics import TradeStat, compute_performance, period_start
 
 UNKNOWN_SECTOR = "Unknown"
-NEAR_FRACTION = 0.8  # "near" oltre l'80% della soglia
+NEAR_FRACTION = 0.8  # "near" above 80% of the threshold
 
 
 def _parse(ts: str | None) -> datetime | None:
@@ -107,7 +107,7 @@ def _draft_levels(conn: sqlite3.Connection, order_id: int) -> tuple[float | None
 
 
 def trade_levels(conn: sqlite3.Connection, trade: sqlite3.Row) -> tuple[float | None, float | None]:
-    """Stop e target correnti: colonne del trade, altrimenti bozza dell'ordine / eventi."""
+    """Current stop and target: trade columns, otherwise order draft / events."""
     keys = trade.keys()
     stop = trade["stop_price"] if "stop_price" in keys else None
     target = trade["target_price"] if "target_price" in keys else None
@@ -136,7 +136,7 @@ def _closed_after(conn: sqlite3.Connection, ticker: str, snapshot_ts: str) -> bo
 
 
 def open_positions(conn: sqlite3.Connection, now: datetime) -> list[dict[str, Any]]:
-    """Posizioni aperte: trade aperti uniti ai prezzi dell'ultima fotografia del portafoglio."""
+    """Open positions: open trades joined with the latest portfolio snapshot prices."""
     snap = latest_snapshot(conn)
     equity = snap["equity"] if snap else 0.0
     snap_pos = {}
@@ -196,11 +196,11 @@ def open_positions(conn: sqlite3.Connection, now: datetime) -> list[dict[str, An
         seen.add(ticker)
         out.append(build(ticker, remaining, float(t["entry_price"]), price, stop, target, t))
 
-    for ticker, sp in snap_pos.items():  # posizioni del broker senza trade locale (riconciliate)
+    for ticker, sp in snap_pos.items():  # broker positions without local trade (reconciled)
         if ticker in seen or sp["qty"] <= 0:
             continue
         if _closed_after(conn, ticker, snap["ts"]):
-            continue  # la fotografia è precedente alla chiusura: non è più una posizione
+            continue  # the snapshot predates the close: no longer a position
         price = sp["current_price"] if sp["current_price"] is not None else (sp["entry"] or 0.0)
         out.append(build(ticker, sp["qty"], sp["entry"] or price, price, None, None, None))
     return out
@@ -220,7 +220,7 @@ def _day_start(now: datetime) -> datetime:
 
 
 def trade_pnl(t: sqlite3.Row) -> float | None:
-    """PnL realizzato di un trade chiuso (parziali incluse); fallback per righe precedenti."""
+    """Realized PnL of a closed trade (partials included); fallback for earlier rows."""
     if t["realized_pnl"] is not None:
         return float(t["realized_pnl"])
     if t["exit_price"] is None:
@@ -237,7 +237,7 @@ def trade_r_multiple(t: sqlite3.Row, pnl: float | None) -> float | None:
 
 
 def _partials(t: sqlite3.Row) -> list[tuple[str, float]]:
-    """(ts, PnL) di ogni chiusura parziale del trade."""
+    """(ts, PnL) of each partial close of the trade."""
     return [
         (e.get("ts") or "", (float(e["price"]) - float(t["entry_price"])) * float(e["qty"]))
         for e in json.loads(t["events_json"] or "[]")
@@ -246,8 +246,8 @@ def _partials(t: sqlite3.Row) -> list[tuple[str, float]]:
 
 
 def realized_today(conn: sqlite3.Connection, now: datetime) -> float:
-    """PnL realizzato dalla mezzanotte UTC: trade chiusi oggi (al netto delle parziali di
-    giorni precedenti) più le parziali di oggi sui trade ancora aperti."""
+    """Realized PnL since UTC midnight: trades closed today (net of the partials of
+    previous days) plus today's partials on trades still open."""
     start = iso(_day_start(now)) or ""
     total = 0.0
     for t in conn.execute("SELECT * FROM trades WHERE closed_ts >= ?", (start,)).fetchall():
@@ -349,20 +349,20 @@ def limits_usage(conn: sqlite3.Connection, now: datetime, limits: dict[str, Any]
 
     top = max(positions, key=lambda p: p["weight"], default=None)
     add("max_position_fraction", top["weight"] if top else 0.0, False,
-        f"Posizione maggiore: {top['ticker']}" if top else "Nessuna posizione aperta")
+        f"Largest position: {top['ticker']}" if top else "No open positions")
     sectors: dict[str, float] = defaultdict(float)
     for p in positions:
         sectors[p["sector"]] += p["weight"]
     s_top = max(sectors.items(), key=lambda kv: kv[1], default=None)
     add("max_sector_fraction", s_top[1] if s_top else 0.0, False,
-        f"Settore maggiore: {s_top[0]}" if s_top else "Nessuna posizione aperta")
-    add("max_open_positions", float(len(positions)), False, f"{len(positions)} posizioni aperte")
+        f"Largest sector: {s_top[0]}" if s_top else "No open positions")
+    add("max_open_positions", float(len(positions)), False, f"{len(positions)} open positions")
     reserve = cash / equity if equity else 0.0
-    add("min_cash_reserve_fraction", reserve, True, f"Liquidità {cash:.2f} su equity {equity:.2f}")
+    add("min_cash_reserve_fraction", reserve, True, f"Cash {cash:.2f} on equity {equity:.2f}")
     risky = [p for p in positions if p["open_risk_fraction"] is not None]
     r_top = max(risky, key=lambda p: p["open_risk_fraction"], default=None)
     add("max_risk_per_trade_fraction", r_top["open_risk_fraction"] if r_top else 0.0, False,
-        f"Rischio aperto maggiore: {r_top['ticker']}" if r_top else "Nessuno stop impostato")
+        f"Largest open risk: {r_top['ticker']}" if r_top else "No stop set")
     rr: list[tuple[float, str]] = []
     for t in conn.execute("SELECT * FROM trades WHERE closed_ts IS NULL").fetchall():
         stop = t["initial_stop"] if t["initial_stop"] is not None else t["stop_price"]
@@ -371,7 +371,7 @@ def limits_usage(conn: sqlite3.Connection, now: datetime, limits: dict[str, Any]
             rr.append(((target - t["entry_price"]) / (t["entry_price"] - stop), t["ticker"]))
     worst = min(rr, default=None)
     add("min_risk_reward_ratio", worst[0] if worst else float(limits["min_risk_reward_ratio"]),
-        True, f"R:R più basso all'ingresso: {worst[1]}" if worst else "Nessun trade con stop e target")
+        True, f"Lowest R:R at entry: {worst[1]}" if worst else "No trade with stop and target")
     return usage
 
 
@@ -489,7 +489,7 @@ def attribution(conn: sqlite3.Connection, now: datetime, period: str) -> dict[st
 
 
 def equity_history_with_drawdown(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Aggiunge `drawdown_fraction` (equity / massimo storico - 1) a ogni punto."""
+    """Adds `drawdown_fraction` (equity / historical peak - 1) to each point."""
     peak = 0.0
     out = []
     for r in rows:

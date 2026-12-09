@@ -171,12 +171,12 @@ Modest, utilitarian corners: 4px on inputs, segmented buttons and the add contro
 ## Components
 
 ### Navigation
-Sidebar items are 13px, icon plus label, 11px 10px padding, 5px radius. Active uses Selected Nav fill and near-white text; unavailable pages are disabled in Text Dim with a small "Presto" tag. A hamburger toggles the off-canvas sidebar on phone. Lucide line icons at 15-20px.
+Sidebar items are 13px, icon plus label, 11px 10px padding, 5px radius. Active uses Selected Nav fill and near-white text; unavailable pages are disabled in Text Dim with a small "Soon" tag. A hamburger toggles the off-canvas sidebar on phone. Lucide line icons at 15-20px.
 
 ### Buttons
 - **Outline** (Bridge toggle): Raised fill, Hairline Strong border, 5px radius, 8px 12px padding, icon plus label.
 - **Add**: Action Fill (#26394b) with a #405269 border, fused to the input.
-- **Inline action**: transparent, Link Blue, underlined (table Approva and Rifiuta, banner Riprova).
+- **Inline action**: transparent, Link Blue, underlined (table Approve and Reject, banner Retry).
 - **Icon**: borderless, muted, 8px padding (remove, close, menu).
 - **Focus**: 2px Focus Blue outline, 2px offset, on every button and field.
 

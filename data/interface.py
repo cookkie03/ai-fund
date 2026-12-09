@@ -1,4 +1,4 @@
-"""Contratto interno per provider di dati di mercato."""
+"""Internal contract for market data providers."""
 
 from datetime import datetime
 from typing import Protocol
@@ -14,9 +14,9 @@ class MarketDataProvider(Protocol):
         end: datetime,
         interval: str = "1d",
     ) -> tuple[PriceBar, ...]:
-        """Restituisce barre OHLCV normalizzate nell'intervallo semiaperto.
+        """Returns normalized OHLCV bars over the half-open interval.
 
-        ``start`` è incluso e ``end`` è escluso. Gli errori del provider
-        restano errori: non devono essere trasformati in una sequenza vuota.
+        ``start`` is included and ``end`` is excluded. Provider errors remain
+        errors: they must not be turned into an empty sequence.
         """
         ...

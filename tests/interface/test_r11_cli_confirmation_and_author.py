@@ -63,7 +63,7 @@ def test_r11_halt_and_resume_require_confirmation_or_yes_flag(tmp_path):
     with patch("builtins.input", return_value="n"):
         code = main(["halt"], client_factory=lambda: client, out=out)
         assert code != 0
-        assert "annullata" in out.getvalue().lower() or "cancelled" in out.getvalue().lower()
+        assert "cancelled" in out.getvalue().lower()
         assert office.halt.is_halted() is False
 
     # 2. Halt with --yes -> succeeds

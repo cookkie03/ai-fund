@@ -1,8 +1,8 @@
-"""Uscite dalle posizioni decise dall'utente: chiusura totale/parziale e modifica di stop/target.
+"""User-decided position exits: full/partial close and stop/target modification.
 
-Passa dal flusso ordini esistente: Halt, ordine `sell` tracciato in `orders`, Risk Gate, broker.
-Il Risk Gate può solo bloccare: una chiusura è bloccata se la quantità supera quella detenuta,
-l'ampliamento di uno stop se il rischio per trade supera il limite attivo.
+Goes through the existing order flow: Halt, `sell` order tracked in `orders`, Risk Gate, broker.
+The Risk Gate can only block: a close is blocked if the quantity exceeds the held one,
+the widening of a stop if risk per trade exceeds the active limit.
 """
 
 from __future__ import annotations
@@ -30,18 +30,18 @@ HALT_REASON = "System is halted: all order submissions blocked"
 
 @dataclass(frozen=True)
 class CloseResult:
-    """Esito di `PositionCloser.close_position`."""
+    """Outcome of `PositionCloser.close_position`."""
 
     broker_order_id: str
-    status: str = "submitted"  # "filled" se eseguito subito, altrimenti il fill arriva dallo stream
+    status: str = "submitted"  # "filled" if executed immediately, otherwise the fill comes from the stream
     fill_price: Decimal | None = None
     filled_qty: Decimal | None = None
-    residual_order_id: str | None = None  # nuovo ordine protettivo per la quantità residua
+    residual_order_id: str | None = None  # new protective order for the residual quantity
 
 
 @runtime_checkable
 class PositionCloser(Protocol):
-    """Capacità opzionale del broker: vendere (parte di) una posizione protetta da bracket."""
+    """Optional broker capability: sell (part of) a bracket-protected position."""
 
     def close_position(
         self,
@@ -75,7 +75,7 @@ class PositionExits:
         self.trade_manager = trade_manager
         self.event_log = event_log
 
-    # --- chiusura -------------------------------------------------------------------------
+    # --- close ----------------------------------------------------------------------------
 
     def _gate_close(self, trade: dict, qty: Decimal, price: Decimal,
                     ctx: RiskGateContext) -> tuple[bool, list[str]]:
@@ -99,10 +99,10 @@ class PositionExits:
         ref = limit_price if (order_type == "limit" and limit_price) else price
         entry = _dec(trade["entry_price"])
         allowed, reasons = self._gate_close(trade, q, ref, ctx) if q > 0 else (False, [
-            "La quantità deve essere positiva"])
+            "Quantity must be positive"])
         if q > remaining:
             allowed, reasons = False, reasons or [
-                f"Quantità {q} superiore alla residua {remaining}"
+                f"Quantity {q} exceeds the residual {remaining}"
             ]
         return {
             "ticker": trade["ticker"],
@@ -120,7 +120,7 @@ class PositionExits:
     def close(self, trade: dict, qty: Decimal | None, order_type: str,
               limit_price: Decimal | None, price: Decimal, ctx: RiskGateContext,
               actor: str) -> tuple[bool, dict[str, Any], list[str]]:
-        """Esegue la chiusura. Restituisce (ok, data, reasons)."""
+        """Executes the close. Returns (ok, data, reasons)."""
         if self.halt.is_halted():
             return False, {}, [HALT_REASON]
         preview = self.preview_close(trade, qty, order_type, limit_price, price, ctx)
@@ -128,7 +128,7 @@ class PositionExits:
             return False, preview, preview["risk_gate"]["reasons"]
         closer = getattr(self.broker, "close_position", None)
         if closer is None:
-            return False, preview, ["Il broker configurato non supporta la chiusura di posizione"]
+            return False, preview, ["The configured broker does not support position close"]
 
         ticker = trade["ticker"]
         q = _dec(preview["qty"])
@@ -166,7 +166,7 @@ class PositionExits:
             logger.exception("Broker close_position failed for %s", ticker)
             with self.db.transaction():
                 self.db.insert_order_event(order_id, "broker_error", {"error": str(exc)})
-            return False, {**preview, "order_id": order_id}, [f"Errore del broker: {exc}"]
+            return False, {**preview, "order_id": order_id}, [f"Broker error: {exc}"]
 
         with self.db.transaction():
             self.db.update_order_status(order_id, status=result.status,
@@ -209,19 +209,19 @@ class PositionExits:
         cur_target = _dec(trade["target_price"]) if trade.get("target_price") else None
         reasons: list[str] = []
         if stop is None and target is None:
-            reasons.append("Specificare almeno uno tra stop_price e target_price")
+            reasons.append("Specify at least one of stop_price and target_price")
         if stop is not None and not 0 < stop < price:
-            reasons.append(f"Lo stop {stop} deve essere positivo e sotto il prezzo attuale {price}")
+            reasons.append(f"The stop {stop} must be positive and below the current price {price}")
         if target is not None and target <= price:
-            reasons.append(f"Il target {target} deve essere sopra il prezzo attuale {price}")
+            reasons.append(f"The target {target} must be above the current price {price}")
         eff_stop = stop if stop is not None else cur_stop
         eff_target = target if target is not None else cur_target
         if eff_stop is not None and eff_target is not None and eff_stop >= eff_target:
-            reasons.append("Lo stop deve restare sotto il target")
+            reasons.append("The stop must stay below the target")
         widening = stop is not None and cur_stop is not None and stop < cur_stop
         # Halt blocks anything that adds risk; tightening the stop stays allowed (it only protects).
         if widening and self.halt.is_halted():
-            reasons.append(f"{HALT_REASON}: allargare lo stop aumenta il rischio")
+            reasons.append(f"{HALT_REASON}: widening the stop increases risk")
         if widening and not reasons:
             order = GateOrder(symbol=trade["ticker"], side="buy", quantity=remaining,
                               entry=price, stop=stop, take_profit=eff_target or price * 2,
@@ -253,7 +253,7 @@ class PositionExits:
                 trade["ticker"], stop=stop, target=target, reason="manual", actor=actor)
         except Exception as exc:
             logger.exception("modify_exit failed for %s", trade["ticker"])
-            return False, preview, [f"Errore del broker: {exc}"]
+            return False, preview, [f"Broker error: {exc}"]
         return True, {**preview, **levels}, []
 
     def _emit(self, type_: str, order_id: int, payload: dict[str, Any], actor: str) -> None:

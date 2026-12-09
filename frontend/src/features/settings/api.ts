@@ -331,7 +331,7 @@ function normDiff(v: unknown): DiffLine[] | null {
 export const updateSettings = (c: RuntimeClient, p: UpdateSettingsPayload) => run(c, "update_settings", p, normPreview);
 export const restoreSettings = (c: RuntimeClient, p: RestoreSettingsPayload) => run(c, "restore_settings", p, (d) => d);
 
-/** `update_risk_limits`: flag attivi/disattivati e soglie, con motivo obbligatorio. */
+/** `update_risk_limits`: enabled/disabled flags and thresholds, with a mandatory reason. */
 export type UpdateRiskGateRulesPayload = { limits: Record<string, unknown>; reason: string; confirm: true };
 export const updateRiskGateRules = (c: RuntimeClient, p: UpdateRiskGateRulesPayload) =>
   run(c, "update_risk_limits", p, (d) => d);

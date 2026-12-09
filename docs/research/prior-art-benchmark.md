@@ -6,51 +6,51 @@ updated: 2026-11-02
 
 # Prior-art benchmark
 
-**Stato:** ricerca upstream completata il 2026-11-02. Questo documento registra fatti e proposte; non autorizza l'adozione di dipendenze o codice esterno.
+**Status:** upstream research completed on 2026-11-02. This document records facts and proposals; it does not authorize adoption of external dependencies or code.
 
-## Sintesi
+## Summary
 
-| Repository | Pattern utile | Confine locale | Stima prudente |
+| Repository | Useful pattern | Local boundary | Prudent estimate |
 |---|---|---|---:|
-| [TradingAgents](https://github.com/TauricResearch/TradingAgents) | topologia multi-agent e state condiviso | `agents/` e `workflows/`; non data layer o execution | 100–250 LOC future |
-| [Qlib](https://github.com/microsoft/qlib) | data → handler → processor → dataset, workflow e recorder | adapter opzionale di quantitative research | 100–250 LOC future |
-| [QuantLab](https://github.com/caalopezgo/quantlab) | feature pure, segnali point-in-time, risk override, next-open e walk-forward congelato | capability/backtest proprio, non copia sorgente | 150–300 LOC future |
-| [vectorbt](https://github.com/polakowo/vectorbt) | simulazione veloce di ordini/segnali, costi e metriche | adapter benchmark; replay canonico separato | 150–300 LOC future |
+| [TradingAgents](https://github.com/TauricResearch/TradingAgents) | multi-agent topology and shared state | `agents/` and `workflows/`; not data layer or execution | 100–250 future LOC |
+| [Qlib](https://github.com/microsoft/qlib) | data → handler → processor → dataset, workflow and recorder | optional quantitative research adapter | 100–250 future LOC |
+| [QuantLab](https://github.com/caalopezgo/quantlab) | pure features, point-in-time signals, risk override, next-open and frozen walk-forward | own capability/backtest, not source copy | 150–300 future LOC |
+| [vectorbt](https://github.com/polakowo/vectorbt) | fast order/signal simulation, costs and metrics | benchmark adapter; separate canonical replay | 150–300 future LOC |
 
-Le stime descrivono codice futuro evitabile o plumbing non scritto, non righe eliminabili dal repository corrente. Non si contano come risparmio SQLite, provenance, modelli normalizzati, indicatori o contratti di dominio: nessuna repository li sostituisce senza perdere requisiti locali.
+The estimates describe avoidable future code or unwritten plumbing, not lines removable from the current repository. They are not counted as savings on SQLite, provenance, normalized models, indicators or domain contracts: no repository replaces them without losing local requirements.
 
-## Confronto statico riproducibile — 2026-11-02
+## Reproducible static comparison — 2026-11-02
 
-Baseline locale esaminata: `58358d403d18bc7af6a64ac6cf2ed2313779710f`. Ispezione statica di revisioni upstream fissate; nessuna libreria esterna è stata eseguita o installata e non è stata dimostrata parità runtime. **Risparmio netto di LOC locali verificato: 0**. Le stime precedenti riguardano soltanto plumbing futuro potenzialmente evitabile, non codice eliminato.
+Local baseline examined: `58358d403d18bc7af6a64ac6cf2ed2313779710f`. Static inspection of pinned upstream revisions; no external library was executed or installed and runtime parity was not demonstrated. **Verified net local LOC savings: 0**. The previous estimates concern only potentially avoidable future plumbing, not deleted code.
 
-| Repository e revisione | Confronto con la codebase | Vincolo |
+| Repository and revision | Comparison with the codebase | Constraint |
 |---|---|---|
-| [TradingAgents `c4544913`](https://github.com/TauricResearch/TradingAgents/blob/c4544913a14ed3df5f1ed7b9e8483270ce20682a/tradingagents/graph/setup.py#L53-L89) | Il grafo ha ruoli concettualmente simili a `workflows/langgraph_workflow.py`; il PM LLM non sostituisce `execution/risk.py` e il gate deterministico. | Apache-2.0; mantenere condizioni e attribuzione in caso di riuso. |
-| [Qlib `54355232`](https://github.com/microsoft/qlib/blob/54355232463878d2eebb91fe0ee5fa7fa1f5976c/qlib/contrib/data/handler.py#L98-L153) | Feature e dataset non sono dimostrati equivalenti agli indicatori `Decimal` e all'outbox con provenance locali. | MIT; adapter, dipendenze e test di equivalenza comportano costi aggiuntivi. |
-| [QuantLab `ccb93d85`](https://github.com/caalopezgo/quantlab/blob/ccb93d85c27c4506b1d042fe37bb48794b9b7fa9/quantlab/backtest/engine.py#L130-L203) | Il backtest usa segnali e apertura successiva; non è dimostrata equivalenza col ciclo hourly locale. | Nessuna licenza software identificata nella revisione esaminata; non copiare senza chiarimento. |
-| [vectorbt `70da8fe7`](https://github.com/polakowo/vectorbt/blob/70da8fe7c2a57948ca065ac362fc416bcf31458c/vectorbt/portfolio/base.py#L1624) | Simulazione vettoriale utile per benchmark futuro, non sostituto verificato di paper execution, risk e provenance. | [Apache-2.0 con Commons Clause](https://github.com/polakowo/vectorbt/blob/70da8fe7c2a57948ca065ac362fc416bcf31458c/LICENSE.md#L1-L13); verificare l'uso previsto. |
+| [TradingAgents `c4544913`](https://github.com/TauricResearch/TradingAgents/blob/c4544913a14ed3df5f1ed7b9e8483270ce20682a/tradingagents/graph/setup.py#L53-L89) | The graph has roles conceptually similar to `workflows/langgraph_workflow.py`; the PM LLM does not replace `execution/risk.py` and the deterministic gate. | Apache-2.0; keep conditions and attribution in case of reuse. |
+| [Qlib `54355232`](https://github.com/microsoft/qlib/blob/54355232463878d2eebb91fe0ee5fa7fa1f5976c/qlib/contrib/data/handler.py#L98-L153) | Features and dataset are not demonstrated equivalent to local `Decimal` indicators and outbox with provenance. | MIT; adapter, dependencies and equivalence tests entail additional costs. |
+| [QuantLab `ccb93d85`](https://github.com/caalopezgo/quantlab/blob/ccb93d85c27c4506b1d042fe37bb48794b9b7fa9/quantlab/backtest/engine.py#L130-L203) | The backtest uses signals and next-open opening; equivalence with the local hourly cycle is not demonstrated. | No software license identified in the examined revision; do not copy without clarification. |
+| [vectorbt `70da8fe7`](https://github.com/polakowo/vectorbt/blob/70da8fe7c2a57948ca065ac362fc416bcf31458c/vectorbt/portfolio/base.py#L1624) | Vector simulation useful for future benchmark, not a verified substitute for paper execution, risk and provenance. | [Apache-2.0 with Commons Clause](https://github.com/polakowo/vectorbt/blob/70da8fe7c2a57948ca065ac362fc416bcf31458c/LICENSE.md#L1-L13); verify intended use. |
 
-Le differenze di timing, costi, warm-up, precisione e provenance richiedono golden test su un dataset comune prima di dichiarare equivalenza o risparmi netti. Non sommare scenari ipotetici a LOC effettivamente rimosse.
+Timing, cost, warm-up, precision and provenance differences require golden tests on a common dataset before declaring equivalence or net savings. Do not add hypothetical scenarios to actually removed LOC.
 
-## Decisioni di riuso
+## Reuse decisions
 
-- **TradingAgents:** riusare eventualmente pattern di topologia dopo verifica della versione upstream e della licenza Apache-2.0. Gli agenti ricevono capability locali, non SDK/provider.
-- **Qlib:** mantenere `PriceBar`, provenance e SQLite come contratti locali. Valutare Qlib solo dietro un adapter, perché storage e dipendenze upstream sono più pesanti dello scope MVP.
-- **QuantLab:** adottare come riferimento progettuale il ciclo point-in-time e il veto del risk engine. Il repository non espone una licenza verificata nella revisione; non copiare codice senza autorizzazione.
-- **vectorbt:** usarlo per ricerca e benchmark vettoriale (`from_orders`, `from_signals` o adapter equivalente). Non usarlo come sostituto del replay event-driven: la parità live/backtest, la provenance e il ciclo Exchange Module restano responsabilità locale. La licenza upstream Apache-2.0 con Commons Clause richiede una verifica legale prima della distribuzione.
+- **TradingAgents:** possibly reuse topology patterns after verifying upstream version and Apache-2.0 license. Agents receive local capabilities, not SDKs/providers.
+- **Qlib:** keep `PriceBar`, provenance and SQLite as local contracts. Evaluate Qlib only behind an adapter, because upstream storage and dependencies are heavier than MVP scope.
+- **QuantLab:** adopt as design reference the point-in-time cycle and risk engine veto. The repository does not expose a verified license in the revision; do not copy code without authorization.
+- **vectorbt:** use it for research and vector benchmark (`from_orders`, `from_signals` or equivalent adapter). Do not use it as a substitute for event-driven replay: live/backtest parity, provenance and the Exchange Module cycle remain local responsibility. The upstream Apache-2.0 with Commons Clause license requires legal verification before distribution.
 
-## Vincoli locali preservati
+## Preserved local constraints
 
-- MVP: US equities, USD-only, long-only, hourly trend-following come contesto di ragionamento.
-- DB hub centrale, adapter sostituibili, calcoli deterministici e LLM fuori da risk/execution.
-- Backtest ufficiale e paper execution devono condividere il ciclo applicativo; benchmark veloci sono separati e dichiarati.
-- Ogni risultato deve conservare dataset, timestamp, cost model, versione formula e provenance.
+- MVP: US equities, USD-only, long-only, hourly trend-following as reasoning context.
+- Central DB hub, replaceable adapters, deterministic calculations and LLM outside risk/execution.
+- Official backtest and paper execution must share the application cycle; fast benchmarks are separate and declared.
+- Every result must preserve dataset, timestamp, cost model, formula version and provenance.
 
-## Prossima integrazione
+## Next integration
 
-Prima di introdurre qualunque dipendenza prior-art, implementare un'interfaccia locale minimale per quantitative research/backtesting e testarla con un fake. Solo un secondo adapter reale giustifica il seam; nessun adapter vectorbt/Qlib entra nel core finché non esiste un benchmark riproducibile e una schema review.
+Before introducing any prior-art dependency, implement a minimal local interface for quantitative research/backtesting and test it with a fake. Only a second real adapter justifies the seam; no vectorbt/Qlib adapter enters the core until a reproducible benchmark and a schema review exist.
 
-## Fonti
+## Sources
 
 - [TradingAgents](https://github.com/TauricResearch/TradingAgents)
 - [Qlib data](https://qlib.readthedocs.io/en/latest/component/data.html)

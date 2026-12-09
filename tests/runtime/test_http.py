@@ -532,7 +532,7 @@ def test_http_data_catalog_endpoint(runtime_setup, monkeypatch: pytest.MonkeyPat
     data = resp.json()
     assert set(data) == {"vendors", "commands", "domains", "credentials_set"}
     assert data["vendors"][0]["name"] == "yfinance"
-    # yfinance è keyless: nessuna credenziale -> configurato.
+    # yfinance is keyless: no credentials -> configured.
     assert data["credentials_set"]["yfinance"] is True
 
 
@@ -563,7 +563,7 @@ def test_http_data_catalog_credentials_set_boolean_only(runtime_setup, monkeypat
     assert resp.status_code == 200
     data = resp.json()
     assert data["credentials_set"] == {"yfinance": True, "fmp": True}
-    # Mai valori di credenziale, solo booleani.
+    # Never credential values, only booleans.
     assert all(isinstance(v, bool) for v in data["credentials_set"].values())
 
 
@@ -586,10 +586,10 @@ def test_http_risk_gate_rules_read(runtime_setup):
         "rule.system_halt.enabled",
     }
     assert expected <= keys
-    # system_halt è sempre bloccato (non si spegne).
+    # system_halt is always blocked (does not shut down).
     halt = next(r for r in body["rules"] if r["key"] == "rule.system_halt.enabled")
     assert halt["enabled"] is True and halt["locked"] is True and halt["thresholds"] == []
-    # Ogni soglia ha min/max/step/unit coerenti.
+    # Every threshold has consistent min/max/step/unit.
     for r in body["rules"]:
         for t in r["thresholds"]:
             assert set(t) == {"key", "value", "min", "max", "step", "unit"}
@@ -603,12 +603,12 @@ def test_http_update_risk_limits_flag_and_threshold(runtime_setup):
     resp = client.post(
         "/v1/commands/update_risk_limits",
         json={"limits": {"rule.no_short.enabled": False, "max_position_fraction": 0.15},
-              "reason": "Provo senza allo scoperto e posizione più larga", "confirm": True},
+              "reason": "I try without shorting and with a larger position", "confirm": True},
         headers={"Idempotency-Key": cmd_id, "X-Actor": "test_client"},
     )
     assert resp.status_code == 200
     assert resp.json()["ok"] is True
-    # La lettura riflette il cambiamento (applicato alla prossima valutazione).
+    # The read reflects the change (applied on the next evaluation).
     rules = client.get("/v1/read/risk_gate_rules").json()["rules"]
     no_short = next(r for r in rules if r["key"] == "rule.no_short.enabled")
     assert no_short["enabled"] is False
@@ -621,13 +621,13 @@ def test_http_update_risk_limits_out_of_bounds_refused(runtime_setup):
     client: TestClient = runtime_setup["client"]
     resp = client.post(
         "/v1/commands/update_risk_limits",
-        json={"limits": {"max_risk_per_trade_fraction": 0.9}, "reason": "troppo", "confirm": True},
+        json={"limits": {"max_risk_per_trade_fraction": 0.9}, "reason": "too high", "confirm": True},
         headers={"Idempotency-Key": str(uuid.uuid4()), "X-Actor": "test_client"},
     )
     assert resp.status_code == 200
     body = resp.json()
     assert body["ok"] is False
-    assert any("fuori dai bounds" in r or "rischio" in r.lower() for r in body["reasons"])
+    assert any("outside bounds" in r for r in body["reasons"])
 
 
 def test_http_update_risk_limits_requires_reason(runtime_setup):
@@ -639,5 +639,5 @@ def test_http_update_risk_limits_requires_reason(runtime_setup):
     )
     assert resp.status_code == 200
     assert resp.json()["ok"] is False
-    assert any("motivo" in r.lower() for r in resp.json()["reasons"])
+    assert any("reason" in r.lower() for r in resp.json()["reasons"])
 

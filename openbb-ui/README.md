@@ -1,19 +1,19 @@
 # Trading Agent Dashboard
 
-Dashboard read-only locale per desktop e mobile. Il launcher verifica `/health`
-prima di avviare il servizio, quindi il comando è sicuro da ripetere:
+Local read-only dashboard for desktop and mobile. The launcher checks `/health`
+before starting the service, so the command is safe to repeat:
 
 ```bash
 cd ~/trading-agent
 ./openbb-ui/openbb-ui
 ```
 
-Aprire `http://localhost:8765`. La dashboard espone solo:
+Open `http://localhost:8765`. The dashboard exposes only:
 
-- `GET /` — interfaccia responsive;
-- `GET /health` e `GET /api/health` — health check;
+- `GET /` — responsive interface;
+- `GET /health` and `GET /api/health` — health check;
 - `GET /api/dashboard` — read model;
-- nessun endpoint mutante.
+- no mutating endpoints.
 
-Il database e OpenBB non sono ancora collegati al read model: lo stato
-`unreachable` o `not connected` è esplicito e non rappresenta dati simulati.
+The database and OpenBB are not yet connected to the read model: the state
+`unreachable` or `not connected` is explicit and does not represent simulated data.

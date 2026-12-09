@@ -1,10 +1,10 @@
-# Persistenza SQLite MVP
+# SQLite MVP persistence
 
-**Stato: implementazione e verifica locale del 2026-10-31.** Questo modulo è la fondazione minima per un singolo servizio Python con scritture coordinate.
+**Status: local implementation and verification as of 2026-10-31.** This module is the minimum foundation for a single Python service with coordinated writes.
 
-## Avvio e ispezione
+## Startup and inspection
 
-Non serve un server database né una credenziale. Il gateway crea il file e applica le migrazioni quando viene aperto:
+No database server or credential is needed. The gateway creates the file and applies migrations when opened:
 
 ```python
 from decimal import Decimal
@@ -27,30 +27,30 @@ with SQLiteDatabase("data/trading.sqlite") as database:
     )
 ```
 
-Per ispezionare il file senza modificarlo:
+To inspect the file without modifying it:
 
 ```bash
 sqlite3 data/trading.sqlite '.schema'
 sqlite3 data/trading.sqlite 'select source, external_id, symbol, metric, value from observations;'
 ```
 
-## Contratto attuale
+## Current contract
 
-- `Observation` conserva valore come testo per non perdere cifre `Decimal`, timestamp normalizzati in UTC, `publication_date` e `reference_date`, payload grezzo e identificativo del record vendor.
-- `(source, external_id)` è la chiave di deduplicazione. `save()` restituisce `True` quando inserisce e `False` quando il record esiste già; una ripetizione non aggiorna silenziosamente dati già persistiti.
-- `SQLiteDatabase.transaction()` rende atomica una sequenza di scritture. Le query restano dentro il repository, non nei chiamanti.
-- Lo schema è versionato tramite `PRAGMA user_version`; le migrazioni sono applicate all’apertura.
-- `PriceBar` è il record OHLCV normalizzato: `symbol`, `interval`, timestamp, valori `Decimal`, `source`, `collected_at`, doppia data e payload raw. `MarketDataRepository` salva in modo idempotente sulla chiave `(symbol, interval, timestamp, source)` e legge storia completa o finestre `[start, end)` ordinate per timestamp. L'acquisizione prezzi passa attraverso OpenBB (`data.providers.openbb`); non esistono adapter Yahoo diretti.
-- La migrazione `002_create_price_bars` aggiunge la tabella e l'indice di lettura.
-- `scripts/ingest_market_data.py` è un runner guidato per OpenBB: adatta `data.models.PriceBar` al record storage e riporta inserimenti e duplicati per simbolo. `reference_date` usa il timestamp della barra; `publication_date` usa la data fornita dal provider oppure `collected_at`. La rete e le credenziali sono opt-in; i test del modulo usano un provider fake.
-- `indicator_values` conserva i derivati materializzati con parametri, watermark della barra finale, versione formula e stato; la chiave composta rende il worker idempotente. `outbox_events` collega la persistenza raw al worker con `event_key` deduplicato, claim, retry e stato processed.
-- `analysis.indicator_worker` consuma eventi `price_bar.committed`, materializza SMA v1 e offre `rebuild_sma()` dai raw. In development si può drenare l'outbox con `uv run --env-file .env python -m scripts.materialize_indicators --database data/trading-agent.db --window 20`.
-- `analysis.indicators` espone anche EMA, RSI Wilder, MACD, ATR Wilder e Pivot Points classici come funzioni pure parametrizzabili. Sono disponibili per test e successive capability, ma non vengono ancora persistiti dal worker: la materializzazione resta SMA-only finché la strategia MVP non chiude parametri e versioni formula.
-- `SQLiteDashboardReadModel.sma(symbol, window, interval)` legge solo valori `ready` da `indicator_values`; non calcola più on-the-fly. Se il worker non ha materializzato i dati, restituisce `()`.
+- `Observation` stores value as text to not lose `Decimal` digits, timestamps normalized in UTC, `publication_date` and `reference_date`, raw payload and vendor record identifier.
+- `(source, external_id)` is the deduplication key. `save()` returns `True` when it inserts and `False` when the record already exists; a repetition does not silently update already persisted data.
+- `SQLiteDatabase.transaction()` makes a sequence of writes atomic. Queries stay in the repository, not in callers.
+- The schema is versioned via `PRAGMA user_version`; migrations are applied at opening.
+- `PriceBar` is the normalized OHLCV record: `symbol`, `interval`, timestamp, `Decimal` values, `source`, `collected_at`, double date and raw payload. `MarketDataRepository` saves idempotently on key `(symbol, interval, timestamp, source)` and reads full history or windows `[start, end)` ordered by timestamp. Price acquisition goes through OpenBB (`data.providers.openbb`); there are no direct Yahoo adapters.
+- Migration `002_create_price_bars` adds the table and the read index.
+- `scripts/ingest_market_data.py` is a guided runner for OpenBB: adapts `data.models.PriceBar` to the storage record and reports inserts and duplicates per symbol. `reference_date` uses the bar timestamp; `publication_date` uses the date provided by the provider or `collected_at`. Network and credentials are opt-in; module tests use a fake provider.
+- `indicator_values` stores materialized derivatives with parameters, final bar watermark, formula version and state; the composite key makes the worker idempotent. `outbox_events` connects raw persistence to the worker with deduplicated `event_key`, claim, retry and processed status.
+- `analysis.indicator_worker` consumes `price_bar.committed` events, materializes SMA v1 and offers `rebuild_sma()` from raw. In development the outbox can be drained with `uv run --env-file .env python -m scripts.materialize_indicators --database data/trading-agent.db --window 20`.
+- `analysis.indicators` also exposes EMA, Wilder RSI, MACD, Wilder ATR and classic Pivot Points as parameterizable pure functions. Available for tests and subsequent capabilities, but not yet persisted by the worker: materialization remains SMA-only until the MVP strategy closes parameters and formula versions.
+- `SQLiteDashboardReadModel.sma(symbol, window, interval)` reads only `ready` values from `indicator_values`; it no longer calculates on the fly. If the worker has not materialized the data, it returns `()`.
 
-## Popolare il database con OpenBB
+## Populating the database with OpenBB
 
-Il runner sincrono salva barre OHLCV normalizzate nel database SQLite e può essere rieseguito senza duplicare righe:
+The synchronous runner saves normalized OHLCV bars into the SQLite database and can be re-run without duplicating rows:
 
 ```bash
 uv run python scripts/ingest_market_data.py AAPL \
@@ -59,22 +59,22 @@ uv run python scripts/ingest_market_data.py AAPL \
   --database data/trading-agent.db
 ```
 
-Il comando usa OpenBB con `yfinance` come provider predefinito. `source`, `collected_at`, `reference_date`, `publication_date` e `raw_payload` vengono conservati. La freshness non viene interpretata come dato live: per ora è rappresentata dal momento di raccolta.
+The command uses OpenBB with `yfinance` as default provider. `source`, `collected_at`, `reference_date`, `publication_date` and `raw_payload` are stored. Freshness is not interpreted as live data: for now it is represented by collection time.
 
-## Confini e percorso PostgreSQL/TimescaleDB
+## Boundaries and PostgreSQL/TimescaleDB path
 
-SQLite è adeguato al perimetro MVP: un singolo host e un writer coordinato, senza avviare un servizio separato. Non è una promessa per più writer concorrenti, ingestione ad alto volume o retention time-series di produzione. Se il workload supera queste soglie, il passo successivo è un adapter PostgreSQL con migrazioni SQL revisionate; TimescaleDB potrà aggiungere hypertable e policy time-series sul lato PostgreSQL. Non basta cambiare una URL e SQLite non implementa TimescaleDB.
+SQLite is adequate for the MVP perimeter: a single host and a coordinated writer, without starting a separate service. It is not a promise for multiple concurrent writers, high-volume ingestion or production time-series retention. If the workload exceeds these thresholds, the next step is a PostgreSQL adapter with reviewed SQL migrations; TimescaleDB may add hypertable and time-series policies on the PostgreSQL side. It is not enough to change a URL and SQLite does not implement TimescaleDB.
 
-Il package non contiene chiamate vendor, cache, logica LLM o order execution. Il modello `Observation` è volutamente neutro e non sostituisce i contratti finanziari che verranno allineati con la chat vendor.
+The package contains no vendor calls, cache, LLM logic or order execution. The `Observation` model is intentionally neutral and does not replace financial contracts that will be aligned with the vendor chat.
 
-## Persistenza Configurazioni e Segreti
+## Settings and Secrets persistence
 
-- **Impostazioni e Prompt versionati**: memorizzati in tabelle dedicate (`settings_versions`, `prompt_versions`) con tracciamento di autore, motivo e timestamp.
-- **Backup online**: gestiti tramite API di backup SQLite in `data/backups/` con metadati registrati in `backup_records` e rotazione automatica.
-- **Segreti**: memorizzati in `secrets.env` accanto al DB (stesso volume Docker, fuori dal repository) protetti con permessi rigorosi `0600` e scrittura atomica, completamente isolati dal database e dai log.
+- **Settings and versioned Prompts**: stored in dedicated tables (`settings_versions`, `prompt_versions`) with tracking of author, reason and timestamp.
+- **Online backup**: managed through the SQLite backup API in `data/backups/` with metadata registered in `backup_records` and automatic rotation.
+- **Secrets**: stored in `secrets.env` next to the DB (same Docker volume, outside the repository) protected with strict `0600` permissions and atomic writing, completely isolated from the database and logs.
 
-## Nuove tabelle Notizie e Calendario (Migrazione 009)
-- `news_sources`: gestisce le fonti esterne (provider `alpaca`, `rss`, `openbb`), URL, stato (`ok`, `error`, `unavailable`), `last_error` e `last_fetch_ts`.
-- `news`: memorizza gli articoli di notizie con headline, summary, full_text, `url` (univoco), `source_id`, `provider`, `published_ts`, `tickers_json`, `themes_json`, `image_url` e `has_full_text`.
-- `news_usage`: registra la traccia d'uso delle notizie da parte degli agenti o di Luca (`read`, `cited`, `forwarded`), con `cycle_id`, `chat_id`, `tool_call_id` e `note`.
-- `calendar_events`: calendario unificato per eventi macro ed earnings (`kind`), con timestamp, titolo, paese, ticker, importanza, actual, forecast, previous e source.
+## News and Calendar new tables (Migration 009)
+- `news_sources`: manages external sources (provider `alpaca`, `rss`, `openbb`), URL, status (`ok`, `error`, `unavailable`), `last_error` and `last_fetch_ts`.
+- `news`: stores news articles with headline, summary, full_text, `url` (unique), `source_id`, `provider`, `published_ts`, `tickers_json`, `themes_json`, `image_url` and `has_full_text`.
+- `news_usage`: records news usage trace by agents or Luca (`read`, `cited`, `forwarded`), with `cycle_id`, `chat_id`, `tool_call_id` and `note`.
+- `calendar_events`: unified calendar for macro and earnings events (`kind`), with timestamp, title, country, ticker, importance, actual, forecast, previous and source.

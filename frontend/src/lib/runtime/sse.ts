@@ -67,7 +67,7 @@ export function subscribeEvents({ url, initialAfter, onEvent, onStatus }: Option
 
 /** Event names the Runtime emits (runtime/, execution/, workflows/). Named SSE events need a listener each. */
 export const EVENT_TYPES = [
-  // Ufficio (backend-ufficio): live chat, tool calls and agent state.
+  // Office (backend-ufficio): live chat, tool calls and agent state.
   "agent.status",
   "chat.message",
   "tool.started",
@@ -76,7 +76,7 @@ export const EVENT_TYPES = [
   "dossier.updated",
   "proposal.submitted",
   "proposal.decided",
-  // Bridge agent (assistente backend): conversation, live turn, proposed actions, briefing.
+  // Bridge agent (assistant backend): conversation, live turn, proposed actions, briefing.
   "bridge.message",
   "bridge.status",
   "bridge.action",
@@ -86,7 +86,7 @@ export const EVENT_TYPES = [
   "annotation.created",
   "annotation.updated",
   "annotation.struck",
-  // News environment (notizie backend): ingestion, agent use, source state.
+  // News environment (news backend): ingestion, agent use, source state.
   "news.ingested",
   "news.used",
   "news.source",

@@ -377,7 +377,7 @@ function AccountSheet({
   }
   const addCustomKey = async () => {
     const err = validateCustomKeyName(newKeyName)
-    if (err || !newKeyName.trim() || !newKeyValue.trim()) { setCustomKeyError(err || "Nome e valore richiesti."); return }
+    if (err || !newKeyName.trim() || !newKeyValue.trim()) { setCustomKeyError(err || "Name and value required."); return }
     setCustomKeyError("")
     setBusy(true)
     upsertCustomKey.mutate({ id: account.id, name: newKeyName.trim(), payload: { value: newKeyValue } })

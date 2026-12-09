@@ -684,28 +684,28 @@ def is_account_scoped_key(key: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# First-start migration (ADR 0007 punto 10, emendato 2026-12-06)
+# First-start migration (ADR 0007 point 10, amended 2026-12-06)
 # ---------------------------------------------------------------------------
 
 def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None) -> Any | None:
-    """Adotta il legacy ``trading-agent.db`` come primo conto, una sola volta.
+    """Adopts the legacy ``trading-agent.db`` as the first account, only once.
 
-    Se non esistono ancora conti e ``<data_dir>/trading-agent.db`` esiste, crea
-    il conto "Main" adottando quel file DB e importa UNA VOLTA i valori
-    broker e LLM presenti nell'ambiente di processo / vecchio store segreti
-    (``storage.secrets.runtime_env()``). Dopo questa operazione l'ambiente non
-    viene più letto per quei valori.
+    If no accounts exist yet and ``<data_dir>/trading-agent.db`` exists, it creates
+    the "Main" account by adopting that DB file and imports ONCE the broker
+    and LLM values present in the process environment / old secrets store
+    (``storage.secrets.runtime_env()``). After this operation the environment
+    is no longer read for those values.
     """
     dd = _resolve_data_dir(data_dir)
     legacy_db = dd / "trading-agent.db"
     if not legacy_db.is_file():
         return None
     if store.list_accounts():
-        return None  # già migrato / conti già presenti
+        return None  # already migrated / accounts already present
 
     env = runtime_env()
 
-    # Valori broker dal vecchio ambiente / store segreti.
+    # Broker values from the old environment / secrets store.
     broker_url = (env.get("ALPACA_TRADING_URL") or "").strip() or None
     api_key = (env.get("ALPACA_API_KEY") or "").strip()
     secret_key = (env.get("ALPACA_SECRET_KEY") or "").strip()
@@ -719,7 +719,7 @@ def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None
     if secret_key:
         store.set_secret(account.id, SECRET_KIND_BROKER, "secret_key", secret_key)
 
-    # Endpoint LLM chiamato col nome dell'host (es. "openrouter").
+    # LLM endpoint called with the host name (e.g. "openrouter").
     llm_base_url = (env.get("LLM_BASE_URL") or "").strip()
     llm_api_key = (env.get("LLM_API_KEY") or "").strip()
     llm_model = (env.get("LLM_MODEL") or "").strip()
@@ -735,7 +735,7 @@ def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None
             store.set_secret(account.id, SECRET_KIND_LLM, endpoint_name, llm_api_key)
 
     logger.info(
-        "Migrazione primo conto: adottato %s come conto %s (%s)",
+        "First account migration: adopted %s as account %s (%s)",
         legacy_db,
         account.id,
         account.name,

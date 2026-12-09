@@ -255,7 +255,7 @@ class CycleRunner:
         spent = float(row[0] or 0)
         if spent >= float(limit):
             raise DailyBudgetExceeded(
-                f"Budget giornaliero di {agent_name} esaurito: {spent:.2f} su {float(limit):.2f} USD"
+                f"Daily budget of {agent_name} exhausted: {spent:.2f} of {float(limit):.2f} USD"
             )
 
     def _mark_not_executed(self, reasons: str) -> None:
@@ -274,10 +274,10 @@ class CycleRunner:
         """Where and when the agent is: the models otherwise assume their training date."""
         now = self.get_now()
         return (
-            f"Data e ora correnti: {now.strftime('%Y-%m-%d %H:%M')} UTC ({now.strftime('%A')}). "
-            f"Ciclo #{self.cycle_id} sul ticker {self.ticker}. "
-            "Lavori in autonomia: nessun umano risponde in questa chat, quindi non fare domande "
-            "e agisci con i tool."
+            f"Current date and time: {now.strftime('%Y-%m-%d %H:%M')} UTC ({now.strftime('%A')}). "
+            f"Cycle #{self.cycle_id} on ticker {self.ticker}. "
+            "You work autonomously: no human answers in this chat, so do not ask questions "
+            "and act with the tools."
         )
 
     def _coordinator(self) -> str:
@@ -287,7 +287,7 @@ class CycleRunner:
         """Wake the coordinator that stopped talking without a proposal or a decision.
 
         Models sometimes end a turn with prose ("shall I proceed?") as if a human were there.
-        Instead of closing the cycle as Rimando at once, remind it twice that it must act.
+        Instead of closing the cycle as auto-deferred at once, remind it twice that it must act.
         """
         if self._nudges >= _MAX_COORDINATOR_NUDGES:
             return False
@@ -296,17 +296,17 @@ class CycleRunner:
         chat_id = self.db.get_or_create_chat(coordinator, self.ticker)
         if coordinator.startswith("ticker:"):
             todo = (
-                f"in questo ciclo #{self.cycle_id} non hai ancora inviato nessuna proposta (tesi e "
-                "proposte dei cicli precedenti non contano): "
-                "interroga gli specialisti con send_message oppure, se hai già i contributi, "
-                "registra la tesi con write_thesis e invia la proposta con submit_proposal"
+                f"in this cycle #{self.cycle_id} you have not yet submitted any proposal (thesis and "
+                "proposals from previous cycles do not count): "
+                "question the specialists with send_message or, if you already have the contributions, "
+                "record the thesis with write_thesis and send the proposal with submit_proposal"
             )
         else:
-            todo = "interroga gli Analyst con send_message oppure decidi con accept_order o defer"
+            todo = "question the Analysts with send_message or decide with accept_order or defer"
         self.db.append_message(
             chat_id=chat_id,
             author="system",
-            text=f"Nessuno risponderà a domande: prosegui ora, {todo}.",
+            text=f"No one will answer questions: proceed now, {todo}.",
             kind="original",
             cycle_id=self.cycle_id,
             ts=self.get_now_iso(),
@@ -425,7 +425,7 @@ class CycleRunner:
                 chat=sym,
                 when_ts=next_iso,
                 source=TaskSource.AGENT.value,
-                reason=f"Controllo programmato successivo su {sym}",
+                reason=f"Next scheduled check on {sym}",
                 data={"ticker": sym},
             )
 
@@ -437,12 +437,12 @@ class CycleRunner:
             try:
                 draft_dict = (self.env.current_draft(self.ticker) or {}).get("draft")
             except Exception:
-                logger.exception("Bozza non calcolabile per %s", self.ticker)
+                logger.exception("Draft not computable for %s", self.ticker)
                 draft_dict = None
         if not draft_dict or draft_dict.get("side") != action:
             return Outcome(
                 status="deferred",
-                reasons=("Nessuna bozza dell'ordine valida presente nello stato",),
+                reasons=("No valid order draft present in state",),
                 action=action,
             )
 
@@ -565,7 +565,7 @@ class CycleRunner:
                     )
                 return result
             except DailyBudgetExceeded as exc:
-                # No retry: a coordinator without budget ends the cycle as Rimando, a specialist
+                # No retry: a coordinator without budget ends the cycle as auto-deferred, a specialist
                 # is skipped and the cycle goes on without it.
                 self.db.add_inbox("warning", str(exc), ts=self.get_now_iso())
                 return None
@@ -576,17 +576,17 @@ class CycleRunner:
                     continue
                 # All 2 retries exhausted
                 if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
-                    # Coordinator failure -> deterministic Rimando + inbox
+                    # Coordinator failure -> deterministic auto-deferral + inbox
                     self.db.add_inbox(
                         "error",
-                        f"Fallimento {'PM' if agent_name in ('pm', 'portfolio_manager') else agent_name} su {self.ticker}: {exc}",
+                        f"Failure of {'PM' if agent_name in ('pm', 'portfolio_manager') else agent_name} on {self.ticker}: {exc}",
                         ts=self.get_now_iso(),
                     )
                     pm_chat_id = self.db.get_or_create_chat("portfolio_manager", self.ticker)
                     self.db.append_message(
                         chat_id=pm_chat_id,
                         author="system",
-                        text=f"Rimando: fallimento persistente di {agent_name} ({exc}).",
+                        text=f"Auto-deferred: persistent failure of {agent_name} ({exc}).",
                         kind="original",
                         cycle_id=self.cycle_id,
                         ts=self.get_now_iso(),
@@ -597,7 +597,7 @@ class CycleRunner:
                     err_msg_id = self.db.append_message(
                         chat_id=chat_id,
                         author=agent_name,
-                        text=f"Errore durante l'elaborazione dell'agente {agent_name}: {exc}",
+                        text=f"Error while processing agent {agent_name}: {exc}",
                         kind="original",
                         cycle_id=self.cycle_id,
                         ts=self.get_now_iso(),
@@ -612,7 +612,7 @@ class CycleRunner:
                     self.db.append_message(
                         chat_id=pm_chat_id,
                         author=agent_name,
-                        text=f"Segnalazione errore da {agent_name}: {exc}",
+                        text=f"Error report from {agent_name}: {exc}",
                         kind="original",
                         cycle_id=self.cycle_id,
                         ts=self.get_now_iso(),
@@ -636,15 +636,15 @@ class CycleRunner:
                     if budget.get("total", 0) >= self.settings.budgets.cycle_budget:
                         self.db.add_inbox(
                             "warning",
-                            f"Budget ciclo esaurito per {self.ticker} (utilizzati: {budget.get('total')})",
+                            f"Cycle budget exhausted for {self.ticker} (used: {budget.get('total')})",
                             ts=self.get_now_iso(),
                         )
                         self.db.append_message(
                             chat_id=pm_chat_id,
                             author="system",
                             text=(
-                                f"Rimando deterministico: budget del ciclo "
-                                f"({self.settings.budgets.cycle_budget}) esaurito."
+                                f"Deterministic auto-deferral: cycle budget "
+                                f"({self.settings.budgets.cycle_budget}) exhausted."
                             ),
                             kind="original",
                             cycle_id=self.cycle_id,
@@ -690,7 +690,7 @@ class CycleRunner:
                             if outcome.is_submitted or outcome.is_queued or outcome.is_pending:
                                 self.db.connection.execute("UPDATE proposals SET status='accepted' WHERE id=? AND status='processing'", (proposal_row["id"],))
                                 self.db.write_dossier_section(self.ticker, "risk", {
-                                    "verdict": "approved", "rationale": "Risk Gate superato", "guardrails": [],
+                                    "verdict": "approved", "rationale": "Risk Gate passed", "guardrails": [],
                                 }, "risk_gate", self.get_now_iso())
                                 self._close_cycle("accepted")
                                 return "accepted"
@@ -698,7 +698,7 @@ class CycleRunner:
                             self.db.connection.execute("UPDATE proposals SET status='deferred' WHERE id=? AND status='processing'", (proposal_row["id"],))
                             self.db.add_inbox("warning", f"Risk Gate {self.ticker}: {reasons}", ts=self.get_now_iso())
                             self.db.append_message(chat_id=pm_chat_id, author="system",
-                                text=f"Rimando: ordine non eseguito. Motivo: {reasons}",
+                                text=f"Auto-deferred: order not executed. Reason: {reasons}",
                                 cycle_id=self.cycle_id, ts=self.get_now_iso())
                             self.db.write_dossier_section(self.ticker, "status", "monitoring", "risk_gate", self.get_now_iso())
                             self.db.write_dossier_section(self.ticker, "risk", {
@@ -739,8 +739,8 @@ class CycleRunner:
                                             chat_id=pm_chat_id,
                                             author="system",
                                             text=(
-                                                f"Rimando: ordine non eseguito ({outcome.status}). "
-                                                f"Motivo: {reasons_str}"
+                                                f"Auto-deferred: order not executed ({outcome.status}). "
+                                                f"Reason: {reasons_str}"
                                             ),
                                             kind="original",
                                             cycle_id=self.cycle_id,
@@ -794,7 +794,7 @@ class CycleRunner:
                     if not agents_to_step:
                         if self._nudge_coordinator():
                             continue
-                        # Nobody has unread messages -> default Rimando to prevent hanging
+                        # Nobody has unread messages -> default auto-deferral to prevent hanging
                         self._ensure_future_scheduled_task()
                         self._close_cycle("auto_deferred")
                         return "auto_deferred"
@@ -833,7 +833,7 @@ class CycleRunner:
                                             role="tool",
                                             tool_call_id=tc.id,
                                             name=tc.name,
-                                            content=f"Errore: tool sconosciuto '{tc.name}'",
+                                            content=f"Error: unknown tool '{tc.name}'",
                                         )
                                     )
                                     continue
@@ -849,10 +849,10 @@ class CycleRunner:
                                                 tool_call_id=tc.id,
                                                 name=tc.name,
                                                 content=(
-                                                    "Errore: decisione non registrata. "
-                                                    "Hai appena scritto a "
-                                                    f"{', '.join(waiting)}: attendi i loro "
-                                                    "contributi e decidi al turno successivo."
+                                                    "Error: decision not recorded. "
+                                                    "You just wrote to "
+                                                    f"{', '.join(waiting)}: wait for their "
+                                                    "contributions and decide on the next turn."
                                                 ),
                                             )
                                         )
@@ -879,7 +879,7 @@ class CycleRunner:
                                             role="tool",
                                             tool_call_id=tc.id,
                                             name=tc.name,
-                                            content=f"Errore: {e}",
+                                            content=f"Error: {e}",
                                         )
                                     )
 

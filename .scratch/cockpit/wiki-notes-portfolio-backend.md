@@ -1,38 +1,19 @@
-# Portafoglio backend: note per la wiki
+# Portfolio backend: wiki notes
 
-Branch `claude/portafoglio-backend-e1577c`. Contratto: `.scratch/cockpit/handoff-backend-portfolio.md`;
-riferimento API aggiornato in `docs/dashboard.md` §2.5.
+Branch `claude/portafoglio-backend-e1577c`. Contract: `.scratch/cockpit/handoff-backend-portfolio.md`; API reference updated in `docs/dashboard.md` §2.5.
 
-## Cosa fa
-- **Read model**: `portfolio_summary`, `positions`, `allocation`, `performance`, `attribution`, `risk_limits`,
-  `risk_limits_history`; `trades` esteso (`pnl`, `r_multiple`, `duration_s`, `proposed_by`, `stop_price`,
-  `target_price`, `qty_remaining`); `equity_history` con `drawdown_fraction`. Query in `runtime/portfolio.py`
-  (connessione read-only), metriche pure in `analysis/portfolio_metrics.py`.
-- **Limiti Risk Gate versionati** (`execution/risk_limits.py`, tabella `risk_limits_versions`, migrazione 7):
-  `office.toml` resta la versione 0 virtuale; ogni modifica dal cockpit è una nuova versione con attore, motivo,
-  prima/dopo, voce in Inbox ed evento `risk_limits.updated`. `Office.build_risk_gate_context` e il ciclo leggono la
-  versione attiva a ogni valutazione (nessun riavvio). I motivi del Risk Gate citano la soglia reale.
-- **Comandi**: `update_risk_limits`, `close_position`, `modify_exit` (+ `dry_run`). `execution/position_exits.py`
-  (`PositionExits`) gestisce anteprima, Halt, Risk Gate e broker; `ClosePosition`/`ModifyExit` sono comandi "di rete"
-  (handler fuori transazione, come `ApproveOrder`); `dry_run` non scrive e non emette eventi di comando.
-- **Trade**: colonne nuove `stop_price`, `target_price`, `initial_stop`, `proposed_by`, `closed_qty`,
-  `realized_pnl` (chiusure parziali: quantità residua = `qty - closed_qty`). `proposed_by` si fissa all'ingresso dallo
-  stato del ticker (suggerimento `buy` con convinzione massima, altrimenti la decisione del PM).
-- **Eventi** (pubblicati solo al commit): `portfolio.updated`, `position.changed` (`opened|reduced|closed|exit_levels|
-  trailing_stop`), `risk_limits.updated`, nuovo `trade.reduced`; `reconcile_broker` emette anche `portfolio.updated`.
+## What it does
+- **Read model**: `portfolio_summary`, `positions`, `allocation`, `performance`, `attribution`, `risk_limits`, `risk_limits_history`; `trades` extended (`pnl`, `r_multiple`, `duration_s`, `proposed_by`, `stop_price`, `target_price`, `qty_remaining`); `equity_history` with `drawdown_fraction`. Queries in `runtime/portfolio.py` (read-only connection), pure metrics in `analysis/portfolio_metrics.py`.
+- **Versioned Risk Gate limits** (`execution/risk_limits.py`, `risk_limits_versions` table, migration 7): `office.toml` remains virtual version 0; every cockpit change is a new version with actor, reason, before/after, Inbox entry and `risk_limits.updated` event. `Office.build_risk_gate_context` and the cycle read the active version at every evaluation (no restart). Risk Gate reasons cite the actual threshold.
+- **Commands**: `update_risk_limits`, `close_position`, `modify_exit` (+ `dry_run`). `execution/position_exits.py` (`PositionExits`) handles preview, Halt, Risk Gate and broker; `ClosePosition`/`ModifyExit` are "network" commands (handler outside transaction, like `ApproveOrder`); `dry_run` writes nothing and emits no command events.
+- **Trade**: new columns `stop_price`, `target_price`, `initial_stop`, `proposed_by`, `closed_qty`, `realized_pnl` (partial closures: residual quantity = `qty - closed_qty`). `proposed_by` fixed at entry from ticker state (suggestion `buy` with max conviction, otherwise PM decision).
+- **Events** (published only at commit): `portfolio.updated`, `position.changed` (`opened|reduced|closed|exit_levels|trailing_stop`), `risk_limits.updated`, new `trade.reduced`; `reconcile_broker` also emits `portfolio.updated`.
 
-## Scelte da ricordare
-- Bounds: rischio per trade 0,1–5%, posizione 1–25%, settore 5–60%, posizioni aperte 1–100, riserva di cassa 0–50%,
-  R:R minimo 1–10, embargo utili 0–10 giorni. Fuori range = `ok:false` con un motivo per violazione.
-- Uscita manuale = `exit_reason: pm_sell`. Il fill di una vendita manuale già nota alla chiusura (broker finto) non viene
-  riapplicato dallo stream (`exit_recorded` sull'ordine); con broker reale il fill arriva dallo stream e le vendite
-  locali sono `pm_sell` (quantità < residua = chiusura parziale).
-- `modify_exit`: stringere lo stop è sempre ok (anche in Halt); allargarlo passa dal solo controllo rischio per trade
-  del Risk Gate. Ordine protettivo modificato con `modify_stop`/`modify_take_profit` del broker.
-- Portafoglio vuoto: `portfolio_summary` a zero con `ts` null. Metriche con pochi dati: `null` + `insufficient`.
-- `usage` dei limiti non include l'embargo utili.
-- **Non verificato su broker reale**: `AlpacaBracketAdapter.close_position` (cancella le gambe, vendita market/limit,
-  OCO sul residuo) è provato solo con un client finto; serve una prova su paper account.
-- Scenario di sviluppo (`scripts/dev_cockpit_scenario.py`): 6 posizioni su 4 settori (Technology ~27% su limite 32%),
-  ~26 trade chiusi, equity oltre un anno correlata a SPY, una modifica ai limiti, broker finto che esegue
-  `close_position`/`modify_exit`. Smoke HTTP/SSE reale su porta 8770.
+## Things to remember
+- Bounds: risk per trade 0.1–5%, position 1–25%, sector 5–60%, open positions 1–100, cash reserve 0–50%, min R:R 1–10, earnings embargo 0–10 days. Out of range = `ok:false` with a reason per violation.
+- Manual exit = `exit_reason: pm_sell`. A manual sale fill already known at close (fake broker) is not re-applied by stream (`exit_recorded` on order); with real broker the fill arrives from stream and local sales are `pm_sell` (quantity < residual = partial close).
+- `modify_exit`: tightening stop is always ok (even in Halt); widening passes only the Risk Gate per-trade check. Protective order modified with broker `modify_stop`/`modify_take_profit`.
+- Empty portfolio: `portfolio_summary` at zero with `ts` null. Metrics with little data: `null` + `insufficient`.
+- `usage` of limits doesn't include earnings embargo.
+- **Not verified on real broker**: `AlpacaBracketAdapter.close_position` (cancels legs, market/limit sale, OCO on residual) is proven only with a fake client; needs a paper account test.
+- Dev scenario (`scripts/dev_cockpit_scenario.py`): 6 positions on 4 sectors (Technology ~27% on 32% limit), ~26 closed trades, equity over one year correlated to SPY, one limit change, fake broker executing `close_position`/`modify_exit`. Real HTTP/SSE smoke on port 8770.

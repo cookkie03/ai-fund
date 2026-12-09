@@ -41,5 +41,5 @@ export function Chart({ state }: { state: ChartState }) {
     chart.timeScale().fitContent()
     return () => chart.remove()
   }, [state.bars, state.indicators, state.drawings, state.timeframe])
-  return <div className="chart" ref={container} role="img" aria-label={`Grafico ${state.symbol}, intervallo ${state.timeframe}. Ultima chiusura ${state.bars.at(-1)?.close ?? 'non disponibile'}.`} />
+  return <div className="chart" ref={container} role="img" aria-label={`Chart ${state.symbol}, interval ${state.timeframe}. Last close ${state.bars.at(-1)?.close ?? 'not available'}.`} />
 }

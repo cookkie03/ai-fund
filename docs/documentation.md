@@ -1,37 +1,37 @@
-# Documentazione del progetto
+# Project documentation
 
-Stato: routine operativa richiesta da Luca il 2026-10-30. La documentazione accompagna ogni avanzamento; le proposte architetturali restano tali finché vengono concordate.
+Status: operational routine requested by Luca on 2026-10-30. Documentation accompanies every advancement; architectural proposals remain such until agreed.
 
-## Fonti e responsabilità
+## Sources and responsibilities
 
-| Dove | Responsabilità | Quando aggiornare |
+| Where | Responsibility | When to update |
 |---|---|---|
-| `README.md` | Ingresso per chi legge il repository: scopo, stato reale, avvio e link | Quando cambiano stato, setup o percorso di lettura |
-| `docs/architecture.md` | Organizzazione approvata del codice, regole di dipendenza e proposte dei contratti ancora da definire | Quando concordiamo o cambiamo contratti e struttura |
-| `docs/research/` | Ricerca tecnica datata, con link alle fonti ufficiali | Quando una scelta dipende da documentazione esterna o cambiano fatti rilevanti |
-| Wiki, pagine tematiche | Requisiti e decisioni condivise con motivazioni | Quando Luca decide o emergono nuovi requisiti |
-| Wiki, board e hot-cache | Attività e contesto per la sessione successiva | Dopo ogni avanzamento rilevante |
-| Wiki, log | Registro append-only di operazioni e limiti | Dopo ogni operazione rilevante |
-| `AGENTS.md` | Regole e puntatori per gli agenti | Quando cambia la procedura di lavoro |
+| `README.md` | Entry point for repository readers: purpose, actual status, startup and links | When status, setup or reading path changes |
+| `docs/architecture.md` | Approved code organization, dependency rules and contract proposals still to be defined | When we agree on or change contracts and structure |
+| `docs/research/` | Dated technical research, with links to official sources | When a choice depends on external documentation or relevant facts change |
+| Wiki, thematic pages | Shared requirements and decisions with motivations | When Luca decides or new requirements emerge |
+| Wiki, board and hot-cache | Activity and context for the next session | After every significant advancement |
+| Wiki, log | Append-only register of operations and limits | After every relevant operation |
+| `AGENTS.md` | Rules and pointers for agents | When the working procedure changes |
 
-La wiki resta la fonte di requisiti e decisioni. Il codice, i test eseguiti e le verifiche datate attestano il comportamento effettivo. Nei documenti tecnici si collegano le pagine pertinenti della wiki per evitare copie destinate a divergere.
+The wiki remains the source of requirements and decisions. Code, executed tests and dated verifications attest actual behavior. Technical documents connect to relevant wiki pages to avoid copies destined to diverge.
 
-## Routine per ogni step
+## Routine for each step
 
-1. Consultare la wiki prima del lavoro e annotare i requisiti pertinenti. Il consulente wiki risponde da quelle fonti e segnala contraddizioni; la risposta conserva i riferimenti alle pagine.
-2. Identificare se l'output è una proposta, una decisione concordata, un'implementazione o una verifica. Riportare questo stato nel documento interessato.
-3. Aggiornare nello stesso step i documenti toccati dal cambiamento: contratto del modulo, esempi d'uso, configurazione e test quando esistono davvero.
-4. Registrare decisioni e avanzamenti nella wiki, con owner, link di dettaglio, evidenza datata e limiti. Una suite non eseguita non diventa verde per effetto di una modifica documentale.
-5. Prima di chiudere, verificare link locali, coerenza tra README e struttura presente, correttezza dei comandi documentati e `git diff --check`. Eseguire gli esempi quando esiste il relativo software; indicare esplicitamente quelli non eseguiti.
+1. Consult the wiki before work and note relevant requirements. The wiki consultant answers from those sources and flags contradictions; the answer retains references to pages.
+2. Identify whether the output is a proposal, an agreed decision, an implementation or a verification. Report this state in the interested document.
+3. Update in the same step the documents touched by the change: module contract, usage examples, configuration and tests when they really exist.
+4. Record decisions and advancements in the wiki, with owner, detail link, dated evidence and limits. A suite not executed does not become green by virtue of a documented change.
+5. Before closing, verify local links, consistency between README and present structure, correctness of documented commands and `git diff --check`. Execute examples when the relative software exists; explicitly indicate those not executed.
 
-Il sub-agent documentazione prepara e aggiorna i documenti del repository; l'agente principale verifica l'allineamento con codice e wiki e coordina le scritture per evitare conflitti.
+The documentation sub-agent prepares and updates repository documents; the main agent verifies alignment with code and wiki and coordinates writes to avoid conflicts.
 
-## Skill installate per la documentazione
+## Installed documentation skills
 
-- [`find-skills`](../.agents/skills/find-skills/SKILL.md), da [vercel-labs/skills](https://github.com/vercel-labs/skills): ricerca di skill. Installata su richiesta di Luca tramite `npx skills add https://github.com/vercel-labs/skills --skill find-skills --yes --agent codex`.
-- [`readme-blueprint-generator`](../.agents/skills/readme-blueprint-generator/SKILL.md), da [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/readme-blueprint-generator): costruisce il README partendo da architettura, struttura, workflow e test. Installata project-local con `npx skills add https://github.com/github/awesome-copilot --skill readme-blueprint-generator --yes --agent codex` e applicata a questo setup.
-- Le skill di Matt Pocock già presenti restano disponibili; `writing-for-agents` guida le modifiche a istruzioni per agenti, `codebase-design` le interfacce e `code-review` la revisione delle modifiche.
+- [`find-skills`](../.agents/skills/find-skills/SKILL.md), from [vercel-labs/skills](https://github.com/vercel-labs/skills): skill search. Installed on Luca's request via `npx skills add https://github.com/vercel-labs/skills --skill find-skills --yes --agent codex`.
+- [`readme-blueprint-generator`](../.agents/skills/readme-blueprint-generator/SKILL.md), from [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/readme-blueprint-generator): builds the README from architecture, structure, workflow and tests. Installed project-local with `npx skills add https://github.com/github/awesome-copilot --skill readme-blueprint-generator --yes --agent codex` and applied to this setup.
+- The Matt Pocock skills already present remain available; `writing-for-agents` guides changes to agent instructions, `codebase-design` interfaces and `code-review` change review.
 
-La skill README usa come esempi sorgenti `.github/copilot/`; qui le sorgenti effettive sono `AGENTS.md`, `docs/architecture.md` e la wiki adiacente. La convenzione del progetto prevale: non si crea una seconda copia della documentazione per imitare quei path. La skill non esegue sincronizzazione automatica né crea un sito: la manutenzione è parte del lavoro di ogni sessione.
+The README skill uses `.github/copilot/` sources as examples; here the actual sources are `AGENTS.md`, `docs/architecture.md` and the adjacent wiki. Project convention prevails: no second copy of documentation is created to imitate those paths. The skill performs no automatic synchronization nor creates a site: maintenance is part of every session's work.
 
-Le installazioni sono locali in `.agents/skills/` e registrate in `skills-lock.json`, senza installazioni globali. Le nuove skill saranno scoperte dal catalogo dell'app al suo aggiornamento; in questa sessione sono state lette e applicate direttamente.
+Installations are local in `.agents/skills/` and registered in `skills-lock.json`, without global installations. New skills will be discovered from the app catalog at its update; in this session they have been read and applied directly.

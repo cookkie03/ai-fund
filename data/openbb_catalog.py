@@ -1,18 +1,18 @@
-"""Catalogo OpenBB costruito per introspezione runtime.
+"""OpenBB catalog built for runtime introspection.
 
-Espone l'intero catalogo OpenBB (tutti i vendor, tutti i comandi) come dati
-plain: nessun tipo o namespace OpenBB attraversa questo modulo.
+Exposes the entire OpenBB catalog (all vendors, all commands) as plain
+data: no OpenBB type or namespace crosses this module.
 
-Struttura restituita:
-- ``vendors``: un entry per ogni fornitore, con i comandi che serve e i campi
-  di credenziale che richiede (lista vuota per i vendor senza chiave, es.
+Returned structure:
+- ``vendors``: one entry per vendor, with the commands it serves and the
+  credential fields it requires (empty list for keyless vendors, e.g.
   yfinance, sec, oecd, imf, federal_reserve, government_us).
-- ``commands``: un entry per ogni comando, con i fornitori che lo servono e il
-  dominio di primo livello (equity, economy, news, crypto, ...).
-- ``domains``: raggruppamento dei comandi per dominio di primo livello.
+- ``commands``: one entry per command, with the providers that serve it and
+  the top-level domain (equity, economy, news, crypto, ...).
+- ``domains``: grouping of commands by top-level domain.
 
-I nomi di rotta sono restituiti senza il punto iniziale (es.
-``"equity.price.historical"``) così da poterli usare direttamente con il
+Route names are returned without the leading dot (e.g.
+``"equity.price.historical"``) so they can be used directly with the
 gateway.
 """
 
@@ -24,7 +24,7 @@ from typing import Any
 
 @dataclass(frozen=True)
 class CatalogVendor:
-    """Un fornitore OpenBB con i comandi che serve e le credenziali necessarie."""
+    """An OpenBB vendor with the commands it serves and the credentials it requires."""
 
     name: str
     commands: list[str] = field(default_factory=list)
@@ -33,16 +33,16 @@ class CatalogVendor:
 
 @dataclass(frozen=True)
 class CatalogCommand:
-    """Un comando OpenBB con i fornitori che lo servono e il suo dominio."""
+    """An OpenBB command with the providers that serve it and its domain."""
 
-    route: str  # es. "equity.price.historical"
+    route: str  # e.g. "equity.price.historical"
     providers: list[str] = field(default_factory=list)
     domain: str = ""
 
 
 @dataclass(frozen=True)
 class OpenBBCatalog:
-    """Catalogo completo OpenBB in dati plain."""
+    """Complete OpenBB catalog in plain data."""
 
     vendors: list[CatalogVendor] = field(default_factory=list)
     commands: list[CatalogCommand] = field(default_factory=list)
@@ -50,12 +50,12 @@ class OpenBBCatalog:
 
 
 def _provider_for_credential(field: str, providers: list[str]) -> str | None:
-    """Restituisce il provider a cui appartiene un campo di credenziale.
+    """Returns the provider a credential field belongs to.
 
-    OpenBB nomina i campi ``<provider>_<campo>`` (es. ``fmp_api_key``,
-    ``tiingo_token``, ``cftc_app_token``). Si confronta il prefisso più lungo
-    tra i provider noti. I campi che non corrispondono a nessun provider non
-    sono assegnati a nessun vendor.
+    OpenBB names fields ``<provider>_<field>`` (e.g. ``fmp_api_key``,
+    ``tiingo_token``, ``cftc_app_token``). The longest prefix among known
+    providers is compared. Fields that match no provider are assigned to no
+    vendor.
     """
     lowered = field.lower()
     match: str | None = None
@@ -64,7 +64,7 @@ def _provider_for_credential(field: str, providers: list[str]) -> str | None:
         if lowered == plower or lowered.startswith(plower + "_"):
             if match is None or len(plower) > len(match):
                 match = plower
-    # Ritorna il nome con la casing originale del provider.
+    # Returns the name with the provider's original casing.
     if match is None:
         return None
     for provider in providers:
@@ -74,12 +74,12 @@ def _provider_for_credential(field: str, providers: list[str]) -> str | None:
 
 
 def load_openbb_catalog(obb: Any) -> OpenBBCatalog:
-    """Costruisce il catalogo introspectando ``obb`` (nessuna chiamata di rete).
+    """Builds the catalog by introspecting ``obb`` (no network calls).
 
-    Si aspetta che ``obb`` esponga:
-    - ``obb.coverage.providers``: provider -> lista di rotte (con punto iniziale)
-    - ``obb.coverage.commands``: rotta -> lista di provider
-    - ``obb.user.credentials``: modello pydantic con i campi di credenziale
+    It expects ``obb`` to expose:
+    - ``obb.coverage.providers``: provider -> list of routes (with leading dot)
+    - ``obb.coverage.commands``: route -> list of providers
+    - ``obb.user.credentials``: pydantic model with credential fields
     """
     providers_map: dict[str, list[str]] = getattr(obb.coverage, "providers", {}) or {}
     commands_map: dict[str, list[str]] = getattr(obb.coverage, "commands", {}) or {}
@@ -138,7 +138,7 @@ def load_openbb_catalog(obb: Any) -> OpenBBCatalog:
 
 
 def catalog_to_dict(catalog: OpenBBCatalog) -> dict[str, Any]:
-    """Serializza il catalogo in dizionari plain (pronti per JSON)."""
+    """Serializes the catalog into plain dicts (JSON-ready)."""
     return {
         "vendors": [
             {

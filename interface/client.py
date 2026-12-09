@@ -83,13 +83,13 @@ class RuntimeClient:
             return CommandResult.model_validate(res_dict)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: avvialo con 'trading-agent run' (o docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
             ) from exc
         except httpx.HTTPStatusError as exc:
             return CommandResult(ok=False, reasons=[f"HTTP {exc.response.status_code}: {exc.response.text}"])
         except Exception as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: {exc}"
+                f"Runtime not running on {self.base_url}: {exc}"
             ) from exc
 
     def read(self, name: str, params: dict[str, Any] | None = None) -> Any:
@@ -101,11 +101,11 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: avvialo con 'trading-agent run' (o docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: {exc}"
+                f"Runtime not running on {self.base_url}: {exc}"
             ) from exc
 
     def health(self) -> dict[str, Any]:
@@ -116,9 +116,9 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: avvialo con 'trading-agent run' (o docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(
-                f"Runtime non attivo su {self.base_url}: {exc}"
+                f"Runtime not running on {self.base_url}: {exc}"
             ) from exc

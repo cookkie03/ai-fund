@@ -47,7 +47,7 @@ def test_bridge_say_creates_conversation_and_turn_with_status_transitions(tmp_pa
     rt.bus.add_listener(lambda ev: statuses.append(ev) if ev.type == "bridge.status" else None)
 
     # Send say without conversation_id -> creates new conversation
-    res = rt.execute(BridgeSay(conversation_id=None, text="Verifica il portafoglio"), actor="luca")
+    res = rt.execute(BridgeSay(conversation_id=None, text="Check the portfolio"), actor="luca")
     assert res.ok is True
     conv_id = res.data["conversation_id"]
     assert conv_id > 0
@@ -80,8 +80,8 @@ def test_parallel_conversations_isolated_and_queued_messages(tmp_path):
     rt.bridge_runner.set_backend(ScriptedBridgeBackend())
 
     # Create two conversations
-    res1 = rt.execute(BridgeSay(conversation_id=None, text="Prima conversazione"), actor="luca")
-    res2 = rt.execute(BridgeSay(conversation_id=None, text="Seconda conversazione"), actor="luca")
+    res1 = rt.execute(BridgeSay(conversation_id=None, text="First conversation"), actor="luca")
+    res2 = rt.execute(BridgeSay(conversation_id=None, text="Second conversation"), actor="luca")
 
     c1 = res1.data["conversation_id"]
     c2 = res2.data["conversation_id"]
@@ -97,14 +97,14 @@ def test_parallel_conversations_isolated_and_queued_messages(tmp_path):
     assert all(m["conversation_id"] == c2 for m in msgs2)
 
     # Queue second message into c1
-    rt.execute(BridgeSay(conversation_id=c1, text="Secondo messaggio su c1"), actor="luca")
+    rt.execute(BridgeSay(conversation_id=c1, text="Second message on c1"), actor="luca")
     _wait_for_turn(rt, c1)
 
     msgs1_updated = rt.office.db.list_bridge_messages(c1)
     assert len(msgs1_updated) >= 4
     assert msgs1_updated[-1]["author"] == "bridge"
     assert msgs1_updated[-2]["author"] == "luca"
-    assert msgs1_updated[-2]["text"] == "Secondo messaggio su c1"
+    assert msgs1_updated[-2]["text"] == "Second message on c1"
 
 
 def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
@@ -115,7 +115,7 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
 
     # Start conversation asking to relay with technical_analyst
     res = rt.execute(
-        BridgeSay(conversation_id=None, text="Invia un messaggio a Technical Analyst su AMD"),
+        BridgeSay(conversation_id=None, text="Send a message to Technical Analyst about AMD"),
         actor="luca",
     )
     conv_id = res.data["conversation_id"]
@@ -132,13 +132,13 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
     else:
         cid = tech_chat["id"]
     chat_msgs = db.list_messages(cid)
-    assert any("[Per conto di Luca]" in m["text"] for m in chat_msgs)
+    assert any("[On behalf of Luca]" in m["text"] for m in chat_msgs)
 
     # Technical Analyst replies in the chat
     db.append_message(
         chat_id=cid,
         author="technical_analyst",
-        text="Livello di supporto a 118.50$ confermato con divergenza rialzista.",
+        text="Support level at 118.50$ confirmed with bullish divergence.",
     )
 
     # Wait for the relay turn triggered by commit
@@ -157,7 +157,7 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
 
     # Also test message to PM creates Scheduled task
     res_pm = rt.execute(
-        BridgeSay(conversation_id=None, text="Chiedi a Portfolio Manager su NVDA di valutare"),
+        BridgeSay(conversation_id=None, text="Ask Portfolio Manager to evaluate NVDA"),
         actor="luca",
     )
     _wait_for_turn(rt, res_pm.data["conversation_id"])
@@ -167,7 +167,7 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
 
     tools = build_bridge_tools(rt, conv_id)
     msg_tool = next(t for t in tools if t.name == "message_agent")
-    msg_tool.fn(agent="portfolio_manager", topic="NVDA", text="Controlla la tesi")
+    msg_tool.fn(agent="portfolio_manager", topic="NVDA", text="Check the thesis")
 
     due_tasks = db.due_scheduled_tasks(rt.office.get_now_iso())
     assert any(t["agent"] == "portfolio_manager" and t["chat"] == "NVDA" for t in due_tasks)
@@ -182,7 +182,7 @@ def test_action_without_capital_executed_immediately_with_actor_bridge(tmp_path)
 
     tools = build_bridge_tools(rt, conversation_id=1)
     add_w_tool = next(t for t in tools if t.name == "add_watchlist")
-    res = add_w_tool.fn(ticker="MSFT", note="Aggiunto per test")
+    res = add_w_tool.fn(ticker="MSFT", note="Added for test")
     assert res["ok"] is True
 
     # Watchlist updated with actor bridge
@@ -191,18 +191,18 @@ def test_action_without_capital_executed_immediately_with_actor_bridge(tmp_path)
 
     # Test add dossier note
     add_note_tool = next(t for t in tools if t.name == "add_dossier_note")
-    res_note = add_note_tool.fn(ticker="MSFT", text="Verifica livelli")
+    res_note = add_note_tool.fn(ticker="MSFT", text="Check levels")
     assert res_note["ok"] is True
     dossier = rt.read.dossier("MSFT")
     assert dossier is not None
-    assert any("[Bridge per Luca]" in n["text"] for n in dossier.get("notes", []))
+    assert any("[Bridge for Luca]" in n["text"] for n in dossier.get("notes", []))
 
 
 def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     db = OfficeDB(tmp_path / "bridge.db")
     office = build_test_office(db=db)
     rt = Runtime(office=office)
-    conv_id = db.create_bridge_conversation(title="Test Azioni")
+    conv_id = db.create_bridge_conversation(title="Test Stocks")
 
     from tools.bridge_tools import CAPITAL_COMMAND_MODELS, build_bridge_tools
 
@@ -221,7 +221,7 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     action_data = prop_tool.fn(
         command="close_position",
         payload={"ticker": "NVDA", "qty": 5.0, "order_type": "market"},
-        summary="Chiudi 5 NVDA",
+        summary="Close 5 NVDA",
     )
     assert action_data["status"] == "pending"
     assert action_data["capital"] is True
@@ -237,7 +237,7 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
         actor="luca",
     )
     assert decide_res.ok is False
-    assert any("nessuna posizione" in r.lower() for r in decide_res.reasons)
+    assert any("no open position" in r.lower() for r in decide_res.reasons)
     action_after = db.get_bridge_action(action_id)
     assert action_after["status"] == "failed"
 
@@ -245,7 +245,7 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     action2 = prop_tool.fn(
         command="close_position",
         payload={"ticker": "NVDA", "qty": 5.0, "order_type": "market"},
-        summary="Altro tentativo NVDA",
+        summary="Retry NVDA",
     )
     dismiss_res = rt.execute(
         BridgeActionDecide(action_id=action2["id"], decision="dismiss", confirm=False),
@@ -276,9 +276,9 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     action3 = prop_tool.fn(
         command="close_position",
         payload={"ticker": "NVDA", "qty": 5.0, "order_type": "market"},
-        summary="Azione sotto Halt",
+        summary="Action under Halt",
     )
-    rt.execute(Halt(reason="Emergenza", confirm=True), actor="luca")
+    rt.execute(Halt(reason="Emergency", confirm=True), actor="luca")
     halt_res = rt.execute(
         BridgeActionDecide(action_id=action3["id"], decision="confirm", confirm=True),
         actor="luca",
@@ -330,7 +330,7 @@ def test_bridge_stop_interrupts_turn(tmp_path):
         )
 
     rt.bridge_runner.set_backend(ScriptedBackend(slow_step))
-    res = rt.execute(BridgeSay(conversation_id=None, text="Operazione lunga"), actor="luca")
+    res = rt.execute(BridgeSay(conversation_id=None, text="Long operation"), actor="luca")
     conv_id = res.data["conversation_id"]
 
     # Immediately request stop
@@ -348,7 +348,7 @@ def test_briefing_reading_and_marking_seen(tmp_path):
     rt = Runtime(office=office)
 
     # Insert events and alerts
-    db.add_inbox("alert", "Alert prezzo NVDA sopra resistenza", ts=datetime.now(UTC).isoformat())
+    db.add_inbox("alert", "Alert price NVDA above resistance", ts=datetime.now(UTC).isoformat())
 
     b = rt.read.briefing()
     assert b["since"] is not None
@@ -392,7 +392,7 @@ def test_bridge_http_endpoints_and_idempotency(tmp_path):
     # 1. Post bridge_say with Idempotency-Key
     resp = client.post(
         "/v1/commands/bridge_say",
-        json={"conversation_id": None, "text": "Ciao Bridge"},
+        json={"conversation_id": None, "text": "Hello Bridge"},
         headers={"Idempotency-Key": "idemp-bridge-1", "X-Actor": "luca"},
     )
     assert resp.status_code == 200
@@ -402,7 +402,7 @@ def test_bridge_http_endpoints_and_idempotency(tmp_path):
     # Repeat with same key -> same result
     resp2 = client.post(
         "/v1/commands/bridge_say",
-        json={"conversation_id": None, "text": "Ciao Bridge"},
+        json={"conversation_id": None, "text": "Hello Bridge"},
         headers={"Idempotency-Key": "idemp-bridge-1", "X-Actor": "luca"},
     )
     assert resp2.status_code == 200
@@ -426,11 +426,11 @@ def test_bridge_http_endpoints_and_idempotency(tmp_path):
     # 4. Rename & Archive
     client.post(
         "/v1/commands/bridge_rename_conversation",
-        json={"conversation_id": conv_id, "title": "Nuovo Titolo"},
+        json={"conversation_id": conv_id, "title": "New Title"},
         headers={"Idempotency-Key": "idemp-ren-1", "X-Actor": "luca"},
     )
     r_conv_ren = client.get("/v1/read/bridge_conversation", params={"id": conv_id}).json()
-    assert r_conv_ren["title"] == "Nuovo Titolo"
+    assert r_conv_ren["title"] == "New Title"
 
     client.post(
         "/v1/commands/bridge_archive_conversation",
@@ -477,7 +477,7 @@ def test_bridge_events_published_only_at_commit_never_on_rollback(tmp_path):
     try:
         with db.transaction():
             cid = db.create_bridge_conversation(title="Rollback Test")
-            db.append_bridge_message(cid, "luca", "text", "Test che fallisce")
+            db.append_bridge_message(cid, "luca", "text", "Test that fails")
             db.set_briefing_seen()
             assert received_events == [], "No events should be published before commit"
             raise RuntimeError("Forced rollback")
@@ -489,7 +489,7 @@ def test_bridge_events_published_only_at_commit_never_on_rollback(tmp_path):
     # 2. Commit test: events are only published when transaction commits
     with db.transaction():
         cid2 = db.create_bridge_conversation(title="Commit Test")
-        db.append_bridge_message(cid2, "luca", "text", "Messaggio valido")
+        db.append_bridge_message(cid2, "luca", "text", "Valid message")
         db.set_briefing_seen()
         assert received_events == [], "No events should be published while transaction is active"
 
@@ -508,30 +508,30 @@ def test_bridge_conversation_pagination_and_search_filter(tmp_path):
 
     # Phase 2 (GREEN): Complete test implementation
     # Create 2 conversations: one matching on title, one on message text
-    cid1 = db.create_bridge_conversation(title="Analisi Ticker TSLA")
-    mid1_1 = db.append_bridge_message(cid1, "luca", "text", "Primo messaggio")
-    mid1_2 = db.append_bridge_message(cid1, "bridge", "text", "Secondo messaggio")
+    cid1 = db.create_bridge_conversation(title="Ticker analysis TSLA")
+    mid1_1 = db.append_bridge_message(cid1, "luca", "text", "First message")
+    mid1_2 = db.append_bridge_message(cid1, "bridge", "text", "Second message")
     mid1_3 = db.append_bridge_message(
-        cid1, "luca", "text", "Terzo messaggio con parola speciale: SegretoInfrasettimanale"
+        cid1, "luca", "text", "Third message with special word: MidweekSecret"
     )
 
-    cid2 = db.create_bridge_conversation(title="Discussione Macro Generale")
-    db.append_bridge_message(cid2, "luca", "text", "Nessun segreto qui")
+    cid2 = db.create_bridge_conversation(title="Macro General Discussion")
+    db.append_bridge_message(cid2, "luca", "text", "No secrets here")
 
     # 1. Search 'q' on title
     resp_q_title = client.get("/v1/read/bridge_conversations", params={"q": "TSLA"}).json()
     assert len(resp_q_title) == 1
     assert resp_q_title[0]["id"] == cid1
-    assert resp_q_title[0]["title"] == "Analisi Ticker TSLA"
+    assert resp_q_title[0]["title"] == "Ticker analysis TSLA"
     assert resp_q_title[0]["message_count"] == 3
     assert (
         resp_q_title[0]["last_message"]["text"]
-        == "Terzo messaggio con parola speciale: SegretoInfrasettimanale"
+        == "Third message with special word: MidweekSecret"
     )
 
     # 2. Search 'q' on message text
     resp_q_text = client.get(
-        "/v1/read/bridge_conversations", params={"q": "SegretoInfrasettimanale"}
+        "/v1/read/bridge_conversations", params={"q": "MidweekSecret"}
     ).json()
     assert len(resp_q_text) == 1
     assert resp_q_text[0]["id"] == cid1
@@ -545,15 +545,15 @@ def test_bridge_conversation_pagination_and_search_filter(tmp_path):
     assert len(msgs) == 2
     assert msgs[0]["id"] == mid1_1
     assert msgs[1]["id"] == mid1_2
-    assert msgs[0]["text"] == "Primo messaggio"
-    assert msgs[1]["text"] == "Secondo messaggio"
+    assert msgs[0]["text"] == "First message"
+    assert msgs[1]["text"] == "Second message"
 
     # 4. Search with archived='all' should return both active and archived conversations
     cid_archived = db.create_bridge_conversation(
-        title="Archiviata SegretoInfrasettimanale", archived=True
+        title="Archived MidweekSecret", archived=True
     )
     resp_archived_all = client.get(
-        "/v1/read/bridge_conversations", params={"q": "SegretoInfrasettimanale", "archived": "all"}
+        "/v1/read/bridge_conversations", params={"q": "MidweekSecret", "archived": "all"}
     ).json()
     assert len(resp_archived_all) == 2
     assert {c["id"] for c in resp_archived_all} == {cid1, cid_archived}
@@ -567,7 +567,7 @@ def test_bridge_replaces_provisional_title_after_first_turn(tmp_path):
     rt.bridge_runner.set_backend(ScriptedBridgeBackend())
 
     # Send say without conversation_id and a long initial message
-    long_prompt = "Vorrei controllare il portafoglio e vedere se le posizioni su AAPL sono sicure"
+    long_prompt = "Check the portfolio and see whether the AAPL positions are still safe today"
     res = rt.execute(BridgeSay(conversation_id=None, text=long_prompt), actor="luca")
     assert res.ok is True
     conv_id = res.data["conversation_id"]
@@ -583,8 +583,8 @@ def test_bridge_replaces_provisional_title_after_first_turn(tmp_path):
     assert not updated_conv["title"].endswith("...")
     assert len(updated_conv["title"]) <= 35
     # The crisp title must reference the discussed topic/ticker rather than being cut off mid-word
-    assert "AAPL" in updated_conv["title"] or "Portafoglio" in updated_conv["title"]
-    assert not updated_conv["title"].endswith("portafog")
+    assert "AAPL" in updated_conv["title"] or "Portfolio" in updated_conv["title"]
+    assert not updated_conv["title"].endswith("portfol")
 
 
 def test_bridge_sse_event_shapes_conform_to_handoff_contract(tmp_path):
@@ -603,7 +603,7 @@ def test_bridge_sse_event_shapes_conform_to_handoff_contract(tmp_path):
             cid,
             "luca",
             "text",
-            "Messaggio di test evento",
+            "Test event message",
             context={"page": "terminale", "ticker": "AAPL"},
             refs=[{"type": "ticker", "id": "AAPL", "label": "AAPL"}],
         )
@@ -611,7 +611,7 @@ def test_bridge_sse_event_shapes_conform_to_handoff_contract(tmp_path):
             conversation_id=cid,
             command="close_position",
             payload={"ticker": "AAPL", "qty": 5.0},
-            summary="Chiudi 5 AAPL",
+            summary="Close 5 AAPL",
             capital=True,
             status="pending",
             preview={"ok": True, "reasons": [], "detail": {"dry_run": True}},
@@ -687,21 +687,21 @@ def test_bridge_actions_filter_by_conversation_and_limit(tmp_path):
         conversation_id=cid1,
         command="close_position",
         payload={"ticker": "AAPL", "qty": 1.0},
-        summary="Chiudi AAPL",
+        summary="Close AAPL",
         status="pending",
     )
     act2 = db.create_bridge_action(
         conversation_id=cid1,
         command="close_position",
         payload={"ticker": "MSFT", "qty": 2.0},
-        summary="Chiudi MSFT",
+        summary="Close MSFT",
         status="pending",
     )
     act3 = db.create_bridge_action(
         conversation_id=cid2,
         command="close_position",
         payload={"ticker": "GOOGL", "qty": 3.0},
-        summary="Chiudi GOOGL",
+        summary="Close GOOGL",
         status="pending",
     )
 
@@ -738,30 +738,30 @@ def test_scripted_bridge_backend_handles_user_followup_after_action_execution():
     )
 
     # 1. Turn 1: user asks to close position -> tool call propose_action
-    ctx1 = [ChatMessage(role="user", content="Chiudi 5 azioni AAPL")]
+    ctx1 = [ChatMessage(role="user", content="Close 5 AAPL shares")]
     res1 = backend.step(agent, ctx1, [])
     assert len(res1.tool_calls) == 1
     assert res1.tool_calls[0].name == "propose_action"
 
     # 2. Turn 2: tool result returned -> assistant explains proposal
     ctx2 = ctx1 + [
-        ChatMessage(role="assistant", content="Proposta preparata"),
-        ChatMessage(role="system", content="Risultato tool: ok"),
+        ChatMessage(role="assistant", content="Proposal prepared"),
+        ChatMessage(role="system", content="Tool result: ok"),
     ]
     res2 = backend.step(agent, ctx2, [])
     assert res2.done is True
 
     # 3. Post-execution turn (triggered by bridge_action_decide execution)
     ctx3 = ctx2 + [
-        ChatMessage(role="system", content="Azione 'Chiudi 5 azioni AAPL' eseguita con successo."),
+        ChatMessage(role="system", content="Action 'Close 5 AAPL shares' executed successfully."),
     ]
     res3 = backend.step(agent, ctx3, [])
-    assert "registrata regolarmente" in res3.content
+    assert "recorded regularly" in res3.content
 
     # 4. Turn 4: user asks a NEW question in the same conversation
     ctx4 = ctx3 + [
         ChatMessage(role="assistant", content=res3.content),
-        ChatMessage(role="user", content="Mostrami la watchlist"),
+        ChatMessage(role="user", content="Show me the watchlist"),
     ]
     res4 = backend.step(agent, ctx4, [])
     # MUST NOT return the post-execution commentary! Must invoke tool
@@ -782,21 +782,21 @@ def test_bridge_actions_filter_by_multiple_comma_separated_statuses(tmp_path):
         conversation_id=cid,
         command="close_position",
         payload={"ticker": "AAPL", "qty": 1.0},
-        summary="Azione Pending",
+        summary="Pending action",
         status="pending",
     )
     act_executed = db.create_bridge_action(
         conversation_id=cid,
         command="close_position",
         payload={"ticker": "MSFT", "qty": 2.0},
-        summary="Azione Executed",
+        summary="Executed action",
         status="executed",
     )
     act_dismissed = db.create_bridge_action(
         conversation_id=cid,
         command="close_position",
         payload={"ticker": "GOOGL", "qty": 3.0},
-        summary="Azione Dismissed",
+        summary="Dismissed action",
         status="dismissed",
     )
 

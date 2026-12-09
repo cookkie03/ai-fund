@@ -1,5 +1,5 @@
 ---
-title: "Microsoft Qlib — valutazione per il quantitative engine"
+title: "Microsoft Qlib — assessment for the quantitative engine"
 type: research
 status: active
 area: software
@@ -7,100 +7,100 @@ created: 2026-11-02
 updated: 2026-11-02
 ---
 
-# Microsoft Qlib — valutazione per il quantitative engine
+# Microsoft Qlib — assessment for the quantitative engine
 
-**Stato del documento:** ricerca su fonti upstream ufficiali verificata il 2026-11-02. La raccomandazione è una proposta tecnica per il quantitative engine; non è una decisione chiusa né un'implementazione. Le versioni upstream e le dipendenze vanno riverificate prima dell'adozione.
+**Document status:** research on official upstream sources verified on 2026-11-02. The recommendation is a technical proposal for the quantitative engine; it is neither a closed decision nor an implementation. Upstream versions and dependencies must be re-verified before adoption.
 
-## 1. Risposta breve
+## 1. Short answer
 
-Qlib è un framework open-source di Microsoft per la ricerca quantitativa guidata da AI e il passaggio dalla ricerca alla produzione. Copre dati, feature engineering, dataset, modelli, workflow, backtest, portfolio analysis e serving. Il repository dichiara licenza MIT e l'ultima release GitHub ufficiale consultata è **v0.9.8**, non prerelease, pubblicata l'8 ottobre 2026. [Repository README](https://github.com/microsoft/qlib#readme-ov-file), [LICENSE](https://github.com/microsoft/qlib/blob/main/LICENSE), [release v0.9.8](https://github.com/microsoft/qlib/releases/tag/v0.9.8)
+Qlib is a Microsoft open-source framework for AI-driven quantitative research and the transition from research to production. It covers data, feature engineering, datasets, models, workflows, backtests, portfolio analysis and serving. The repository declares the MIT license and the last official GitHub release consulted is **v0.9.8**, non-prerelease, published on October 8, 2026. [Repository README](https://github.com/microsoft/qlib#readme-ov-file), [LICENSE](https://github.com/microsoft/qlib/blob/main/LICENSE), [release v0.9.8](https://github.com/microsoft/qlib/releases/tag/v0.9.8)
 
-**Raccomandazione:** non adottare Qlib come data layer o contratto applicativo del trading-agent. Valutarlo come **motore opzionale dietro un modulo proprio di quantitative research**, riusando pattern e, solo dopo una prova d'integrazione, le parti necessarie per feature/dataset/model/backtest. Il provider seam, `PriceBar`, la provenance SQLite e gli state contract devono restare nostri.
+**Recommendation:** do not adopt Qlib as data layer or application contract of the trading-agent. Evaluate it as an **optional engine behind our own quantitative research module**, reusing patterns and, only after an integration trial, the parts needed for feature/dataset/model/backtest. The provider seam, `PriceBar`, SQLite provenance and state contracts must remain ours.
 
-## 2. Cosa offre upstream
+## 2. What upstream offers
 
 ### Data layer
 
-Il data layer Qlib separa download/conversione dei dati, storage nativo, loader, `DataHandler` e `Dataset`. La documentazione descrive il percorso: dati raw convertiti nel formato `.bin`; expression engine e loader per costruire feature; processor dentro un data handler; dataset per preparare l'input del modello. [Data Layer](https://qlib.readthedocs.io/en/latest/component/data.html), [get data](https://qlib.readthedocs.io/en/latest/start/getdata.html), [repository `qlib/data`](https://github.com/microsoft/qlib/tree/main/qlib/data)
+The Qlib data layer separates data download/conversion, native storage, loader, `DataHandler` and `Dataset`. The documentation describes the path: raw data converted into the `.bin` format; expression engine and loader to build features; processor inside a data handler; dataset to prepare the model input. [Data Layer](https://qlib.readthedocs.io/en/latest/component/data.html), [get data](https://qlib.readthedocs.io/en/latest/start/getdata.html), [`qlib/data` repository](https://github.com/microsoft/qlib/tree/main/qlib/data)
 
-Sono documentate modalità offline locale e online tramite data server, caching, layout dei file, conversioni CSV/Parquet e health check. Il README segnala inoltre che il dataset pubblico di esempio è attualmente ottenuto da una fonte community perché il dataset ufficiale è temporaneamente disabilitato: questo è un costo operativo e non va confuso con una garanzia di disponibilità dati. [README, Data Preparation](https://github.com/microsoft/qlib#data-preparation), [README, Offline and Online Mode](https://github.com/microsoft/qlib#offline-mode-and-online-mode), [data docs](https://qlib.readthedocs.io/en/latest/component/data.html)
+Local offline modes and online modes via data server, caching, file layout, CSV/Parquet conversions and health checks are documented. The README also points out that the public example dataset is currently obtained from a community source because the official dataset is temporarily disabled: this is an operational cost and must not be confused with a guarantee of data availability. [README, Data Preparation](https://github.com/microsoft/qlib#data-preparation), [README, Offline and Online Mode](https://github.com/microsoft/qlib#offline-mode-and-online-mode), [data docs](https://qlib.readthedocs.io/en/latest/component/data.html)
 
-Il codice upstream di [`DataHandler`](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py) costruisce/fetch-a dati tabellari e supporta selezione di indici/colonne e finestre temporali. `DataHandlerLP` separa raw, inference e learning data e applica `shared_processors`, `infer_processors` e `learn_processors`; i processor possono essere fit-tati sui dati storici e riutilizzati sui nuovi dati. [DataHandlerLP docs](https://qlib.readthedocs.io/en/latest/component/data.html#data-handler)
+The upstream code of [`DataHandler`](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py) builds/fetches tabular data and supports selection of indices/columns and time windows. `DataHandlerLP` separates raw, inference and learning data and applies `shared_processors`, `infer_processors` and `learn_processors`; processors can be fit on historical data and reused on new data. [DataHandlerLP docs](https://qlib.readthedocs.io/en/latest/component/data.html#data-handler)
 
-Qlib ha anche una implementazione file-based di point-in-time (PIT) per fattori fondamentali annuali/trimestrali: conserva publication date, reporting period, valore e puntatori/index per la lookup storica. La documentazione dichiara che il calcolo PIT è funzionale ma non ancora ottimizzato per performance. [PIT docs](https://qlib.readthedocs.io/en/latest/advanced/PIT.html), [PIT implementation path](https://github.com/microsoft/qlib/tree/main/qlib/contrib/data/pit)
+Qlib also has a file-based point-in-time (PIT) implementation for annual/quarterly fundamental factors: it keeps publication date, reporting period, value and pointers/indexes for historical lookup. The documentation states that PIT computation is functional but not yet performance-optimized. [PIT docs](https://qlib.readthedocs.io/en/latest/advanced/PIT.html), [PIT implementation path](https://github.com/microsoft/qlib/tree/main/qlib/contrib/data/pit)
 
 ### Feature engineering
 
-Le feature possono derivare dai campi provider come `$open`, `$high`, `$low`, `$close` e da operatori di espressione; la documentazione collega l'implementazione degli operatori a [`qlib/data/ops.py`](https://github.com/microsoft/qlib/blob/main/qlib/data/ops.py). Qlib offre handler predefiniti come `Alpha158` in [`qlib.contrib.data.handler`](https://github.com/microsoft/qlib/blob/main/qlib/contrib/data/handler.py), configurabili con intervalli, instruments, features, labels e filtri. [Feature/data docs](https://qlib.readthedocs.io/en/latest/component/data.html#feature), [Alpha158 docs](https://qlib.readthedocs.io/en/latest/component/data.html#data-handler)
+Features can derive from provider fields like `$open`, `$high`, `$low`, `$close` and from expression operators; the documentation links the operator implementation to [`qlib/data/ops.py`](https://github.com/microsoft/qlib/blob/main/qlib/data/ops.py). Qlib offers predefined handlers like `Alpha158` in [`qlib.contrib.data.handler`](https://github.com/microsoft/qlib/blob/main/qlib/contrib/data/handler.py), configurable with intervals, instruments, features, labels and filters. [Feature/data docs](https://qlib.readthedocs.io/en/latest/component/data.html#feature), [Alpha158 docs](https://qlib.readthedocs.io/en/latest/component/data.html#data-handler)
 
-Pattern riusabile: separare dati raw, trasformazioni condivise, trasformazioni per inferenza e trasformazioni per training; rendere espliciti gli intervalli temporali e la finestra di fit. Questo si allinea alla necessità locale di capability deterministiche, ma non autorizza a importare direttamente pandas/DataFrame nel dominio.
+Reusable pattern: separate raw data, shared transformations, inference transformations and training transformations; make time intervals and the fit window explicit. This aligns with the local need for deterministic capabilities, but does not authorize importing pandas/DataFrame directly into the domain.
 
-### Model e workflow
+### Model and workflow
 
-Il contratto modello upstream è minimale: [`BaseModel`](https://github.com/microsoft/qlib/blob/main/qlib/model/base.py) richiede `predict`; [`Model`] aggiunge `fit(dataset, reweighter)` e `predict(dataset, segment="test")`; `ModelFT` aggiunge fine-tuning. Il ciclo normale è instantiate → fit → predict, con possibilità di caricare e fine-tunare un modello. [Model docs](https://qlib.readthedocs.io/en/latest/component/model.html)
+The upstream model contract is minimal: [`BaseModel`](https://github.com/microsoft/qlib/blob/main/qlib/model/base.py) requires `predict`; [`Model`] adds `fit(dataset, reweighter)` and `predict(dataset, segment="test")`; `ModelFT` adds fine-tuning. The normal cycle is instantiate → fit → predict, with the possibility of loading and fine-tuning a model. [Model docs](https://qlib.readthedocs.io/en/latest/component/model.html)
 
-Il workflow ufficiale compone **Data → Model → Evaluation → Tracking**. YAML e Python possono assemblare componenti; la sezione `task` raggruppa `model`, `dataset` e `record`. `Recorder`/record templates salvano metriche e artefatti di training, prediction e valutazione; `SignalRecord` e `PortAnaRecord` sono esempi ufficiali. [Workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html), [Recorder docs](https://qlib.readthedocs.io/en/latest/component/recorder.html), [workflow source](https://github.com/microsoft/qlib/tree/main/qlib/workflow), [record templates](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
+The official workflow composes **Data → Model → Evaluation → Tracking**. YAML and Python can assemble components; the `task` section groups `model`, `dataset` and `record`. `Recorder`/record templates save metrics and artifacts of training, prediction and evaluation; `SignalRecord` and `PortAnaRecord` are official examples. [Workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html), [Recorder docs](https://qlib.readthedocs.io/en/latest/component/recorder.html), [workflow source](https://github.com/microsoft/qlib/tree/main/qlib/workflow), [record templates](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
 
-Qlib include implementazioni benchmark per LightGBM, XGBoost, CatBoost, MLP, LSTM/GRU, attention/graph/Transformer e altri modelli, oltre a esempi RL per order execution. Sono capacità disponibili upstream, non una ragione per esporre il catalogo modelli direttamente agli agenti locali. [README, Framework](https://github.com/microsoft/qlib#framework-of-qlib), [model package](https://github.com/microsoft/qlib/tree/main/qlib/contrib/model), [RL docs](https://qlib.readthedocs.io/en/latest/component/rl/quickstart.html)
+Qlib includes benchmark implementations for LightGBM, XGBoost, CatBoost, MLP, LSTM/GRU, attention/graph/Transformer and other models, plus RL examples for order execution. These are capabilities available upstream, not a reason to expose the model catalog directly to local agents. [README, Framework](https://github.com/microsoft/qlib#framework-of-qlib), [model package](https://github.com/microsoft/qlib/tree/main/qlib/contrib/model), [RL docs](https://qlib.readthedocs.io/en/latest/component/rl/quickstart.html)
 
-## 3. Confronto con i contratti locali
+## 3. Comparison with local contracts
 
-| Contratto trading-agent | Qlib | Valutazione |
+| trading-agent contract | Qlib | Assessment |
 |---|---|---|
-| `MarketDataProvider` / provider seam | Loader, provider URI, data server e conversione a storage Qlib | **Compatibile solo come adapter:** Qlib non deve diventare il seam. Un adapter deve tradurre il risultato nel contratto locale. [Local interface](/home/luca/trading-agent/data/interface.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |
-| `PriceBar` normalizzato, UTC, `Decimal`, `source`, `collected_at`, `raw_payload` | Feature tabellari/pandas e storage `.bin`; i dati sono tipicamente numerici e modellistici | **Non equivalente:** Qlib non sostituisce il modello locale di osservazione e provenance. La conversione deve essere esplicita e non perdere source, timestamp, payload o precisione richiesta. [Local model](/home/luca/trading-agent/data/models.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |
-| SQLite come primo hub, dedup/provenance | Caching, file storage, online data server, Recorder/MLflow e backend configurabili | **Complementare, non sostitutivo:** persistiamo acquisizione e provenance nel DB locale; Qlib può consumare un export/adapter e registrare artefatti di ricerca separatamente. [Local architecture](/home/luca/trading-agent/docs/architecture.md), [Qlib workflow](https://qlib.readthedocs.io/en/latest/component/workflow.html) |
-| Capability deterministiche | Processor, expression engine, dataset split e workflow configurabili | **Pattern riusabile:** feature e trasformazioni pure/versionate dietro capability proprie. Non esporre configurazione dinamica Qlib come API agente. [Data docs](https://qlib.readthedocs.io/en/latest/component/data.html), [local strategy state](/home/luca/trading-agent/analysis/strategy_state.py) |
-| `StrategyProfile` / `StrategyDefinition` | Configurazione model/dataset/strategy e task YAML | **Boundary necessario:** Qlib configura il motore; il profilo strategico locale resta la fonte di identità, timeframe, direzione e parametri. [Local strategy state](/home/luca/trading-agent/analysis/strategy_state.py), [workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html) |
-| `ResearchState`, `InvestmentState`, `TradeIntent` | Dataset/model/prediction/backtest outputs e recorder artifacts | **Non sostitutivi:** Qlib produce evidenza quantitativa; non definisce la tesi strutturata, il gate di rischio, l'intento di trade o l'esecuzione deterministica del trading-agent. Fonte locale: `../../wiki/system/investment/state-schemas.md`; [Qlib record templates](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py) |
+| `MarketDataProvider` / provider seam | Loader, provider URI, data server and conversion to Qlib storage | **Compatible only as adapter:** Qlib must not become the seam. An adapter must translate the result into the local contract. [Local interface](/home/luca/trading-agent/data/interface.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |
+| Normalized `PriceBar`, UTC, `Decimal`, `source`, `collected_at`, `raw_payload` | Tabular/pandas features and `.bin` storage; data are typically numeric and model-oriented | **Not equivalent:** Qlib does not replace the local observation and provenance model. Conversion must be explicit and must not lose source, timestamp, payload or required precision. [Local model](/home/luca/trading-agent/data/models.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |
+| SQLite as first hub, dedup/provenance | Caching, file storage, online data server, Recorder/MLflow and configurable backends | **Complementary, not a substitute:** we persist acquisition and provenance in the local DB; Qlib can consume an export/adapter and record research artifacts separately. [Local architecture](/home/luca/trading-agent/docs/architecture.md), [Qlib workflow](https://qlib.readthedocs.io/en/latest/component/workflow.html) |
+| Deterministic capabilities | Processor, expression engine, dataset split and configurable workflow | **Reusable pattern:** pure/versioned features and transformations behind our own capabilities. Do not expose Qlib dynamic configuration as an agent API. [Data docs](https://qlib.readthedocs.io/en/latest/component/data.html), [local strategy state](/home/luca/trading-agent/analysis/strategy_state.py) |
+| `StrategyProfile` / `StrategyDefinition` | Model/dataset/strategy configuration and YAML tasks | **Necessary boundary:** Qlib configures the engine; the local strategy profile remains the source of identity, timeframe, direction and parameters. [Local strategy state](/home/luca/trading-agent/analysis/strategy_state.py), [workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html) |
+| `ResearchState`, `InvestmentState`, `TradeIntent` | Dataset/model/prediction/backtest outputs and recorder artifacts | **Not substitutes:** Qlib produces quantitative evidence; it does not define the structured thesis, the risk gate, the trade intent or the deterministic execution of the trading-agent. Local source: `../../wiki/system/investment/state-schemas.md`; [Qlib record templates](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py) |
 
-Il link della riga `State schema wiki` è intenzionalmente da sostituire con il link di pubblicazione della wiki se il vault viene pubblicato: la fonte normativa corrente è `../../wiki/system/investment/state-schemas.md`, non un file del repository.
+The link in the `State schema wiki` row is intentionally to be replaced with the wiki publication link if the vault is published: the current normative source is `../../wiki/system/investment/state-schemas.md`, not a repository file.
 
-## 4. Costi di adozione
+## 4. Adoption costs
 
-1. **Dipendenze e superficie runtime.** Il `pyproject.toml` upstream richiede, oltre a numpy/pandas/PyYAML, MLflow, Redis, MongoDB client, LightGBM, gym, CVXPY, joblib, matplotlib/Jupyter, PyArrow, pydantic-settings e altri pacchetti; extra separati aggiungono PyTorch/Tianshou, Plotly e tool di sviluppo. [Upstream `pyproject.toml`](https://github.com/microsoft/qlib/blob/main/pyproject.toml)
-2. **Data engineering.** I dati non sono semplicemente OHLCV in ingresso: servono conversione nel formato Qlib, provider URI/layout e, per PIT, collector e file/index dedicati. [Data preparation](https://qlib.readthedocs.io/en/latest/start/getdata.html), [PIT](https://qlib.readthedocs.io/en/latest/advanced/PIT.html)
-3. **Operabilità.** Workflow, Recorder e artifact storage introducono un secondo ciclo di vita per esperimenti, metriche e modelli. È utile per ricerca riproducibile, ma duplica il ruolo del nostro SQLite se usato come persistenza primaria. [Workflow](https://qlib.readthedocs.io/en/latest/component/workflow.html), [Recorder](https://qlib.readthedocs.io/en/latest/component/recorder.html)
-4. **Compatibilità di dominio.** Qlib è orientato a dataset tabellari/time-series e ricerca quantitativa; l'adattamento a `Decimal`, provenance per barra, contratti state annidati e TradeIntent richiede codice di confine e test propri. [DataHandler source](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py), [Model source](https://github.com/microsoft/qlib/blob/main/qlib/model/base.py)
+1. **Dependencies and runtime surface.** The upstream `pyproject.toml` requires, besides numpy/pandas/PyYAML, MLflow, Redis, MongoDB client, LightGBM, gym, CVXPY, joblib, matplotlib/Jupyter, PyArrow, pydantic-settings and other packages; separate extras add PyTorch/Tianshou, Plotly and development tools. [Upstream `pyproject.toml`](https://github.com/microsoft/qlib/blob/main/pyproject.toml)
+2. **Data engineering.** Data are not simply OHLCV on input: conversion into the Qlib format, provider URI/layout and, for PIT, dedicated collectors and files/indexes are required. [Data preparation](https://qlib.readthedocs.io/en/latest/start/getdata.html), [PIT](https://qlib.readthedocs.io/en/latest/advanced/PIT.html)
+3. **Operability.** Workflows, Recorder and artifact storage introduce a second lifecycle for experiments, metrics and models. It is useful for reproducible research, but it duplicates the role of our SQLite if used as primary persistence. [Workflow](https://qlib.readthedocs.io/en/latest/component/workflow.html), [Recorder](https://qlib.readthedocs.io/en/latest/component/recorder.html)
+4. **Domain compatibility.** Qlib is oriented toward tabular/time-series datasets and quantitative research; adaptation to `Decimal`, per-bar provenance, nested state contracts and TradeIntent requires boundary code and dedicated tests. [DataHandler source](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py), [Model source](https://github.com/microsoft/qlib/blob/main/qlib/model/base.py)
 
-## 5. Pattern da riusare e anti-pattern
+## 5. Patterns to reuse and anti-patterns
 
-### Riutilizzare
+### Reuse
 
-- **DataHandler a stadi:** raw → infer → learn con processor fit-tati solo sul periodo ammesso; è un buon pattern per prevenire leakage. [handler.py](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py)
-- **Dataset nominati per segmenti temporali** e finestre rolling/time-series, da tradurre in capability locali deterministiche. [Dataset source](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/__init__.py)
-- **Workflow con artefatti e metriche:** conservare configurazione, modello, predizioni, report e backtest come evidenza versionata. [workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html), [record_temp.py](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
-- **PIT per dati revisionabili**, quando il progetto introdurrà fondamentali o altri dati con publication date. [PIT docs](https://qlib.readthedocs.io/en/latest/advanced/PIT.html)
+- **Staged DataHandler:** raw → infer → learn with processors fit only on the allowed period; it is a good pattern for preventing leakage. [handler.py](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/handler.py)
+- **Datasets named by time segments** and rolling/time-series windows, to be translated into deterministic local capabilities. [Dataset source](https://github.com/microsoft/qlib/blob/main/qlib/data/dataset/__init__.py)
+- **Workflow with artifacts and metrics:** keep configuration, model, predictions, reports and backtests as versioned evidence. [workflow docs](https://qlib.readthedocs.io/en/latest/component/workflow.html), [record_temp.py](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
+- **PIT for revisable data**, when the project introduces fundamentals or other data with a publication date. [PIT docs](https://qlib.readthedocs.io/en/latest/advanced/PIT.html)
 
-### Evitare
+### Avoid
 
-- Usare Qlib come provider implicito o lasciare che `provider_uri`, loader e conversione diventino il contratto del core: viola il provider seam e rende nascosta la provenance. [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html), [local interface](/home/luca/trading-agent/data/interface.py)
-- Passare DataFrame/Qlib objects attraverso agenti, `InvestmentState` o `TradeIntent`: gli agenti devono ricevere capability e risultati normalizzati, non il framework. [Qlib model docs](https://qlib.readthedocs.io/en/latest/component/model.html), [local architecture](/home/luca/trading-agent/docs/architecture.md)
-- Confondere `SignalRecord`/`PortAnaRecord` con un audit di ordini o con un risk gate: sono record di ricerca/backtest, non il contratto locale di execution. [record_temp.py](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
-- Importare l'intero stack per ottenere solo indicatori o backtest semplici: prima usare le capability pure locali; Qlib va valutato solo per il valore incrementale di dataset/model/workflow.
+- Using Qlib as an implicit provider or letting `provider_uri`, loader and conversion become the core contract: it violates the provider seam and hides the provenance. [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html), [local interface](/home/luca/trading-agent/data/interface.py)
+- Passing DataFrame/Qlib objects through agents, `InvestmentState` or `TradeIntent`: agents must receive normalized capabilities and results, not the framework. [Qlib model docs](https://qlib.readthedocs.io/en/latest/component/model.html), [local architecture](/home/luca/trading-agent/docs/architecture.md)
+- Confusing `SignalRecord`/`PortAnaRecord` with an order audit or a risk gate: they are research/backtest records, not the local execution contract. [record_temp.py](https://github.com/microsoft/qlib/blob/main/qlib/workflow/record_temp.py)
+- Importing the whole stack just to get indicators or simple backtests: first use the local pure capabilities; Qlib should be evaluated only for the incremental value of dataset/model/workflow.
 
-## 6. Stima prudenziale del codice evitabile
+## 6. Prudent estimate of avoidable code
 
-Questa è una **stima interna**, non una metrica dichiarata da Qlib e non una promessa di risparmio:
+This is an **internal estimate**, not a metric declared by Qlib and not a promise of savings:
 
-- **Codice eliminabile oggi: 0 righe.** Il repository non ha ancora un equivalente locale del model/workflow/backtest di Qlib; adottare Qlib non consente quindi di cancellare codice già scritto senza prima implementare e confrontare un'integrazione.
-- **Ordine di grandezza futuro: circa 150–300 righe** di plumbing locale potenzialmente evitabile per feature/dataset/model/backtest, se Qlib dimostrasse di coprire quei requisiti senza perdere i contratti locali. La stima è basata sulla futura superficie prevista dal piano e sulle responsabilità documentate in `DataHandler`/`Dataset`, `Workflow` e `Recorder`, non su una promessa upstream né su una riduzione cosmetica.
-- **Costo da sottrarre: circa 100–200 righe** per adapter, configurazione, conversione dati, serializzazione dei risultati e test di compatibilità resterebbero comunque necessari; sono anch'esse stime interne, non conteggi upstream. Il saldo netto è quindi incerto e potrebbe essere nullo o negativo per un MVP che usa solo indicatori e backtest semplici.
+- **Code removable today: 0 lines.** The repository does not yet have a local equivalent of Qlib's model/workflow/backtest; adopting Qlib therefore does not allow deleting already written code without first implementing and comparing an integration.
+- **Future order of magnitude: about 150–300 lines** of local plumbing potentially avoidable for feature/dataset/model/backtest, if Qlib proved to cover those requirements without losing local contracts. The estimate is based on the future surface planned by the plan and on the responsibilities documented in `DataHandler`/`Dataset`, `Workflow` and `Recorder`, not on an upstream promise nor on a cosmetic reduction.
+- **Cost to subtract: about 100–200 lines** for adapter, configuration, data conversion, result serialization and compatibility tests would still be necessary; these are also internal estimates, not upstream counts. The net balance is therefore uncertain and could be zero or negative for an MVP that uses only indicators and simple backtests.
 
-La decisione non deve quindi essere presa sul numero di righe risparmiate, ma sul valore incrementale verificato di dataset/model/workflow rispetto alle capability locali.
+The decision must therefore not be based on the number of lines saved, but on the verified incremental value of dataset/model/workflow compared with local capabilities.
 
-## 7. Decisione proposta
+## 7. Proposed decision
 
-**Stato: proposta, non implementata.** Mantenere Qlib fuori dal percorso MVP provider → normalizzazione → SQLite → capability deterministiche. Preparare eventualmente un modulo `quantitative research` interno con un adapter Qlib sperimentale che:
+**Status: proposal, not implemented.** Keep Qlib out of the MVP path provider → normalization → SQLite → deterministic capabilities. Eventually prepare an internal `quantitative research` module with an experimental Qlib adapter that:
 
-- riceva dati dal nostro contratto o da un export esplicito e versionato;
-- produca risultati serializzabili con identificativo di strategia, intervallo, feature/model version, periodo e provenance;
-- non modifichi `PriceBar`, `MarketDataProvider`, SQLite, `StrategyProfile`, `ResearchState`, `InvestmentState` o `TradeIntent`;
-- sia valutato con benchmark di installazione, conversione dati, riproducibilità, leakage/PIT, latenza e qualità del backtest contro le capability locali.
+- receives data from our contract or from an explicit, versioned export;
+- produces serializable results with strategy identifier, interval, feature/model version, period and provenance;
+- does not modify `PriceBar`, `MarketDataProvider`, SQLite, `StrategyProfile`, `ResearchState`, `InvestmentState` or `TradeIntent`;
+- is evaluated with benchmarks of installation, data conversion, reproducibility, leakage/PIT, latency and backtest quality against local capabilities.
 
-La licenza MIT è compatibile in linea generale con studio e riuso, ma ogni codice copiato deve conservare copyright/license notices e va verificata la licenza delle dipendenze e dei dati: la licenza del repository non concede diritti sui dataset/provider esterni. [Qlib LICENSE](https://github.com/microsoft/qlib/blob/main/LICENSE), [Qlib README data preparation](https://github.com/microsoft/qlib#data-preparation), [Qlib pyproject](https://github.com/microsoft/qlib/blob/main/pyproject.toml)
+The MIT license is generally compatible with study and reuse, but any copied code must preserve copyright/license notices and the license of dependencies and data must be verified: the repository license does not grant rights on external datasets/providers. [Qlib LICENSE](https://github.com/microsoft/qlib/blob/main/LICENSE), [Qlib README data preparation](https://github.com/microsoft/qlib#data-preparation), [Qlib pyproject](https://github.com/microsoft/qlib/blob/main/pyproject.toml)
 
-## Fonti ufficiali consultate
+## Official sources consulted
 
 - [Qlib GitHub repository](https://github.com/microsoft/qlib)
 - [Qlib latest release v0.9.8](https://github.com/microsoft/qlib/releases/tag/v0.9.8)

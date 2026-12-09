@@ -1,12 +1,12 @@
-# Ripartenza: definizione degli agenti
+# Restart: agent definition
 
-Stato: punto di partenza concordato il 2026-11-05; non descrive un'implementazione già completata. La fonte condivisa delle decisioni e dei prossimi passi è la wiki adiacente, in particolare `wiki/artifacts/project-board.md` e `wiki/artifacts/architettura.canvas`.
+Status: agreed starting point as of 2026-11-05; does not describe an already completed implementation. The shared source of decisions and next steps is the adjacent wiki, in particular `wiki/artifacts/project-board.md` and `wiki/artifacts/architettura.canvas`.
 
-## Direzione
+## Direction
 
-- Sei agenti distinti: Market Analyst, Sentiment Analyst, Technical Analyst, Fundamental Analyst, Risk Analyst e Portfolio Manager. I raggruppamenti nel canvas sono visivi.
-- Il grafo degli agenti, i trigger che avviano i cicli e i tool hanno responsabilità distinte. La posizione del codice dei trigger e dei cicli esterni resta da definire; non introdurre cartelle `steps/` o `orchestration/` solo per anticiparla.
-- Prima si verificano e sviluppano gli agenti; seguono tool, integrazioni provider e dati, quindi frontend. I filoni precedenti sono sospesi, non cancellati. Test e dipendenze simulate accompagnano lo sviluppo.
-- Ricercare come rendere sostituibile il backend di esecuzione dei singoli agenti; la compatibilità con piattaforme specifiche non è ancora dimostrata.
-- Il reviewer PM sperimentale è accantonato come concetto, non il Portfolio Manager. Il codice preesistente è da valutare, non da eliminare automaticamente.
-- Rischio e protezioni sugli ordini restano deterministici; nessuna autorizzazione all'esecuzione con broker reale.
+- Six distinct agents: Market Analyst, Sentiment Analyst, Technical Analyst, Fundamental Analyst, Risk Analyst and Portfolio Manager. The groupings in the canvas are visual.
+- The agent graph, the triggers that start the cycles and the tools have distinct responsibilities. The location of the trigger and outer cycle code remains to be defined; do not introduce `steps/` or `orchestration/` folders just to anticipate it.
+- Agents are first verified and developed; then tools, provider and data integrations, then frontend. Previous tracks are suspended, not cancelled. Tests and simulated dependencies accompany development.
+- Research how to make the execution backend of individual agents replaceable; compatibility with specific platforms is not yet demonstrated.
+- The experimental PM reviewer is shelved as a concept, not the Portfolio Manager. Preexisting code is to be evaluated, not automatically removed.
+- Risk and order protections remain deterministic; no authorization for execution with a real broker.

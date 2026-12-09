@@ -87,11 +87,11 @@ class SecretsManager:
             pass
 
     def get(self, name: str, env: Mapping[str, str] | None = None) -> str | None:
-        """Valore di un segreto.
+        """Value of a secret.
 
-        Con ``env`` esplicito (l'env di un conto) legge SOLO quello: il vecchio
-        store globale non deve mai entrare nei conti. Senza ``env`` vale il
-        comportamento storico (store, poi variabili di processo).
+        With an explicit ``env`` (an account's env) it reads ONLY that: the old
+        global store must never enter the accounts. Without ``env`` the historical
+        behavior applies (store, then process variables).
         """
         if env is not None:
             return env.get(name) or None

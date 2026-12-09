@@ -1,4 +1,4 @@
-// Development only. Answers the Ufficio reads the Runtime does not expose yet (`agents`, `tool_calls`, `usage`)
+// Development only. Answers the Office reads the Runtime does not expose yet (`agents`, `tool_calls`, `usage`)
 // with synthetic data shaped like the proposed contract, so every state of the page can be designed and
 // checked before `backend-ufficio` lands. Enabled only by `COCKPIT_OFFICE_FIXTURES=1` on `vite` (serve):
 // it never reaches a build. Chats stay real: they come from the Runtime (or the synthetic dev Runtime).
@@ -11,12 +11,12 @@ const MIN = 60_000;
 
 function agents() {
   return [
-    { name: "portfolio_manager", role: null, model: "my-combo", status: "working", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Decide sulla bozza NVDA" }, last_activity_ts: iso(2 * MIN), today: { tokens_in: 412_300, tokens_out: 38_900, cost: 1.84, calls: 41 } },
-    { name: "technical_analyst", role: null, model: "my-combo", status: "working", current: { kind: "cycle", id: 3, ticker: "AMD", label: "Rilegge il supporto su AMD" }, last_activity_ts: iso(25_000), today: { tokens_in: 268_100, tokens_out: 21_400, cost: 0.96, calls: 57 } },
-    { name: "market_analyst", role: null, model: "my-combo", status: "waiting", current: { kind: "task", id: 14, ticker: "MSFT", label: "Task in coda alle 16:30" }, last_activity_ts: iso(38 * MIN), today: { tokens_in: 120_800, tokens_out: 9_700, cost: 0.41, calls: 18 } },
+    { name: "portfolio_manager", role: null, model: "my-combo", status: "working", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Deciding on the NVDA draft" }, last_activity_ts: iso(2 * MIN), today: { tokens_in: 412_300, tokens_out: 38_900, cost: 1.84, calls: 41 } },
+    { name: "technical_analyst", role: null, model: "my-combo", status: "working", current: { kind: "cycle", id: 3, ticker: "AMD", label: "Re-reading the AMD support" }, last_activity_ts: iso(25_000), today: { tokens_in: 268_100, tokens_out: 21_400, cost: 0.96, calls: 57 } },
+    { name: "market_analyst", role: null, model: "my-combo", status: "waiting", current: { kind: "task", id: 14, ticker: "MSFT", label: "Task queued at 16:30" }, last_activity_ts: iso(38 * MIN), today: { tokens_in: 120_800, tokens_out: 9_700, cost: 0.41, calls: 18 } },
     { name: "sentiment_analyst", role: null, model: "my-combo", status: "idle", current: null, last_activity_ts: iso(3 * 60 * MIN), today: { tokens_in: 64_200, tokens_out: 5_100, cost: 0.19, calls: 9 } },
     { name: "fundamental_analyst", role: null, model: "my-combo", status: "idle", current: null, last_activity_ts: iso(26 * 60 * MIN), today: { tokens_in: 0, tokens_out: 0, cost: 0, calls: 0 } },
-    { name: "risk_analyst", role: null, model: "my-combo", status: "waiting", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Attende la bozza del PM" }, last_activity_ts: iso(11 * MIN), today: { tokens_in: 88_000, tokens_out: 6_300, cost: 0.27, calls: 12 } },
+    { name: "risk_analyst", role: null, model: "my-combo", status: "waiting", current: { kind: "cycle", id: 2, ticker: "NVDA", label: "Waiting for the PM draft" }, last_activity_ts: iso(11 * MIN), today: { tokens_in: 88_000, tokens_out: 6_300, cost: 0.27, calls: 12 } },
   ];
 }
 
@@ -46,9 +46,9 @@ function toolCalls(agent: string): Call[] {
   ];
   const history: Call[] = [
     { id: 990, ts: iso(1.5 * MIN), tool: "read_annotations", params: { ticker: "AMD", include_struck: false }, result: [{ id: "a-12", author: "luca", type: "horizontal_line", price: 136.5 }], status: "ok", duration_ms: 84 },
-    { id: 989, ts: iso(3 * MIN), tool: "get_news", params: { ticker: "AMD", since: "24h", limit: 10 }, result: null, status: "error", error: "Provider notizie: timeout dopo 10 s (retry 2/2)", duration_ms: 10_012 },
-    { id: 988, ts: iso(4 * MIN), tool: "get_ticker_state", params: { ticker: "AMD" }, result: { analyses: { technical_analyst: "Rimbalzo sul supporto, segnale debole." }, decision: null }, status: "ok", duration_ms: 46 },
-    { id: 987, ts: iso(6 * MIN), tool: "upsert_annotation", params: { ticker: "AMD", drawing: { type: "horizontal_line", price: 137.2, text: "supporto 137,2" } }, result: { ok: true, id: "ta-88" }, status: "ok", duration_ms: 31 },
+    { id: 989, ts: iso(3 * MIN), tool: "get_news", params: { ticker: "AMD", since: "24h", limit: 10 }, result: null, status: "error", error: "News provider: timeout after 10 s (retry 2/2)", duration_ms: 10_012 },
+    { id: 988, ts: iso(4 * MIN), tool: "get_ticker_state", params: { ticker: "AMD" }, result: { analyses: { technical_analyst: "Bounce on support, weak signal." }, decision: null }, status: "ok", duration_ms: 46 },
+    { id: 987, ts: iso(6 * MIN), tool: "upsert_annotation", params: { ticker: "AMD", drawing: { type: "horizontal_line", price: 137.2, text: "support 137.2" } }, result: { ok: true, id: "ta-88" }, status: "ok", duration_ms: 31 },
     { id: 986, ts: iso(9 * MIN), tool: "get_bars", params: { ticker: "NVDA", timeframe: "15m", limit: 200 }, result: { ticker: "NVDA", bars: 200 }, status: "ok", duration_ms: 1_210 },
     { id: 940, ts: iso(26 * 60 * MIN), tool: "get_fundamentals", params: { ticker: "AAPL", period: "quarterly" }, result: null, status: "ok", duration_ms: 2_330, compacted: { params: false, result: true, at: iso(2 * 60 * MIN) } },
     { id: 939, ts: iso(27 * 60 * MIN), tool: "search_filings", params: null, result: null, status: "ok", duration_ms: 3_880, compacted: { params: true, result: true, at: iso(2 * 60 * MIN) } },
@@ -69,7 +69,7 @@ export function officeFixtures(): Plugin {
     name: "cockpit-office-fixtures",
     apply: "serve",
     configureServer(server) {
-      server.config.logger.info("  ⚠ Ufficio: fixture di sviluppo attive per agents, tool_calls, usage (COCKPIT_OFFICE_FIXTURES=1)");
+      server.config.logger.info("  ⚠ Office: development fixtures active for agents, tool_calls, usage (COCKPIT_OFFICE_FIXTURES=1)");
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://dev");
         const m = url.pathname.match(/^\/v1\/read\/(agents|tool_calls|usage)$/);

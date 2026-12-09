@@ -651,7 +651,7 @@ export function normExitPreview(d: Row, fallbackTicker: string): ExitPreview {
 export type CommandOutcome<T> = { ok: true; data: T; raw: CommandResult } | { ok: false; reasons: string[]; data: T | null };
 
 async function run<T>(client: RuntimeClient, name: string, payload: object, norm: (d: Row) => T): Promise<CommandOutcome<T>> {
-  // The three Portafoglio commands are not in the typed CommandName union until the backend lands.
+  // The three Portfolio commands are not in the typed CommandName union until the backend lands.
   const send = client.command.bind(client) as unknown as (n: string, p: object) => Promise<CommandResult>;
   const res = await send(name, payload);
   const data = res.data && typeof res.data === "object" ? norm(res.data as Row) : null;

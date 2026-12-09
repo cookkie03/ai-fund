@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react"
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useParams } from "react-router-dom"
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
 import { MotionConfig } from "motion/react"
 import { ThemeProvider } from "next-themes"
 import { Toaster } from "@/ds/ui/sonner"
@@ -9,7 +9,7 @@ import { RuntimeProvider, DEMO } from "@/lib/runtime/provider"
 import { AppShell } from "@/app/shell/app-shell"
 import { PageMetaProvider } from "@/app/shell/page-meta"
 import { UiStateProvider } from "@/app/ui-state"
-import { legacyTarget, REDIRECTS, type Tail } from "@/app/routes"
+
 import { AuthProvider, useAuth } from "@/app/auth/auth-provider"
 import { AuthScreen } from "@/app/auth/auth-screen"
 
@@ -37,12 +37,6 @@ function TickerRedirect() {
   return <Navigate to={`/instrument/${symbol ?? ""}`} replace />
 }
 
-function LegacyRedirect({ to, tail }: { to: string; tail?: Tail }) {
-  const { "*": rest } = useParams()
-  const { search, hash } = useLocation()
-  return <Navigate to={legacyTarget(to, rest, search, hash, tail)} replace />
-}
-
 /** The page routes, rendered inside AppShell (sidebar layout). */
 function PageRoutes() {
   return (
@@ -60,7 +54,6 @@ function PageRoutes() {
       <Route path="/settings/:section" element={page(<SettingsPage />)} />
       <Route path="/settings/keys" element={<Navigate to="/settings/accounts" replace />} />
       <Route path="/ticker/:symbol" element={<TickerRedirect />} />
-      {REDIRECTS.map(([from, to, tail]) => <Route key={from} path={`${from}/*`} element={<LegacyRedirect to={to} tail={tail} />} />)}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

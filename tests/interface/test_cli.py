@@ -80,7 +80,7 @@ def test_cli_runtime_unavailable_exits_code_2():
 
     code, out = run_cli(["watchlist", "list"], client_factory=_offline_factory)
     assert code == 2
-    assert "Runtime non attivo su http://127.0.0.1:54321: avvialo con 'trading-agent run'" in out
+    assert "Runtime not running on http://127.0.0.1:54321: start it with 'trading-agent run' (or docker compose up)." in out
 
 
 def test_cli_task_enqueues_and_logs_event(client_factory, runtime, test_db):

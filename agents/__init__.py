@@ -1,1 +1,1 @@
-"""Comportamenti, prompt e schemi dei singoli agenti."""
+"""Behaviors, prompts and schemas of the individual agents."""

@@ -1,4 +1,4 @@
-"""Adapter Alpaca di sola lettura; l'SDK rimane confinato in questo file."""
+"""Read-only Alpaca adapter; the SDK stays confined to this file."""
 
 import json
 import os
@@ -28,10 +28,10 @@ def _sdk_base_url(trading_url: str) -> str:
 
 
 def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Legge le credenziali Alpaca in modo centralizzato.
+    """Reads Alpaca credentials centrally.
 
-    Non assume nulla sul tipo di conto: l'endpoint configurato tramite
-    ``ALPACA_TRADING_URL`` identifica il conto su cui operare.
+    It assumes nothing about the account type: the endpoint configured via
+    ``ALPACA_TRADING_URL`` identifies the account to operate on.
     """
     env_map = os.environ if env is None else env
     api_key = env_map.get("ALPACA_API_KEY") or env_map.get("APCA_API_KEY_ID") or ""
@@ -46,10 +46,10 @@ def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, An
 
 
 class AlpacaBroker:
-    """Riceve il client per poter sostituire il trasporto nei test.
+    """Receives the client so transport can be replaced in tests.
 
-    Il client iniettato esplicitamente rimane responsabilità del chiamante.
-    Nessun metodo scrive sul conto.
+    The explicitly injected client remains the caller's responsibility.
+    No method writes to the account.
     """
 
     def __init__(self, client: TradingClient) -> None:
@@ -62,10 +62,11 @@ class AlpacaBroker:
         secret_key: str,
         trading_url: str,
     ) -> "AlpacaBroker":
-        """Crea un client Alpaca per l'endpoint configurato.
+        """Creates an Alpaca client for the configured endpoint.
 
-        Nessun fallback e nessuna deduzione del tipo di conto dall'URL:
-        l'endpoint (insieme alle credenziali) identifica il conto su cui operare.
+        No fallback and no account type deduction from the URL:
+        the endpoint (together with credentials) identifies the account to
+        operate on.
         """
         if not api_key.strip() or not secret_key.strip():
             raise ValueError("Both Alpaca credentials are required")
@@ -76,15 +77,15 @@ class AlpacaBroker:
             secret_key,
             url_override=_sdk_base_url(trading_url),
         )
-        # alpaca-py non espone un timeout pubblico: il coupling privato
-        # resta confinato all'adapter invece di contaminare il contratto Broker.
+        # alpaca-py exposes no public timeout: the private coupling stays
+        # confined to the adapter instead of contaminating the Broker contract.
         client._session.mount("https://", _ReadTimeoutAdapter())
         return cls(client)
 
     @classmethod
     def from_env(cls) -> "AlpacaBroker":
-        """Legge ALPACA_API_KEY, ALPACA_SECRET_KEY e ALPACA_TRADING_URL
-        dall'ambiente, senza stamparle."""
+        """Reads ALPACA_API_KEY, ALPACA_SECRET_KEY and ALPACA_TRADING_URL
+        from the environment, without printing them."""
         for name in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY", "ALPACA_TRADING_URL"):
             if not os.environ.get(name, "").strip():
                 raise ValueError(f"Missing Alpaca configuration: {name}")
@@ -126,10 +127,10 @@ class AlpacaBroker:
             )
 
     def get_orders(self, query: OrderQuery | None = None) -> tuple[Order, ...]:
-        """Restituisce una finestra limitata, ordinata per invio decrescente.
+        """Returns a limited window, ordered by decreasing submission.
 
-        Le gambe restano annidate per non perdere la semantica degli ordini
-        complessi; il metodo non promette uno storico completo.
+        Legs remain nested to preserve complex order semantics; the method
+        does not promise a complete history.
         """
         query = query or OrderQuery()
         request = GetOrdersRequest(
@@ -147,7 +148,7 @@ class AlpacaBroker:
 
 
 class _ReadTimeoutAdapter(HTTPAdapter):
-    """Timeout di connessione/lettura per richiesta, non deadline del ciclo intero."""
+    """Connect/read timeout per request, not the whole cycle deadline."""
 
     def send(self, *args: Any, **kwargs: Any) -> Response:
         if kwargs.get("timeout") is None:

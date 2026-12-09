@@ -1,25 +1,25 @@
-# Dipendenze dashboard
+# Dashboard dependencies
 
-Stato: richieste di integrazione, 2026-10-31. Owner: 🛠 Luca.
+Status: integration requests, 2026-10-31. Owner: 🛠 Luca.
 
-La dashboard non crea una seconda persistenza. Consuma un `DashboardReadModel` tramite endpoint HTTP read-only; l’adapter vuoto attuale espone esplicitamente dati non disponibili.
+The dashboard does not create a second persistence. It consumes a `DashboardReadModel` via read-only HTTP endpoints; the current empty adapter explicitly exposes unavailable data.
 
-## Richieste all’integratore DB
+## Requests to the DB integrator
 
-1. Esporre uno snapshot coerente con `observed_at`, `source` e `freshness`.
-2. Fornire portfolio snapshot, cash, equity, posizioni e ordini già deduplicati/provenienti dal read model persistente.
-3. Restituire watchlist, eventi/trigger e stato ultimo run quando esistono; non riempire campi mancanti con valori demo.
-4. Mantenere la scrittura, le migrazioni e la deduplicazione fuori da `interface/`.
-5. Concordare endpoint/configurazione di avvio senza aggiungere dipendenze a `pyproject.toml` o `uv.lock` da questa chat.
+1. Expose a coherent snapshot with `observed_at`, `source` and `freshness`.
+2. Provide portfolio snapshot, cash, equity, positions and orders already deduplicated/sourced from the persistent read model.
+3. Return watchlist, events/triggers and last run state when they exist; do not fill missing fields with demo values.
+4. Keep writing, migrations and deduplication outside `interface/`.
+5. Agree on startup endpoint/configuration without adding dependencies to `pyproject.toml` or `uv.lock` from this chat.
 
-## Contratto attuale verificato
+## Current verified contract
 
 - `GET /api/dashboard`: portfolio/read model JSON.
-- `GET /api/control-surface`: osservazione di moduli, runtime, configurazione non sensibile ed eventi; non applica modifiche.
-- `GET /api/health`: stato del processo e flag `read_only`.
-- Nessun endpoint POST/PUT/PATCH/DELETE.
-- `source: "not connected"` e `freshness: "not available"` indicano il caso senza DB.
+- `GET /api/control-surface`: observation of modules, runtime, non-sensitive configuration and events; does not apply changes.
+- `GET /api/health`: process state and `read_only` flag.
+- No POST/PUT/PATCH/DELETE endpoint.
+- `source: "not connected"` and `freshness: "not available"` indicate the case without DB.
 
-## Limiti
+## Limits
 
-Il server stdlib è un adapter locale di sviluppo, non un deployment persistente. Non verifica autenticazione broker, non invia ordini e non dichiara dati finanziari live.
+The stdlib server is a local development adapter, not a persistent deployment. It does not verify broker authentication, does not send orders and does not declare live financial data.

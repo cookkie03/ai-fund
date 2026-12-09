@@ -1,4 +1,4 @@
-"""Smoke test script for Notizie backend: OpenBB unavailable check, real RSS read, and dev server HTTP/SSE on port 8776."""
+"""Smoke test script for News backend: OpenBB unavailable check, real RSS read, and dev server HTTP/SSE on port 8776."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from storage.office_db import OfficeDB
 
 
 def run_server():
-    app = create_dev_app(db_path="data/dev-cockpit-notizie-be.db")
+    app = create_dev_app(db_path="data/dev-cockpit-news-be.db")
     uvicorn.run(app, host="127.0.0.1", port=8776, log_level="warning")
 
 

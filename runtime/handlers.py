@@ -478,7 +478,7 @@ def _dec_or_none(value: Any) -> Any:
 def handle_close_position(ctx: RuntimeContext, cmd: ClosePosition, actor: str) -> CommandResult:
     trade, price = _open_trade_and_price(ctx, cmd.ticker)
     if trade is None:
-        return CommandResult(ok=False, reasons=[f"Nessuna posizione aperta su {cmd.ticker.upper()}"])
+        return CommandResult(ok=False, reasons=[f"No open position on {cmd.ticker.upper()}"])
     exits = _position_exits(ctx)
     gate_ctx = ctx.office.build_risk_gate_context()
     qty, limit = _dec_or_none(cmd.qty), _dec_or_none(cmd.limit_price)
@@ -495,7 +495,7 @@ def handle_close_position(ctx: RuntimeContext, cmd: ClosePosition, actor: str) -
 def handle_modify_exit(ctx: RuntimeContext, cmd: ModifyExit, actor: str) -> CommandResult:
     trade, price = _open_trade_and_price(ctx, cmd.ticker)
     if trade is None:
-        return CommandResult(ok=False, reasons=[f"Nessuna posizione aperta su {cmd.ticker.upper()}"])
+        return CommandResult(ok=False, reasons=[f"No open position on {cmd.ticker.upper()}"])
     exits = _position_exits(ctx)
     gate_ctx = ctx.office.build_risk_gate_context()
     stop, target = _dec_or_none(cmd.stop_price), _dec_or_none(cmd.target_price)
@@ -702,7 +702,7 @@ def handle_bridge_action_decide(
                 actor=actor,
             )
 
-        dismiss_msg = f"Azione '{action['summary']}' respinta da {actor}."
+        dismiss_msg = f"Action '{action['summary']}' rejected by {actor}."
         msg_id = ctx.office.db.append_bridge_message(
             conversation_id=conv_id,
             author="bridge",
@@ -780,7 +780,7 @@ def handle_bridge_action_decide(
                 actor=actor,
             )
 
-        confirm_msg = f"Azione '{action['summary']}' eseguita con successo."
+        confirm_msg = f"Action '{action['summary']}' executed successfully."
         msg_id = ctx.office.db.append_bridge_message(
             conversation_id=conv_id,
             author="bridge",
@@ -832,7 +832,7 @@ def handle_bridge_action_decide(
                 actor=actor,
             )
 
-        fail_msg = f"Esecuzione fallita per l'azione '{action['summary']}': {', '.join(exec_res.reasons)}."
+        fail_msg = f"Execution failed for action '{action['summary']}': {', '.join(exec_res.reasons)}."
         msg_id = ctx.office.db.append_bridge_message(
             conversation_id=conv_id,
             author="bridge",

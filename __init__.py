@@ -1,1 +1,1 @@
-"""Trading Agent: applicazione modulare di esecuzione ordini."""
+"""Trading Agent: modular order execution application."""

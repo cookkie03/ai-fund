@@ -200,7 +200,7 @@ class Office:
         except Exception:
             pass
 
-        # Versione attiva nel DB letta a ogni valutazione, mai una copia fissa all'avvio.
+        # Active version read from the DB at every evaluation, never a fixed copy taken at startup.
         limits = active_gate_limits(self.db, self.settings.limits)
         enabled = active_gate_enabled(self.db, self.settings.limits)
 
@@ -235,13 +235,13 @@ class Office:
         ).fetchone()
 
         if prev_row:
-            prev_closed = prev_row["closed_ts"] or "sconosciuto"
+            prev_closed = prev_row["closed_ts"] or "unknown"
             summary_text = (
-                f"[Compattazione] Ciclo #{prev_row['id']} terminato: {prev_closed} "
-                f"(esito: {prev_row['outcome']}). Inizio ciclo attuale #{cycle_id}: {now_iso}."
+                f"[Compaction] Cycle #{prev_row['id']} ended: {prev_closed} "
+                f"(outcome: {prev_row['outcome']}). Current cycle #{cycle_id} started: {now_iso}."
             )
         else:
-            summary_text = f"[Compattazione] Inizio primo ciclo #{cycle_id}: {now_iso}."
+            summary_text = f"[Compaction] First cycle #{cycle_id} started: {now_iso}."
 
         self.db.compact_chat(
             chat_id=chat_id,
@@ -277,7 +277,7 @@ class Office:
                     sector_view = perf_row["perf_json"]
 
             if sector_view:
-                extras.append(f"Visione di settore ({sector or 'macro'}): {sector_view}")
+                extras.append(f"Sector view ({sector or 'macro'}): {sector_view}")
 
             # Deterministic outcome of previous decision
             previous = self.db.connection.execute(
@@ -290,25 +290,25 @@ class Office:
             act = prev_decision.get("action", "")
             stat = prev_decision.get("status", "")
             rsn = prev_decision.get("reason", "")
-            extras.append(f"Esito decisione precedente: {act} ({stat}) - {rsn}")
+            extras.append(f"Outcome of previous decision: {act} ({stat}) - {rsn}")
         else:
-            extras.append("Esito decisione precedente: nessuna decisione precedente registrata.")
+            extras.append("Outcome of previous decision: no previous decision recorded.")
         last_cycle = self.db.connection.execute(
             "SELECT outcome, closed_ts FROM cycles WHERE ticker = ? AND status = 'closed' "
             "ORDER BY id DESC LIMIT 1", (ticker,),
         ).fetchone()
         if last_cycle and last_cycle["outcome"]:
             # What actually happened matters more than what was decided: an accepted proposal
-            # whose order never left (Risk Gate, missing draft) ends the cycle as Rimando.
+            # whose order never left (Risk Gate, missing draft) ends the cycle as Auto-deferred.
             extras.append(
-                f"Esito del ciclo precedente: {last_cycle['outcome']} ({last_cycle['closed_ts']})."
+                f"Outcome of previous cycle: {last_cycle['outcome']} ({last_cycle['closed_ts']})."
             )
         extras.append(
-            "Questo è un nuovo ciclo: l'analisi precedente è contesto, non lavoro già fatto. "
-            "Aggiorna la tesi con i dati di oggi."
+            "This is a new cycle: the previous analysis is context, not work already done. "
+            "Update the thesis with today's data."
         )
 
-        extras.append("Puoi formulare una lezione di una riga sulla decisione precedente.")
+        extras.append("You can formulate a one-line lesson about the previous decision.")
 
         return base_prompt + "\n\n" + "\n".join(extras)
 
@@ -410,7 +410,7 @@ class Office:
                             chat=sym,
                             when_ts=self.get_now_iso(),
                             source=TaskSource.MARKET_MESSAGE.value,
-                            reason=f"Messaggio Market Analyst: {out.text[:80]}",
+                            reason=f"Market Analyst message: {out.text[:80]}",
                             data={"ticker": sym, "market_message": out.text},
                         )
                         # The scheduler starts it as soon as a slot is free (or appends
@@ -458,7 +458,7 @@ class Office:
         next_check_date: str | date | datetime | None,
         note: str | None = None,
     ) -> int | None:
-        """Vedi :func:`workflows.scheduling.ensure_next_check_task`."""
+        """See :func:`workflows.scheduling.ensure_next_check_task`."""
         return ensure_next_check_task(self.db, self.event_log, ticker, next_check_date, note)
 
     def deliver(self, scheduled_task: Any, wait: bool = True) -> Any:
@@ -512,7 +512,7 @@ class Office:
                     self.db.append_message(
                         chat_id=c_id,
                         author="system",
-                        text=f"[Nuovo task durante ciclo aperto]\n{prompt_text}",
+                        text=f"[New task during open cycle]\n{prompt_text}",
                         kind="original",
                         cycle_id=cycle_id,
                         ts=now_iso,
@@ -686,7 +686,7 @@ class Office:
                 chat="Macro",
                 when_ts=target_premkt.isoformat().replace("+00:00", "Z"),
                 source=TaskSource.FIXED_BASE.value,
-                reason="Attivazione fissa pre-market",
+                reason="Fixed base pre-market activation",
                 data={"type": "pre_market"},
             )
             created_ids.append(tid)
@@ -721,7 +721,7 @@ class Office:
                     chat="Macro",
                     when_ts=ets,
                     source=TaskSource.FIXED_BASE.value,
-                    reason=f"Evento macro calendario: {ename}",
+                    reason=f"Calendar macro event: {ename}",
                     data={"type": "econ_calendar", "event_id": eid, "event_name": ename},
                 )
                 created_ids.append(tid)

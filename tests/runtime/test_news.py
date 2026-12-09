@@ -1,4 +1,4 @@
-"""Tests for Notizie environment, ingestion, agent tools, usage tracking, and read endpoints."""
+"""Tests for News environment, ingestion, agent tools, usage tracking, and read endpoints."""
 
 import sys
 from datetime import UTC, datetime
@@ -139,7 +139,7 @@ def test_events_published_only_on_commit(tmp_path):
 
 
 def test_news_database_and_read_endpoints(tmp_path, make_app):
-    db_path = tmp_path / "notizie.db"
+    db_path = tmp_path / "news.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
@@ -244,7 +244,7 @@ def test_news_commands_and_forwarding(tmp_path, make_app):
     # Forward news command
     fwd = client.post(
         "/v1/commands/forward_news",
-        json={"news_id": news_id, "to": {"agent": "sentiment_analyst"}, "note": "Guarda questo"},
+        json={"news_id": news_id, "to": {"agent": "sentiment_analyst"}, "note": "Check this"},
         headers={"Idempotency-Key": "k2", "X-Actor": "Luca"},
     )
     assert fwd.status_code == 200
@@ -253,7 +253,7 @@ def test_news_commands_and_forwarding(tmp_path, make_app):
     msgs = db.list_messages(chat_id)
     assert len(msgs) == 1
     assert "AI Breakthrough" in msgs[0]["text"]
-    assert "Guarda questo" in msgs[0]["text"]
+    assert "Check this" in msgs[0]["text"]
 
     # Refresh news command
     ref = client.post(

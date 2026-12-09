@@ -1,14 +1,14 @@
-# Yahoo Finance — nota di rimozione (adapter diretto)
+# Yahoo Finance — removal note (direct adapter)
 
-Stato: superato il 2026-12-06. L'adapter diretto `YahooFinanceProvider` è stato rimosso: `yfinance` è ora raggiunto esclusivamente attraverso OpenBB (vedi `data.providers.openbb.OpenBBProvider` e `data.openbb_gateway.OpenBBGateway`). OpenBB è il single data layer del progetto; non esistono adapter diretti duplicati.
+Status: superseded on 2026-12-06. The direct `YahooFinanceProvider` adapter has been removed: `yfinance` is now reached exclusively through OpenBB (see `data.providers.openbb.OpenBBProvider` and `data.openbb_gateway.OpenBBGateway`). OpenBB is the project's single data layer; no duplicate direct adapters exist.
 
-Questa pagina è conservata solo come reference storica del primo flusso dati MVP (2026-10-31). Il comportamento descritto qui (OHLCV storico, `start` incluso / `end` escluso, date con timezone, timestamp in UTC, valori `Decimal`, `auto_adjust=False`, `actions=False`) è ora erogato da OpenBB con il vendor `yfinance`.
+This page is kept only as historical reference of the first MVP data flow (2026-10-31). The behavior described here (historical OHLCV, `start` included / `end` excluded, dates with timezone, UTC timestamps, `Decimal` values, `auto_adjust=False`, `actions=False`) is now delivered by OpenBB with the `yfinance` vendor.
 
-## Limiti
+## Limits
 
-Yahoo Finance/yfinance è un progetto non affiliato a Yahoo e l'uso delle Yahoo Finance API è destinato all'uso personale. Prima di usarlo come fonte produttiva vanno verificate licenza, stabilità, rate limit, freshness e persistenza consentita. Tali verifiche vanno ora fatte sul vendor OpenBB `yfinance`.
+Yahoo Finance/yfinance is a project not affiliated with Yahoo and use of the Yahoo Finance APIs is intended for personal use. Before using it as a production source, license, stability, rate limit, freshness and permitted persistence must be verified. These verifications are now done on the OpenBB `yfinance` vendor.
 
-## Fonti ufficiali consultate
+## Official sources consulted
 
 - [yfinance quick start](https://ranaroussi.github.io/yfinance/)
 - [yfinance historical data reference](https://ranaroussi.github.io/yfinance/reference/yfinance.functions.html)

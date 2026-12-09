@@ -52,8 +52,8 @@ def test_chat_topics_preserve_agent_configuration_and_messages(tmp_path):
     office = build_test_office(db=db)
     client = TestClient(create_app(Runtime(office=office)))
     chat_id = db.get_or_create_chat("technical_analyst", "NVDA")
-    db.append_message(chat_id, "technical_analyst", "Analisi")
-    db.append_message(chat_id, "user", "Grazie")
+    db.append_message(chat_id, "technical_analyst", "Analysis")
+    db.append_message(chat_id, "user", "Thank you")
     db.get_or_create_chat("technical_analyst", "macro")
     response = client.get("/v1/read/chat_topics", params={"agent": "technical_analyst"})
     assert response.status_code == 200
@@ -62,7 +62,7 @@ def test_chat_topics_preserve_agent_configuration_and_messages(tmp_path):
     topic = next(t for t in topics if t["topic"] == "NVDA")
     assert topic["id"] == chat_id
     assert topic["message_count"] == 2
-    assert topic["last_message"]["text"] == "Grazie"
+    assert topic["last_message"]["text"] == "Thank you"
     assert (
         len(
             client.get(
@@ -75,7 +75,7 @@ def test_chat_topics_preserve_agent_configuration_and_messages(tmp_path):
     # Verify say command accepts topic field directly
     post_say = client.post(
         "/v1/commands/say",
-        json={"agent": "technical_analyst", "topic": "NVDA", "text": "Aggiornamento"},
+        json={"agent": "technical_analyst", "topic": "NVDA", "text": "Update"},
     )
     assert post_say.status_code == 200
     assert post_say.json()["ok"] is True
@@ -223,16 +223,16 @@ def test_dev_cockpit_scenario_seeds_office_data(tmp_path):
     convs = client.get("/v1/read/bridge_conversations", params={"archived": ""}).json()
     assert len(convs) >= 4
     # Check conversation with agent_relay
-    c1 = next(c for c in convs if c["title"] == "Livelli e supporti AMD")
+    c1 = next(c for c in convs if c["title"] == "AMD levels and support")
     c1_detail = client.get("/v1/read/bridge_conversation", params={"id": c1["id"]}).json()
     assert any(m["kind"] == "agent_relay" for m in c1_detail["messages"])
 
     # Check conversation with pending action
-    c2 = next(c for c in convs if c["title"] == "Riduzione esposizione semiconduttori")
+    c2 = next(c for c in convs if c["title"] == "Reducing semiconductor exposure")
     assert c2["pending_actions"] >= 1
 
     # Check conversation with executed and dismissed actions
-    c3 = next(c for c in convs if c["title"] == "Gestione posizioni tech")
+    c3 = next(c for c in convs if c["title"] == "Tech position management")
     c3_detail = client.get("/v1/read/bridge_conversation", params={"id": c3["id"]}).json()
     assert len(c3_detail["messages"]) >= 4
     actions_c3 = client.get("/v1/read/bridge_actions").json()
@@ -241,7 +241,7 @@ def test_dev_cockpit_scenario_seeds_office_data(tmp_path):
     assert any(a["status"] == "dismissed" for a in c3_actions)
 
     # Check archived conversation
-    c4 = next(c for c in convs if c["title"] == "Analisi trimestrale AAPL")
+    c4 = next(c for c in convs if c["title"] == "AAPL quarterly analysis")
     assert c4["archived"] is True
 
     # Check briefing with summary_text and all item types

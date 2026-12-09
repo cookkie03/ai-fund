@@ -1,13 +1,13 @@
 # Security Review: Secrets Path & Storage (`storage/secrets.py`)
 
-## Analisi e Verifiche di Sicurezza
+## Security Analysis and Checks
 
-1. **Collocazione dei Segreti**: I segreti (chiavi API, credential broker) sono memorizzati al di fuori del repository e del database SQLite, nel percorso predefinito `~/.config/trading-agent/secrets.env` (o ridefinibile tramite la variabile d'ambiente `TRADING_AGENT_SECRETS_PATH`). Questo garantisce che nessun commit accidentale possa includere chiavi nel controllo versione.
-2. **Permessi di File Strict (`0600`)**: All'atto della creazione o scrittura del file `secrets.env`, il codice applica esplicitamente i permessi `0600` (`os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)`), impedendo l'accesso in lettura o scrittura ad utenti diversi dal proprietario del processo.
-3. **Scrittura Atomica**: Gli aggiornamenti avvengono scrivendo prima su un file temporaneo (`.tmp` nella stessa directory) e sostituendo atomicamente il file di destinazione (`tmp.replace(self.secrets_path)`), evitando stati corrotti o file parzialmente scritti in caso di interruzione.
-4. **Prevenzione Data Leakage**:
-   - `GET /v1/read/secrets` restituisce esclusivamente lo stato (`set: true/false`), le ultime 4 cifre (`last4`), timestamp, attore e esito dell'ultimo test, senza mai esporre il valore in chiaro.
-   - I comandi di aggiornamento/verifica (`set_secret`, `test_connection`) filtrano e redigono i payload prima di registrarli negli eventi SSE o nella tabella comandi.
-   - Le eccezioni e i log non stampano mai il contenuto delle chiavi.
+1. **Secrets placement**: The secrets (API keys, broker credentials) are stored outside the repository and the SQLite database, in the default path `~/.config/trading-agent/secrets.env` (or redefinable via the `TRADING_AGENT_SECRETS_PATH` environment variable). This ensures that no accidental commit can include keys in version control.
+2. **Strict file permissions (`0600`)**: When creating or writing the `secrets.env` file, the code explicitly applies `0600` permissions (`os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)`), preventing read or write access by users other than the process owner.
+3. **Atomic write**: Updates happen by first writing to a temporary file (`.tmp` in the same directory) and atomically replacing the destination file (`tmp.replace(self.secrets_path)`), avoiding corrupted states or partially written files in case of interruption.
+4. **Data leakage prevention**:
+   - `GET /v1/read/secrets` returns exclusively the state (`set: true/false`), the last 4 digits (`last4`), timestamp, actor and outcome of the last test, never exposing the value in plaintext.
+   - The update/verification commands (`set_secret`, `test_connection`) filter and redact the payloads before recording them in the SSE events or the commands table.
+   - Exceptions and logs never print the content of the keys.
 
-**Esito della revisione**: Conforme ai requisiti di sicurezza e isolamento richiesti per le chiavi API e credenziali di capitale.
+**Review outcome**: Compliant with the security and isolation requirements for the API keys and capital credentials.

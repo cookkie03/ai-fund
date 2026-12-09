@@ -1,4 +1,4 @@
-"""Test per OpenBBProvider: gateway-based, vendor per tipo di dato, nessun tipo OpenBB esposto."""
+"""Test for OpenBBProvider: gateway-based, vendor per data type, no OpenBB type exposed."""
 
 from datetime import UTC, date, datetime
 from decimal import Decimal
@@ -13,7 +13,7 @@ from data.openbb_gateway import OpenBBGatewayError
 
 
 class _FakeResponse:
-    """Risposta OpenBB minima: to_df() restituisce una lista di record."""
+    """Minimal OpenBB response: to_df() returns a list of records."""
 
     def __init__(self, records):
         self._records = records
@@ -194,7 +194,7 @@ def test_openbb_history_normalizes_date_values():
 
 
 def test_openbb_history_uses_vendor_per_call():
-    """Il vendor viene passato per chiamata; default è l'istanza configurata."""
+    """The vendor is passed per call; default is the configured instance."""
     obb = _FakeObb()
     provider = OpenBBProvider(client=obb, provider="yfinance")
 
@@ -209,12 +209,12 @@ def test_openbb_history_uses_vendor_per_call():
     )
 
     calls = obb.equity.price.calls
-    assert calls[0][3] == "yfinance"  # default istanza
-    assert calls[1][3] == "fmp"       # override per chiamata
+    assert calls[0][3] == "yfinance"  # default instance
+    assert calls[1][3] == "fmp"       # override per call
 
 
 def test_openbb_fundamentals_shape_matches_yahoo_contract():
-    """get_fundamentals restituisce FundamentalObservation come l'ex adapter Yahoo."""
+    """get_fundamentals returns FundamentalObservation like the former Yahoo adapter."""
     obb = _FakeObb()
     provider = OpenBBProvider(client=obb, provider="yfinance")
 
@@ -260,7 +260,7 @@ def test_openbb_earnings_calendar_uses_configured_vendor():
     assert result[0]["ticker"] == "AAPL"
     assert result[0]["source"] == "openbb:fmp"
     assert result[0]["forecast"] == 1.4
-    # Il vendor lavora per finestra di date; il filtro ticker è applicato qui.
+    # The vendor works for date windows; the ticker filter is applied here.
     (vendor, start, end), = obb.equity.calendar.calls
     assert vendor == "fmp" and start and end and start < end
 
@@ -269,7 +269,7 @@ def test_openbb_econ_calendar_merges_vendors_and_skips_failures():
     obb = _FakeObb()
     provider = OpenBBProvider(client=obb, provider="fred,missing")
     result = provider.get_econ_calendar()
-    # "missing" non serve la route: viene saltato, fred risponde.
+    # "missing" does not serve the route: it is skipped, fred responds.
     assert [r["source"] for r in result] == ["openbb:fred"]
 
 
@@ -290,13 +290,13 @@ def test_openbb_news_routes_company_and_world():
 def test_openbb_unknown_route_raises_clear_error():
     obb = _FakeObb()
     provider = OpenBBProvider(client=obb, provider="yfinance")
-    with pytest.raises(OpenBBGatewayError, match="Route OpenBB sconosciuta"):
-        provider._gateway.run("nessuna.route.esistente", "yfinance")
+    with pytest.raises(OpenBBGatewayError, match="Unknown OpenBB route"):
+        provider._gateway.run("nonexistent.route.example", "yfinance")
 
 
 def test_openbb_provider_that_does_not_serve_route_raises():
     obb = _FakeObb()
     provider = OpenBBProvider(client=obb, provider="sec")
-    # sec non serve equity.price.historical nel catalogo finto.
-    with pytest.raises(OpenBBGatewayError, match="non serve la route"):
+    # sec does not serve equity.price.historical in the fake catalog.
+    with pytest.raises(OpenBBGatewayError, match="does not serve the route"):
         provider._gateway.run("equity.price.historical", "sec")

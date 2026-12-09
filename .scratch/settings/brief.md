@@ -1,20 +1,20 @@
-# Brief: pagina Configurazioni
+# Brief: Settings page
 
-Decisioni di Luca del 2026-11-24, che completano quella del 2026-11-20 (wiki `system/interface/frontend-module.md`: «Configurazioni: agenti, modelli, prompt, schedule, budget, provider, account broker, DB e retention, salute del Runtime»). Branch della pagina: **`configurazioni-frontend`** (backend e frontend insieme, PR verso `main` con CI verde).
+Luca's decisions of 2026-11-24, which complete the one of 2026-11-20 (wiki `system/interface/frontend-module.md`: «Settings: agents, models, prompts, schedule, budget, providers, broker account, DB and retention, Runtime health»). Page branch: **`configurazioni-frontend`** (backend and frontend together, PR to `main` with green CI).
 
-## Decisioni
+## Decisions
 
-1. **Impostazioni modificabili e versionate**, come i limiti di rischio del Portafoglio: modifica con motivo, validazione contro limiti, storico e ripristino di una versione. Il Runtime applica dal vivo ciò che può; il resto è marcato «vale dal prossimo riavvio» e la pagina lo dice prima della conferma.
-2. **Prompt degli agenti modificabili**, con versioni, diff rispetto alla precedente, motivo e ripristino; il nuovo prompt vale dal ciclo successivo.
-3. **Chiavi API modificabili dalla pagina** (OmniRoute, Alpaca, provider dati): solo in scrittura. Il Runtime le salva lato server fuori dal repository e dal DB, non le rimanda mai al frontend (solo «impostata / non impostata», ultime 4 cifre, data, esito dell'ultimo test di connessione), e registra nell'audit chi e quando, mai il valore.
-4. **Collocazione per coerenza** (scelta lasciata a me da Luca): ogni informazione vive dove si usa, Configurazioni non duplica.
-   - In **Configurazioni**: Agenti (modello, endpoint, effort, budget, prompt), Provider e chiavi (OmniRoute, broker, provider dati e loro test), Mercato e orari (orari, timeframe, cadenza dei cicli, `max_parallel`, limiti degli Scheduled task, modalità di approvazione degli ordini), Dati e archivio (retention, dimensione del DB, soglia di avviso, backup), Salute del Runtime (job e ultima esecuzione, errori, versioni, connessioni SSE).
-   - **Altrove**, con collegamento dall'indice di Configurazioni: limiti di rischio → Portafoglio («Rischio e vincoli»); fonti delle notizie → Notizie; watchlist → Terminale; costi e token degli agenti → Ufficio; Halt → barra in alto.
+1. **Editable and versioned settings**, like the Portfolio risk limits: edit with reason, validation against limits, history and restore of a version. The Runtime applies live what it can; the rest is marked «applies from the next restart» and the page says so before confirmation.
+2. **Editable agent prompts**, with versions, diff against the previous one, reason and restore; the new prompt applies from the next cycle.
+3. **API keys editable from the page** (OmniRoute, Alpaca, data providers): write-only. The Runtime stores them server-side outside the repository and the DB, never sends them back to the frontend (only «set / not set», last 4 digits, date, outcome of the last connection test), and records in the audit who and when, never the value.
+4. **Placement by consistency** (choice left to me by Luca): every piece of information lives where it is used, Settings does not duplicate.
+   - In **Settings**: Agents (model, endpoint, effort, budget, prompt), Providers and keys (OmniRoute, broker, data providers and their tests), Market and hours (hours, timeframe, cycle cadence, `max_parallel`, Scheduled task limits, order approval mode), Data and storage (retention, DB size, alert threshold, backup), Runtime health (jobs and last run, errors, versions, SSE connections).
+   - **Elsewhere**, with a link from the Settings index: risk limits → Portfolio («Risk and constraints»); news sources → News; watchlist → Terminal; agent costs and tokens → Office; Halt → top bar.
 
-## Regole che non cambiano
+## Rules that do not change
 
-Runtime unico writer, comandi con `Idempotency-Key` e `X-Actor`, eventi nella stessa transazione; ciò che tocca capitale o sicurezza (modalità di approvazione, chiavi del broker) chiede `confirm:true`; il Risk Gate resta sovrano; nessuna distinzione paper/live nella UI.
+Single-writer Runtime, commands with `Idempotency-Key` and `X-Actor`, events in the same transaction; anything that touches capital or security (approval mode, broker keys) requires `confirm:true`; the Risk Gate remains sovereign; no paper/live distinction in the UI.
 
-## Fuori scope ora
+## Out of scope for now
 
-Utenti multipli e permessi, deploy, modifica del codice o dei tool degli agenti, aggiunta di nuovi agenti dalla UI.
+Multiple users and permissions, deploy, editing the code or the agents' tools, adding new agents from the UI.

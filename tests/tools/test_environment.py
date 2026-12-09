@@ -854,12 +854,12 @@ def test_send_message_canonicalizes_pm_and_rejects_unknown_recipient(test_setup)
         ToolCall(
             id="1",
             name="send_message",
-            args={"to_agent": "pm", "ticker_or_theme": "AAPL", "text": "Setup pronto"},
+            args={"to_agent": "pm", "ticker_or_theme": "AAPL", "text": "Setup ready"},
         )
     )
     assert db.get_chat(res["chat_id"])["agent"] == "portfolio_manager"
 
-    with pytest.raises(ValueError, match="destinatario sconosciuto"):
+    with pytest.raises(ValueError, match="unknown recipient"):
         tools["send_message"].execute(
             ToolCall(
                 id="2",

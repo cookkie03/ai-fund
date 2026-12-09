@@ -301,7 +301,7 @@ def test_db_size_alert_inbox(db: OfficeDB) -> None:
 
     alerts = [item for item in db.list_inbox(unread_only=True) if item["kind"] == "db_size"]
     assert len(alerts) == 1
-    assert "Allarme dimensione DB" in alerts[0]["text"]
+    assert "DB size alert" in alerts[0]["text"]
 
     # Calling again does not duplicate unread alert
     triggered_again = db.check_db_size_alert(threshold_mb=1)
@@ -363,11 +363,11 @@ def test_office_db_validation_and_direct_logging(db: OfficeDB) -> None:
 
 
 def test_concurrent_writers_never_leak_lastrowid_across_threads(db: OfficeDB) -> None:
-    """Regressione #41: l'id restituito da un insert non deve essere quello di un altro thread.
+    """Regression #41: the id returned by an insert must not be that of another thread.
 
-    La connessione SQLite è condivisa tra thread (il BridgeRunner scrive in background);
-    senza serializzazione `cursor.lastrowid` può riportare il rowid di un insert concorrente.
-    Il thread di disturbo inserisce in `llm_calls` (rowid crescenti, distinti dagli id azione).
+    The SQLite connection is shared between threads (the BridgeRunner writes in the background);
+    without serialization `cursor.lastrowid` can return the rowid of a concurrent insert.
+    The disturbance thread inserts into `llm_calls` (increasing rowids, distinct from action ids).
     """
     import threading
 

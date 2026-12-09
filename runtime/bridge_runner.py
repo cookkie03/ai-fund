@@ -55,13 +55,13 @@ def _extract_refs(text: str, items: list[dict[str, Any]] | None = None) -> list[
                 seen.add(key)
                 refs.append({"type": "ticker", "id": sym, "label": sym})
 
-    # Order mentions: e.g. ordine #12 or order 12
+    # Order mentions: e.g. order #12
     for m in re.finditer(r"(?:ordine|order)\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
         oid = int(m.group(1))
         key = ("order", oid)
         if key not in seen:
             seen.add(key)
-            refs.append({"type": "order", "id": oid, "label": f"Ordine #{oid}"})
+            refs.append({"type": "order", "id": oid, "label": f"Order #{oid}"})
 
     # Trade mentions: e.g. trade #5
     for m in re.finditer(r"trade\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
@@ -71,13 +71,13 @@ def _extract_refs(text: str, items: list[dict[str, Any]] | None = None) -> list[
             seen.add(key)
             refs.append({"type": "trade", "id": tid, "label": f"Trade #{tid}"})
 
-    # Proposal mentions: e.g. proposta #3 or proposal 3
+    # Proposal mentions: e.g. proposal #3
     for m in re.finditer(r"(?:proposta|proposal)\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
         pid = int(m.group(1))
         key = ("proposal", pid)
         if key not in seen:
             seen.add(key)
-            refs.append({"type": "proposal", "id": pid, "label": f"Proposta #{pid}"})
+            refs.append({"type": "proposal", "id": pid, "label": f"Proposal #{pid}"})
 
     # Agent mentions: e.g. @technical_analyst or Technical Analyst
     agent_map = {
@@ -174,7 +174,7 @@ class BridgeRunner:
             current_cost = self._get_daily_bridge_cost()
             if current_cost >= daily_limit:
                 now_iso = self.runtime.office.get_now_iso()
-                err_text = f"Budget giornaliero dell'agente Bridge raggiunto (${current_cost:.2f} / ${daily_limit:.2f})."
+                err_text = f"Bridge agent daily budget reached (${current_cost:.2f} / ${daily_limit:.2f})."
                 msg_id = db.append_bridge_message(
                     conversation_id=conversation_id,
                     author="bridge",
@@ -231,7 +231,7 @@ class BridgeRunner:
                 )
                 content = m["text"]
                 if m["kind"] == "agent_relay":
-                    content = f"[Relay da {m['author']}]: {content}"
+                    content = f"[Relay from {m['author']}]: {content}"
                 chat_context.append(ChatMessage(role=role, content=content))
 
             # 5. Reasoning loop up to turn_budget_steps
@@ -245,7 +245,7 @@ class BridgeRunner:
                 with self._lock:
                     if conversation_id in self._stop_requested:
                         now_iso = self.runtime.office.get_now_iso()
-                        stop_text = "Turno interrotto su richiesta."
+                        stop_text = "Turn interrupted on request."
                         msg_id = db.append_bridge_message(
                             conversation_id=conversation_id,
                             author="bridge",
@@ -281,7 +281,7 @@ class BridgeRunner:
                 except Exception as exc:
                     logger.exception("Error executing bridge reasoning step")
                     now_iso = self.runtime.office.get_now_iso()
-                    err_text = f"Errore durante l'elaborazione del turno: {exc}"
+                    err_text = f"Error while processing the turn: {exc}"
                     msg_id = db.append_bridge_message(
                         conversation_id=conversation_id,
                         author="bridge",
@@ -356,7 +356,7 @@ class BridgeRunner:
                         chat_context.append(
                             ChatMessage(
                                 role="system",
-                                content=f"Risultato tool {tc.name}: {json.dumps(tool_res)}",
+                                content=f"Tool result {tc.name}: {json.dumps(tool_res)}",
                             )
                         )
 
@@ -448,14 +448,14 @@ class BridgeRunner:
                 lower_title = conv["title"].lower()
                 if tickers:
                     ticker = tickers[0]
-                    if "chiudi" in lower_title or "vend" in lower_title or "close" in lower_title:
-                        new_title = f"Chiusura {ticker}"
-                    elif "portafoglio" in lower_title:
-                        new_title = f"Portafoglio e {ticker}"
+                    if "close" in lower_title or "sell" in lower_title:
+                        new_title = f"Close {ticker}"
+                    elif "portfolio" in lower_title:
+                        new_title = f"Portfolio and {ticker}"
                     else:
-                        new_title = f"Analisi {ticker}"
-                elif "portafoglio" in lower_title:
-                    new_title = "Analisi Portafoglio"
+                        new_title = f"Analysis {ticker}"
+                elif "portfolio" in lower_title:
+                    new_title = "Portfolio Analysis"
                 else:
                     # Clean provisional title without cutting words mid-way
                     clean = conv["title"].removesuffix("...").strip()
@@ -518,7 +518,7 @@ class BridgeRunner:
 
         # Build prompt for summary
         if not items:
-            summary = "Nessun evento o operazione rilevante dall'ultimo controllo."
+            summary = "No relevant event or operation since the last check."
         else:
             types_count: dict[str, int] = {}
             for it in items:
@@ -528,25 +528,25 @@ class BridgeRunner:
             parts: list[str] = []
             if portfolio:
                 parts.append(
-                    f"Portafoglio a ${portfolio.get('value', 0):,.2f} ({portfolio.get('change_fraction', 0) * 100:+.2f}%)."
+                    f"Portfolio at ${portfolio.get('value', 0):,.2f} ({portfolio.get('change_fraction', 0) * 100:+.2f}%)."
                 )
             if "trade" in types_count:
-                parts.append(f"{types_count['trade']} trade eseguiti o conclusi.")
+                parts.append(f"{types_count['trade']} trades executed or closed.")
             if "order_pending" in types_count:
-                parts.append(f"{types_count['order_pending']} ordini in attesa di approvazione.")
+                parts.append(f"{types_count['order_pending']} orders pending approval.")
             if "proposal_pending" in types_count:
                 parts.append(
-                    f"{types_count['proposal_pending']} proposte di trading in attesa del PM."
+                    f"{types_count['proposal_pending']} trading proposals pending the PM."
                 )
             if "alert" in types_count:
-                parts.append(f"{types_count['alert']} alert registrati.")
+                parts.append(f"{types_count['alert']} alerts recorded.")
             if "halt" in types_count:
-                parts.append("Attenzione: registrata attivazione di Trading Halt.")
+                parts.append("Warning: Trading Halt activation recorded.")
             if "agent_error" in types_count:
-                parts.append(f"{types_count['agent_error']} errori o fallimenti degli agenti.")
+                parts.append(f"{types_count['agent_error']} agent errors or failures.")
 
             summary = (
-                " ".join(parts) if parts else f"{len(items)} aggiornamenti registrati nell'ufficio."
+                " ".join(parts) if parts else f"{len(items)} updates recorded in the office."
             )
 
         # Cache in briefing_state

@@ -1,1 +1,1 @@
-"""Acquisizione e coordinamento dei dati finanziari."""
+"""Acquisition and coordination of financial data."""

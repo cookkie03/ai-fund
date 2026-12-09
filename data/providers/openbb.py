@@ -1,13 +1,12 @@
-"""Adapter OpenBB verso il contratto interno di dati di mercato.
+"""OpenBB adapter to the internal market data contract.
 
-OpenBB è l'unico data layer per tutti i vendor che copre (yfinance compreso):
-nessun adapter diretto duplicato è ammesso. Questo provider delega ogni
-chiamata a :class:`data.openbb_gateway.OpenBBGateway` e lascia che sia il
-gateway a validare route e provider, applicare le credenziali e normalizzare
-le date in UTC.
+OpenBB is the sole data layer for all the vendors it covers (yfinance
+included): no duplicate direct adapter is allowed. This provider delegates
+every call to :class:`data.openbb_gateway.OpenBBGateway` and leaves it to the
+gateway to validate routes and providers, apply credentials, and normalize
+dates in UTC.
 
-Nessun tipo o namespace OpenBB attraversa questo module al di fuori del
-gateway.
+No OpenBB type or namespace crosses this module outside the gateway.
 """
 
 from __future__ import annotations
@@ -26,11 +25,11 @@ logger = logging.getLogger(__name__)
 
 
 class OpenBBProvider:
-    """Normalizza i dati OpenBB nel contratto interno.
+    """Normalizes OpenBB data into the internal contract.
 
-    Il vendor (sottoproduttore OpenBB) viene passato per ogni tipo di dato
-    invece di essere hardcoded: ``yfinance`` è il default keyless per prezzi
-    e fondamentali, mentre i calendari usano il vendor configurato.
+    The vendor (OpenBB sub-producer) is passed for each data type instead of
+    being hardcoded: ``yfinance`` is the default keyless vendor for prices
+    and fundamentals, while calendars use the configured vendor.
     """
 
     def __init__(
@@ -43,11 +42,11 @@ class OpenBBProvider:
     ) -> None:
         self._client = client if client is not None else _load_openbb_client()
         self._clock = clock
-        # ``credentials``: chiavi OpenBB del conto, applicate a ogni chiamata.
+        # ``credentials``: OpenBB keys of the account, applied on every call.
         self._gateway = OpenBBGateway(self._client, credentials=credentials)
         self._credentials = dict(credentials) if credentials is not None else {}
-        # Vendor OpenBB usato di default quando il metodo non ne riceve uno
-        # esplicito (è il valore configurato nelle impostazioni dell'ufficio).
+        # OpenBB vendor used by default when the method receives no explicit
+        # one (it is the value configured in the office settings).
         self._provider = provider
         # Symbol resolver: discovers per-vendor spellings, remembers what works.
         # Defaults to an in-memory resolver so existing constructors/tests keep working.
@@ -109,10 +108,10 @@ class OpenBBProvider:
         interval: str = "1d",
         provider: str | None = None,
     ) -> tuple[PriceBar, ...]:
-        """Storico OHLCV di un simbolo attraverso OpenBB.
+        """OHLCV history of a symbol through OpenBB.
 
-        ``provider`` è il sottoproduttore OpenBB; se omesso si usa il vendor
-        configurato sull'istanza (default ``yfinance``, keyless).
+        ``provider`` is the OpenBB sub-provider; if omitted the vendor
+        configured on the instance is used (default ``yfinance``, keyless).
         """
         provider = self._resolve_provider(provider)
         symbol = symbol.strip().upper()
@@ -159,12 +158,12 @@ class OpenBBProvider:
         symbol: str,
         provider: str | None = None,
     ) -> tuple[FundamentalObservation, ...]:
-        """Metriche fondamentali correnti di un simbolo attraverso OpenBB.
+        """Current fundamental metrics of a symbol through OpenBB.
 
-        Espone la capitalizzazione di mercato (``market_cap``) con simbolo,
-        fonte e istante di osservazione, equivalente a quanto restituiva
-        l'ex adapter diretto Yahoo. Se omesso, ``provider`` è il vendor
-        configurato sull'istanza (default ``yfinance``, keyless).
+        Exposes market capitalization (``market_cap``) with symbol, source,
+        and observation time, equivalent to what the former direct Yahoo
+        adapter returned. If omitted, ``provider`` is the vendor configured
+        on the instance (default ``yfinance``, keyless).
         """
         provider = self._resolve_provider(provider)
         symbol = symbol.strip().upper()
@@ -244,13 +243,13 @@ class OpenBBProvider:
         end: datetime | None = None,
         provider: str | None = None,
     ) -> tuple[Any, ...]:
-        """Calendario macroeconomico attraverso OpenBB.
+        """Macroeconomic calendar through OpenBB.
 
-        ``provider`` può elencare più vendor separati da virgola (default
-        ``nasdaq,fred``): i risultati vengono uniti e deduplicati. ``nasdaq``
-        è keyless; un vendor che fallisce (es. ``fred`` senza chiave) viene
-        saltato finché almeno uno risponde. Finestra di default: oggi → +7
-        giorni (Nasdaq fa una richiesta per giorno e blocca le raffiche).
+        ``provider`` may list multiple vendors comma-separated (default
+        ``nasdaq,fred``): results are merged and deduplicated. ``nasdaq`` is
+        keyless; a vendor that fails (e.g. ``fred`` without a key) is skipped
+        until at least one responds. Default window: today → +7 days
+        (Nasdaq makes one request per day and blocks bursts).
         """
         vendors = _split_vendors(self._resolve_provider(provider))
         start_d, end_d = self._window(start, end, back_days=0, ahead_days=7)
@@ -298,11 +297,11 @@ class OpenBBProvider:
         tickers: list[str] | None = None,
         provider: str | None = None,
     ) -> tuple[Any, ...]:
-        """Calendario degli utili attraverso OpenBB.
+        """Earnings calendar through OpenBB.
 
-        Default vendor ``nasdaq`` (keyless). Il comando OpenBB lavora per
-        finestra di date (default oggi → +14 giorni): il filtro per
-        ``tickers`` è applicato qui, non dal vendor.
+        Default vendor ``nasdaq`` (keyless). The OpenBB command works for a
+        date window (default today → +14 days): the ``tickers`` filter is
+        applied here, not by the vendor.
         """
         provider = self._resolve_provider(provider)
         start_d, end_d = self._window(start, end, back_days=0, ahead_days=14)

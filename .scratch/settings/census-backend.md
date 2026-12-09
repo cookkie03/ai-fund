@@ -1,6 +1,6 @@
-# Passo 0: Census Report (Backend Configurazioni)
+# Step 0: Census Report (Settings Backend)
 
-Analisi dello stato esistente per la configurazione, i prompt e le chiavi API:
-1. **`office.toml` e impostazioni**: Caricate da `config/office_settings.py` tramite `tomllib.loads` in un modello Pydantic `OfficeSettings`. I limiti di rischio utilizzavano già il pattern versionato `RiskLimitsStore` con la tabella `risk_limits_versions` in `storage/office_db.py`. Abbiamo esteso questo modello con `SettingsStore` e la tabella `settings_versions` per tutte le impostazioni (agenti, schedule, retention, budgets, ecc.).
-2. **Prompt**: Caricati in precedenza da file markdown in `prompts/*.md` tramite `prompts/loader.py`. Abbiamo introdotto la tabella `prompt_versions` in `storage/office_db.py` e aggiornato `prompts/loader.py` affinché legga la versione attiva dal DB con fallback sul file.
-3. **Chiavi API**: In precedenza lette esclusivamente da variabili d'ambiente o `.env` tramite `os.environ` / `load_office_settings`. Abbiamo implementato `SecretsManager` (`storage/secrets.py`) che gestisce un file protetto (`0600`) in `~/.config/trading-agent/secrets.env` (o percorso configurabile) con precedenza su `.env` e mai esposto in chiaro o nei log/eventi.
+Analysis of the existing state for configuration, prompts and API keys:
+1. **`office.toml` and settings**: Loaded by `config/office_settings.py` via `tomllib.loads` into a Pydantic model `OfficeSettings`. Risk limits already used the versioned pattern `RiskLimitsStore` with the `risk_limits_versions` table in `storage/office_db.py`. We extended this model with `SettingsStore` and the `settings_versions` table for all settings (agents, schedule, retention, budgets, etc.).
+2. **Prompts**: Previously loaded from markdown files in `prompts/*.md` via `prompts/loader.py`. We introduced the `prompt_versions` table in `storage/office_db.py` and updated `prompts/loader.py` so that it reads the active version from the DB with a fallback to the file.
+3. **API keys**: Previously read exclusively from environment variables or `.env` via `os.environ` / `load_office_settings`. We implemented `SecretsManager` (`storage/secrets.py`) which manages a protected file (`0600`) in `~/.config/trading-agent/secrets.env` (or a configurable path) with precedence over `.env` and never exposed in plaintext or in logs/events.

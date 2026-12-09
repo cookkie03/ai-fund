@@ -1,28 +1,28 @@
-# Brief: pagina Assistente e Bridge agent
+# Brief: Assistant page and Bridge agent
 
-Decisioni di Luca del 2026-11-23, che completano quella del 2026-11-20 (wiki `system/interface/frontend-module.md`, sezione «Pagine del cockpit»). Branch della pagina: **`assistente-frontend`** (backend e frontend insieme, PR verso `main` con CI verde).
+Luca's decisions of 2026-11-23, completing those of 2026-11-20 (wiki `system/interface/frontend-module.md`, section "Cockpit pages"). Page branch: **`assistente-frontend`** (backend and frontend together, PR toward `main` with green CI).
 
-## Cosa è
+## What it is
 
-L'Assistente è la **home** del cockpit (`/`, oggi reindirizza al Terminale; anche `/assistente`). È il posto dove Luca parla in linguaggio naturale con il **Bridge agent**, un pari di Luca dentro l'ufficio: legge tutto, parla con ogni agente e usa gli stessi comandi della UI. Il motore resta autonomo al 100%: il Bridge non è una coda di approvazioni, è il collega a cui Luca chiede «cosa è successo», «perché il PM ha rifiutato NVDA», «chiedi al Technical di rivedere i livelli di AMD», «riduci MSFT di metà».
+The Assistant is the cockpit home (`/`, today redirects to the Terminal; also `/assistente`). It is the place where Luca talks in natural language with the **Bridge agent**, Luca's peer inside the office: it reads everything, talks to every agent and uses the same UI commands. The engine remains 100% autonomous: the Bridge is not an approval queue, it is the colleague Luca asks "what happened", "why did the PM reject NVDA", "ask the Technical to review AMD levels", "halve MSFT".
 
-## Decisioni
+## Decisions
 
-1. **Il Bridge si costruisce adesso**, nel Runtime: agente vero (`bridge`), con i suoi tool, costi e budget come gli altri. Supera il «UI ora, agente dopo» del 2026-11-20.
-2. **Home a tre zone insieme:**
-   - **Briefing** in alto: cosa è successo dall'ultima visita (trade eseguiti, proposte in attesa del PM e decise, alert, Halt, variazione del portafoglio, schede cambiate, errori degli agenti), con una sintesi scritta dal Bridge. Ogni voce si può chiedere al Bridge («spiegami questo»).
-   - **Conversazione** al centro.
-   - **Pannello laterale** con lo stato vivo: portafoglio (valore, P&L di oggi, cassa), ufficio (agenti al lavoro, proposte in attesa), Halt e connessione.
-3. **Più conversazioni**, come l'app di Claude: elenco a sinistra, nuova conversazione per argomento, ricerca, rinomina, archivio.
-4. **Mini Bridge ovunque:** il pannello Bridge dello shell (già presente su ogni pagina) diventa la stessa conversazione dell'Assistente, e passa al Bridge il contesto della pagina aperta (pagina, ticker, posizione, proposta).
+1. **The Bridge is built now**, in the Runtime: a real agent (`bridge`), with its own tools, costs and budget like the others. It supersedes the "UI now, agent later" of 2026-11-20.
+2. **Three home zones together:**
+   - **Briefing** at the top: what happened since the last visit (executed trades, proposals pending PM decision and decided, alerts, Halt, portfolio changes, dossier changes, agent errors), with a synthesis written by the Bridge. Each entry can be asked of the Bridge ("explain this").
+   - **Conversation** in the center.
+   - **Live side panel**: portfolio (value, today's P&L, cash), office (agents at work, proposals pending PM), Halt and connection.
+3. **Multiple conversations**, like the Claude app: list on the left, new conversation per topic, search, rename, archive.
+4. **Mini Bridge everywhere:** the shell Bridge panel (already present on every page) becomes the same Assistant conversation, and passes the Bridge the context of the open page (page, ticker, position, proposal).
 
-## Regole che non cambiano
+## Rules that don't change
 
-- Runtime unico writer, SQLite fonte di verità, comandi con `Idempotency-Key` e `X-Actor`, eventi nella stessa transazione.
-- Il **Risk Gate è sovrano**. Tutto ciò che tocca capitale (approvare ordini, chiudere o ridurre posizioni, modificare stop e target, decidere proposte, Halt/Resume, limiti di rischio) il Bridge lo **propone come azione** e lo esegue solo dopo la conferma esplicita di Luca nella UI (`confirm:true`), passando dallo stesso handler del comando originale. Le azioni senza capitale (watchlist, note nella scheda, messaggi agli agenti, task, refresh dati, annotazioni) il Bridge le esegue da sé e lo dice.
-- Il parere di Luca (anche tramite Bridge) è un'opinione che gli agenti pesano, non un ordine: il ticker propone, il PM decide.
-- Nessuna distinzione paper/live nella UI.
+- Single Runtime writer, SQLite source of truth, commands with `Idempotency-Key` and `X-Actor`, events in the same transaction.
+- The **Risk Gate is sovereign**. Everything touching capital (approving orders, closing or reducing positions, modifying stop and target, deciding proposals, Halt/Resume, risk limits) the Bridge **proposes as an action** and executes only after Luca's explicit confirmation in the UI (`confirm: true`), through the same handler as the original command. No-capital actions (watchlist, dossier notes, agent messages, tasks, data refresh, annotations) the Bridge executes itself and says so.
+- Luca's opinion (even through Bridge) is an opinion agents weigh, not an order: the ticker proposes, the PM decides.
+- No paper/live distinction in the UI.
 
-## Fuori scope ora
+## Out of scope for now
 
-Memoria a lungo termine delle preferenze di Luca, voce, notifiche push, Bridge su Telegram, pagina Notizie e Configurazioni.
+Luca's long-term preference memory, voice, push notifications, Bridge on Telegram, News and Settings pages.

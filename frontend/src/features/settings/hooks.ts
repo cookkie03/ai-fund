@@ -73,7 +73,7 @@ export function useAlerts() {
   return useQuery({ queryKey: ["cfg", "alerts", target.id], queryFn: () => fetchAlerts(client), refetchInterval: 60_000 });
 }
 
-/** Refetch Configurazioni reads after a command; the SSE events do the same when the backend emits them. */
+/** Refetch Settings reads after a command; the SSE events do the same when the backend emits them. */
 export function useRefreshCfg() {
   const qc = useQueryClient();
   return useCallback((...kinds: string[]) => {
@@ -105,11 +105,11 @@ export function useUpdateRiskGateRules() {
   return useMutation({
     mutationFn: (p: UpdateRiskGateRulesPayload) => updateRiskGateRules(client, p),
     onSuccess: (res) => {
-      if (res.ok) toast.success("Risk gate aggiornato", { description: "Applica alla prossima valutazione di ogni ordine." });
-      else toast.error("Il Runtime ha rifiutato il risch gate", { description: res.reasons.join(" · ") || "Nessun motivo fornito" });
+      if (res.ok) toast.success("Risk gate updated", { description: "Applies to the next evaluation of every order." });
+      else toast.error("The Runtime rejected the risk gate", { description: res.reasons.join(" · ") || "No reason provided" });
       for (const key of ["cfg", "pf", "portfolio", "orders"]) qc.invalidateQueries({ queryKey: [key] });
     },
-    onError: (err) => toast.error("Risk gate non salvato", { description: commandErrorText(err) }),
+    onError: (err) => toast.error("Risk gate not saved", { description: commandErrorText(err) }),
   });
 }
 

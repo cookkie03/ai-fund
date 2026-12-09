@@ -147,11 +147,11 @@ class ScriptedBridgeBackend(AgentBackend):
         # Post-execution commentary turn (only immediately following the execution/rejection notice)
         last_msg = chat_context[-1].content if chat_context else ""
         is_post_execution_turn = (
-            "eseguita con successo" in last_msg or "respinta" in last_msg
+            "executed successfully" in last_msg or "rejected by" in last_msg
         )
         if is_post_execution_turn:
             return StepResult(
-                content="Ho verificato l'aggiornamento a mercato. L'operazione è stata registrata regolarmente.",
+                content="I verified the market update. The operation was recorded regularly.",
                 done=True,
                 usage=Usage(prompt_tokens=250, completion_tokens=40, cost=0.01),
             )
@@ -161,11 +161,11 @@ class ScriptedBridgeBackend(AgentBackend):
             (i for i, m in enumerate(chat_context) if m.role == "user"), default=-1
         )
         has_tool_result = any(
-            m.role == "system" and "Risultato tool" in m.content
+            m.role == "system" and "Tool result" in m.content
             for m in chat_context[last_user_idx + 1:]
         )
         if not has_tool_result:
-            if "chiudi" in lower or "vendi" in lower or "close" in lower:
+            if "close" in lower or "sell" in lower:
                 target_ticker = "NVDA"
                 for sym in (
                     "AAPL",
@@ -190,14 +190,14 @@ class ScriptedBridgeBackend(AgentBackend):
                             args={
                                 "command": "close_position",
                                 "payload": {"ticker": target_ticker, "qty": 5},
-                                "summary": f"Chiudi 5 azioni {target_ticker} a mercato",
+                                "summary": f"Close 5 {target_ticker} shares at market",
                             },
                         )
                     ],
                     done=False,
                     usage=Usage(prompt_tokens=200, completion_tokens=50, cost=0.01),
                 )
-            if "chiedi a" in lower or "messaggio a" in lower or "relay" in lower:
+            if "ask " in lower or "message to" in lower or "relay" in lower:
                 return StepResult(
                     tool_calls=[
                         ToolCall(
@@ -206,7 +206,7 @@ class ScriptedBridgeBackend(AgentBackend):
                             args={
                                 "agent": "technical_analyst",
                                 "topic": "AMD",
-                                "text": "Puoi verificare i livelli tecnici?",
+                                "text": "Can you check the technical levels?",
                             },
                         )
                     ],
@@ -219,7 +219,7 @@ class ScriptedBridgeBackend(AgentBackend):
                         ToolCall(
                             id="tc-watch-1",
                             name="add_watchlist",
-                            args={"ticker": "TSLA", "note": "Segnalato da Luca"},
+                            args={"ticker": "TSLA", "note": "Flagged by Luca"},
                         )
                     ],
                     done=False,
@@ -233,7 +233,7 @@ class ScriptedBridgeBackend(AgentBackend):
             )
 
         # Step 1: respond with content
-        if "chiudi" in lower or "vendi" in lower or "close" in lower:
+        if "close" in lower or "sell" in lower:
             target_ticker = "NVDA"
             for sym in (
                 "AAPL",
@@ -251,18 +251,18 @@ class ScriptedBridgeBackend(AgentBackend):
                     target_ticker = sym
                     break
             content = (
-                f"Ho esaminato la posizione su {target_ticker} e ho preparato la proposta per chiudere 5 azioni a mercato. "
-                "L'azione è registrata in attesa della tua conferma esplicita nella UI."
+                f"I reviewed the {target_ticker} position and prepared the proposal to close 5 shares at market. "
+                "The action is recorded pending your explicit confirmation in the UI."
             )
-        elif "chiedi a" in lower or "messaggio a" in lower or "relay" in lower:
+        elif "ask " in lower or "message to" in lower or "relay" in lower:
             content = (
-                "Ho inoltrato la richiesta a Technical Analyst per conto tuo sulla chat AMD. "
-                "Non appena risponderà, la sintesi comparirà qui."
+                "I forwarded the request to Technical Analyst on your behalf on the AMD chat. "
+                "As soon as it responds, the summary will appear here."
             )
         elif "watchlist" in lower:
-            content = "Ho inserito TSLA nella watchlist dell'ufficio come richiesto."
+            content = "I added TSLA to the office watchlist as requested."
         else:
-            content = "Ho verificato la situazione del portafoglio e delle operazioni in corso. Tutto è allineato."
+            content = "I checked the portfolio situation and ongoing operations. Everything is aligned."
 
         return StepResult(
             content=content,

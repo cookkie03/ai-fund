@@ -52,16 +52,6 @@ from runtime.commands import (
     UpdateSettings,
     UpsertAnnotation,
 )
-from runtime.settings_handlers import (
-    handle_backup_db,
-    handle_clear_secret,
-    handle_restore_prompt,
-    handle_restore_settings,
-    handle_set_secret,
-    handle_test_connection,
-    handle_update_prompt,
-    handle_update_settings,
-)
 from runtime.events import Event, EventBus, EventLog
 from runtime.handlers import (
     handle_add_dossier_note,
@@ -110,6 +100,16 @@ from runtime.jobs import (
 )
 from runtime.queries import ReadModel
 from runtime.scheduler import Scheduler
+from runtime.settings_handlers import (
+    handle_backup_db,
+    handle_clear_secret,
+    handle_restore_prompt,
+    handle_restore_settings,
+    handle_set_secret,
+    handle_test_connection,
+    handle_update_prompt,
+    handle_update_settings,
+)
 
 if TYPE_CHECKING:
     from workflows.office import Office
@@ -430,7 +430,7 @@ class Runtime:
             )
 
         if getattr(cmd, "dry_run", False):
-            # Anteprima: nessuna scrittura, nessun evento di comando.
+            # Preview: no writes, no command events.
             with self._command_lock:
                 return handler(self._ctx, cmd, actor)
 

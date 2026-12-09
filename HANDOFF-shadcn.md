@@ -10,41 +10,41 @@
 
 ## 1. Goal Definition (Primary Directive)
 
-Eseguire una **modernizzazione e migrazione totale del frontend** (`frontend/`) adottando lo standard ufficiale **shadcn-ui con Base UI (`@base-ui/react`)**.
+Perform a **complete frontend modernization and migration** (`frontend/`) adopting the official standard **shadcn-ui with Base UI (`@base-ui/react`)**.
 
-> **Direttiva chiave dell'utente:**
-> **Non vincolarsi strettamente alla UI o ai componenti legacy attuali.**
-> Utilizzare **esclusivamente** ciò che fa parte del catalogo ufficiale di [ui.shadcn.com](https://ui.shadcn.com/) (in particolare le pagine [`/docs/components/base`](https://ui.shadcn.com/docs/components/base), blocks, charts, design systems, elements, themings e icone Lucide).
-> Ridisegnare e rifattorizzare le viste adottando i moderni blocchi e componenti shadcn invece di limitarsi a un wrapper replacement 1:1 del vecchio codice.
+> **Key user directive:**
+> **Do not bind strictly to current legacy UI or components.**
+> Use **exclusively** what is part of the official [ui.shadcn.com](https://ui.shadcn.com/) catalog (in particular the pages [`/docs/components/base`](https://ui.shadcn.com/docs/components/base), blocks, charts, design systems, elements, theming and Lucide icons).
+> Redesign and refactor views adopting modern shadcn blocks and components instead of limiting to a 1:1 wrapper replacement of old code.
 
 ### Hard Constraints:
-1. **Solo shadcn Base UI (`@base-ui/react`)**: Nessuna primitiva Radix UI. Alla fine della migrazione `radix-ui` e `@radix-ui/*` devono essere completamente disinstallate e assenti (`0` import residui).
-2. **Catalog-first**: Tutto ciò che viene aggiunto deve provenire direttamente dall'ecosistema ufficiale shadcn (componenti base, blocchi layout, sidebar, card, tabelle, alert, badge, tabs, chart wrappers, theming).
-3. **Theming & Design System**: Mantenere la palette dark del desk/trading-cockpit (OKLCH da `DESIGN.md`: desk, ground, raised, accenti di mercato e degli agenti) innestandola nelle variabili CSS e nei token standard di shadcn (Tailwind v4).
-4. **Zero Broken States**: Ad ogni commit logico, il frontend deve compilare senza errori:
+1. **Only shadcn Base UI (`@base-ui/react`)**: No Radix UI primitives. At the end of the migration `radix-ui` and `@radix-ui/*` must be completely uninstalled and absent (`0` residual imports).
+2. **Catalog-first**: Everything added must come directly from the official shadcn ecosystem (base components, layout blocks, sidebar, card, tables, alert, badge, tabs, chart wrappers, theming).
+3. **Theming & Design System**: Keep the dark desk/trading-cockpit palette (OKLCH from `DESIGN.md`: desk, ground, raised, market and agent accents) by grafting it onto CSS variables and standard shadcn tokens (Tailwind v4).
+4. **Zero Broken States**: At every logical commit, the frontend must compile without errors:
    ```bash
    npm run typecheck && npm run build
    ```
-5. **Preservazione delle Funzionalità Core**: La logica applicativa, le chiamate API/SSE, il bridge con il backend runtime, i dati del portafoglio/ordini/dossier e il grafico Lightweight Charts devono rimanere perfettamente operativi dentro la nuova interfaccia moderna.
+5. **Core Functionality Preservation**: Application logic, API/SSE calls, the bridge with the backend runtime, portfolio/orders/dossier data and the Lightweight Charts graph must remain perfectly operational within the modern interface.
 
 ---
 
-## 2. Skill & Strumenti a Disposizione
+## 2. Skills and Tools Available
 
-Tutte le skill necessarie sono già configurate nel branch (`.agents/skills/` e `.claude/skills/`):
+All necessary skills are already configured on the branch (`.agents/skills/` and `.claude/skills/`):
 
-- **`/shadcn`**: Per interrogare la documentazione di shadcn, componenti, blocchi, registry e snippet ufficiali.
-- **`/migrate-radix-to-base`**: Guida al mapping esatto delle primitive e dei prop da Radix a `@base-ui/react` (es. `render` prop al posto di `asChild`, portali, positioner e popup).
-- **`/impeccable`**: Per audit visivo, gerarchia dell'interfaccia, coerenza dei blocchi e rifinitura del design system.
-- **`/taste-skill`**: Per elevare la qualità estetica e l'equilibrio dei componenti.
-- **`/ask-matt`**: Per chiarimenti architetturali React/TypeScript o refactoring puliti.
-- **`/lightweight-charts`**: Per armonizzare i canvas dei grafici finanziari all'interno delle nuove Card e Tile di shadcn.
+- **`/shadcn`**: To query shadcn documentation, components, blocks, registry and official snippets.
+- **`/migrate-radix-to-base`**: Guide to exact primitive and prop mapping from Radix to `@base-ui/react` (e.g. `render` prop instead of `asChild`, portals, positioner and popup).
+- **`/impeccable`**: For visual audit, interface hierarchy, block consistency and design system refinement.
+- **`/taste-skill`**: To elevate aesthetic quality and component balance.
+- **`/ask-matt`**: For React/TypeScript architectural clarifications or clean refactoring.
+- **`/lightweight-charts`**: To harmonize financial chart canvases within new shadcn Card and Tile.
 
 ---
 
-## 3. Ambito di Riprogettazione (Componenti & Blocchi)
+## 3. Redesign Scope (Components & Blocks)
 
-Non essere vincolato al codice pre-esistente; sfrutta i componenti e i blocchi ufficiali di shadcn per Base UI:
+Do not be bound to preexisting code; leverage shadcn official components and blocks for Base UI:
 
 ### A. Primitives & Elements (`/docs/components/base/*`)
 - **Action & Controls**: Button, Toggle, Toggle Group.
@@ -54,62 +54,62 @@ Non essere vincolato al codice pre-esistente; sfrutta i componenti e i blocchi u
 - **Feedback & Display**: Badge, Avatar, Skeleton, Separator, Scroll Area, Sonner (Toast), Accordion, Card.
 
 ### B. Shell & Layout Blocks
-- Ripensare `AppShell`, la navigazione laterale/superiore e le split view usando i pattern di **shadcn Blocks** (Sidebar, Header, Metric Cards, Collapsible Panels).
-- **Terminale / Cockpit**: Organizzare le sezioni in Card e Panel puliti con header, statistiche, status badge e toggle group.
-- **Ufficio / Dossier**: Strutturare il feed decisionale e le proposte degli agenti con Card e Dialog standard di shadcn.
-- **Portafoglio & Ordini**: Utilizzare tabelle e pannelli dock con badge semantici (Long/Short, PnL, Status).
+- Rethink `AppShell`, side/top navigation and split views using **shadcn Blocks** patterns (Sidebar, Header, Metric Cards, Collapsible Panels).
+- **Terminal / Cockpit**: Organize sections into clean Cards and Panels with header, statistics, status badge and toggle group.
+- **Office / Dossier**: Structure the decision feed and agent proposals with standard shadcn Card and Dialog.
+- **Portfolio & Orders**: Use tables and dock panels with semantic badges (Long/Short, PnL, Status).
 
 ---
 
-## 4. Piano di Esecuzione in Fasi
+## 4. Phased Execution Plan
 
-### Fase 1: Inizializzazione Base UI & Shadcn Setup
-1. Installare `@base-ui/react` in `frontend/`:
+### Phase 1: Base UI Initialization & Shadcn Setup
+1. Install `@base-ui/react` in `frontend/`:
    ```bash
    cd frontend && npm i @base-ui/react
    ```
-2. Aggiornare `components.json` se necessario per puntare allo stile base e verificare Tailwind v4.
-3. Configurare i token del tema in `src/index.css` conformemente allo schema shadcn / Tailwind v4.
+2. Update `components.json` if needed to point to base style and verify Tailwind v4.
+3. Configure theme tokens in `src/index.css` per shadcn / Tailwind v4 scheme.
 
-### Fase 2: Componenti Base UI di Shadcn
-- Installare/generare i componenti ufficiali da shadcn Base UI (Button, Input, Dialog, Tooltip, Tabs, Separator, Badge, Card, ecc.).
-- Usare `/shadcn` e `/migrate-radix-to-base` per verificare che ogni componente segua l'architettura `@base-ui/react`.
-- Verificare la build: `npm run typecheck && npm run build`.
+### Phase 2: shadcn Base UI Components
+- Install/generate official components from shadcn Base UI (Button, Input, Dialog, Tooltip, Tabs, Separator, Badge, Card, etc.).
+- Use `/shadcn` and `/migrate-radix-to-base` to verify each component follows `@base-ui/react` architecture.
+- Verify build: `npm run typecheck && npm run build`.
 
-### Fase 3: Riprogettazione delle Pagine & Blocchi (Layout Moderno)
-- Sostituire le vecchie implementazioni custom con i blocchi e pattern ufficiali shadcn:
-  - `src/shell/`: Nuova shell con Sidebar/Header e pannelli collassabili.
-  - `src/pages/terminal/`: Dashboard modulare con Card shadcn e metriche pulite.
-  - `src/features/dossier/`: Proposte e decisioni riprogettate con componenti Base UI.
-  - `src/features/chart/`: Contenitore del chart integrato con controlli e toolbars shadcn.
-  - `src/features/portfolio/`: Data display pulito con tabelle e badge shadcn.
+### Phase 3: Page & Block Redesign (Modern Layout)
+- Replace old custom implementations with official shadcn blocks and patterns:
+  - `src/shell/`: New shell with Sidebar/Header and collapsible panels.
+  - `src/pages/terminal/`: Modular dashboard with shadcn Cards and clean metrics.
+  - `src/features/dossier/`: Proposals and decisions redesigned with Base UI components.
+  - `src/features/chart/`: Chart container integrated with shadcn controls and toolbars.
+  - `src/features/portfolio/`: Clean data display with shadcn tables and badges.
 
-### Fase 4: Pulizia Radix UI & Chiusura
-1. Rimuovere `radix-ui` da `package.json`:
+### Phase 4: Radix UI Cleanup & Closure
+1. Remove `radix-ui` from `package.json`:
    ```bash
    npm uninstall radix-ui
    ```
-2. Verificare l'assenza totale di riferimenti residui:
+2. Verify total absence of residual references:
    ```bash
    grep -rn "radix-ui" src/
    ```
-3. Audit finale con `/impeccable` per validare l'estetica e la coerenza.
-4. Test e build completa:
+3. Final audit with `/impeccable` to validate aesthetics and consistency.
+4. Full test and build:
    ```bash
    npm run typecheck && npm run build
    ```
 
 ---
 
-## 5. Come Avviare la Nuova Chat
+## 5. How to Start the New Chat
 
-Nel terminale, apri una nuova chat all'interno della branch:
+In the terminal, open a new chat within the branch:
 
 ```bash
 cd /home/luca/ai-fund/shadcn-ui-migration
 claude
 ```
 
-E assegna il goal:
+And assign the goal:
 
-> **Leggi `@HANDOFF.md` ed esegui la migrazione/modernizzazione totale del frontend usando SOLO i componenti e blocchi ufficiali Base UI di shadcn-ui (`https://ui.shadcn.com/docs/components/base`), eliminando ogni residuo di Radix UI e mantenendo `npm run typecheck` e `npm run build` verdi ad ogni passo.**
+> **Read `@HANDOFF.md` and execute the total frontend migration/modernization using ONLY official shadcn-ui Base UI components and blocks (`https://ui.shadcn.com/docs/components/base`), eliminating every Radix UI residue and keeping `npm run typecheck` and `npm run build` green at every step.**

@@ -1,63 +1,63 @@
-# Handoff: core runtime (single writer, event-driven) prima del frontend
+# Handoff: core runtime (single writer, event-driven) before the frontend
 
-> **Superato il 2026-11-20**: decisioni prese e progettazione chiusa. Vedi `docs/adr/0003-single-writer-event-driven-runtime.md`, `spec.md` e `handoff-implementation.md` in questa cartella.
+> **Superseded 2026-11-20**: decisions made and design closed. See `docs/adr/0003-single-writer-event-driven-runtime.md`, `spec.md` and `handoff-implementation.md` in this folder.
 
-Repo: `/home/luca/trading-agent`, branch `docs/agent-restart`. Wiki: `/home/luca/trading-agent-wiki`. Rispondi in italiano, conciso, azione prima della spiegazione. Commit + push di codice e wiki a fine lavoro.
+Repo: `/home/luca/trading-agent`, branch `docs/agent-restart`. Wiki: `/home/luca/trading-agent-wiki`. Reply in English, concise, action before explanation. Commit + push code and wiki at the end of the work.
 
-## Perché esiste questo handoff
+## Why this handoff exists
 
-Il frontend (cockpit) è in pausa. Prima serve un **layer centrale** a cui fanno riferimento tutti i processi. Il codice di oggi non lo ha, e il lavoro richiede una riprogettazione profonda. Il frontend riparte da `/tmp/handoff-trading-agent-frontend.md` e da `PRODUCT.md` solo quando questo layer esiste.
+The frontend (cockpit) is paused. First a **central layer** is needed that all processes refer to. Today's code doesn't have it, and the work requires deep redesign. The frontend restarts from `/tmp/handoff-trading-agent-frontend.md` and `PRODUCT.md` only when this layer exists.
 
-## Cosa vuole l'utente (parole sue, sintetizzate)
+## What the user wants (their words, synthesized)
 
-- Un piccolo layer **resistente alle implementazioni future**: un "motore centrale" (o cache) che riceve gli input da tutte le interfacce (CLI, frontend, Telegram), da tutte le pipeline e dal backend, e **gestisce da solo letture e scritture nel DB**.
-- Il DB resta la **fonte di verità** (come da wiki).
-- **Niente processi watcher periodici** che ogni N secondi controllano il DB per accorgersi dei cambiamenti.
+- A small layer **resistant to future implementations**: a "central engine" (or cache) that receives inputs from all interfaces (CLI, frontend, Telegram), from all pipelines and from the backend, and **manages reads and writes to the DB itself**.
+- The DB remains the **source of truth** (as per the wiki).
+- **No periodic watcher processes** that check the DB every N seconds to notice changes.
 
-## Stato attuale (verificato nel codice, commit `803e1c9`)
+## Current state (verified in code, commit `803e1c9`)
 
-- **Allineato alla wiki solo a metà.** `wiki/system/foundation/architecture.md` dice "DB come hub centrale, unica fonte di verità". Il DB è la fonte di verità, ma è anche l'unico canale tra i processi e non esiste uno strato applicativo davanti al DB.
-- **Ogni processo è un motore intero.** Ogni comando della CLI (`interface/cli.py`) chiama `bootstrap.build_office()`: crea un `Office` completo, con client broker e LLM, e scrive direttamente nel DB (`office.db.append_message`, `enqueue_scheduled_task`, `order_flow.approve`, `halt.halt`).
-- **Scrivono nel DB molti moduli:** `bootstrap.py`, `data/cache.py`, `data/refresh.py`, `tools/environment.py`, `workflows/office.py`, `workflows/cycle.py`, `execution/order_flow.py`, `execution/trade_manager.py`, `storage/retention.py`, `storage/registry.py`. `storage/office_db.py` ha 53 metodi e apre una connessione sqlite3 condivisa, in modalità WAL.
-- **Polling ovunque:**
-  - `Office.run()` (`workflows/office.py:646`) interroga il DB ogni **0,5 s** (`due_scheduled_tasks`) per accorgersi dei task, anche di quelli inseriti da altri processi (CLI).
-  - `order_flow.sync_broker_orders()` interroga Alpaca ogni **30 s**: non c'è uno stream `trade_updates`.
-  - `refresh_data` (ogni ora) e `run_retention` (ogni settimana) sono job programmati, non watcher: possono restare, ma vanno spostati sullo scheduler a scadenza.
-- **Nessuna API HTTP.** `docs/dashboard.md` è obsoleto: cita `scripts/`, rimosso in `384362b`.
-- La wiki (`wiki/system/interface/frontend-module.md`) chiede già "contratti applicativi stabili, non accesso diretto a repository interni sparsi", con validazione server-side, audit e conferme distinte per le azioni che toccano il capitale. Il codice di oggi non lo rispetta.
+- **Aligned with the wiki only halfway.** `wiki/system/foundation/architecture.md` says "DB as central hub, single source of truth". The DB is the source of truth, but it is also the only channel between processes and there is no application layer in front of the DB.
+- **Each process is an entire engine.** Every CLI command (`interface/cli.py`) calls `bootstrap.build_office()`: creates a full `Office`, with broker and LLM clients, and writes directly to the DB (`office.db.append_message`, `enqueue_scheduled_task`, `order_flow.approve`, `halt.halt`).
+- **Many modules write to the DB:** `bootstrap.py`, `data/cache.py`, `data/refresh.py`, `tools/environment.py`, `workflows/office.py`, `workflows/cycle.py`, `execution/order_flow.py`, `execution/trade_manager.py`, `storage/retention.py`, `storage/registry.py`. `storage/office_db.py` has 53 methods and opens a shared sqlite3 connection in WAL mode.
+- **Polling everywhere:**
+  - `Office.run()` (`workflows/office.py:646`) queries the DB every **0.5 s** (`due_scheduled_tasks`) to notice tasks, including ones inserted by other processes (CLI).
+  - `order_flow.sync_broker_orders()` queries Alpaca every **30 s**: there is no `trade_updates` stream.
+  - `refresh_data` (every hour) and `run_retention` (every week) are scheduled jobs, not watchers: they can stay, but must be moved to the deadline-based scheduler.
+- **No HTTP API.** `docs/dashboard.md` is obsolete: it cites `scripts/`, removed in `384362b`.
+- The wiki (`wiki/system/interface/frontend-module.md`) already asks for "stable application contracts, not direct access to scattered internal repositories", with server-side validation, audit and distinct confirmations for actions touching capital. Today's code does not respect this.
 
-## Direzione proposta (da discutere con l'utente, non decisa)
+## Proposed direction (to discuss with the user, not decided)
 
-1. **Core service a processo unico, unico writer del DB.** È l'unico processo che apre `OfficeDB` in scrittura. Contiene scheduler, cicli, order flow e broker. Espone:
-   - **Command** tipizzati (approve/reject ordine, halt/resume, say, task, watchlist, config), validati e con audit;
-   - **Query** (read model: portafoglio, ordini, trade, cicli, chat, inbox, health);
-   - **Eventi** (stream di domain event emessi dopo ogni commit).
-2. **Bus di eventi in-process** al posto del polling: ogni scrittura emette un evento dopo il commit. Lo scheduler si sveglia sul prossimo `due_ts`, oppure subito quando arriva un evento `task_enqueued`, invece di girare ogni 0,5 s.
-3. **Trasporto verso i client**: HTTP (FastAPI) per command e query, SSE o WebSocket per gli eventi. CLI, frontend e bridge Telegram diventano **client sottili** del core, senza `Office` proprio e senza credenziali broker.
-4. **Broker**: stream Alpaca `trade_updates` per fill e cancellazioni, con una riconciliazione all'avvio e alla riconnessione invece della sync ogni 30 s.
-5. **"Cache"**: lo stato caldo in memoria nel core (portafoglio, halt, prezzi) va letto attraverso il core. Il DB resta la verità persistente; la cache non è mai fonte di verità.
+1. **Core service single-process, single DB writer.** It is the only process that opens `OfficeDB` for writing. Contains scheduler, cycles, order flow and broker. Exposes:
+   - typed **Command** (approve/reject order, halt/resume, say, task, watchlist, config), validated and with audit;
+   - **Query** (read model: portfolio, orders, trades, cycles, chats, inbox, health);
+   - **Events** (stream of domain events emitted after each commit).
+2. **In-process event bus** instead of polling: each write emits an event after the commit. The scheduler wakes up at the next `due_ts`, or immediately when an event `task_enqueued` arrives, instead of running every 0.5 s.
+3. **Transport to clients**: HTTP (FastAPI) for commands and queries, SSE or WebSocket for events. CLI, frontend and Telegram bridge become **thin clients** of the core, without their own `Office` and without broker credentials.
+4. **Broker**: Alpaca `trade_updates` stream for fills and cancellations, with reconciliation at startup and reconnection instead of the sync every 30 s.
+5. **"Cache"**: warm state in memory in the core (portfolio, halt, prices) is read through the core. The DB remains the persistent truth; the cache is never a source of truth.
 
-## Decisioni aperte (da prendere con l'utente, non delegarle)
+## Open decisions (to make with the user, not delegate)
 
-- Il core espone HTTP+SSE su localhost/Docker, oppure un altro IPC (socket Unix, gRPC)?
-- La CLI deve funzionare anche a core spento (modalità offline in sola lettura sul DB) o fallisce?
-- Multi-account broker: l'utente vuole più account selezionabili. Un core per account, oppure un core multi-account (account come dimensione di ordini, portafoglio e cicli)? Influisce sullo schema del DB.
-- Audit: tabella di eventi/command append-only (event log), oppure solo log applicativo?
-- Migrazione: refactor incrementale (prima la facade command/query sopra `Office`, poi il bus, poi i client) oppure riscrittura del boundary?
+- Does the core expose HTTP+SSE on localhost/Docker, or another IPC (Unix socket, gRPC)?
+- Must the CLI work with the core off (read-only offline mode on the DB) or fail?
+- Multi-account broker: the user wants multiple selectable accounts. One core per account, or one multi-account core (account as a dimension of orders, portfolio and cycles)? Affects the DB schema.
+- Audit: append-only events/commands table (event log), or only application log?
+- Migration: incremental refactor (first command/query facade over `Office`, then the bus, then the clients) or boundary rewrite?
 
-## Prossimi passi suggeriti
+## Suggested next steps
 
-1. Rileggere con l'utente questa direzione: skill `grilling` o `codebase-design` (vocabolario deep module, seam).
-2. Registrare la decisione come ADR (skill `domain-modeling`) e nella wiki (`wiki/system/foundation/decision-log.md`, `architecture.md`).
-3. Scrivere una spec breve in `.scratch/core-runtime/spec.md`: interfacce command/query/event e piano di migrazione.
-4. Implementare test-first (skill `tdd`), cominciando dalla facade command/query e dalla sostituzione del polling dello scheduler.
-5. Aggiornare `docs/architecture.md`, `docs/office-engine.md`, `docs/dashboard.md`, `README.md`.
-6. Poi riprendere il frontend: `/impeccable shape cockpit`, con il read model e gli eventi del core come fonte dati.
+1. Re-read this direction with the user: skill `grilling` or `codebase-design` (deep module, seam vocabulary).
+2. Register the decision as ADR (skill `domain-modeling`) and in the wiki (`wiki/system/foundation/decision-log.md`, `architecture.md`).
+3. Write a short spec in `.scratch/core-runtime/spec.md`: command/query/event interfaces and migration plan.
+4. Implement test-first (skill `tdd`), starting from the command/query facade and replacing the scheduler polling.
+5. Update `docs/architecture.md`, `docs/office-engine.md`, `docs/dashboard.md`, `README.md`.
+6. Then resume the frontend: `/impeccable shape cockpit`, with the read model and core events as data source.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere i sorgenti, `graphify update .` dopo le modifiche al codice.
-- Ignora `openbb-ui/` e `telegram-claude/` (sottoprogetti).
-- Deleghe `claude -p`: solo modello `my-combo`, mai `free`.
-- `PRODUCT.md` è confermato e committato: solo tema scuro, account broker selezionabili, nessuna modalità paper/live in UI. `docs/frontend.md:21` dice ancora "Clearly distinguish paper and live trading": va corretto (in attesa dell'ok dell'utente).
-- Non committare `data/trading-agent.db*`, `nohup.out`, `.serena/`, `graphify-out/`, `frontend/tsconfig.tsbuildinfo`.
+- graphify: `graphify query "<question>"` before reading sources, `graphify update .` after code changes.
+- Ignore `openbb-ui/` and `telegram-claude/` (subprojects).
+- Delegations `claude -p`: only model `my-combo`, never `free`.
+- `PRODUCT.md` is confirmed and committed: dark theme only, selectable broker accounts, no paper/live mode in UI. `docs/frontend.md:21` still says "Clearly distinguish paper and live trading": to be corrected (pending user's ok).
+- Do not commit `data/trading-agent.db*`, `nohup.out`, `.serena/`, `graphify-out/`, `frontend/tsconfig.tsbuildinfo`.

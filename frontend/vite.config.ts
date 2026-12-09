@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: demo ? "/ai-fund/" : "/",
-    // COCKPIT_OFFICE_FIXTURES=1: synthetic answers for the Ufficio reads the Runtime does not expose yet (dev server only).
-    // COCKPIT_PORTFOLIO_FIXTURES=1: the same for the Portafoglio reads and commands (contract in handoff-backend-portfolio.md).
+    // COCKPIT_OFFICE_FIXTURES=1: synthetic answers for the Office reads the Runtime does not expose yet (dev server only).
+    // COCKPIT_PORTFOLIO_FIXTURES=1: the same for the Portfolio reads and commands (contract in handoff-backend-portfolio.md).
     // COCKPIT_NEWS_FIXTURES=1: the news reads, commands and a synthetic news.* stream (contract in .scratch/news/handoff-backend.md).
     // COCKPIT_TICKER_FIXTURES=1 (or =dense, 40 tickers): synthetic ticker agents, dossiers and proposals (dev server only).
     // COCKPIT_ASSISTANT_FIXTURES=1 (or empty, slow, nobudget; combinable with commas): the Bridge's reads, commands

@@ -1,1 +1,1 @@
-"""Adapter per provider esterni di dati finanziari."""
+"""Adapter for external financial data providers."""

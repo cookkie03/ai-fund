@@ -66,7 +66,7 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
             except OSError:
                 lock_file.close()
                 out.write(
-                    f"Errore: un altro processo Runtime è già attivo sul database: {resolved_db_path}\n"
+                    f"Error: another Runtime process is already active on the database: {resolved_db_path}\n"
                 )
                 return 1
 
@@ -127,7 +127,7 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
         fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         lock_file.close()
-        out.write(f"Errore: un altro processo è già attivo sulla directory dati: {dd}\n")
+        out.write(f"Error: another process is already active on the data directory: {dd}\n")
         return 1
 
     out.write(
@@ -138,7 +138,7 @@ def _cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace
     try:
         store = ControlStore(dd)
         supervisor = Supervisor(store)
-        supervisor.start_all()  # migration + avvio conti configurati
+        supervisor.start_all()  # migration + start of configured accounts
     except Exception:
         try:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
@@ -368,7 +368,7 @@ def _ask_confirm(prompt: str, auto_yes: bool = False) -> bool:
         return True
     try:
         ans = input(f"{prompt} [y/N]: ")
-        return ans.strip().lower() in ("y", "yes", "s", "si", "sì")
+        return ans.strip().lower() in ("y", "yes")
     except (EOFError, OSError):
         return False
 
@@ -376,8 +376,8 @@ def _ask_confirm(prompt: str, auto_yes: bool = False) -> bool:
 def _cmd_orders_approve(client: RuntimeClient, args: argparse.Namespace, out: TextIO) -> int:
     order_id = args.order_id
     auto_yes = getattr(args, "yes", False)
-    if not _ask_confirm(f"Confermi l'approvazione dell'ordine #{order_id}?", auto_yes):
-        out.write("Operazione annullata.\n")
+    if not _ask_confirm(f"Confirm approval of order #{order_id}?", auto_yes):
+        out.write("Operation cancelled.\n")
         return 1
 
     res = client.command("approve_order", {"order_id": order_id, "confirm": True})
@@ -509,8 +509,8 @@ def _cmd_inbox(client: RuntimeClient, args: argparse.Namespace, out: TextIO) -> 
 def _cmd_halt(client: RuntimeClient, args: argparse.Namespace, out: TextIO) -> int:
     cancel_open = getattr(args, "cancel_open", True)
     auto_yes = getattr(args, "yes", False)
-    if not _ask_confirm("Confermi l'arresto del sistema di trading?", auto_yes):
-        out.write("Operazione annullata.\n")
+    if not _ask_confirm("Confirm shutdown of the trading system?", auto_yes):
+        out.write("Operation cancelled.\n")
         return 1
 
     client.command("halt", {"cancel_open": cancel_open, "confirm": True})
@@ -520,8 +520,8 @@ def _cmd_halt(client: RuntimeClient, args: argparse.Namespace, out: TextIO) -> i
 
 def _cmd_resume(client: RuntimeClient, args: argparse.Namespace, out: TextIO) -> int:
     auto_yes = getattr(args, "yes", False)
-    if not _ask_confirm("Confermi la ripresa delle operazioni di trading?", auto_yes):
-        out.write("Operazione annullata.\n")
+    if not _ask_confirm("Confirm resumption of trading operations?", auto_yes):
+        out.write("Operation cancelled.\n")
         return 1
 
     client.command("resume", {"confirm": True})

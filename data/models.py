@@ -1,4 +1,4 @@
-"""Modelli di dati indipendenti dal provider."""
+"""Provider-independent data models."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -7,11 +7,11 @@ from decimal import Decimal
 
 @dataclass(frozen=True)
 class FundamentalObservation:
-    """Un dato fondamentale puntuale con istante di osservazione.
+    """A point-in-time fundamental datum with observation time.
 
-    Non è una serie point-in-time utilizzabile per backtest: è l'osservazione
-    corrente restituita dal vendor (es. capitalizzazione di mercato) con la
-    fonte e l'istante in cui è stata rilevata.
+    It is not a point-in-time series usable for backtests: it is the current
+    observation returned by the vendor (e.g. market capitalization) with the
+    source and the time it was detected.
     """
 
     symbol: str
@@ -23,12 +23,12 @@ class FundamentalObservation:
 
 @dataclass(frozen=True)
 class PriceBar:
-    """Barra OHLCV normalizzata, con timestamp e raccolta in UTC.
+    """Normalized OHLCV bar, with timestamp and collection in UTC.
 
-    I valori numerici restano ``Decimal`` per evitare che la conversione a
-    ``float`` introduca perdita di precisione prima dei calcoli finanziari.
-    ``source`` e ``raw_payload`` conservano la provenienza necessaria alla
-    verifica e alla deduplicazione delle osservazioni.
+    Numeric values remain ``Decimal`` to avoid precision loss from conversion
+    to ``float`` before financial calculations. ``source`` and ``raw_payload``
+    retain the provenance needed for verification and deduplication of
+    observations.
     """
 
     symbol: str

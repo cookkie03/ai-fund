@@ -9,7 +9,7 @@ only `*_last4` / `*_set`.
 ```json
 {
   "id": "acc_1",
-  "name": "Principale",
+  "name": "Main",
   "status": "running | stopped | needs_setup | error",
   "status_detail": "string or null (human readable, e.g. 'Missing broker secret key')",
   "missing": ["broker_key", "broker_secret", "broker_url", "llm_endpoint"],

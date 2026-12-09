@@ -37,7 +37,7 @@ def test_r10_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path,
         assert exit_code != 0
         output = out.getvalue()
         # Must contain clean error message
-        assert "già attivo" in output or "already running" in output.lower()
+        assert "already active" in output.lower()
         # Must NOT call runtime_factory or build office
         assert build_called is False
     finally:

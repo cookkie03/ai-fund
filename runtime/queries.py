@@ -36,12 +36,12 @@ if TYPE_CHECKING:
 def openbb_credential_configured(
     field: str, env: Mapping[str, str] | None = None
 ) -> bool:
-    """Restituisce True se la credenziale OpenBB ``field`` è impostata.
+    """Returns True if the OpenBB credential ``field`` is set.
 
-    Cerca il segreto ``OPENBB_<CAMPO_MAIUSCOLO>`` (es. ``OPENBB_FMP_API_KEY``)
-    nello store dei segreti. Questa è l'unica funzione che effettua la
-    lookup, così da poterla sostituire in seguito con credenziali per account.
-    Restituisce solo un booleano, mai il valore.
+    Looks up the secret ``OPENBB_<UPPER_FIELD>`` (e.g. ``OPENBB_FMP_API_KEY``)
+    in the secrets store. This is the only function that performs the
+    lookup, so it can be replaced later with per-account credentials.
+    Returns only a boolean, never the value.
     """
     manager = SecretsManager()
     value = manager.get("OPENBB_" + field.upper(), env=env)
@@ -198,7 +198,7 @@ class ReadModel:
         conn.row_factory = sqlite3.Row
         return conn
 
-    # --- Portafoglio ---
+    # --- Portfolio ---
 
     def _now(self) -> datetime:
         office = getattr(self._runtime, "office", None)
@@ -263,7 +263,7 @@ class ReadModel:
         return self._with_conn(lambda conn: self._limits_store(conn).history(limit))
 
     def risk_gate_rules(self) -> dict[str, Any]:
-        """Per regola: flag enabled, soglie con bounds, stato di blocco."""
+        """Rule-based: enabled flag, thresholds with bounds, lock state."""
 
         def run(conn: sqlite3.Connection) -> dict[str, Any]:
             office = getattr(self._runtime, "office", None)
@@ -298,7 +298,7 @@ class ReadModel:
                         "key": key,
                         "label": meta["label"],
                         "description": meta["description"],
-                        # system_halt non ha flag (non è in RULE_FIELDS): manca il flag = enabled.
+                        # system_halt has no flag (not in RULE_FIELDS): missing flag = enabled.
                         "enabled": bool(enabled.get(key, True)),
                         "locked": bool(meta.get("locked", False)),
                         "thresholds": thresholds,
@@ -868,7 +868,7 @@ class ReadModel:
             position = next((p for p in positions if str(p.get("symbol", "")).upper() == ticker), None)
             equity = portfolio.equity if portfolio else 0
             cash = portfolio.cash if portfolio else None
-            # Same price source as the Portafoglio: latest snapshot, then the last daily close.
+            # Same price source as the Portfolio: latest snapshot, then the last daily close.
             from runtime import portfolio as portfolio_math
 
             price = portfolio_math.current_price(conn, ticker)
@@ -1075,13 +1075,13 @@ class ReadModel:
                 pass
 
         sections_map = {
-            "mercato": {"id": "mercato", "title": "Mercato e orari", "items": []},
-            "agenti": {"id": "agenti", "title": "Agenti", "items": []},
-            "dati": {"id": "dati", "title": "Dati e archivio", "items": []},
+            "market": {"id": "market", "title": "Market and hours", "items": []},
+            "agents": {"id": "agents", "title": "Agents", "items": []},
+            "data": {"id": "data", "title": "Data and storage", "items": []},
         }
 
         for k, meta in SETTINGS_SCHEMA.items():
-            sec = meta.get("section", "mercato")
+            sec = meta.get("section", "market")
             val = get_nested(active_d, k)
             default_val = get_nested(base.model_dump(), k)
             if sec not in sections_map:
@@ -1102,29 +1102,29 @@ class ReadModel:
                 "overridden": k in overridden_keys,
             })
 
-        # --- Per-agent LLM settings (section "agenti") ---
+        # --- Per-agent LLM settings (section "agents") ---
         if office:
             env_map = getattr(self._runtime, "env", None) or {}
             agent_meta = {
                 "model": {
-                    "label": "Modello",
-                    "description": "Modello LLM dell'agente. 'default' usa l'endpoint predefinito del conto.",
+                    "label": "Model",
+                    "description": "Agent LLM model. 'default' uses the account's default endpoint.",
                     "type": "string",
                 },
                 "endpoint": {
                     "label": "Endpoint",
-                    "description": "Endpoint LLM dell'agente. 'default' usa l'endpoint predefinito del conto.",
+                    "description": "Agent LLM endpoint. 'default' uses the account's default endpoint.",
                     "type": "string",
                 },
                 "effort": {
                     "label": "Sforzo",
-                    "description": "Livello di ragionamento dell'agente.",
+                    "description": "Agent's reasoning level.",
                     "type": "enum",
                     "options": ["low", "medium", "high"],
                 },
                 "daily_budget_usd": {
                     "label": "Budget giornaliero (USD)",
-                    "description": "Budget massimo in dollari al giorno per le chiamate LLM dell'agente.",
+                    "description": "Maximum daily budget in dollars for the agent's LLM calls.",
                     "type": "float",
                     "unit": "$",
                 },
@@ -1200,7 +1200,7 @@ class ReadModel:
                     },
                 }
                 for _key, item in agent_items.items():
-                    sections_map["agenti"]["items"].append(item)
+                    sections_map["agents"]["items"].append(item)
 
         return {
             "version": int(row["version"]) if row else 0,
@@ -1211,9 +1211,9 @@ class ReadModel:
         }
 
     def data_catalog(self) -> dict[str, Any]:
-        """Catalogo OpenBB con, per vendor, booleano credenziali configurate.
+        """OpenBB catalog with, per vendor, boolean of configured credentials.
 
-        Non espone mai i valori delle credenziali.
+        Never exposes credential values.
         """
         try:
             from openbb import obb
@@ -1372,7 +1372,7 @@ class ReadModel:
         errors = []
         try:
             err_rows = db.connection.execute(
-                "SELECT ts, source, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%errore%' ORDER BY id DESC LIMIT 5"
+                "SELECT ts, source, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%error%' ORDER BY id DESC LIMIT 5"
             ).fetchall() if hasattr(db, "connection") else []
             for r in err_rows:
                 errors.append({"ts": r["ts"], "source": r["source"], "message": r["text"]})
@@ -1406,7 +1406,7 @@ class ReadModel:
             "errors": errors,
             "sse_clients": 1,
             "broker": {"ok": broker_ok, "detail": broker_detail},
-            "llm": {"ok": True, "detail": "LLM pronto"},
+            "llm": {"ok": True, "detail": "LLM ready"},
         }
 
     def backups(self) -> list[dict[str, Any]]:
@@ -2043,7 +2043,7 @@ class ReadModel:
                     "type": "trade",
                     "ts": ts_val,
                     "title": f"Trade {tr['ticker']} {tr['status']} ({tr['qty']} @ {tr['entry_price'] or 0}){pnl_str}",
-                    "detail": f"Uscita: {tr['exit_price']}" if tr["exit_price"] else None,
+                    "detail": f"Exit: {tr['exit_price']}" if tr["exit_price"] else None,
                     "ticker": tr["ticker"],
                     "ref": {"type": "trade", "id": int(tr["id"])},
                     "severity": "info",
@@ -2056,7 +2056,7 @@ class ReadModel:
                     "id": f"order-pending-{o.id}",
                     "type": "order_pending",
                     "ts": o.created_ts,
-                    "title": f"Ordine in attesa: {o.ticker} {o.side} {o.qty}",
+                    "title": f"Pending order: {o.ticker} {o.side} {o.qty}",
                     "detail": f"{o.order_type} limit {o.limit_price}" if o.limit_price else o.order_type,
                     "ticker": o.ticker,
                     "ref": {"type": "order", "id": int(o.id)},
@@ -2077,7 +2077,7 @@ class ReadModel:
                     "id": f"proposal-pending-{p['id']}",
                     "type": "proposal_pending",
                     "ts": p["submitted_ts"],
-                    "title": f"Proposta in attesa: {p['ticker']} ({p['direction']})",
+                    "title": f"Proposal pending: {p['ticker']} ({p['direction']})",
                     "detail": p["reason"],
                     "ticker": p["ticker"],
                     "ref": {"type": "proposal", "id": int(p["id"])},
@@ -2099,7 +2099,7 @@ class ReadModel:
                     "id": f"proposal-decided-{p['id']}",
                     "type": "proposal_decided",
                     "ts": p["decided_ts"],
-                    "title": f"Proposta {p['ticker']} {p['status']} da {p['decided_by'] or 'PM'}",
+                    "title": f"Proposal {p['ticker']} {p['status']} by {p['decided_by'] or 'PM'}",
                     "detail": p["reason"],
                     "ticker": p["ticker"],
                     "ref": {"type": "proposal", "id": int(p["id"])},
@@ -2144,7 +2144,7 @@ class ReadModel:
                         "id": f"halt-{h['id']}",
                         "type": "halt",
                         "ts": h["ts"],
-                        "title": "Trading Halt attivato",
+                        "title": "Trading Halt activated",
                         "detail": payload.get("reason"),
                         "ticker": None,
                         "ref": None,
@@ -2155,7 +2155,7 @@ class ReadModel:
                         "id": f"resume-{h['id']}",
                         "type": "resume",
                         "ts": h["ts"],
-                        "title": "Trading ripreso",
+                        "title": "Trading resumed",
                         "detail": payload.get("reason"),
                         "ticker": None,
                         "ref": None,
@@ -2176,8 +2176,8 @@ class ReadModel:
                     "id": f"dossier-{d['ticker']}-{d['version']}",
                     "type": "dossier",
                     "ts": d["ts"],
-                    "title": f"Scheda {d['ticker']} aggiornata (v{d['version']})",
-                    "detail": f"Aggiornata da {d['author']}",
+                    "title": f"Dossier {d['ticker']} updated (v{d['version']})",
+                    "detail": f"Updated by {d['author']}",
                     "ticker": d["ticker"],
                     "ref": {"type": "ticker", "id": d["ticker"]},
                     "severity": "info",
@@ -2197,7 +2197,7 @@ class ReadModel:
                     "id": f"agent-error-{er['id']}",
                     "type": "agent_error",
                     "ts": er["ts"],
-                    "title": f"Errore: {er['text'][:80]}",
+                    "title": f"Error: {er['text'][:80]}",
                     "detail": er["text"],
                     "ticker": None,
                     "ref": None,
@@ -2218,7 +2218,7 @@ class ReadModel:
                     "id": f"risk-limits-{lr['version']}",
                     "type": "risk_limits",
                     "ts": lr["ts"],
-                    "title": f"Limiti di rischio v{lr['version']} modificati da {lr['actor']}",
+                    "title": f"Risk limits v{lr['version']} modified by {lr['actor']}",
                     "detail": lr["reason"],
                     "ticker": None,
                     "ref": {"type": "risk_limits", "id": lr["version"]},

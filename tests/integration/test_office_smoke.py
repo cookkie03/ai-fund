@@ -1,10 +1,10 @@
-"""Smoke test opt-in: un ciclo reale con LLM veri, broker e dati finti.
+"""Opt-in smoke test: a real cycle with real LLM, broker and fake data.
 
-Lancio manuale:
+Manual launch:
     LLM_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s
 
-OFFICE_SMOKE_ENDPOINT sovrascrive l'endpoint (default http://localhost:20128/v1). Il broker
-è finto: nessun ordine raggiunge Alpaca.
+OFFICE_SMOKE_ENDPOINT overrides the endpoint (default http://localhost:20128/v1). The broker
+is fake: no order reaches Alpaca.
 """
 
 import os
@@ -28,7 +28,7 @@ from workflows.scheduling import ScheduledTask, TaskSource
 def test_real_llm_cycle_on_fake_broker(tmp_path):
     api_key = os.environ.get("LLM_API_KEY")
     if not api_key:
-        pytest.skip("LLM_API_KEY non impostata")
+        pytest.skip("LLM_API_KEY not set")
     endpoint = os.environ.get("OFFICE_SMOKE_ENDPOINT", "http://localhost:20128/v1")
 
     settings = OfficeSettings()
@@ -60,7 +60,7 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
             chat="AAPL",
             when=now,
             source=TaskSource.MANUAL,
-            reason="smoke test: valuta AAPL",
+            reason="smoke test: evaluate AAPL",
             data={},
         )
     )

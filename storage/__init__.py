@@ -1,1 +1,1 @@
-"""Persistenza, repository e migrazioni dei dati."""
+"""Persistence, repositories and data migrations."""

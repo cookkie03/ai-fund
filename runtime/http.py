@@ -90,9 +90,9 @@ def _runtime_not_available(account_id: str | None = None) -> HTTPException:
     if account_id:
         return HTTPException(
             status_code=503,
-            detail=f"Conto {account_id} non in esecuzione",
+            detail=f"Account {account_id} not running",
         )
-    return HTTPException(status_code=503, detail="Nessun conto in esecuzione")
+    return HTTPException(status_code=503, detail="No account running")
 
 _COMMAND_MAP = {
     "enqueue_task": EnqueueTask,
@@ -210,10 +210,10 @@ def _run_account_test(
     store: ControlStore,
     env: Mapping[str, str] | None,
 ) -> tuple[bool, str]:
-    """Esegue un test di connessione per un conto senza esporre segreti.
+    """Runs a connection test for an account without exposing secrets.
 
     target: "broker" | "llm:<name>" | "vendor:<vendor>"
-    Restituisce (ok, detail). I segreti non compaiono mai nel detail.
+    Returns (ok, detail). Secrets never appear in the detail.
     """
     import httpx
 
@@ -224,15 +224,15 @@ def _run_account_test(
         account = store.get_account(account_id)
         trading_url = account.broker_url if account else None
         if not api_key or not secret_key or not trading_url:
-            return False, "Credenziali broker incomplete"
+            return False, "Incomplete broker credentials"
         try:
             from brokers.alpaca import AlpacaBroker
 
             broker = AlpacaBroker.from_credentials(api_key, secret_key, trading_url)
             broker.get_account()
-            return True, "Conto broker raggiunto"
+            return True, "Broker account reached"
         except Exception as exc:  # noqa: BLE001
-            return False, f"Broker non raggiungibile: {exc}"
+            return False, f"Broker unreachable: {exc}"
 
     if target.startswith("llm:"):
         endpoint_name = target[len("llm:"):]
@@ -241,19 +241,19 @@ def _run_account_test(
         endpoints = store.list_llm_endpoints(account_id)
         endpoint = next((e for e in endpoints if e["name"] == endpoint_name), None)
         if not endpoint:
-            return False, f"Endpoint LLM '{endpoint_name}' non trovato"
+            return False, f"LLM endpoint '{endpoint_name}' not found"
         key = store.get_secret(account_id, SECRET_KIND_LLM, endpoint_name)
         if not key:
-            return False, "Chiave API LLM non configurata"
+            return False, "LLM API key not configured"
         base_url = endpoint["base_url"].rstrip("/")
         try:
             with httpx.Client(timeout=5.0) as client:
                 resp = client.get(f"{base_url}/models", headers={"Authorization": f"Bearer {key}"})
             if resp.is_success:
-                return True, "Endpoint LLM raggiunto"
-            return False, f"Endpoint LLM HTTP {resp.status_code}"
+                return True, "LLM endpoint reached"
+            return False, f"LLM endpoint HTTP {resp.status_code}"
         except Exception as exc:  # noqa: BLE001
-            return False, f"Endpoint LLM non raggiungibile: {exc}"
+            return False, f"LLM endpoint unreachable: {exc}"
 
     if target.startswith("vendor:"):
         vendor = target[len("vendor:"):]
@@ -263,23 +263,23 @@ def _run_account_test(
             r for r in store.list_secret_last4(account_id)
             if r["kind"] == SECRET_KIND_VENDOR
         ]
-        # Tenta una chiamata OpenBB leggera per il vendor (richiede la sua chiave).
+        # Try a lightweight OpenBB call for the vendor (requires its key).
         try:
-            # Costruisci la mappa credenziali per questo account nel formato OPENBB_<FIELD>.
+            # Build the credential map for this account in the OPENBB_<FIELD> format.
             mapping = {}
             for r in creds:
                 value = store.get_secret(account_id, SECRET_KIND_VENDOR, r["name"])
                 if value:
                     mapping["OPENBB_" + r["name"].upper()] = value
-            # Chiama un comando keyless-friendly del vendor se disponibile, altrimenti
-            # verifica solo che la credenziale del vendor sia presente.
+            # Call a keyless-friendly command of the vendor if available, otherwise
+            # only verify that the vendor credential is present.
             if not mapping:
-                return False, f"Nessuna credenziale configurata per {vendor}"
-            return True, f"Credenziali vendor {vendor} configurate"
+                return False, f"No credential configured for {vendor}"
+            return True, f"Vendor credentials {vendor} configured"
         except Exception as exc:  # noqa: BLE001
-            return False, f"Vendor {vendor} non raggiungibile: {exc}"
+            return False, f"Vendor {vendor} unreachable: {exc}"
 
-    return False, f"Target sconosciuto: {target}"
+    return False, f"Unknown target: {target}"
 
 
 def create_app(
@@ -325,11 +325,11 @@ def create_app(
     app = FastAPI(title="Trading Agent Runtime API", version="0.1.0")
 
     def _resolve_runtime(request: Request, account_id: str | None = None) -> Runtime:
-        """Restituisce il Runtime da usare per la richiesta, oppure solleva 503.
+        """Returns the Runtime to use for the request, or raises 503.
 
-        Quando ``account_id`` non è passato esplicitamente lo legge da
-        ``request.path_params`` (rotte montate sotto ``/acct/{id}/v1``), così lo
-        stesso handler serve sia il prefisso legacy ``/v1`` che quello per-conto.
+        When ``account_id`` is not passed explicitly it reads it from
+        ``request.path_params`` (routes mounted under ``/acct/{id}/v1``), so the
+        same handler serves both the legacy ``/v1`` prefix and the per-account one.
         """
         if account_id is None:
             account_id = request.path_params.get("account_id")

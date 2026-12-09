@@ -434,7 +434,7 @@ _GUARD_KEYS = [
 
 @pytest.mark.parametrize("key,guard,order_overrides", _GUARD_KEYS)
 def test_guard_disabled_passes_with_disabled(key, guard, order_overrides):
-    """Una guardia spenta restituisce ok=True con reason "disabled" e non blocca."""
+    """A disabled guard returns ok=True with reason "disabled" and does not block."""
     order = make_order(**order_overrides)
     ctx = make_context(enabled={key: False})
     res = guard(order, ctx)
@@ -444,15 +444,15 @@ def test_guard_disabled_passes_with_disabled(key, guard, order_overrides):
 
 @pytest.mark.parametrize("key,guard,order_overrides", _GUARD_KEYS)
 def test_guard_missing_flag_reads_as_enabled(key, guard, order_overrides):
-    """Senza il flag (vecchie versioni) la guardia si comporta come abilitata."""
+    """Without the flag (older versions) the guard behaves as enabled."""
     order = make_order(**order_overrides)
-    ctx = make_context()  # enabled vuoto -> tutte abilitate
+    ctx = make_context()  # enabled empty -> all enabled
     res = guard(order, ctx)
     assert res.reason != "disabled"
 
 
 def test_guard_system_halt_always_on_cannot_be_disabled():
-    """system_halt non ha flag: anche se nel contesto appare come spento resta attiva."""
+    """system_halt has no flag: even if it appears off in the context it remains active."""
     order = make_order()
     ctx = make_context(halted=True, enabled={"rule.system_halt.enabled": False})
     res = guard_system_halt(order, ctx)
@@ -461,7 +461,7 @@ def test_guard_system_halt_always_on_cannot_be_disabled():
 
 
 def test_disabled_guard_does_not_block_run_risk_gate():
-    order = make_order(side="sell")  # no_short bloccherebbe una sell senza posizione
+    order = make_order(side="sell")  # no_short would block a sell without a position
     ctx = make_context(
         position_quantities={"AAPL": Decimal("0")},
         enabled={"rule.no_short.enabled": False},

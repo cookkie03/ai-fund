@@ -36,18 +36,18 @@ type Seed = {
 };
 
 const SEEDS: Seed[] = [
-  { ticker: "NVDA", name: "NVIDIA Corporation", sector: "Tecnologia", industry: "Semiconduttori", price: 181.0, cap: 4.41e12, status: "proposed", agent: "working", label: "Risponde alle domande del PM sul sizing", direction: "long", conviction: 0.72, proposal: { status: "pending", sizing: 0.045, rr: 2.1, entry: 180.2, stop: 171.6, target: 198.4, ageMin: 38 }, risk: "pass", costToday: 0.42, lastMin: 1 },
-  { ticker: "AMD", name: "Advanced Micro Devices", sector: "Tecnologia", industry: "Semiconduttori", price: 166.4, cap: 2.69e11, status: "proposed", agent: "waiting", label: "Attende la decisione del PM", direction: "long", conviction: 0.61, proposal: { status: "pending", sizing: 0.04, rr: 1.7, entry: 165.8, stop: 158.9, target: 177.5, ageMin: 112 }, risk: "blocked", costToday: 0.31, lastMin: 14 },
-  { ticker: "AVGO", name: "Broadcom Inc.", sector: "Tecnologia", industry: "Semiconduttori", price: 342.1, cap: 1.6e12, status: "proposed", agent: "waiting", label: "Proposta inviata al PM", direction: "long", conviction: 0.58, proposal: { status: "pending", sizing: 0.03, rr: 1.6, entry: 340.0, stop: 326.5, target: 361.6, ageMin: 9 }, risk: "pass", costToday: 0.27, lastMin: 9 },
-  { ticker: "MSFT", name: "Microsoft Corporation", sector: "Tecnologia", industry: "Software", price: 512.3, cap: 3.81e12, status: "analyzing", agent: "working", label: "Raccoglie le analisi degli specialist", direction: "long", conviction: 0.55, costToday: 0.22, lastMin: 2 },
-  { ticker: "GOOGL", name: "Alphabet Inc.", sector: "Comunicazione", industry: "Servizi internet", price: 247.8, cap: 3.0e12, status: "analyzing", agent: "working", label: "Chiede al Fondamentale i margini del cloud", costToday: 0.18, lastMin: 4 },
-  { ticker: "AAPL", name: "Apple Inc.", sector: "Tecnologia", industry: "Hardware", price: 229.0, cap: 3.4e12, status: "monitoring", agent: "idle", direction: "long", conviction: 0.48, proposal: { status: "accepted", sizing: 0.09, rr: 1.9, entry: 236.7, stop: 224.0, target: 260.8, ageMin: 6 * D / MIN, decidedBy: "portfolio_manager", reason: "Coerente con il peso tech; sizing ridotto al 9%." }, risk: "pass", invested: { qty: 40, avg: 236.72, weight: 0.092, pnl: -308.8 }, costToday: 0.04, lastMin: 5 * 60 },
-  { ticker: "LLY", name: "Eli Lilly and Company", sector: "Sanità", industry: "Farmaceutica", price: 812.0, cap: 7.7e11, status: "monitoring", agent: "idle", direction: "long", conviction: 0.66, proposal: { status: "accepted", sizing: 0.05, rr: 2.4, entry: 774.6, stop: 741.0, target: 855.0, ageMin: 9 * D / MIN, decidedBy: "portfolio_manager", reason: "Diversifica fuori dal tech." }, risk: "pass", invested: { qty: 6, avg: 774.62, weight: 0.049, pnl: 224.28 }, costToday: 0.02, lastMin: 20 * 60 },
-  { ticker: "JPM", name: "JPMorgan Chase & Co.", sector: "Finanza", industry: "Banche", price: 298.5, cap: 8.3e11, status: "idle", agent: "idle", direction: "long", conviction: 0.44, proposal: { status: "deferred", sizing: 0.03, rr: 1.5, entry: 297.0, stop: 288.0, target: 310.5, ageMin: 2 * D / MIN, decidedBy: "portfolio_manager", reason: "R:R al limite; rivedere dopo i dati sui tassi." }, risk: "pass", costToday: 0, lastMin: 2 * 24 * 60 },
-  { ticker: "TSLA", name: "Tesla, Inc.", sector: "Consumi discrezionali", industry: "Auto", price: 402.7, cap: 1.3e12, status: "declined", agent: "idle", direction: "long", conviction: 0.39, proposal: { status: "rejected", sizing: 0.03, rr: 1.3, entry: 400.0, stop: 380.0, target: 426.0, ageMin: 3 * D / MIN, decidedBy: "luca", reason: "Troppa volatilità attorno alle consegne." }, risk: "blocked", costToday: 0, lastMin: 3 * 24 * 60 },
-  { ticker: "META", name: "Meta Platforms, Inc.", sector: "Comunicazione", industry: "Servizi internet", price: 688.2, cap: 1.7e12, status: "analyzing", agent: "waiting", label: "Il PM ha chiesto dati sul capex", direction: "long", conviction: 0.57, proposal: { status: "asked", sizing: 0.035, rr: 1.8, entry: 685.0, stop: 660.0, target: 730.0, ageMin: 5 * H / MIN, decidedBy: "portfolio_manager", reason: "Quanto pesa il capex 2027 sul free cash flow?" }, risk: "pass", costToday: 0.11, lastMin: 47 },
-  { ticker: "COST", name: "Costco Wholesale", sector: "Beni di prima necessità", industry: "Distribuzione", price: 951.4, cap: 4.2e11, status: "idle", agent: "idle", costToday: 0, lastMin: 6 * 24 * 60 },
-  { ticker: "XOM", name: "Exxon Mobil Corporation", sector: "Energia", industry: "Petrolio e gas", price: 112.6, cap: 4.8e11, status: "idle", agent: null, empty: true, lastMin: 0 },
+  { ticker: "NVDA", name: "NVIDIA Corporation", sector: "Technology", industry: "Semiconductors", price: 181.0, cap: 4.41e12, status: "proposed", agent: "working", label: "Answers the PM's sizing questions", direction: "long", conviction: 0.72, proposal: { status: "pending", sizing: 0.045, rr: 2.1, entry: 180.2, stop: 171.6, target: 198.4, ageMin: 38 }, risk: "pass", costToday: 0.42, lastMin: 1 },
+  { ticker: "AMD", name: "Advanced Micro Devices", sector: "Technology", industry: "Semiconductors", price: 166.4, cap: 2.69e11, status: "proposed", agent: "waiting", label: "Waiting for the PM's decision", direction: "long", conviction: 0.61, proposal: { status: "pending", sizing: 0.04, rr: 1.7, entry: 165.8, stop: 158.9, target: 177.5, ageMin: 112 }, risk: "blocked", costToday: 0.31, lastMin: 14 },
+  { ticker: "AVGO", name: "Broadcom Inc.", sector: "Technology", industry: "Semiconductors", price: 342.1, cap: 1.6e12, status: "proposed", agent: "waiting", label: "Proposal sent to the PM", direction: "long", conviction: 0.58, proposal: { status: "pending", sizing: 0.03, rr: 1.6, entry: 340.0, stop: 326.5, target: 361.6, ageMin: 9 }, risk: "pass", costToday: 0.27, lastMin: 9 },
+  { ticker: "MSFT", name: "Microsoft Corporation", sector: "Technology", industry: "Software", price: 512.3, cap: 3.81e12, status: "analyzing", agent: "working", label: "Gathers the specialists' analyses", direction: "long", conviction: 0.55, costToday: 0.22, lastMin: 2 },
+  { ticker: "GOOGL", name: "Alphabet Inc.", sector: "Communication", industry: "Internet services", price: 247.8, cap: 3.0e12, status: "analyzing", agent: "working", label: "Asks the Fundamental Analyst about cloud margins", costToday: 0.18, lastMin: 4 },
+  { ticker: "AAPL", name: "Apple Inc.", sector: "Technology", industry: "Hardware", price: 229.0, cap: 3.4e12, status: "monitoring", agent: "idle", direction: "long", conviction: 0.48, proposal: { status: "accepted", sizing: 0.09, rr: 1.9, entry: 236.7, stop: 224.0, target: 260.8, ageMin: 6 * D / MIN, decidedBy: "portfolio_manager", reason: "Consistent with the tech weight; sizing reduced to 9%." }, risk: "pass", invested: { qty: 40, avg: 236.72, weight: 0.092, pnl: -308.8 }, costToday: 0.04, lastMin: 5 * 60 },
+  { ticker: "LLY", name: "Eli Lilly and Company", sector: "Healthcare", industry: "Pharmaceuticals", price: 812.0, cap: 7.7e11, status: "monitoring", agent: "idle", direction: "long", conviction: 0.66, proposal: { status: "accepted", sizing: 0.05, rr: 2.4, entry: 774.6, stop: 741.0, target: 855.0, ageMin: 9 * D / MIN, decidedBy: "portfolio_manager", reason: "Diversifies away from tech." }, risk: "pass", invested: { qty: 6, avg: 774.62, weight: 0.049, pnl: 224.28 }, costToday: 0.02, lastMin: 20 * 60 },
+  { ticker: "JPM", name: "JPMorgan Chase & Co.", sector: "Finance", industry: "Banks", price: 298.5, cap: 8.3e11, status: "idle", agent: "idle", direction: "long", conviction: 0.44, proposal: { status: "deferred", sizing: 0.03, rr: 1.5, entry: 297.0, stop: 288.0, target: 310.5, ageMin: 2 * D / MIN, decidedBy: "portfolio_manager", reason: "R:R at the limit; review after the rate data." }, risk: "pass", costToday: 0, lastMin: 2 * 24 * 60 },
+  { ticker: "TSLA", name: "Tesla, Inc.", sector: "Consumer discretionary", industry: "Auto", price: 402.7, cap: 1.3e12, status: "declined", agent: "idle", direction: "long", conviction: 0.39, proposal: { status: "rejected", sizing: 0.03, rr: 1.3, entry: 400.0, stop: 380.0, target: 426.0, ageMin: 3 * D / MIN, decidedBy: "luca", reason: "Too much volatility around deliveries." }, risk: "blocked", costToday: 0, lastMin: 3 * 24 * 60 },
+  { ticker: "META", name: "Meta Platforms, Inc.", sector: "Communication", industry: "Internet services", price: 688.2, cap: 1.7e12, status: "analyzing", agent: "waiting", label: "The PM asked for capex data", direction: "long", conviction: 0.57, proposal: { status: "asked", sizing: 0.035, rr: 1.8, entry: 685.0, stop: 660.0, target: 730.0, ageMin: 5 * H / MIN, decidedBy: "portfolio_manager", reason: "How much does 2027 capex weigh on free cash flow?" }, risk: "pass", costToday: 0.11, lastMin: 47 },
+  { ticker: "COST", name: "Costco Wholesale", sector: "Consumer staples", industry: "Distribution", price: 951.4, cap: 4.2e11, status: "idle", agent: "idle", costToday: 0, lastMin: 6 * 24 * 60 },
+  { ticker: "XOM", name: "Exxon Mobil Corporation", sector: "Energy", industry: "Oil and gas", price: 112.6, cap: 4.8e11, status: "idle", agent: null, empty: true, lastMin: 0 },
 ];
 
 const DENSE_EXTRA = "ORCL CRM ADBE INTC QCOM TXN MU AMAT LRCX KLAC SNPS CDNS PANW CRWD NOW UBER SHOP NFLX DIS PEP KO WMT HD UNH ABBV MRK".split(" ");
@@ -57,8 +57,8 @@ function seeds(dense: boolean): Seed[] {
   const states: AgentState[] = ["idle", "idle", "working", "waiting", "idle"];
   const extra = DENSE_EXTRA.slice(0, 40 - SEEDS.length).map<Seed>((t, i) => ({
     ticker: t,
-    name: `${t} (sintetico)`,
-    sector: ["Tecnologia", "Sanità", "Consumi", "Finanza"][i % 4],
+    name: `${t} (synthetic)`,
+    sector: ["Technology", "Healthcare", "Consumer", "Finance"][i % 4],
     industry: "—",
     price: 50 + ((i * 37) % 400),
     cap: 1e11,
@@ -78,14 +78,14 @@ function desks(s: Seed): Row[] {
   if (s.empty) return [];
   const t = s.ticker;
   const base: Row[] = [
-    { agent: "technical_analyst", section: "technical", text: `${t} ha chiuso sopra la media a 50 giorni con volumi 1,4 volte la media; supporto a ${(s.price * 0.95).toFixed(1)}, resistenza a ${(s.price * 1.08).toFixed(1)}. RSI 61, nessuna divergenza.`, ts: iso(35 * MIN), reference_date: day(0), confidence: 0.8, status: "active" },
-    { agent: "market_analyst", section: "market", text: `Settore ${s.industry.toLowerCase()} in rotazione positiva da tre sedute; flussi ETF di settore +2,1% nella settimana. Beta 1,3 rispetto all'S&P 500.`, ts: iso(52 * MIN), reference_date: day(0), confidence: 0.62, status: "active" },
+    { agent: "technical_analyst", section: "technical", text: `${t} closed above the 50-day average with 1.4x average volume; support at ${(s.price * 0.95).toFixed(1)}, resistance at ${(s.price * 1.08).toFixed(1)}. RSI 61, no divergence.`, ts: iso(35 * MIN), reference_date: day(0), confidence: 0.8, status: "active" },
+    { agent: "market_analyst", section: "market", text: `The ${s.industry.toLowerCase()} sector is in positive rotation for three sessions; sector ETF flows +2.1% this week. Beta 1.3 vs the S&P 500.`, ts: iso(52 * MIN), reference_date: day(0), confidence: 0.62, status: "active" },
     ["NVDA", "AMD", "AAPL"].includes(t)
-      ? { agent: "sentiment_analyst", section: "sentiment", text: `Tono delle notizie neutro; due downgrade minori dopo la trimestrale, nessun evento regolatorio aperto.`, ts: iso(11 * D), reference_date: day(-11), confidence: 0.55, status: "stale" }
-      : { agent: "sentiment_analyst", section: "sentiment", text: `Tono delle notizie moderatamente positivo: tre upgrade nell'ultima settimana, nessun evento regolatorio aperto.`, ts: iso(5 * H), reference_date: day(0), confidence: 0.58, status: "active" },
-    { agent: "fundamental_analyst", section: "fundamental", text: `Ricavi +18% a/a, margine operativo 34%; P/E forward 31 contro 27 di settore. Guidance alzata per il trimestre in corso.`, ts: iso(3 * H), reference_date: day(-2), confidence: 0.7, status: "active" },
-    { agent: "fundamental_analyst", section: "fundamental", text: `Ricavi attesi +12% a/a; margini sotto pressione per il mix di prodotto.`, ts: iso(16 * D), reference_date: day(-30), confidence: 0.6, status: "superseded" },
-    { agent: "risk_analyst", section: "risk", text: s.risk === "blocked" ? `Con questa posizione l'esposizione al settore salirebbe al 34%, oltre il limite del 30%. ATR 14 al 3,1%: stop coerente con il rischio dell'1%.` : `ATR 14 al 2,4% del prezzo: lo stop proposto rispetta il rischio dell'1% del capitale. Correlazione 0,71 con le posizioni tech aperte.`, ts: iso(40 * MIN), reference_date: day(0), confidence: 0.88, status: "active" },
+      ? { agent: "sentiment_analyst", section: "sentiment", text: `Neutral news tone; two minor downgrades after earnings, no open regulatory event.`, ts: iso(11 * D), reference_date: day(-11), confidence: 0.55, status: "stale" }
+      : { agent: "sentiment_analyst", section: "sentiment", text: `Moderately positive news tone: three upgrades last week, no open regulatory event.`, ts: iso(5 * H), reference_date: day(0), confidence: 0.58, status: "active" },
+    { agent: "fundamental_analyst", section: "fundamental", text: `Revenue +18% YoY, operating margin 34%; forward P/E 31 vs 27 for the sector. Guidance raised for the current quarter.`, ts: iso(3 * H), reference_date: day(-2), confidence: 0.7, status: "active" },
+    { agent: "fundamental_analyst", section: "fundamental", text: `Expected revenue +12% YoY; margins under pressure from product mix.`, ts: iso(16 * D), reference_date: day(-30), confidence: 0.6, status: "superseded" },
+    { agent: "risk_analyst", section: "risk", text: s.risk === "blocked" ? `With this position sector exposure would rise to 34%, over the 30% limit. 14-day ATR at 3.1%: stop consistent with the 1% risk.` : `14-day ATR at 2.4% of price: the proposed stop respects the 1% capital risk. Correlation 0.71 with open tech positions.`, ts: iso(40 * MIN), reference_date: day(0), confidence: 0.88, status: "active" },
   ];
   if (s.status === "analyzing") return base.filter((d) => d.agent !== "risk_analyst");
   return base;
@@ -96,12 +96,12 @@ function thesis(s: Seed): Row | null {
   return {
     direction: s.direction,
     conviction: s.conviction ?? null,
-    pro: ["Domanda in accelerazione e guidance alzata", "Rottura tecnica con volumi sopra la media", "Rotazione positiva del settore"],
-    contro: ["Valutazione sopra la media di settore", "Sentiment non aggiornato da 11 giorni", s.risk === "blocked" ? "Esposizione al settore già vicina al limite" : "Correlazione alta con le posizioni aperte"],
-    time_horizon: "4–8 settimane",
+    pro: ["Demand accelerating and guidance raised", "Technical breakout with above-average volume", "Positive sector rotation"],
+    contro: ["Valuation above sector average", "Sentiment not updated for 11 days", s.risk === "blocked" ? "Sector exposure already near the limit" : "High correlation with open positions"],
+    time_horizon: "4–8 weeks",
     catalysts: [
-      { text: "Trimestrale", date: day(9) },
-      { text: "Dati sull'inflazione USA (CPI)", date: day(3) },
+      { text: "Earnings", date: day(9) },
+      { text: "US inflation data (CPI)", date: day(3) },
       { text: "Investor day", date: day(24) },
     ],
     next_check_date: day(2),
@@ -122,15 +122,15 @@ function riskOf(s: Seed): Row | null {
   const rr = s.proposal.rr;
   return {
     verdict: blocked ? "rejected" : "pass",
-    rationale: blocked ? "Bloccata: la posizione porterebbe l'esposizione al settore oltre il 30%." : "Tutte le regole rispettate.",
+    rationale: blocked ? "Blocked: the position would take sector exposure over 30%." : "All rules respected.",
     guardrails: [
-      { rule: "Rischio per trade ≤ 1%", ok: true, detail: "0,92% del capitale" },
-      { rule: "Posizione ≤ 10%", ok: true, detail: `${(s.proposal.sizing * 100).toFixed(1).replace(".", ",")}% del capitale` },
-      { rule: "Settore ≤ 30%", ok: !blocked, detail: blocked ? "34% dopo l'ingresso" : "21% dopo l'ingresso" },
-      { rule: "Posizioni aperte ≤ 30", ok: true, detail: "3 di 30" },
-      { rule: "Riserva di cassa ≥ 5%", ok: true, detail: "81% di cassa" },
-      { rule: "R:R ≥ 1,5", ok: rr >= 1.5, detail: rr.toFixed(2).replace(".", ",") },
-      { rule: "Embargo trimestrale 2 giorni", ok: true, detail: "trimestrale tra 9 giorni" },
+      { rule: "Trade risk ≤ 1%", ok: true, detail: "0.92% of capital" },
+      { rule: "Position ≤ 10%", ok: true, detail: `${(s.proposal.sizing * 100).toFixed(1)}% of capital` },
+      { rule: "Sector ≤ 30%", ok: !blocked, detail: blocked ? "34% after entry" : "21% after entry" },
+      { rule: "Open positions ≤ 30", ok: true, detail: "3 of 30" },
+      { rule: "Cash reserve ≥ 5%", ok: true, detail: "81% cash" },
+      { rule: "R:R ≥ 1.5", ok: rr >= 1.5, detail: rr.toFixed(2) },
+      { rule: "Earnings embargo 2 days", ok: true, detail: "earnings in 9 days" },
     ],
   };
 }
@@ -155,11 +155,11 @@ function dossierOf(st: State, s: Seed, i: number): Row {
   if (s.proposal && s.proposal.status !== "pending" && s.proposal.decidedBy) {
     decisions.push({ ts: iso(s.proposal.ageMin * MIN - 20 * MIN), actor: s.proposal.decidedBy, action: { accepted: "accept", deferred: "defer", rejected: "reject", asked: "ask" }[s.proposal.status] ?? s.proposal.status, reason: s.proposal.reason ?? null, cycle_id: 10 + i });
   }
-  if (s.proposal) decisions.push({ ts: iso(s.proposal.ageMin * MIN), actor: `ticker:${s.ticker}`, action: "submit", reason: `Proposta ${s.direction ?? ""} con conviction ${(s.conviction ?? 0).toFixed(2).replace(".", ",")}`.trim(), cycle_id: 10 + i });
-  if (!s.empty && s.ticker !== "GOOGL") decisions.push({ ts: iso(14 * D), actor: "portfolio_manager", action: "defer", reason: "Attendere la trimestrale prima di entrare.", cycle_id: 3 + i });
+  if (s.proposal) decisions.push({ ts: iso(s.proposal.ageMin * MIN), actor: `ticker:${s.ticker}`, action: "submit", reason: `Proposal ${s.direction ?? ""} with conviction ${(s.conviction ?? 0).toFixed(2)}`.trim(), cycle_id: 10 + i });
+  if (!s.empty && s.ticker !== "GOOGL") decisions.push({ ts: iso(14 * D), actor: "portfolio_manager", action: "defer", reason: "Wait for earnings before entering.", cycle_id: 3 + i });
   decisions.unshift(...(st.extraDecisions.get(s.ticker) ?? []));
   const status = decided ? (decided.status === "accepted" ? "approved" : decided.status === "rejected" ? "declined" : decided.status === "asked" ? "analyzing" : "idle") : s.status;
-  const notes = st.notes.get(s.ticker) ?? (s.ticker === "NVDA" ? [{ id: 1, author: "luca", text: "Occhio all'export verso la Cina: un nuovo limite cambierebbe la tesi più di qualunque numero della trimestrale.", ts: iso(26 * H) }] : []);
+  const notes = st.notes.get(s.ticker) ?? (s.ticker === "NVDA" ? [{ id: 1, author: "luca", text: "Watch out for exports to China: a new limit would change the thesis more than any earnings number.", ts: iso(26 * H) }] : []);
   return {
     ticker: s.ticker,
     version: st.version.get(s.ticker) ?? (s.empty ? 1 : 14),
@@ -178,8 +178,8 @@ function dossierOf(st: State, s: Seed, i: number): Row {
     lessons:
       s.ticker === "AAPL" || s.ticker === "NVDA"
         ? [
-            { ts: iso(21 * D), text: "Ingresso prima della trimestrale: lo stop troppo stretto è scattato sul gap di apertura.", exit_reason: "stop_loss" },
-            { ts: iso(48 * D), text: "Target raggiunto in 6 sedute: la rottura con volumi era un segnale affidabile.", exit_reason: "take_profit" },
+            { ts: iso(21 * D), text: "Entry before earnings: the stop too tight was hit on the opening gap.", exit_reason: "stop_loss" },
+            { ts: iso(48 * D), text: "Target reached in 6 sessions: the volume breakout was a reliable signal.", exit_reason: "take_profit" },
           ]
         : [],
     notes,
@@ -218,7 +218,7 @@ function agents(st: State, upstream: Row[]): Row[] {
         ticker: s.ticker,
         supervisor: "portfolio_manager",
         status: s.agent,
-        current_task: s.agent === "idle" ? null : { type: "cycle", ticker: s.ticker, cycle_id: 10 + i, description: s.label ?? "Ciclo di analisi" },
+        current_task: s.agent === "idle" ? null : { type: "cycle", ticker: s.ticker, cycle_id: 10 + i, description: s.label ?? "Analysis cycle" },
         last_activity_ts: iso(s.lastMin * MIN),
         today_tokens_in: Math.round(cost * 210_000),
         today_tokens_out: Math.round(cost * 19_000),
@@ -234,13 +234,13 @@ function chat(s: Seed): Row[] {
   const a = `ticker:${t}`;
   const base = 9000 + t.charCodeAt(0) * 10;
   const msgs: [string, number, string][] = [
-    [a, 70, `Apro il ciclo su ${t}. @technical_analyst livelli e struttura sul giornaliero; @fundamental_analyst aggiornamento dopo la guidance; @risk_analyst esposizione se entriamo con il 4–5%.`],
-    ["technical_analyst", 64, `Chiusura sopra la media a 50 con volumi 1,4×. Supporto ${(s.price * 0.95).toFixed(1)}, resistenza ${(s.price * 1.08).toFixed(1)}. Struttura rialzista finché tiene il supporto.`],
-    ["fundamental_analyst", 58, "Guidance alzata, margine operativo al 34%. Il multiplo è sopra il settore ma giustificato dalla crescita."],
-    ["risk_analyst", 45, s.risk === "blocked" ? "Attenzione: con il 4% il settore arriva al 34%, oltre il limite del 30%. Il Risk Gate la bloccherebbe." : "ATR 2,4%: con lo stop proposto il rischio resta sotto l'1%. Correlazione alta con il tech già in portafoglio."],
-    [a, 38, s.proposal ? `Scrivo tesi e proposta nella scheda: ${s.direction} con conviction ${(s.conviction ?? 0).toFixed(2).replace(".", ",")}, R:R ${s.proposal.rr.toFixed(1).replace(".", ",")}. La sottopongo al PM.` : "Tesi ancora aperta: aspetto il sentiment aggiornato prima di proporre."],
+    [a, 70, `Opening the cycle on ${t}. @technical_analyst levels and structure on the daily; @fundamental_analyst update after guidance; @risk_analyst exposure if we enter at 4–5%.`],
+    ["technical_analyst", 64, `Close above the 50 average with 1.4x volume. Support ${(s.price * 0.95).toFixed(1)}, resistance ${(s.price * 1.08).toFixed(1)}. Bullish structure as long as support holds.`],
+    ["fundamental_analyst", 58, "Guidance raised, operating margin at 34%. The multiple is above the sector but justified by growth."],
+    ["risk_analyst", 45, s.risk === "blocked" ? "Warning: at 4% the sector reaches 34%, over the 30% limit. The Risk Gate would block it." : "ATR 2.4%: with the proposed stop the risk stays under 1%. High correlation with tech already in the portfolio."],
+    [a, 38, s.proposal ? `Writing thesis and proposal on the sheet: ${s.direction} with conviction ${(s.conviction ?? 0).toFixed(2)}, R:R ${s.proposal.rr.toFixed(1)}. Submitting to the PM.` : "Thesis still open: waiting for updated sentiment before proposing."],
   ];
-  if (s.ticker === "NVDA") msgs.push(["portfolio_manager", 6, "Prima di decidere: il 4,5% ci lascia margine sul settore? Valuta anche il 3,5%."], [a, 1, "Con il 3,5% il settore resta al 19%; la tesi regge, R:R invariato. Aggiorno la proposta se preferisci il sizing ridotto."]);
+  if (s.ticker === "NVDA") msgs.push(["portfolio_manager", 6, "Before deciding: does 4.5% leave us room on the sector? Also consider 3.5%."], [a, 1, "At 3.5% the sector stays at 19%; the thesis holds, R:R unchanged. I'll update the proposal if you prefer the smaller sizing."]);
   return msgs.map(([author, minAgo, text], k) => ({ id: base + k, chat_id: base, author, ts: iso(minAgo * MIN), text, kind: "message", cycle_id: 10 }));
 }
 
@@ -288,7 +288,7 @@ export function tickerFixtures(runtimeUrl: string, mode: string): Plugin {
     name: "cockpit-ticker-fixtures",
     apply: "serve",
     configureServer(server) {
-      server.config.logger.info(`  ⚠ Agenti del ticker: fixture di sviluppo attive (COCKPIT_TICKER_FIXTURES=${mode})`);
+      server.config.logger.info(`  ⚠ Ticker agents: development fixtures active (COCKPIT_TICKER_FIXTURES=${mode})`);
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://dev");
         const p = url.pathname;
@@ -300,12 +300,12 @@ export function tickerFixtures(runtimeUrl: string, mode: string): Plugin {
             const up = (await (await fetch(`${runtimeUrl}/v1/read/agents`)).json()) as Row[];
             return send(res, 200, agents(st, Array.isArray(up) ? up : []));
           } catch {
-            return send(res, 502, { detail: "Runtime irraggiungibile" });
+            return send(res, 502, { detail: "Runtime unreachable" });
           }
         }
         if (req.method === "GET" && p === "/v1/read/dossier") {
           const hit = find(q("ticker"));
-          return hit ? send(res, 200, dossierOf(st, hit.s, hit.i)) : send(res, 404, { detail: `Nessuna scheda per ${q("ticker")}` });
+          return hit ? send(res, 200, dossierOf(st, hit.s, hit.i)) : send(res, 404, { detail: `No dossier for ${q("ticker")}` });
         }
         if (req.method === "GET" && p === "/v1/read/dossier_history") {
           const hit = find(q("ticker"));
@@ -364,8 +364,8 @@ export function tickerFixtures(runtimeUrl: string, mode: string): Plugin {
           const body = await readBody(req);
           const hit = find(String(body.ticker ?? ""));
           const text = String(body.text ?? "").trim();
-          if (!hit) return send(res, 200, { ok: false, data: {}, reasons: [`Nessuna scheda per ${body.ticker}`] });
-          if (!text) return send(res, 200, { ok: false, data: {}, reasons: ["La nota è vuota"] });
+          if (!hit) return send(res, 200, { ok: false, data: {}, reasons: [`No dossier for ${body.ticker}`] });
+          if (!text) return send(res, 200, { ok: false, data: {}, reasons: ["The note is empty"] });
           const cur = dossierOf(st, hit.s, hit.i).notes as Row[];
           const note = { id: Date.now(), author: "luca", text, ts: new Date().toISOString() };
           st.notes.set(hit.s.ticker, [...cur, note]);
@@ -377,12 +377,12 @@ export function tickerFixtures(runtimeUrl: string, mode: string): Plugin {
           const pid = Number(body.proposal_id);
           const list = seeds(st.dense);
           const i = list.findIndex((_, k) => PROPOSAL_ID(k) === pid);
-          if (i < 0) return send(res, 200, { ok: false, data: {}, reasons: [`Proposta #${body.proposal_id} inesistente`] });
-          if (body.confirm !== true) return send(res, 200, { ok: false, data: {}, reasons: ["Serve confirm: true"] });
+          if (i < 0) return send(res, 200, { ok: false, data: {}, reasons: [`Proposal #${body.proposal_id} does not exist`] });
+          if (body.confirm !== true) return send(res, 200, { ok: false, data: {}, reasons: ["confirm: true is required"] });
           const status = { accept: "accepted", defer: "deferred", reject: "rejected", ask: "asked" }[String(body.action)];
-          if (!status) return send(res, 200, { ok: false, data: {}, reasons: [`Azione non valida: ${body.action}`] });
+          if (!status) return send(res, 200, { ok: false, data: {}, reasons: [`Invalid action: ${body.action}`] });
           const cur = st.decided.get(pid)?.status ?? list[i].proposal?.status;
-          if (cur !== "pending") return send(res, 200, { ok: false, data: {}, reasons: [`La proposta è già ${cur}`] });
+          if (cur !== "pending") return send(res, 200, { ok: false, data: {}, reasons: [`The proposal is already ${cur}`] });
           const ts = new Date().toISOString();
           st.decided.set(pid, { status, by: "luca", reason: String(body.reason ?? ""), ts });
           st.extraDecisions.set(list[i].ticker, [{ ts, actor: "luca", action: body.action, reason: String(body.reason ?? ""), cycle_id: 10 + i }, ...(st.extraDecisions.get(list[i].ticker) ?? [])]);

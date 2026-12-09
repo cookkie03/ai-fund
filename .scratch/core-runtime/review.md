@@ -1,183 +1,183 @@
-# Review S1–S8 del Runtime e handoff per il goal di correzione
+# Review S1–S8 of the Runtime and handoff for the correction goal
 
-Data: 2026-11-20. Base della review: `5639a72` (branch `docs/agent-restart`). Riferimenti: `spec.md`, `report.md`, ADR 0003.
+Date: 2026-11-20. Review base: `5639a72` (branch `docs/agent-restart`). References: `spec.md`, `report.md`, ADR 0003.
 
-## Goal (da incollare in `/goal`)
+## Goal (to paste into `/goal`)
 
-> Correggi i problemi R1–R12 elencati in `.scratch/core-runtime/review.md`, test-first. Ogni problema deve avere un test che fallisce prima della correzione e passa dopo. Hai finito quando suite e ruff sono verdi, lo smoke del §«Verifica finale» passa, `report.md` contiene un §«Correzioni review» con hash e scelte prese, e codice e wiki sono pushati senza ahead/behind.
+> Fix the R1–R12 problems listed in `.scratch/core-runtime/review.md`, test-first. Every problem must have a test that fails before the fix and passes after. You are done when suite and ruff are green, the smoke of the §«Final verification» passes, `report.md` contains a §«Review corrections» with hashes and choices made, and code and wiki are pushed without ahead/behind.
 
-Regole operative: identiche a `handoff-implementation.md` (AGENTS.md, skill `tdd`, un commit per problema o gruppo coerente, `my-combo` per le deleghe, file da non committare). S9 resta fuori.
+Operational rules: identical to `handoff-implementation.md` (AGENTS.md, skill `tdd`, one commit per problem or coherent group, `my-combo` for delegations, files not to commit). S9 remains out.
 
-## Cosa è verificato
+## What is verified
 
-- `uv run pytest`: 304 passed, 2 skipped; `uv run ruff check .`: pulito. Rieseguiti in questa review dopo aver ricostruito il venv locale, che era corrotto (`uv sync --reinstall`).
-- **Smoke con Office di test** (broker e LLM finti, DB temporaneo, porta 8799):
-  - CLI `watchlist add/list`, `say`, `halt`, `resume` e `cycles list` funzionano via HTTP;
-  - il task del PM viene consegnato subito (`task.delivered`, `cycle.opened`, `cycle.closed`), senza polling;
-  - lo stream SSE riceve `command.accepted`, `message.appended`, `task.enqueued` e gli altri eventi;
-  - un secondo Runtime sullo stesso DB viene rifiutato.
-- Non verificato: Runtime con Alpaca paper reale, stream `trade_updates` reale, container Docker.
+- `uv run pytest`: 304 passed, 2 skipped; `uv run ruff check .`: clean. Re-run in this review after rebuilding the local venv, which was corrupted (`uv sync --reinstall`).
+- **Smoke with test Office** (fake broker and LLM, temporary DB, port 8799):
+  - CLI `watchlist add/list`, `say`, `halt`, `resume` and `cycles list` work via HTTP;
+  - the PM task is delivered immediately (`task.delivered`, `cycle.opened`, `cycle.closed`), without polling;
+  - the SSE stream receives `command.accepted`, `message.appended`, `task.enqueued` and other events;
+  - a second Runtime on the same DB is rejected.
+- Not verified: Runtime with real Alpaca paper, real `trade_updates` stream, Docker container.
 
-## Problemi trovati
+## Problems found
 
-### Bloccanti: il ciclo di vita degli ordini reali non funziona
+### Blockers: real order lifecycle does not work
 
-**R1 — Lo stream broker non parte mai.** `runtime/core.py:100-101` legge `APCA_API_KEY_ID` e `APCA_API_SECRET_KEY`, ma il progetto (`.env`, `bootstrap.py:337`, `brokers/alpaca.py:68`) usa `ALPACA_API_KEY` e `ALPACA_SECRET_KEY`. Lo stream resta quindi `None`, e da lì:
-- nessun fill diventa Trade;
-- nessuno stato ordine si aggiorna;
-- **nessuna riconciliazione avviene mai**, perché il loop di sync ogni 30 s è stato rimosso e la riconciliazione parte solo da `stream.start()`.
+**R1 — Broker stream never starts.** `runtime/core.py:100-101` reads `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY`, but the project (`.env`, `bootstrap.py:337`, `brokers/alpaca.py:68`) uses `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. The stream remains `None`, and from there:
+- no fill becomes a Trade;
+- no order status is updated;
+- **no reconciliation ever happens**, because the every-30-s sync loop was removed and reconciliation only starts from `stream.start()`.
 
-Correzione:
-- leggere le stesse variabili del resto del progetto, da un'unica funzione di config;
-- riconciliare all'avvio del Runtime anche senza stream;
-- se le credenziali ci sono ma lo stream non parte, `health()` deve dirlo.
+Fix:
+- read the same variables as the rest of the project, from a single config function;
+- reconcile at Runtime startup even without stream;
+- if credentials exist but the stream does not start, `health()` must say so.
 
-**R2 — Effetti sul broker dentro la transazione DB.** `Runtime.execute` avvolge ogni handler in `BEGIN IMMEDIATE`. Gli handler che fanno chiamate di rete (`ApproveOrder` → submit del bracket, `Halt` → cancel degli ordini, `ReconcileBroker`, `RefreshData`) hanno due problemi:
-- tengono il lock di scrittura per tutta la durata della rete, e bloccano scheduler e cicli;
-- se qualcosa fallisce dopo il submit, il rollback cancella la traccia locale di un ordine **già vivo al broker**, che nessuna riconciliazione vedrà mai.
+**R2 — Broker effects inside the DB transaction.** `Runtime.execute` wraps every handler in `BEGIN IMMEDIATE`. Handlers making network calls (`ApproveOrder` → bracket submit, `Halt` → cancel orders, `ReconcileBroker`, `RefreshData`) have two problems:
+- they hold the write lock for the whole network duration, blocking scheduler and cycles;
+- if something fails after submit, rollback deletes the local trace of an order **already live at the broker**, which no reconciliation will ever see.
 
-Correzione: la transazione copre solo le scritture locali, e la chiamata di rete sta fuori. Per gli ordini lo schema è: scrittura locale `approved` + evento in tx → submit → seconda tx con l'esito. In caso di errore resta uno stato locale riconciliabile (`submitting`, con `client_order_id`). `RefreshData` diventa davvero asincrono: risponde 202 e il risultato arriva con l'evento `data.refreshed`, come da spec §5.
+Fix: the transaction covers only local writes, and the network call is outside. For orders the scheme is: local `approved` write + event in tx → submit → second tx with outcome. On error a reconcilable local state remains (`submitting`, with `client_order_id`). `RefreshData` becomes truly asynchronous: responds 202 and the result arrives with the `data.refreshed` event, as per spec §5.
 
-**R3 — Stream fragile.** `execution/alpaca_stream.py` ha tre difetti:
-- se `TradingStream.run()` termina, il thread esce senza riprovare e lo stream resta morto;
-- le riconnessioni interne di alpaca-py non chiamano la riconciliazione, quindi gli eventi persi non vengono recuperati;
-- `broker_stream_connected` diventa `True` appena il thread parte, non quando la connessione è realmente stabilita.
+**R3 — Fragile stream.** `execution/alpaca_stream.py` has three defects:
+- if `TradingStream.run()` ends, the thread exits without retrying and the stream remains dead;
+- alpaca-py internal reconnections do not call reconciliation, so lost events are not recovered;
+- `broker_stream_connected` becomes `True` as soon as the thread starts, not when the connection is actually established.
 
-Inoltre `paper` viene letto da un `settings.broker` che non esiste, quindi vale sempre `True`. Questo contraddice la decisione «paper o live solo dalle credenziali»: con credenziali live lo stream si collegherebbe all'endpoint paper.
+Also `paper` is read from a `settings.broker` that does not exist, so it is always `True`. This contradicts the decision "paper or live only from credentials": with live credentials the stream would connect to the paper endpoint.
 
-Correzione:
-- loop di riconnessione con backoff e riconciliazione a ogni (ri)connessione;
-- stato di connessione reale (`broker_stream.connected` / `disconnected`);
-- `paper` derivato da `ALPACA_TRADING_URL`, come in `brokers/alpaca.py`.
+Fix:
+- reconnection loop with backoff and reconciliation at every (re)connection;
+- real connection state (`broker_stream.connected` / `disconnected`);
+- `paper` derived from `ALPACA_TRADING_URL`, as in `brokers/alpaca.py`.
 
-**R4 — La riconciliazione non crea i Trade.** `sync_broker_orders()` aggiorna solo lo stato degli ordini locali `submitted` e non emette eventi. Un fill avvenuto a Runtime spento (entrata, oppure TP/SL di una gamba) lascia l'ordine `filled` senza Trade, o un Trade aperto che al broker è già chiuso.
+**R4 — Reconciliation does not create Trades.** `sync_broker_orders()` only updates the status of local `submitted` orders and does not emit events. A fill that happened while the Runtime was off (entry, or TP/SL of a leg) leaves the order `filled` without a Trade, or an open Trade that at the broker is already closed.
 
-Correzione: la riconciliazione passa dallo stesso percorso di `apply_broker_update`, costruendo update sintetici dallo stato del broker, oppure confronta le posizioni del broker con i Trade aperti. Deve emettere gli eventi e restare idempotente.
+Fix: reconciliation follows the same path as `apply_broker_update`, building synthetic updates from broker state, or compares broker positions with open Trades. It must emit events and remain idempotent.
 
-### Importanti
+### Important
 
-**R5 — I job sono timer periodici, non scadenze.** `runtime/jobs.py` usa intervalli fissi:
-- `expire_pending` ogni 15 min, `release_queued` ogni 5 min, `market_analyst_fixed` ogni 30 min;
-- `last_run` vive solo in memoria, quindi se il Runtime si riavvia più spesso di una volta a settimana la **retention non gira mai**, mentre il refresh dati riparte a ogni avvio.
+**R5 — Jobs are periodic timers, not deadlines.** `runtime/jobs.py` uses fixed intervals:
+- `expire_pending` every 15 min, `release_queued` every 5 min, `market_analyst_fixed` every 30 min;
+- `last_run` lives only in memory, so if the Runtime restarts more often than once a week **retention never runs**, while data refresh restarts at every startup.
 
-Correzione, come da spec §7:
-- `expire_pending` alla prima scadenza reale di un ordine pending;
-- `release_queued` alla prossima apertura del mercato (calendario broker);
-- `market_analyst_fixed` alla prossima attivazione fissa;
-- ultima esecuzione persistita (tabella `job_runs` o eventi `job.ran` nell'Event log).
+Fix, as per spec §7:
+- `expire_pending` at the first real deadline of a pending order;
+- `release_queued` at the next market opening (broker calendar);
+- `market_analyst_fixed` at the next fixed activation;
+- last run persisted (table `job_runs` or `job.ran` events in the Event log).
 
-**R6 — Eventi duplicati.** `halt.changed` (verificato via SSE), `order.approved` e `order.rejected` vengono emessi sia dall'handler sia dal dominio (`SystemHalt`, `OrderFlow`). Correzione: emette solo il dominio, l'handler no. Test: un comando produce esattamente un evento di dominio.
+**R6 — Duplicate events.** `halt.changed` (verified via SSE), `order.approved` and `order.rejected` are emitted both from the handler and from the domain (`SystemHalt`, `OrderFlow`). Fix: emit only from the domain, not the handler. Test: one command produces exactly one domain event.
 
-**R7 — Risk Gate non rieseguito all'approvazione.** `handle_approve_order` chiama `order_flow.approve(order_id)` senza `ctx`, quindi il Risk Gate non gira con il portafoglio attuale: un pending vecchio può violare i limiti di oggi (posizioni, cassa, settore). Era così anche nella vecchia CLI, ma la spec §5 lo richiede. Correzione: costruire il `RiskGateContext` fresco nell'handler.
+**R7 — Risk Gate not re-run at approval.** `handle_approve_order` calls `order_flow.approve(order_id)` without `ctx`, so the Risk Gate does not run with the current portfolio: an old pending can violate today's limits (positions, cash, sector). It was so in the old CLI too, but spec §5 requires it. Fix: build a fresh `RiskGateContext` in the handler.
 
-**R8 — SSE.** Tre difetti:
-- il replay (`since`) avviene prima della `subscribe`, quindi gli eventi committati nel mezzo si perdono;
-- un client lento perde eventi in silenzio, mentre la spec chiede di chiudere la connessione così che il client faccia replay;
-- ogni client SSE occupa un thread del threadpool (`to_thread(sub.get, 15)`).
+**R8 — SSE. Three defects:**
+- replay (`since`) happens before `subscribe`, so events committed in between are lost;
+- a slow client loses events silently, while spec requires closing the connection so the client replays;
+- every SSE client occupies a threadpool thread (`to_thread(sub.get, 15)`).
 
-Correzione: prima `subscribe`, poi replay, poi deduplica per `id`; chiusura della connessione su coda piena; bridge asincrono (`loop.call_soon_threadsafe` + `asyncio.Queue`) come da spec §9.
+Fix: first `subscribe`, then replay, then deduplicate by `id`; close connection on full queue; async bridge (`loop.call_soon_threadsafe` + `asyncio.Queue`) as per spec §9.
 
-**R9 — Possibile busy-loop dello scheduler (da confermare con un test).** Se esiste un task `pending` scaduto che `run_once` non consegna (per esempio filtrato da `DueCursor`), `next_due_ts()` resta nel passato e `waiter.wait(0)` gira a vuoto. Correzione: calcolare la prossima scadenza sui soli task consegnabili, oppure applicare un backoff minimo per i task scaduti non consegnati, con un test che lo dimostri.
+**R9 — Possible scheduler busy-loop (to confirm with a test).** If there is a `pending` expired task that `run_once` does not deliver (e.g. filtered by `DueCursor`), `next_due_ts()` remains in the past and `waiter.wait(0)` spins empty. Fix: calculate the next deadline only on deliverable tasks, or apply a minimum backoff for undeliverable expired tasks, with a test demonstrating it.
 
-### Minori
+### Minor
 
-**R10 — Lock e avvio.**
-- Il secondo Runtime costruisce l'Office e migra il DB **prima** di prendere il lock, poi esce con un traceback. Il lock va preso per primo, con un messaggio pulito e exit code ≠ 0.
-- L'avvio stampa ancora `poll interval: 0.5s`, residuo del vecchio loop: va rimosso.
+**R10 — Lock and startup.**
+- The second Runtime builds the Office and migrates the DB **before** taking the lock, then exits with a traceback. The lock must be taken first, with a clean message and exit code ≠ 0.
+- Startup still prints `poll interval: 0.5s`, leftover from the old loop: remove it.
 
-**R11 — Client e trasporto.**
-- `Say` registra come autore l'actor (`cli`, `ui`) invece di `user`: gli agenti vedono il messaggio come scritto da «cli». L'autore deve restare `user`, con l'actor nell'evento.
-- `halt`, `resume` e `orders approve` dalla CLI inviano `confirm=true` senza chiedere niente: servono una conferma interattiva o `--yes`.
-- Le letture sincrone SQLite girano dentro handler `async`: vanno in `def` o in `to_thread`.
-- Il confronto del token va fatto con `hmac.compare_digest`.
+**R11 — Client and transport.**
+- `Say` records the actor (`cli`, `ui`) as author instead of `user`: agents see the message as written by «cli». The author must remain `user`, with the actor in the event.
+- `halt`, `resume` and `orders approve` from the CLI send `confirm=true` without asking anything: interactive confirmation or `--yes` needed.
+- Synchronous SQLite reads run inside `async` handlers: move to `def` or `to_thread`.
+- Token comparison must use `hmac.compare_digest`.
 
-**R12 — Report e struttura.** In `report.md`:
-- gli hash dei commit non corrispondono al log (S1 è `7ec2ce3`, non `30a7d51`; S8 è `5639a72`);
-- mancano i paragrafi «scelte prese» e «deviazioni» richiesti dall'handoff.
+**R12 — Report and structure.** In `report.md`:
+- commit hashes do not match the log (S1 is `7ec2ce3`, not `30a7d51`; S8 is `5639a72`);
+- missing «choices made» and «deviations» paragraphs required by the handoff.
 
-Lo stream sta in `execution/alpaca_stream.py` invece che in `runtime/broker_stream.py`, senza il protocollo `BrokerUpdateStream` previsto dalla spec: va spostato, oppure la deviazione va documentata.
+The stream is in `execution/alpaca_stream.py` instead of `runtime/broker_stream.py`, without the `BrokerUpdateStream` protocol foreseen by the spec: move it, or document the deviation.
 
-## Verifica finale del goal di correzione
+## Final verification of the correction goal
 
-1. Suite e ruff verdi.
-2. Smoke con Office di test (script tipo `scratchpad/smoke/run_smoke.py`: `build_test_office` + `Runtime` + `main(["run", "--port", …], runtime_factory=…)`):
-   - un solo `halt.changed` per comando;
-   - secondo Runtime rifiutato prima di toccare il DB;
-   - SSE con `?after=` senza buchi durante comandi concorrenti.
-3. Test con broker e stream finti:
-   - fill a Runtime spento, poi avvio ⇒ Trade aperto o chiuso correttamente;
-   - submit che riesce seguito da un errore ⇒ ordine riconciliabile, non perso;
-   - stream che cade ⇒ riconnessione e riconciliazione.
-4. Facoltativo, solo se le chiavi paper funzionano: avvio reale con `ALPACA_*` e `health()` con `broker_stream_connected=true`. Nessun ordine.
+1. Suite and ruff green.
+2. Smoke with test Office (script like `scratchpad/smoke/run_smoke.py`: `build_test_office` + `Runtime` + `main(["run", "--port", …], runtime_factory=…)`):
+   - a single `halt.changed` per command;
+   - second Runtime rejected before touching the DB;
+   - SSE with `?after=` without gaps during concurrent commands.
+3. Test with fake broker and stream:
+   - fill while Runtime off, then startup ⇒ Trade opened or closed correctly;
+   - submit succeeds followed by error ⇒ reconcilable order, not lost;
+   - stream drops ⇒ reconnection and reconciliation.
+4. Optional, only if paper keys work: real startup with `ALPACA_*` and `health()` with `broker_stream_connected=true`. No orders.
 
-## Dopo le correzioni (fuori da questo goal)
+## After the corrections (outside this goal)
 
-- **S9**: timeframe globale, trailing e Alert (spec §14). Prima di ordini reali, ritaratura dei coefficienti `k`.
-- **Telegram**: il bridge diventa client di `RuntimeClient`.
-- **Frontend**: riparte usando le letture e `/v1/events` come fonte dati.
-- **Smoke reale**: LLM e Alpaca paper sul Minisforum, con il container `engine` aggiornato.
-
----
-
-# Secondo giro — verifica delle correzioni R1–R12 (2026-11-20, base `f44fa20`)
-
-## Goal (da incollare in `/goal`)
-
-> Correggi N1, N3 e il residuo di N2 di `.scratch/core-runtime/review.md` (§«Secondo giro»), test-first. Fai anche N4–N6 se restano semplici. Ogni test deve usare le **forme reali di produzione**: `SafeBrokerReader`, che restituisce dizionari con `qty`, e il wiring di `bootstrap.build_office`/`_lazy_init_alpaca_broker` dove possibile, non mock con attributi inventati. Hai finito quando suite e ruff sono verdi, la riproduzione di N1 qui sotto non chiude più il Trade, `report.md` ha un §«Secondo giro» con hash e scelte prese, e codice e wiki sono pushati senza ahead/behind.
-
-## Verificato
-
-- 336 test passati, 2 saltati; ruff pulito.
-- Smoke con Office di test: un solo `halt.changed` per comando (R6 ok); secondo Runtime rifiutato con exit 1 e messaggio pulito (R10 ok); `say` produce consegna immediata e ciclo completo; nessun log di «poll interval».
-- Controllate nel codice e risolte: R1 (credenziali `ALPACA_*` centralizzate, riconciliazione all'avvio), R3 (riconnessione con backoff, `paper` derivato dall'URL), R5 (scadenze reali, `job.ran` persistiti), R6, R7, R8, R10, R11, R12.
-
-## Problemi nuovi
-
-### N1 — Bloccante: la riconciliazione chiude tutti i Trade aperti
-
-`OrderFlow.sync_broker_orders()`, parte 2, legge la quantità delle posizioni con `p.get("quantity", 0)`. In produzione però il reader è `SafeBrokerReader` (`bootstrap.py:_lazy_init_alpaca_broker`), che restituisce dizionari con la chiave **`qty`**. Ogni posizione risulta quindi a 0, e **a ogni riconciliazione** (avvio, riconnessione dello stream, comando `ReconcileBroker`) ogni Trade aperto viene chiuso nel DB anche se la posizione è ancora aperta al broker. I test passavano perché usavano mock con `quantity`.
-
-Riproduzione, eseguita in questa review: `build_test_office(broker_reader=SafeBrokerReader(reader con AAPL qty=10))` + `record_entry_fill`, poi `sync_broker_orders()`. Risultato: Trade chiuso, `exit_price=150.0` (= entrata), `exit_reason='tp'`.
-
-Il bug corrompe anche i dati: la chiusura avviene **inventata**, al prezzo di entrata e con motivo «tp». Il log dei Trade è il registro delle performance (decisione Q68).
-
-Correzione:
-- normalizzare le posizioni con un solo modello (`qty`), in un solo punto;
-- chiudere un Trade solo se il broker conferma davvero che la posizione non c'è più;
-- usare il fill reale di uscita (ordine gamba TP/SL chiuso, o attività FILL del conto). Se non è ricostruibile, motivo `reconciled_unknown` + voce in Inbox, mai «tp» con prezzo di entrata;
-- se la lettura delle posizioni fallisce, non toccare i Trade.
-
-### N2 — Alto: un errore di rete all'invio può lasciare un ordine orfano al broker
-
-> **Stato (verificato il 2026-11-20 su `89c2a7c`)**: risolto in `9f0655d` per il caso ambiguo (timeout ⇒ `submitting`, ritrovato per `client_order_id`). **Resta da fare**: un rifiuto definitivo del broker (4xx) rimane anch'esso `submitting` per sempre, perché il contratto `BracketBroker` non distingue gli errori definitivi da quelli ambigui. Serve un'eccezione tipizzata (`BrokerRejected` contro `BrokerUnavailable`) nell'adapter Alpaca, oppure una scadenza: `submitting` più vecchio di N minuti e non trovato al broker ⇒ `rejected` + Inbox.
-
-In `_submit_order_locked`, qualsiasi eccezione di `submit_bracket` imposta lo stato `rejected`. Con un timeout l'ordine può essere già stato accettato da Alpaca: localmente risulta rifiutato, e la riconciliazione cerca solo `submitted`/`submitting` con `broker_order_id IS NOT NULL`, quindi non lo vedrà mai. Lo stato `submitting` introdotto da R2 viene sovrascritto e non serve allo scopo.
-
-Correzione:
-- in caso di eccezione, chiamare `broker.find_by_client_id(client_order_id)`: se l'ordine esiste → `submitted` con il suo id; se il broker non è raggiungibile → resta `submitting` senza `broker_order_id`;
-- la riconciliazione deve cercare anche i `submitting` per `client_order_id`;
-- `rejected` solo per un rifiuto esplicito del broker (errore 4xx).
-
-### N3 — Medio: l'audit del comando non è più atomico con l'effetto
-
-Dopo R2, l'handler gira in autocommit e `command.accepted` viene scritto in una transazione successiva. Se il processo cade tra le due, resta l'effetto senza audit, e un retry con la stessa `Idempotency-Key` riesegue il comando: per esempio `Say` duplica il messaggio. La spec §5 chiedeva un'unica transazione.
-
-Correzione: gli handler solo locali (`EnqueueTask`, `Say`, watchlist, `MarkInboxRead`, `IngestAlert`, `Reject`) tornano in un'unica transazione con l'audit. Lo split resta solo per i comandi con chiamate di rete, e la deviazione va documentata nel report.
-
-### Minori
-
-- **N4**: lo scheduler non si sveglia su `order.created` e `order.status_changed`, quindi le scadenze di `expire_pending`/`release_queued` calcolate su un ordine nuovo possono slittare fino al risveglio successivo (≤ 1 h, grazie a `data_refresh`). Correzione: aggiungerli alla lista di wake.
-- **N5**: il backoff di R9 è un polling a 1 s finché resta un task scaduto non consegnabile. Correzione: escludere quel task dal calcolo della scadenza, o marcarlo, invece di ripetere il controllo ogni secondo.
-- **N6**: `interface/cli.py` prende il lock sul percorso DB letto dalla config, non su quello del DB effettivamente aperto dal Runtime. Sono due fonti diverse, coincidenti in produzione ma non con `runtime_factory`. Correzione: un'unica funzione che risolve il percorso DB, usata sia dal lock sia da `build_office`.
-
-## Lezione per i prossimi goal
-
-I test con mock costruiti a mano hanno nascosto N1. Per tutto ciò che legge dati del broker, almeno un test deve passare dal wiring di produzione (`SafeBrokerReader` e gli adapter reali con client finto).
+- **S9**: global timeframe, trailing and Alert (spec §14). Before real orders, retuning of `k` coefficients.
+- **Telegram**: the bridge becomes a `RuntimeClient` client.
+- **Frontend**: restarts using reads and `/v1/events` as data source.
+- **Real smoke**: LLM and Alpaca paper on Minisforum, with updated `engine` container.
 
 ---
 
-# Chiusura della review (2026-11-20, base `e21532d`)
+# Second round — verification of corrections R1–R12 (2026-11-20, base `f44fa20`)
 
-Verificato: 350 test passati, 2 saltati, ruff pulito. La riproduzione di N1 lascia aperto il Trade quando la posizione è ancora presente al broker. Il blocco di riconciliazione accetta `qty` e `quantity`, non tocca i Trade se le posizioni non sono leggibili e ricostruisce l'uscita dal broker oppure la registra come `reconciled_unknown`. N2, N3, N4 e N6 sono applicati; N5 è rinviato e accettato (backoff a 1 s solo con un task bloccato).
+## Goal (to paste into `/goal`)
 
-**La review offline del Runtime è chiusa.** Il prossimo e ultimo gate prima di ordini reali è una prova con Alpaca paper e LLM reale sul Minisforum, non un altro giro di review. Dopo la prova vengono S9 (spec §14) e il frontend.
+> Fix N1, N3 and the residual N2 of `.scratch/core-runtime/review.md` (§«Second round»), test-first. Do also N4–N6 if they remain simple. Every test must use the **real production forms**: `SafeBrokerReader`, which returns dictionaries with `qty`, and the wiring of `bootstrap.build_office`/`_lazy_init_alpaca_broker` where possible, not mocks with invented attributes. You are done when suite and ruff are green, the N1 reproduction below no longer closes the Trade, `report.md` has a §«Second round» with hashes and choices made, and code and wiki are pushed without ahead/behind.
+
+## Verified
+
+- 336 tests passed, 2 skipped; ruff clean.
+- Smoke with test Office: a single `halt.changed` per command (R6 ok); second Runtime rejected with exit 1 and clean message (R10 ok); `say` produces immediate delivery and full cycle; no «poll interval» log.
+- Checked in code and resolved: R1 (centralized `ALPACA_*` credentials, reconciliation at startup), R3 (reconnection with backoff, `paper` derived from URL), R5 (real deadlines, `job.ran` persisted), R6, R7, R8, R10, R11, R12.
+
+## New problems
+
+### N1 — Blocker: reconciliation closes all open Trades
+
+`OrderFlow.sync_broker_orders()`, part 2, reads position quantity with `p.get("quantity", 0)`. In production however the reader is `SafeBrokerReader` (`bootstrap.py:_lazy_init_alpaca_broker`), which returns dictionaries with the key **`qty`**. Every position therefore results as 0, and **at every reconciliation** (startup, stream reconnection, `ReconcileBroker` command) every open Trade is closed in the DB even if the position is still open at the broker. Tests passed because they used mocks with `quantity`.
+
+Reproduction, run in this review: `build_test_office(broker_reader=SafeBrokerReader(reader with AAPL qty=10))` + `record_entry_fill`, then `sync_broker_orders()`. Result: Trade closed, `exit_price=150.0` (= entry), `exit_reason='tp'`.
+
+The bug also corrupts data: the closure happens **invented**, at entry price and with reason «tp». The Trade log is the performance record (decision Q68).
+
+Fix:
+- normalize positions with a single model (`qty`), in a single point;
+- close a Trade only if the broker truly confirms the position no longer exists;
+- use the real exit fill (closed TP/SL leg order, or account FILL activity). If not reconstructible, reason `reconciled_unknown` + Inbox entry, never «tp» with entry price;
+- if position reading fails, do not touch Trades.
+
+### N2 — High: a network error on send can leave an order orphan at the broker
+
+> **Status (verified 2026-11-20 on `89c2a7c`)**: fixed in `9f0655d` for the ambiguous case (timeout ⇒ `submitting`, found via `client_order_id`). **Still to do**: a definitive broker rejection (4xx) remains `submitting` forever, because the `BracketBroker` contract does not distinguish definitive errors from ambiguous ones. A typed exception (`BrokerRejected` vs `BrokerUnavailable`) in the Alpaca adapter is needed, or a deadline: `submitting` older than N minutes and not found at the broker ⇒ `rejected` + Inbox.
+
+In `_submit_order_locked`, any `submit_bracket` exception sets state to `rejected`. With a timeout the order may already have been accepted by Alpaca: locally it appears rejected, and reconciliation looks only for `submitted`/`submitting` with `broker_order_id IS NOT NULL`, so it will never see it. The `submitting` state introduced by R2 is overwritten and serves no purpose.
+
+Fix:
+- on exception, call `broker.find_by_client_id(client_order_id)`: if the order exists → `submitted` with its id; if the broker is unreachable → remains `submitting` without `broker_order_id`;
+- reconciliation must also look for `submitting` by `client_order_id`;
+- `rejected` only for an explicit broker rejection (4xx error).
+
+### N3 — Medium: command audit is no longer atomic with the effect
+
+After R2, the handler runs in autocommit and `command.accepted` is written in a subsequent transaction. If the process crashes between the two, the effect remains without audit, and a retry with the same `Idempotency-Key` re-executes the command: e.g. `Say` duplicates the message. Spec §5 required a single transaction.
+
+Fix: local-only handlers (`EnqueueTask`, `Say`, watchlist, `MarkInboxRead`, `IngestAlert`, `Reject`) return to a single transaction with the audit. The split remains only for commands with network calls, and the deviation is documented in the report.
+
+### Minor
+
+- **N4**: the scheduler does not wake up on `order.created` and `order.status_changed`, so deadlines for `expire_pending`/`release_queued` calculated on a new order can slip until the next wake-up (≤ 1 h, thanks to `data_refresh`). Fix: add them to the wake list.
+- **N5**: R9's backoff is a 1-s polling while an undeliverable expired task remains. Fix: exclude that task from the deadline calculation, or mark it, instead of repeating the check every second.
+- **N6**: `interface/cli.py` takes the lock on the DB path read from config, not on the DB actually opened by the Runtime. Two different sources, coincident in production but not with `runtime_factory`. Fix: a single function that resolves the DB path, used by both the lock and `build_office`.
+
+## Lesson for future goals
+
+Tests with hand-built mocks hid N1. For everything that reads broker data, at least one test must go through the production wiring (`SafeBrokerReader` and real adapters with fake client).
+
+---
+
+# Review closure (2026-11-20, base `e21532d`)
+
+Verified: 350 tests passed, 2 skipped, ruff clean. The N1 reproduction leaves the Trade open when the position is still present at the broker. The reconciliation block accepts `qty` and `quantity`, does not touch Trades if positions are not readable, and reconstructs the exit from the broker or records it as `reconciled_unknown`. N2, N3, N4 and N6 applied; N5 postponed and accepted (1-s backoff only with a stuck task).
+
+**The offline Runtime review is closed.** The next and final gate before real orders is a test with Alpaca paper and real LLM on Minisforum, not another review round. After the test come S9 (spec §14) and the frontend.

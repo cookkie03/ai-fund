@@ -1,28 +1,28 @@
-# Runtime unico: un processo sempre acceso, unico writer del DB, guidato da eventi
+# Single Runtime: one always-on process, single DB writer, event-driven
 
-Il sistema gira dentro un **Runtime**: un solo processo sempre acceso che possiede il DB in scrittura, lo scheduler, i cicli degli agenti, l'order flow e la connessione al broker. CLI, frontend e bridge Telegram sono **client** del Runtime. Non costruiscono un Office proprio, non aprono il DB e non hanno credenziali broker. Parlano con il Runtime attraverso tre porte:
+The system runs inside a **Runtime**: a single always-on process that owns the DB for writing, the scheduler, the agent cycles, the order flow and the broker connection. CLI, frontend and Telegram bridge are **clients** of the Runtime. They do not build their own Office, do not open the DB and have no broker credentials. They talk to the Runtime through three doors:
 
-- **Comandi** tipizzati, validati, registrati nell'audit e idempotenti;
-- **Letture** (read model);
-- **Eventi** di dominio, emessi dopo ogni commit.
+- **Commands** typed, validated, audit-registered and idempotent;
+- **Reads** (read model);
+- **Domain events**, emitted after each commit.
 
-Il trasporto è HTTP per comandi e letture e SSE per gli eventi (FastAPI), su localhost o sulla rete Docker. Ogni modifica scrive nella stessa transazione una riga nella tabella append-only `events`, che fa da audit e da fonte per il replay SSE. Il DB resta l'unica fonte di verità. Lo stato in memoria del Runtime è solo una cache.
+Transport is HTTP for commands and reads and SSE for events (FastAPI), on localhost or the Docker network. Each change writes a row in the same transaction into the append-only `events` table, which serves as audit and source for SSE replay. The DB remains the single source of truth. Runtime in-memory state is only a cache.
 
-Il polling è eliminato:
+Polling is eliminated:
 
-- lo scheduler dorme fino alla prossima scadenza e si sveglia prima solo se arriva un evento;
-- i fill arrivano dallo stream Alpaca `trade_updates`, con una riconciliazione all'avvio e a ogni riconnessione;
-- refresh dati e retention diventano job a scadenza.
+- the scheduler sleeps until the next due time and wakes up early only if an event arrives;
+- fills arrive from the Alpaca `trade_updates` stream, with reconciliation at startup and at each reconnection;
+- data refresh and retention become due-time jobs.
 
-Più account broker significa un Runtime per account, ciascuno con DB e porta propri. Se il Runtime è spento, la CLI fallisce con un messaggio chiaro, perché non esiste un percorso offline. La migrazione è incrementale, a fette indipendenti, sopra l'Office esistente.
+More broker accounts means one Runtime per account, each with its own DB and port. If the Runtime is down, the CLI fails with a clear message, because there is no offline path. Migration is incremental, in independent slices, on top of the existing Office.
 
-## Alternative scartate
+## Discarded alternatives
 
-- **Redis come layer centrale**: introduce una seconda fonte di verità da allineare con SQLite e un servizio in più da gestire, senza risolvere il problema dei molti writer. Dentro un solo processo bastano una cache in memoria e un bus `asyncio`/thread. Redis tornerà in discussione solo con più processi o più macchine, dietro la stessa interfaccia.
-- **Watcher sul DB** (stato attuale: `Office.run()` ogni 0,5 s, sync ordini ogni 30 s): latenza e carico inutili. Le scritture dei processi esterni restano non validate e senza audit.
-- **Socket Unix / gRPC**: il browser non li parla, quindi servirebbe comunque un gateway HTTP per la UI.
-- **Runtime multi-account**: richiede `account_id` in tutto lo schema e limiti di rischio per account dentro un unico processo. Un Runtime per account isola il rischio e lascia lo schema invariato.
-- **Letture offline dalla CLI**: un secondo percorso di codice da mantenere, per un beneficio di solo debug.
-- **Audit solo nel log applicativo**: non è interrogabile e non permette alla UI di recuperare gli eventi persi dopo una disconnessione.
+- **Redis as central layer**: introduces a second source of truth to align with SQLite and one more service to manage, without solving the multi-writer problem. Inside a single process an in-memory cache and an `asyncio`/thread bus suffice. Redis returns to discussion only with multiple processes or multiple machines, behind the same interface.
+- **DB watcher** (current state: `Office.run()` every 0.5 s, order sync every 30 s): unnecessary latency and load. External process writes remain unvalidated and without audit.
+- **Unix socket / gRPC**: the browser does not speak them, so an HTTP gateway would still be needed for the UI.
+- **Multi-account Runtime**: requires `account_id` across the whole schema and per-account risk limits inside a single process. One Runtime per account isolates risk and leaves the schema unchanged.
+- **Offline reads from CLI**: a second code path to maintain, for debug-only benefit.
+- **Audit only in application log**: not queryable and does not allow the UI to recover events lost after a disconnection.
 
-Decisione di Luca, 2026-11-20. Spec: `.scratch/core-runtime/spec.md`. Wiki: `wiki/system/foundation/decision-log.md`, `wiki/system/foundation/architecture.md`.
+Decision by Luca, 2026-11-20. Spec: `.scratch/core-runtime/spec.md`. Wiki: `wiki/system/foundation/decision-log.md`, `wiki/system/foundation/architecture.md`.

@@ -118,33 +118,35 @@ Button use: `default` only for the one committing action (Approve, Send, Confirm
 | Markets | MarketsWorkspace (resizable), Watchlist, TradingViewChart (untouched), AuthorFilter |
 | Agents | AgentCard, AgentTree (expandable), ToolCallRow, ActivityFeed, ChatThread, Composer |
 
-## 6. Glossary (Italian → English)
+## 6. Glossary
 
-| Italian | English |
-| --- | --- |
-| Approva · Approva e invia · Invia | Approve · Approve & send · Send |
-| Rimanda · Rifiuta · Decidi · Annulla | Postpone · Reject · Decide · Cancel |
-| Accetta · Chiedi | Accept · Ask |
-| Decidi al posto del PM | Decide for the Portfolio Manager |
-| Approvazioni / Decisioni | Decisions |
-| Ordini · Attività · Portafoglio · Ufficio · Terminale · Notizie · Configurazioni · Assistente | Orders · Activity · Portfolio · Agents · Markets · News · Settings · Assistant |
-| Scheda del ticker | Instrument |
-| Dati vecchi · Connessione… · Runtime irraggiungibile · Fermo da 2 min | Stale data · Connecting… · Runtime unreachable · Stopped for 2 min |
-| Halt attivo | Trading halted |
-| Da approvare · Eseguito · Rifiutato · Annullato | Pending approval · Filled · Rejected · Cancelled |
-| Entro · Vicino · Oltre | Within limit · Near limit · Over limit |
-| Al lavoro · In attesa · Inattivo | Working · Waiting · Idle |
-| Firme · Disegni · Agenti | Signatures · Drawings · Agents |
-| Costi e token · Costo oggi · Token oggi · Ultima attività | Costs & tokens · Cost today · Tokens today · Last activity |
-| Oggi · 7 giorni · 30 giorni | Today · 7 days · 30 days |
-| Conversazioni recenti · Assegna task | Recent conversations · Assign task |
-| Desk dei ticker · In attesa del PM | Ticker desk · Waiting for PM |
-| Tesi · Proposta e Risk Gate · Storico decisioni · Lezioni · Note di Luca · Versioni | Thesis · Proposal & risk gate · Decision history · Lessons · Luca's notes · Versions |
-| Vecchio · Mostra n fatti superati | Stale · Show n superseded facts |
-| Rivedi · Conferma e applica | Review · Confirm & apply |
-| Storico troppo corto · Dati di esempio | Not enough history · Sample data |
-| PnL non realizzato · Realizzato oggi · Investito · Cassa · Posizioni · Rischio aperto | Unrealized P&L · Realized today · Invested · Cash · Positions · Open risk |
-| Tecnico · Mercato · Sentiment · Fondamentali · Rischio · Sistema · Subagente | Technical · Market · Sentiment · Fundamental · Risk · System · Subagent |
+The labels below replaced earlier Italian navigation and UI labels; they are used everywhere in English.
+
+| Label |
+| --- |
+| Approve · Approve & send · Send |
+| Postpone · Reject · Decide · Cancel |
+| Accept · Ask |
+| Decide for the Portfolio Manager |
+| Decisions |
+| Orders · Activity · Portfolio · Agents · Markets · News · Settings · Assistant |
+| Instrument |
+| Stale data · Connecting… · Runtime unreachable · Stopped for 2 min |
+| Trading halted |
+| Pending approval · Filled · Rejected · Cancelled |
+| Within limit · Near limit · Over limit |
+| Working · Waiting · Idle |
+| Signatures · Drawings · Agents |
+| Costs & tokens · Cost today · Tokens today · Last activity |
+| Today · 7 days · 30 days |
+| Recent conversations · Assign task |
+| Ticker desk · Waiting for PM |
+| Thesis · Proposal & risk gate · Decision history · Lessons · Luca's notes · Versions |
+| Stale · Show n superseded facts |
+| Review · Confirm & apply |
+| Not enough history · Sample data |
+| Unrealized P&L · Realized today · Invested · Cash · Positions · Open risk |
+| Technical · Market · Sentiment · Fundamental · Risk · System · Subagent |
 
 ## 7. Next step
 

@@ -109,11 +109,11 @@ def make_external_alert_task(
     """Transform an external alert (price, calendar, earnings) into an immediate task (US 12)."""
     if isinstance(alert_type, str):
         norm = alert_type.lower().strip()
-        if "price" in norm or "prezzo" in norm:
+        if "price" in norm:
             source = TaskSource.ALERT_PRICE
-        elif "calendar" in norm or "calendario" in norm:
+        elif "calendar" in norm:
             source = TaskSource.ALERT_CALENDAR
-        elif "earning" in norm or "utili" in norm or "trimestrale" in norm:
+        elif "earning" in norm:
             source = TaskSource.ALERT_EARNINGS
         else:
             try:
@@ -205,41 +205,41 @@ def route_task(
     return "new_cycle"
 
 
-_SOURCE_LABELS_IT: dict[TaskSource, str] = {
-    TaskSource.ALERT_PRICE: "Alert Prezzo",
-    TaskSource.ALERT_CALENDAR: "Alert Calendario",
-    TaskSource.ALERT_EARNINGS: "Alert Trimestrale",
-    TaskSource.AGENT: "Controllo Programmato Agente",
-    TaskSource.MARKET_MESSAGE: "Messaggio Market Analyst",
-    TaskSource.MANUAL: "Richiesta Manuale",
-    TaskSource.FIXED_BASE: "Attivazione Fissa di Base",
-    TaskSource.RECOVERY: "Recupero dopo interruzione",
+_SOURCE_LABELS: dict[TaskSource, str] = {
+    TaskSource.ALERT_PRICE: "Price Alert",
+    TaskSource.ALERT_CALENDAR: "Calendar Alert",
+    TaskSource.ALERT_EARNINGS: "Earnings Alert",
+    TaskSource.AGENT: "Agent Scheduled Check",
+    TaskSource.MARKET_MESSAGE: "Market Analyst Message",
+    TaskSource.MANUAL: "Manual Request",
+    TaskSource.FIXED_BASE: "Fixed Base Activation",
+    TaskSource.RECOVERY: "Recovery after interruption",
 }
 
 
-def _format_data_it(data: dict[str, Any]) -> str:
+def _format_data(data: dict[str, Any]) -> str:
     if not data:
-        return "Nessun dato aggiuntivo"
+        return "No additional data"
     lines = []
     for k, v in sorted(data.items(), key=lambda x: str(x[0])):
         if isinstance(v, Decimal):
             lines.append(f"- {k}: {v}")
         elif isinstance(v, list):
-            lines.append(f"- {k}: {len(v)} elementi")
+            lines.append(f"- {k}: {len(v)} items")
         else:
             lines.append(f"- {k}: {v}")
     return "\n".join(lines)
 
 
 def translate_task(task: ScheduledTask) -> str:
-    """Deterministic Italian translator producing PM opening prompt text."""
-    fonte_label = _SOURCE_LABELS_IT.get(task.source, task.source.value)
-    dati_formatted = _format_data_it(task.data)
+    """Deterministic English prompt builder producing the PM opening prompt text."""
+    source_label = _SOURCE_LABELS.get(task.source, task.source.value)
+    data_formatted = _format_data(task.data)
     return (
-        f"Fonte: {fonte_label}\n"
+        f"Source: {source_label}\n"
         f"Ticker: {task.chat}\n"
-        f"Motivo: {task.reason}\n"
-        f"Dati:\n{dati_formatted}"
+        f"Reason: {task.reason}\n"
+        f"Data:\n{data_formatted}"
     )
 
 

@@ -30,7 +30,7 @@ export function fmtValue(item: Pick<SettingItem, "type" | "unit">, v: SettingVal
     const s = new Intl.NumberFormat("en-US", { maximumFractionDigits: item.type === "float" ? 2 : 0 }).format(v)
     if (item.unit === "$") return `$${s}`
     if (item.unit === "%") return `${s}%`
-    return item.unit ? `${s} ${item.unit === "giorni" ? (v === 1 ? "day" : "days") : item.unit}` : s
+    return item.unit ? `${s} ${item.unit === "days" ? (v === 1 ? "day" : "days") : item.unit}` : s
   }
   return String(v)
 }
@@ -124,7 +124,7 @@ function Control({ item, text, onText, invalid, disabled }: { item: SettingItem;
     )
   }
   const numeric = item.type === "int" || item.type === "float"
-  const unit = item.unit ? (item.unit === "giorni" ? "days" : item.unit) : null
+  const unit = item.unit ?? null
   return (
     <span className="relative block">
       <Input id={id} type="text" placeholder={item.type === "time" ? "HH:MM" : undefined} inputMode={numeric ? "decimal" : item.type === "time" ? "numeric" : undefined} spellCheck={false} value={text} disabled={disabled} aria-invalid={invalid} onChange={(e) => onText(e.target.value)} className={cn(numeric && "text-right tabular-nums", unit && unit !== "$" && "pr-12", unit === "$" && "pl-6", item.type === "string" && "font-mono text-xs")} />

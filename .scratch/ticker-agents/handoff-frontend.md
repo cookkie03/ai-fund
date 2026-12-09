@@ -1,31 +1,32 @@
-# Handoff: Ufficio a due livelli e pagina del ticker (Impeccable, code-led)
+# Handoff: two-level Office and ticker page (Impeccable, code-led)
 
-Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (shell, Terminale e Ufficio in stile Legend). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: commit sul tuo branch, non su `feat/cockpit-frontend` (l'unione la decide Luca).
+Repo `/home/luca/trading-agent`, starting branch `feat/cockpit-frontend` (shell, Terminal and Office in Legend style). Reply in English, concise, action before explanation. At the end of the work: commit on your branch, not on `feat/cockpit-frontend` (the merge is decided by Luca).
 
-## Da leggere prima
+## To read first
 
-`.scratch/ticker-agents/brief.md` (decisioni di Luca), **`.scratch/ticker-agents/handoff-backend.md` (contratto JSON vincolante)**, `PRODUCT.md`, `docs/frontend.md`, `DESIGN.md`, `.impeccable/design.json`, `.scratch/cockpit/brief-office.md`, il codice di `frontend/src/pages/ufficio/` e `frontend/src/features/office/` (modello per adattatori e fonti oneste).
+`.scratch/ticker-agents/brief.md` (Luca's decisions), **`.scratch/ticker-agents/handoff-backend.md` (binding JSON contract)**, `PRODUCT.md`, `docs/frontend.md`, `DESIGN.md`, `.impeccable/design.json`, `.scratch/cockpit/brief-office.md`, the code of `frontend/src/pages/ufficio/` and `frontend/src/features/office/` (model for adapters and honest sources).
 
-## Cosa costruire
+## What to build
 
-1. **Ufficio riprogettato a due livelli.**
-   - Panoramica: la **squadra centrale** (PM e specialist) e il **desk degli agenti del ticker** (uno per ticker: ticker, stato, direzione e conviction, stato della proposta, costo di oggi, ultima attività). La gerarchia PM → agenti del ticker → specialist si legge dalla composizione, non da un grafo decorativo. Il desk deve reggere da 3 a 40 ticker (lista densa con filtri: in analisi, in attesa del PM, in portafoglio, inattivi).
-   - **Proposte in attesa del PM** in evidenza (ticker, direzione, conviction, sizing, R:R, da quanto aspetta). Luca può decidere al posto del PM (`decide_proposal` con `confirm:true`, stesso percorso e Risk Gate).
-   - Vista agente: per un agente del ticker mostra la sua chat, i tool e un link forte alla scheda `/ticker/:symbol`; per il PM mostra anche la coda delle proposte.
-   - Mantieni tutto ciò che funziona oggi (più chat per agente, tool espandibili, scrivi, assegna task, costi e token).
-2. **Pagina `/ticker/:symbol`: la scheda del ticker.** Dossier professionale, sempre aggiornato, a cui fanno riferimento gli agenti:
-   - intestazione: ticker, nome, settore, prezzo, posizione (se investita), stato della scheda, agente del ticker con il suo stato;
-   - tesi (direzione, conviction, pro e contro, catalizzatori con data, prossima verifica);
-   - proposta operativa e verdetto del Risk Gate con le regole;
-   - analisi di ogni specialist con autore, data, confidenza; i fatti vecchi o superati arretrano visivamente ma restano leggibili;
-   - storico decisioni, lezioni dai trade passati, storico versioni;
-   - note di Luca con composer (`add_dossier_note`), visibilmente firmate;
-   - collegamenti: grafico nel Terminale, chat del ticker nell'Ufficio, posizione nel Portafoglio.
-   Raggiungibile da ovunque: watchlist e intestazione del Terminale, posizioni del Portafoglio (quando unito), topic per ticker dell'Ufficio, ricerca dello shell se esiste. Telefono 390 px: sezioni impilate con indice.
+1. **Redesigned two-level Office.**
+   - Overview: the **core team** (PM and specialists) and the **ticker agents desk** (one per ticker: ticker, status, direction and conviction, proposal status, today's cost, last activity). The hierarchy PM → ticker agents → specialists is read from composition, not from a decorative graph. The desk must handle 3 to 40 tickers (dense list with filters: under analysis, waiting for PM, in portfolio, inactive).
+   - **Proposals awaiting PM** highlighted (ticker, direction, conviction, sizing, R:R, how long waiting). Luca can decide instead of the PM (`decide_proposal` with `confirm:true`, same path and Risk Gate).
+   - Agent view: for a ticker agent, show its chat, tools and a strong link to the dossier `/ticker/:symbol`; for the PM, also the proposals queue.
+   - Keep everything that works today (multiple chats per agent, expandable tools, write, assign tasks, costs and tokens).
 
-## Ambiente
+2. **Page `/ticker/:symbol`: the ticker card.** Professional dossier, always updated, referenced by the agents:
+   - header: ticker, name, sector, price, position (if invested), card status, ticker agent with its status;
+   - thesis (direction, conviction, pro and con, catalysts with date, next check);
+   - operational proposal and Risk Gate verdict with the rules;
+   - analysis of each specialist with author, date, confidence; old or outdated facts recede visually but remain readable;
+   - decision history, lessons from past trades, version history;
+   - Luca's notes with composer (`add_dossier_note`), visibly signed;
+   - links: chart in Terminal, ticker chat in Office, position in Portfolio.
+   Accessible from everywhere: watchlist and Terminal header, Portfolio positions (when joined), ticker topics in Office, shell search if it exists. Phone 390 px: stacked sections with index.
 
-PC Linux headless (`192.168.68.107`, utente `luca`); Luca usa un MacBook e vuole l'esperienza Impeccable completa (`IMPECCABLE_QUESTION_FORCE=1`). Porte: Runtime sintetico **8771** (`uv run python scripts/dev_cockpit_server.py --port 8771 --db data/dev-cockpit-ticker-fe.db`), Vite **5179** (`COCKPIT_PORT=5179 COCKPIT_RUNTIME_URL=http://127.0.0.1:8771 npx vite`); controlla con `ss -ltn`. Comandi per Luca sul Mac:
+## Environment
+
+Headless Linux PC (`192.168.68.107`, user `luca`); Luca uses a MacBook and wants the full Impeccable experience (`IMPECCABLE_QUESTION_FORCE=1`). Ports: synthetic Runtime **8771** (`uv run python scripts/dev_cockpit_server.py --port 8771 --db data/dev-cockpit-ticker-fe.db`), Vite **5179** (`COCKPIT_PORT=5179 COCKPIT_RUNTIME_URL=http://127.0.0.1:8771 npx vite`); check with `ss -ltn`. Luca's commands on the Mac:
 
 ```bash
 ssh -N -L 5179:127.0.0.1:5179 luca@192.168.68.107
@@ -34,23 +35,23 @@ ssh -N -L 5179:127.0.0.1:5179 luca@192.168.68.107
 open http://127.0.0.1:5179/ufficio
 ```
 
-## Decisioni già prese
+## Decisions already made
 
-Mode **Operate**, build **code-led**, mondo **Legend**: estendi `DESIGN.md`, nessuna nuova direzione. Riferimenti: Ufficio come Linear, Slack e app di Claude; scheda del ticker come una pagina di ricerca professionale (densità di un report d'analista, leggibilità di Linear). Il ticker propone, il PM decide, il Risk Gate è sovrano.
+Mode **Operate**, build **code-led**, world **Legend**: extend `DESIGN.md`, no new direction. References: Office like Linear, Slack and the Claude app; ticker card like a professional research page (density of an analyst report, readability of Linear). The ticker proposes, the PM decides, the Risk Gate is sovereign.
 
-## Flusso Impeccable
+## Impeccable flow
 
-`impeccable context --target frontend/src` una volta, `reference/new-work.md`, surface brief per Ufficio rivisto e pagina del ticker, `reference/craft-floor.md` prima di ogni modifica UI; costruzione con tutti gli stati (caricamento, scheda vuota, nessun agente del ticker, fatti vecchi, proposta rifiutata dal Risk Gate, Halt, Runtime irraggiungibile), desktop e 390 px; verifica con first-viewport, `impeccable detect`, Playwright, finish review, critique, audit e aggiornamento di `DESIGN.md`. Se i subagenti non rispondono, valutazioni inline secondo le rubric e dillo nel report.
+`impeccable context --target frontend/src` once, `reference/new-work.md`, surface brief for revised Office and ticker page, `reference/craft-floor.md` before every UI change; build with all states (loading, empty card, no ticker agent, old facts, proposal rejected by Risk Gate, Halt, Runtime unreachable), desktop and 390 px; verify with first-viewport, `impeccable detect`, Playwright, finish review, critique, audit and updating `DESIGN.md`. If subagents don't respond, inline evaluations per rubric and report it in the report.
 
-## Dipendenze
+## Dependencies
 
-Il backend arriva da un'altra sessione (branch `ticker-agents-backend`). Finché non c'è: adattatori tipizzati **con esattamente i nomi del contratto**, stati "non disponibile" che nominano l'endpoint, nessun dato finto in produzione; fixture solo dietro una variabile del dev server (come `COCKPIT_OFFICE_FIXTURES`). In parallelo un'altra sessione costruisce il Portafoglio (branch `portafoglio-frontend`): tocca lo shell solo per aggiungere la rotta e i collegamenti, così l'unione resta semplice.
+The backend arrives from another session (branch `ticker-agents-backend`). Until it's there: typed adapters **with exactly the contract names**, "not available" states naming the endpoint, no fake data in production; fixtures only behind a dev server variable (like `COCKPIT_OFFICE_FIXTURES`). In parallel another session builds the Portfolio (branch `portafoglio-frontend`): touch the shell only to add the route and links, so the merge stays simple.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere sorgenti; `graphify update .` dopo modifiche. Serena per il codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non toccare `runtime/`, `storage/`, `workflows/`, `tools/`, `execution/`, `scripts/`, `config/`.
-- Non committare `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
-- Annota in `.scratch/ticker-agents/wiki-notes-frontend.md` cosa registrare nella wiki e quali adattatori aspettano il backend.
+- graphify: `graphify query "<question>"` before reading sources; `graphify update .` after changes. Serena for the code.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not touch `runtime/`, `storage/`, `workflows/`, `tools/`, `execution/`, `scripts/`, `config/`.
+- Do not commit `data/*.db*`, `.serena/`, `frontend/tsconfig.tsbuildinfo`.
+- Annotate in `.scratch/ticker-agents/wiki-notes-frontend.md` what to register in the wiki and which adapters await the backend.

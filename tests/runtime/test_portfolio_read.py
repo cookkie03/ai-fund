@@ -1,4 +1,4 @@
-"""Endpoint di lettura del Portafoglio su un DB popolato: contratto JSON e formule."""
+"""Portfolio read endpoint on a populated DB: JSON contract and formulas."""
 
 from __future__ import annotations
 
@@ -71,7 +71,7 @@ def seed(db: OfficeDB, *, days: int = 60) -> None:
         db.insert_trade(ticker=sym, entry_order_id=oid, entry_price=entry, qty=qty,
                         opened_ts=_iso(NOW - timedelta(days=10)), stop_price=stop,
                         target_price=target, initial_stop=stop, proposed_by=who)
-    # trade chiusi: (pnl, motivo, agente, giorni fa)
+    # closed trades: (pnl, reason, agent, days ago)
     closed = [(300.0, "tp", "market_analyst", 3), (-100.0, "sl", "market_analyst", 5),
               (200.0, "tp", "portfolio_manager", 8), (-50.0, "sl", "portfolio_manager", 12),
               (120.0, "pm_sell", "market_analyst", 15), (-80.0, "sl", None, 20)]
@@ -95,7 +95,7 @@ def test_summary_contract_and_values(client):
     assert s["unrealized_pnl"] == pytest.approx(500.0)
     assert s["cash_reserve_fraction"] == pytest.approx(s["cash"] / s["equity"])
     assert s["equity"] == pytest.approx(s["cash"] + s["invested"])
-    assert s["snapshot_age_s"] == pytest.approx(86400, abs=5)  # ultimo snapshot 1 giorno fa
+    assert s["snapshot_age_s"] == pytest.approx(86400, abs=5)  # last snapshot 1 day ago
 
 
 def test_summary_empty_portfolio_is_zero_not_error(client):

@@ -231,17 +231,17 @@ def test_deliver_task_opens_cycle_compacts_chat_and_translates_prompt(
     # Verify summary compaction row
     summaries = [m for m in msgs if m["kind"] == "summary"]
     assert len(summaries) >= 1
-    assert "Ciclo #" in summaries[0]["text"]
+    assert "Cycle #" in summaries[0]["text"]
 
     # Verify opening prompt contains translated task and previous outcome
     originals = [m for m in msgs if m["kind"] == "original"]
     assert len(originals) >= 1
     opening_text = originals[0]["text"]
-    assert "Fonte: Controllo Programmato Agente" in opening_text
+    assert "Source: Agent Scheduled Check" in opening_text
     assert "Ticker: AAPL" in opening_text
-    assert "Motivo: Routine weekly review" in opening_text
-    assert "Esito decisione precedente: defer (deferred)" in opening_text
-    assert "Puoi formulare una lezione di una riga" in opening_text
+    assert "Reason: Routine weekly review" in opening_text
+    assert "Outcome of previous decision: defer (deferred)" in opening_text
+    assert "You can formulate a one-line lesson about the previous decision." in opening_text
 
 
 def test_deliver_to_active_cycle_appends_message_without_duplicate_cycle(
@@ -279,7 +279,7 @@ def test_deliver_to_active_cycle_appends_message_without_duplicate_cycle(
     # Verify message appended to PM chat
     pm_chat_id = db.get_or_create_chat("portfolio_manager", "AAPL")
     msgs = db.list_messages(pm_chat_id)
-    assert any("[Nuovo task durante ciclo aperto]" in m["text"] for m in msgs)
+    assert any("[New task during open cycle]" in m["text"] for m in msgs)
 
 
 def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
@@ -297,12 +297,12 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
                 OutgoingMessage(
                     to_agent="risk_analyst",
                     chat="AAPL",
-                    text="Risk Analyst, valuta parametri di rischio per AAPL",
+                    text="Risk Analyst, assesses risk parameters for AAPL",
                 ),
                 OutgoingMessage(
                     to_agent="technical_analyst",
                     chat="AAPL",
-                    text="Technical Analyst, analizza supporto e resistenze per AAPL",
+                    text="Technical Analyst, analyzes support and resistance for AAPL",
                 ),
             ],
             done=True,
@@ -322,7 +322,7 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
             ],
             outgoing_messages=[
                 OutgoingMessage(
-                    to_agent="portfolio_manager", chat="AAPL", text="Rischio approvato per AAPL"
+                    to_agent="portfolio_manager", chat="AAPL", text="Risk approved for AAPL"
                 )
             ],
             done=True,
@@ -342,13 +342,13 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
             ],
             outgoing_messages=[
                 OutgoingMessage(
-                    to_agent="portfolio_manager", chat="AAPL", text="Setup tecnico pronto per AAPL"
+                    to_agent="portfolio_manager", chat="AAPL", text="Technical setup ready for AAPL"
                 )
             ],
             done=True,
         ),
         ("ticker:AAPL", 1): StepResult(tool_calls=[ToolCall(id="prop", name="submit_proposal", args={
-            "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Convergenza"})], done=True),
+            "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Convergence"})], done=True),
         ("portfolio_manager", 0): StepResult(
             tool_calls=[
                 ToolCall(
@@ -366,7 +366,7 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
                     args={
                         "proposal_id": 1,
                         "action": "accept",
-                        "reason": "Forte convergenza tecnica e di rischio",
+                        "reason": "Strong technical and risk convergence",
                     },
                 ),
             ],
@@ -554,7 +554,7 @@ def test_risk_gate_blocks_accepted_ticker_proposal(db, broker, env, order_flow, 
     assert any("Risk Gate" in item["text"] for item in db.list_inbox(unread_only=False))
 
 
-def test_failed_ticker_agent_falls_back_to_rimando(db, env, order_flow, fixed_now):
+def test_failed_ticker_agent_falls_back_to_auto_deferral(db, env, order_flow, fixed_now):
     class FailingBackend:
         def step(self, agent, context, tools):
             raise RuntimeError("ticker unavailable")
@@ -568,7 +568,7 @@ def test_failed_ticker_agent_falls_back_to_rimando(db, env, order_flow, fixed_no
     assert db.due_scheduled_tasks("2026-06-10T00:00:00Z")
 
 
-def test_risk_gate_rejection_leads_to_rimando_with_reasons_and_future_task(
+def test_risk_gate_rejection_leads_to_auto_deferral_with_reasons_and_future_task(
     db, broker, env, order_flow, fixed_now
 ):
     """Stories 55, 61: When order is rejected by Risk Gate, message with reasons in PM chat + next trading day task."""
@@ -624,12 +624,12 @@ def test_risk_gate_rejection_leads_to_rimando_with_reasons_and_future_task(
     # Broker should NOT have received an order
     assert len(broker.get_open_orders()) == 0
 
-    # PM chat contains Rimando message with reason
+    # PM chat contains Auto-deferred message with reason
     pm_chat_id = db.get_or_create_chat("portfolio_manager", "AAPL")
     msgs = db.list_messages(pm_chat_id)
-    rimando_msgs = [m for m in msgs if "Rimando:" in m["text"]]
-    assert len(rimando_msgs) >= 1
-    assert "Motivo:" in rimando_msgs[-1]["text"]
+    auto_deferred_msgs = [m for m in msgs if "Auto-deferred:" in m["text"]]
+    assert len(auto_deferred_msgs) >= 1
+    assert "Reason:" in auto_deferred_msgs[-1]["text"]
 
     # Verify future scheduled task exists
     future_tasks = db.connection.execute(
@@ -638,10 +638,10 @@ def test_risk_gate_rejection_leads_to_rimando_with_reasons_and_future_task(
     assert len(future_tasks) >= 1
 
 
-def test_budget_exhaustion_produces_deterministic_rimando_and_inbox_warning(
+def test_budget_exhaustion_produces_deterministic_auto_deferral_and_inbox_warning(
     db, broker, env, order_flow, fixed_now
 ):
-    """Stories 30, 31: Cycle budget exhaustion triggers deterministic Rimando + Inbox warning + scheduled task."""
+    """Stories 30, 31: Cycle budget exhaustion triggers deterministic auto-deferral + Inbox warning + scheduled task."""
     settings = OfficeSettings(budgets=BudgetsConfig(cycle_budget=2))
 
     # Looping PM that keeps sending messages without deciding
@@ -678,9 +678,9 @@ def test_budget_exhaustion_produces_deterministic_rimando_and_inbox_warning(
 
     # Check inbox warning
     inbox = db.list_inbox()
-    assert any(item["kind"] == "warning" and "Budget" in item["text"] for item in inbox)
+    assert any(item["kind"] == "warning" and "budget" in item["text"] for item in inbox)
 
-    # Check cycle closed with rimando
+    # Check cycle closed with auto-deferral
     cycle = db.connection.execute(
         "SELECT * FROM cycles WHERE ticker = 'AAPL' ORDER BY id DESC LIMIT 1"
     ).fetchone()
@@ -688,10 +688,10 @@ def test_budget_exhaustion_produces_deterministic_rimando_and_inbox_warning(
     assert cycle["status"] == "closed"
 
 
-def test_error_retry_analyst_error_continues_pm_failure_produces_rimando(
+def test_error_retry_analyst_error_continues_pm_failure_produces_auto_deferral(
     db, broker, env, order_flow, fixed_now
 ):
-    """Story 111, 112, 113: Transient error retried twice. Analyst failure writes to chat & continues; PM failure triggers Rimando + Inbox."""
+    """Story 111, 112, 113: Transient error retried twice. Analyst failure writes to chat & continues; PM failure triggers auto-deferral + Inbox."""
     # Subtest 1: Specialist analyst fails 3 times -> writes error to chat, cycle continues
     script_analyst_failure = {
         ("portfolio_manager", 0): StepResult(
@@ -743,9 +743,9 @@ def test_error_retry_analyst_error_continues_pm_failure_produces_rimando(
     # Check sentiment chat has the recorded error
     sent_chat_id = db.get_or_create_chat("sentiment_analyst", "AAPL")
     sent_msgs = db.list_messages(sent_chat_id)
-    assert any("Errore" in m["text"] for m in sent_msgs)
+    assert any("Error" in m["text"] for m in sent_msgs)
 
-    # Subtest 2: PM failure persistently -> Rimando + Inbox warning
+    # Subtest 2: PM failure persistently -> auto-deferral + Inbox warning
     script_pm_failure = {
         ("portfolio_manager", 0): RuntimeError("PM LLM completely down"),
         ("portfolio_manager", 1): RuntimeError("PM LLM completely down"),
@@ -773,7 +773,7 @@ def test_error_retry_analyst_error_continues_pm_failure_produces_rimando(
 
     # Verify Inbox has error
     inbox = db.list_inbox()
-    assert any(i["kind"] == "error" and "Fallimento PM" in i["text"] for i in inbox)
+    assert any(i["kind"] == "error" and "Failure of PM" in i["text"] for i in inbox)
 
 
 def test_market_analyst_activation_produces_scheduled_task_for_watchlist_ticker(
@@ -789,7 +789,7 @@ def test_market_analyst_activation_produces_scheduled_task_for_watchlist_ticker(
                 OutgoingMessage(
                     to_agent="portfolio_manager",
                     chat="AAPL",
-                    text="Catalizzatore: nuovo annuncio regolatorio favorevole per AAPL",
+                    text="Catalyst: new favorable regulatory announcement for AAPL",
                 )
             ],
             done=True,
@@ -868,7 +868,7 @@ def test_market_analyst_send_message_tool_call_activates_watchlist_ticker(
                     args={
                         "to_agent": "portfolio_manager",
                         "ticker_or_theme": "AAPL",
-                        "text": "Catalizzatore: nuovo annuncio regolatorio favorevole per AAPL",
+                        "text": "Catalyst: new favorable regulatory announcement for AAPL",
                     },
                 )
             ],
@@ -1055,7 +1055,7 @@ def test_run_once_merges_tasks_delivers_and_frees_slot(db, broker, env, order_fl
 
 
 def test_pm_sees_tool_results_on_next_step_within_same_turn(db, broker, env, order_flow, fixed_now):
-    """Regressione: il PM legge uno strumento, riceve il risultato e decide nello stesso ciclo."""
+    """Regression: the PM reads a tool, receives the result and decides in the same cycle."""
     seen_tool_messages: list[ChatMessage] = []
 
     def script(agent, chat_context, tools, turn):
@@ -1072,9 +1072,9 @@ def test_pm_sees_tool_results_on_next_step_within_same_turn(db, broker, env, ord
                 ToolCall(
                     id="s1",
                     name="schedule_next_check",
-                    args={"ticker": "AAPL", "when": "2026-06-05T10:00:00Z", "note": "ricontrollo"},
+                    args={"ticker": "AAPL", "when": "2026-06-05T10:00:00Z", "note": "recheck"},
                 ),
-                ToolCall(id="d1", name="defer", args={"ticker": "AAPL", "reason": "nessun setup"}),
+                ToolCall(id="d1", name="defer", args={"ticker": "AAPL", "reason": "no setup"}),
             ],
             done=True,
         )
@@ -1098,13 +1098,13 @@ def test_pm_sees_tool_results_on_next_step_within_same_turn(db, broker, env, ord
         )
     )
     assert outcome == "deferred"
-    assert seen_tool_messages, "il PM non ha ricevuto il risultato dello strumento"
+    assert seen_tool_messages, "the PM did not receive the tool result"
     assert seen_tool_messages[0].tool_call_id == "r1"
 
 
 def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, order_flow, fixed_now):
-    """Il PM scrive all'analista e prova a rimandare subito: la decisione viene rifiutata,
-    l'analista risponde, il PM decide al turno dopo."""
+    """The PM writes to the analyst and tries to defer immediately: the decision is rejected,
+    the analyst responds, the PM decides on the next turn."""
     analyst_turns = {"n": 0}
 
     def script(agent, chat_context, tools, turn):
@@ -1112,7 +1112,7 @@ def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, ord
             analyst_turns["n"] += 1
             return StepResult(
                 outgoing_messages=[
-                    OutgoingMessage(to_agent="portfolio_manager", chat="AAPL", text="Rischio ok")
+                    OutgoingMessage(to_agent="portfolio_manager", chat="AAPL", text="Risk ok")
                 ],
                 done=True,
             )
@@ -1125,7 +1125,7 @@ def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, ord
                         args={
                             "to_agent": "risk_analyst",
                             "ticker_or_theme": "AAPL",
-                            "text": "Valuta",
+                            "text": "Evaluate",
                         },
                     ),
                     ToolCall(
@@ -1133,7 +1133,7 @@ def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, ord
                         name="schedule_next_check",
                         args={"ticker": "AAPL", "when": "2026-06-05T10:00:00Z", "note": "n"},
                     ),
-                    ToolCall(id="d1", name="defer", args={"ticker": "AAPL", "reason": "presto"}),
+                    ToolCall(id="d1", name="defer", args={"ticker": "AAPL", "reason": "soon"}),
                 ],
                 done=True,
             )
@@ -1157,19 +1157,19 @@ def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, ord
             chat="AAPL",
             when=fixed_now,
             source=TaskSource.MANUAL,
-            reason="test guardia",
+            reason="test guard",
         )
     )
-    assert analyst_turns["n"] >= 1, "l'analista non ha avuto il suo turno"
+    assert analyst_turns["n"] >= 1, "the analyst did not get its turn"
     assert outcome == "deferred"
     errs = db.connection.execute(
         "SELECT COUNT(*) AS c FROM tool_calls WHERE tool = 'defer'"
     ).fetchone()["c"]
-    assert errs == 1, "il primo defer doveva essere rifiutato"
+    assert errs == 1, "the first defer had to be rejected"
 
 
 def test_new_cycle_does_not_inherit_previous_decision(db, broker, env, order_flow, fixed_now):
-    """Regressione in produzione: il secondo ciclo si chiudeva subito con la decisione del primo."""
+    """Production regression: the second cycle was closing immediately with the first cycle's decision."""
 
     def script(agent, chat_context, tools, turn):
         return StepResult(
@@ -1203,7 +1203,7 @@ def test_new_cycle_does_not_inherit_previous_decision(db, broker, env, order_flo
                 chat="AAPL",
                 when=fixed_now + timedelta(hours=i),
                 source=TaskSource.MANUAL,
-                reason=f"ciclo {i}",
+                reason=f"cycle {i}",
             )
         )
     assert len([c for c in backend.calls if c.agent.name == "portfolio_manager"]) >= 2
@@ -1215,12 +1215,12 @@ def test_new_cycle_does_not_inherit_previous_decision(db, broker, env, order_flo
 
 
 def test_analyst_reply_is_relayed_to_pm_when_not_addressed(db, broker, env, order_flow, fixed_now):
-    """Produzione: gli analisti rispondevano in chat propria o al market analyst e il PM non
-    riceveva nulla. La risposta finale arriva comunque al PM, che poi decide."""
+    """Production: the analysts replied in their own chat or to the market analyst and the PM received nothing.
+    The final reply still reaches the PM, which then decides."""
 
     def script(agent, chat_context, tools, turn):
         if agent.name == "risk_analyst":
-            return StepResult(content="Rischio ok, size piccola", done=True)
+            return StepResult(content="Risk ok, small size", done=True)
         if turn == 0:
             return StepResult(
                 tool_calls=[
@@ -1230,13 +1230,13 @@ def test_analyst_reply_is_relayed_to_pm_when_not_addressed(db, broker, env, orde
                         args={
                             "to_agent": "risk_analyst",
                             "ticker_or_theme": "AAPL",
-                            "text": "Valuta",
+                            "text": "Evaluate",
                         },
                     )
                 ],
                 done=True,
             )
-        assert any("Rischio ok" in m.content for m in chat_context), "il PM non vede la risposta"
+        assert any("Risk ok" in m.content for m in chat_context), "the PM does not see the response"
         return StepResult(
             tool_calls=[
                 ToolCall(
@@ -1303,7 +1303,7 @@ def test_office_db_size_alert_inbox(db, broker, env, order_flow, fixed_now):
     office.run_once()
 
     inbox = db.list_inbox(unread_only=True)
-    assert any(i["kind"] == "db_size" and "Allarme dimensione DB" in i["text"] for i in inbox)
+    assert any(i["kind"] == "db_size" and "DB size alert" in i["text"] for i in inbox)
 
 
 def test_office_run_retention(db, broker, env, order_flow, fixed_now):
@@ -1433,7 +1433,7 @@ def test_office_fixed_market_analyst_activations(db, broker, env, order_flow, fi
 def test_silent_ticker_agent_is_nudged_then_proposes(db, broker, env, order_flow, fixed_now):
     """A coordinator that answers with prose ("shall I proceed?") is reminded instead of closing the cycle."""
     script = {
-        ("ticker:AAPL", 0): StepResult(content="Vuoi che proceda con l'analisi?", done=True),
+        ("ticker:AAPL", 0): StepResult(content="Do you want me to proceed with the analysis?", done=True),
         ("ticker:AAPL", 1): StepResult(
             tool_calls=[ToolCall(id="p", name="submit_proposal", args={"ticker": "AAPL", "direction": "hold", "conviction": 0.5, "reason": "Review"})],
             done=True,
@@ -1456,14 +1456,14 @@ def test_silent_ticker_agent_is_nudged_then_proposes(db, broker, env, order_flow
 
     ticker_chat = db.get_or_create_chat("ticker:AAPL", "AAPL")
     texts = [m["text"] for m in db.list_messages(ticker_chat)]
-    assert any(t.startswith("Nessuno risponderà a domande") for t in texts)
+    assert any(t.startswith("No one will answer questions") for t in texts)
     first_context = next(c for c in backend.calls if c.agent.name == "ticker:AAPL").chat_context
-    assert "Data e ora correnti: 2026-06-01 10:00 UTC" in (first_context[0].content or "")
+    assert "Current date and time: 2026-06-01 10:00 UTC" in (first_context[0].content or "")
 
 
 def test_coordinator_nudges_are_bounded(db, broker, env, order_flow, fixed_now):
-    """After two reminders without action the cycle still ends as Rimando (no endless loop)."""
-    backend = ScriptedBackend(lambda agent, ctx, tools: StepResult(content="Attendo istruzioni.", done=True))
+    """After two reminders without action the cycle still ends as auto-deferral (no endless loop)."""
+    backend = ScriptedBackend(lambda agent, ctx, tools: StepResult(content="Waiting for instructions.", done=True))
     office = Office(db=db, backend=backend, env_factory=lambda cid: env, order_flow=order_flow,
                     clock=lambda: fixed_now, sleep_fn=lambda _: None)
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
@@ -1489,7 +1489,7 @@ def test_saved_settings_survive_restart(tmp_path):
 
 
 def test_agent_over_daily_budget_is_not_called(db, broker, env, order_flow, fixed_now):
-    """A coordinator that spent its daily budget makes no LLM call and the cycle is Rimando."""
+    """A coordinator that spent its daily budget makes no LLM call and the cycle is auto-deferred."""
     from config.office_settings import AgentConfig
 
     settings = OfficeSettings()
@@ -1510,7 +1510,7 @@ def test_agent_over_daily_budget_is_not_called(db, broker, env, order_flow, fixe
 
     assert office.deliver(task) == "auto_deferred"
     assert not [c for c in backend.calls if c.agent.name == "ticker:AAPL"]
-    assert any("Budget giornaliero" in r["text"] for r in db.connection.execute("SELECT text FROM inbox"))
+    assert any("Daily budget" in r["text"] for r in db.connection.execute("SELECT text FROM inbox"))
 
 
 def test_accept_without_persisted_draft_reaches_risk_gate(db, broker, env, order_flow, fixed_now):
@@ -1534,7 +1534,7 @@ def test_accept_without_persisted_draft_reaches_risk_gate(db, broker, env, order
     last = db.list_messages(pm_chat)[-1]["text"]
     # The draft was computed and reached the Risk Gate (which judges the size), instead of
     # stopping at "no valid draft in state".
-    assert "Nessuna bozza" not in last
+    assert "No draft" not in last
     assert "exceeds maximum allowed" in last
 
 

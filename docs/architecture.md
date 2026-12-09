@@ -1,205 +1,199 @@
-# Struttura del progetto — alberatura approvata
+# Project structure — approved layout
 
-Stato: alberatura approvata da Luca il 2026-10-30; creato lo scheletro dei package. Primo contratto Broker di sola lettura e adapter Alpaca paper implementati il 2026-10-31; execution e agenti ancora da sviluppare.
+Status: layout approved by Luca on 2026-10-30; package skeletons created. First read-only Broker contract and Alpaca paper adapter implemented on 2026-10-31; execution and agents still to be developed.
 
-## Runtime unico (implementato e verificato 2026-11-20, ADR 0003)
+## Single Runtime (implemented and verified 2026-11-20, ADR 0003)
 
-Il sistema adotta un'architettura a **Runtime unico single-writer**:
-- **Processo Runtime**: un solo processo Python (`runtime/core.py`) sempre attivo, unico writer del database SQLite sotto lock OS esclusivo (`<db>.lock` con `fcntl.flock`).
-- **Event Bus & Event Log** (`runtime/events.py`): tabella append-only `events` in SQLite con hook transazionali `on_commit` in `OfficeDB.transaction()`. Rollback scarta gli eventi non committati.
-- **Scheduler event-driven a zero polling** (`runtime/scheduler.py`, `runtime/jobs.py`): calcola `min(next_due_ts(), min(job.next_run()))` e dorme fino al timeout o a un evento di dominio (`task.enqueued`, `halt.changed`, `stop`). Nessun polling busy-loop.
-- **Broker Stream & Fills** (`execution/alpaca_stream.py`, `execution/order_flow.py`): stream websocket Alpaca `trade_updates` in thread proprio; `apply_broker_update` gestisce fill di entrata (`trade.opened`) e di uscita TP/SL (`trade.closed`) collegati al `TradeManager`. Riconciliazione automatica all'avvio e a ogni riconnessione.
-- **Trasporto HTTP & SSE** (`runtime/http.py`): FastAPI serve su `127.0.0.1:8765` endpoint per comandi (`/v1/commands/{name}` con idempotenza), letture serializzabili (`/v1/read/{name}`) ed eventi SSE (`/v1/events` con replay storico e streaming live). Autenticazione Bearer obbligatoria su bind non-loopback.
-- **Client sottili** (`interface/client.py`, `interface/cli.py`): CLI, cockpit frontend e Telegram comunicano esclusivamente via HTTP/SSE con il Runtime. A Runtime spento la CLI esce pulita con codice 2. Decisione: [ADR 0003](adr/0003-single-writer-event-driven-runtime.md); spec: `.scratch/core-runtime/spec.md`.
+The system adopts a **single-writer single Runtime** architecture:
+- **Runtime process**: a single always-on Python process (`runtime/core.py`), sole writer of the SQLite database under exclusive OS lock (`<db>.lock` with `fcntl.flock`).
+- **Event Bus & Event Log** (`runtime/events.py`): append-only `events` table in SQLite with transactional `on_commit` hook in `OfficeDB.transaction()`. Rollback discards uncommitted events.
+- **Zero-polling event-driven scheduler** (`runtime/scheduler.py`, `runtime/jobs.py`): computes `min(next_due_ts(), min(job.next_run()))` and sleeps until timeout or a domain event (`task.enqueued`, `halt.changed`, `stop`). No busy-loop polling.
+- **Broker Stream & Fills** (`execution/alpaca_stream.py`, `execution/order_flow.py`): Alpaca websocket `trade_updates` stream in its own thread; `apply_broker_update` handles entry fills (`trade.opened`) and exit TP/SL fills (`trade.closed`) connected to the `TradeManager`. Automatic reconciliation at startup and on every reconnection.
+- **HTTP & SSE Transport** (`runtime/http.py`): FastAPI serves on `127.0.0.1:8765` command endpoints (`/v1/commands/{name}` with idempotency), serializable reads (`/v1/read/{name}`) and SSE events (`/v1/events` with historical replay and live streaming). Bearer authentication mandatory on non-loopback bind.
+- **Thin clients** (`interface/client.py`, `interface/cli.py`): CLI, cockpit frontend and Telegram communicate exclusively via HTTP/SSE with the Runtime. With the Runtime stopped, the CLI exits cleanly with code 2. Decision: [ADR 0003](adr/0003-single-writer-event-driven-runtime.md); spec: `.scratch/core-runtime/spec.md`.
 
-## Container unico e accesso — 2026-12-06 (ADR 0007, fetta 1)
+## Single container and access — 2026-12-06 (ADR 0007, slice 1)
 
-Il motore serve il cockpit compilato (`frontend/dist`, copiato nell'immagine da un Dockerfile multi-stage) su `/`, con fallback a `index.html` per le rotte del client; `/v1/*` e `/healthz` non vengono mai coperti. Niente più nginx né `TRADING_AGENT_API_TOKEN`. `storage/auth.py` gestisce `control.db` nella cartella dati (`/data` nell'immagine, `./data` in sviluppo): un utente con hash scrypt della password, sessioni salvate per hash, limite di 5 tentativi di login al minuto, file `reset-password` letto all'avvio, token interno 0600 per la CLI. Ogni rotta `/v1/*` tranne `/v1/auth/*` richiede la sessione o il token interno.
+The engine serves the compiled cockpit (`frontend/dist`, copied into the image from a multi-stage Dockerfile) on `/`, with fallback to `index.html` for client routes; `/v1/*` and `/healthz` are never covered. No more nginx nor `TRADING_AGENT_API_TOKEN`. `storage/auth.py` manages `control.db` in the data folder (`/data` in the image, `./data` in development): a user with scrypt password hash, sessions saved per hash, limit of 5 login attempts per minute, `reset-password` file read at startup, internal 0600 token for the CLI. Every `/v1/*` route except `/v1/auth/*` requires the session or the internal token.
 
-## Multi-conto e supervisore — 2026-12-06 (ADR 0007, fette 2-3, punto 10 emendato)
+## Multi-account and supervisor — 2026-12-06 (ADR 0007, slices 2-3, point 10 amended)
 
-Un solo processo ospita più conti, ognuno con il proprio database, broker, endpoint LLM e credenziali vendor:
-- **DB di controllo** (`<data_dir>/control.db`, lo stesso file di `storage/auth.py`): conti, segreti cifrati per conto, endpoint LLM. Le chiavi di broker, LLM e vendor sono cifrate a riposo con Fernet usando una chiave master generata al primo uso in `<data_dir>/master.key` (0600); le risposte espongono solo le ultime 4 cifre (`*_last4` / `*_set`), mai i valori.
-- **Un DB per conto** (`<data_dir>/accounts/<id>/office.db`) con lo schema invariato; ogni conto ha il suo lock OS esclusivo (`fcntl.flock`) e il suo scheduler thread.
-- **Supervisore** (`runtime/supervisor.py`): tiene un `Runtime` per conto, avvia i conti configurati (`start_all`), gestisce `restart(account_id)` (arresta pulitamente il vecchio: `scheduler.stop`, `runtime.stop`, join, poi ricostruisce), espone `get(account_id)` e `first_running()` (per le rotte legacy `/v1/…`). I conti con configurazione incompleta restano in `needs_setup` con l'indicazione di cosa manca (`missing`); un'eccezione all'avvio mette il conto in `error` con un `status_detail` privo di segreti.
-- **Routing HTTP** (`runtime/http.py`): le rotte runtime esistenti sono buildate da un router condiviso e montate sia sotto `/v1` (primo conto in esecuzione, compatibilità CLI) sia sotto `/acct/{id}/v1` (per-conto). Una richiesta a un conto non in esecuzione restituisce 503.
-- **Mapping conto → env** (`storage.control.account_env_mapping`): parte da `os.environ` meno tutte le chiavi account-scopate (`ALPACA_*`, `LLM_*`, `TRADING_AGENT_DB`, `TRADING_AGENT_ACCOUNT_LABEL`, `OPENBB_*`) così un `.env` residuo non filtra nei conti, poi sovrappone le credenziali del conto. I lettori di `os.environ` (`load_office_settings`, `handle_test_connection`, `_apply_openbb_credentials`, `openbb_credential_configured`, `account_label`) ricevono il mapping del conto.
-- **OpenBB per conto** (`data.openbb_gateway.OpenBBGateway`): applica le credenziali del proprio conto immediatamente prima di ogni chiamata, sotto un lock di module, ed esegue la chiamata dentro lo stesso lock, così due conti nello stesso processo non vedono mai le chiavi dell'altro.
-- **Migrazione primo avvio (punto 10 ADR 0007, emendato 2026-12-06)**: se non esistono conti e `<data_dir>/trading-agent.db` esiste, si crea il conto "Principale" adottando quel file DB e si importa UNA VOLTA broker e LLM dall'ambiente/vecchio store segreti (`storage.secrets.runtime_env()`), con l'endpoint LLM chiamato col nome dell'host. Dopo di ciò l'ambiente non viene più letto per quei valori; i conti si configurano dal browser (Settings → Accounts).
+A single process hosts multiple accounts, each with its own database, broker, LLM endpoint and vendor credentials:
+- **Control DB** (`<data_dir>/control.db`, same file as `storage/auth.py`): accounts, per-account encrypted secrets, LLM endpoints. Broker, LLM and vendor keys are encrypted at rest with Fernet using a master key generated on first use in `<data_dir>/master.key` (0600); responses expose only the last 4 digits (`*_last4` / `*_set`), never the values.
+- **One DB per account** (`<data_dir>/accounts/<id>/office.db`) with the same schema; each account has its own exclusive OS lock (`fcntl.flock`) and its own scheduler thread.
+- **Supervisor** (`runtime/supervisor.py`): keeps a `Runtime` per account, starts configured accounts (`start_all`), handles `restart(account_id)` (stops the old one cleanly: `scheduler.stop`, `runtime.stop`, join, then rebuilds), exposes `get(account_id)` and `first_running()` (for legacy `/v1/…` routes). Accounts with incomplete configuration remain in `needs_setup` with an indication of what is missing (`missing`); a startup exception puts the account in `error` with a secret-free `status_detail`.
+- **HTTP routing** (`runtime/http.py`): existing runtime routes are built from a shared router and mounted both under `/v1` (first running account, CLI compatibility) and under `/acct/{id}/v1` (per-account). A request to a non-running account returns 503.
+- **Account → env mapping** (`storage.control.account_env_mapping`): starts from `os.environ` minus all account-scoped keys (`ALPACA_*`, `LLM_*`, `TRADING_AGENT_DB`, `TRADING_AGENT_ACCOUNT_LABEL`, `OPENBB_*`) so a residual `.env` does not leak into accounts, then overlays account credentials. Readers of `os.environ` (`load_office_settings`, `handle_test_connection`, `_apply_openbb_credentials`, `openbb_credential_configured`, `account_label`) receive the account mapping.
+- **OpenBB per account** (`data.openbb_gateway.OpenBBGateway`): applies its account's credentials immediately before each call, under a module lock, and executes the call within the same lock, so two accounts in the same process never see each other's keys.
+- **First-boot migration (point 10 ADR 0007, amended 2026-12-06)**: if no accounts exist and `<data_dir>/trading-agent.db` exists, the "Main" account is created adopting that DB file and broker and LLM are imported ONCE from the environment/old secret store (`storage.secrets.runtime_env()`), with the LLM endpoint called by host name. After that the environment is no longer read for those values; accounts are configured from the browser (Settings → Accounts).
 
-## Prototipo grafo agentico — 2026-11-05
+## Agent graph prototype — 2026-11-05
 
-`agents/graph.py` contiene un prototipo separato dal runtime esistente: riceve cinque callable analisti e un PM, oltre a gate di rischio e controllo di completezza iniettati. Valida ruolo, contenuto e timestamp delle analisi; il routing è provvisorio e non esegue trade. Non integra provider né broker. Separatamente, `agents/desks.py` offre quattro desk deterministici limitati; `agents/portfolio_manager.py` un Portfolio Manager con backend iniettato e astensione; `agents/risk_adapter.py` applica `execution.risk` a proposte long. `agents/desk_adapters.py` collega i quattro desk al grafo richiedendo evidence e timestamp con fuso orario, usando il più vecchio delle fonti; il gate controlla identità del symbol e direzione long. `agents/portfolio_manager_adapter.py` espone `pm_decision` e restituisce sempre `pending` al grafo. Il clock è iniettabile: senza clock si usa `now` del chiamante, utile per replay ma incapace di rilevare il tempo trascorso durante il PM. Nessun backend reale, ragionamento agentico pieno o routing definitivo. Verificati `uv run pytest -q` (200 passati, 1 saltato, 2 warning) e `uv run ruff check agents/graph.py agents/desks.py agents/desk_adapters.py agents/portfolio_manager.py agents/portfolio_manager_adapter.py agents/risk_adapter.py tests/agents` (superato). La definizione di Risk e dei confini resta aperta nella [wiki](../wiki/system/foundation/codebase-architecture.md#decisione-e-confini--2026-11-05).
+`agents/graph.py` contains a prototype separate from the existing runtime: it receives five analyst callables and a PM, plus injected risk gate and completeness check. It validates role, content and timestamp of analyses; routing is provisional and does not execute trades. It integrates no provider or broker. Separately, `agents/desks.py` offers four limited deterministic desks; `agents/portfolio_manager.py` a Portfolio Manager with injected backend and abstention; `agents/risk_adapter.py` applies `execution.risk` to long proposals. `agents/desk_adapters.py` connects the four desks to the graph requiring evidence and timestamp with timezone, using the oldest of the sources; the gate checks symbol identity and long direction. `agents/portfolio_manager_adapter.py` exposes `pm_decision` and always returns `pending` to the graph. The clock is injectable: without clock it uses the caller's `now`, useful for replay but unable to detect time elapsed during the PM. No real backend, full agentic reasoning or definitive routing. Verified `uv run pytest -q` (200 passed, 1 skipped, 2 warnings) and `uv run ruff check agents/graph.py agents/desks.py agents/desk_adapters.py agents/portfolio_manager.py agents/portfolio_manager_adapter.py agents/risk_adapter.py tests/agents` (passed). The definition of Risk and boundaries remains open in the [wiki](../wiki/system/foundation/codebase-architecture.md#decisione-e-confini--2026-11-05).
 
-Le sezioni storiche successive, inclusa l'attribuzione della topologia agentica a `workflows`, non prevalgono sulla decisione corrente: il grafo agentico sta sotto `agents`.
+Subsequent historical sections, including attribution of agent topology to `workflows`, do not prevail over the current decision: the agent graph is under `agents`.
 
-## Motore dell'ufficio di agenti (MVP)
+## Agent Office engine (MVP)
 
-Il motore sostituisce la review PM sperimentale via un provider LLM generico (rimossa, ADR 0002). Spec: `.scratch/agent-mvp/spec.md`; guida operativa: `docs/office-engine.md`.
+The engine replaces the experimental PM review via a generic LLM provider (removed, ADR 0002). Spec: `.scratch/agent-mvp/spec.md`; operating guide: `docs/office-engine.md`.
 
-- `workflows/office.py` (Office: scheduler, `deliver`, `run`) e `workflows/cycle.py` (CycleRunner: un Ciclo di analisi).
-- `workflows/scheduling.py`: Scheduled task, fusione, limiti di data, traduttori (funzioni pure).
-- `agents/backend.py`: interfaccia `AgentBackend` sostituibile; `agents/fake_backend.py` per i test; `prompts/` con i system prompt (bozze da rivedere).
-- `tools/environment.py`: tool degli agenti per ruolo; nessun tool invia ordini al broker.
-- `execution/order_draft.py`, `risk_gate.py`, `trailing.py`: Bozza dell'ordine, Risk Gate (solo blocca), trailing stop deterministici. `execution/order_flow.py` e `trade_manager.py`: coda di approvazione, invio seriale idempotente, Trade.
-- `storage/office_db.py` (SQLite WAL, migrazioni), `storage/registry.py` (registro asincrono), `storage/retention.py` (downsampling); `data/cache.py` e `data/refresh.py` (dati DB-first).
-- `interface/cli.py` (`trading-agent`) e `bootstrap.py` (cablaggio); `config/office.toml` e `config/office_settings.py`.
+- `workflows/office.py` (Office: scheduler, `deliver`, `run`) and `workflows/cycle.py` (CycleRunner: one Analysis cycle).
+- `workflows/scheduling.py`: Scheduled task, merging, date limits, translators (pure functions).
+- `agents/backend.py`: replaceable `AgentBackend` interface; `agents/fake_backend.py` for tests; `prompts/` with system prompts (drafts to review).
+- `tools/environment.py`: agent tools per role; no tool sends orders to the broker.
+- `execution/order_draft.py`, `risk_gate.py`, `trailing.py`: Order draft, Risk Gate (blocks only), deterministic trailing stop. `execution/order_flow.py` and `trade_manager.py`: approval queue, serial idempotent sending, Trade.
+- `storage/office_db.py` (SQLite WAL, migrations), `storage/registry.py` (async registry), `storage/retention.py` (downsampling); `data/cache.py` and `data/refresh.py` (DB-first data).
+- `interface/cli.py` (`trading-agent`) and `bootstrap.py` (wiring); `config/office.toml` and `config/office_settings.py`.
 
-Il vecchio grafo agentico del prototipo (`agents/desks`, `graph`, `portfolio_manager*`, `research`, `risk*`, `workflows/langgraph_workflow`, `paper_runtime`, `trade_cycle`, `triggers`, `analysis/strategy_state`) è stato rimosso il 2026-11-18 con i relativi test. Il 2026-11-18 sono stati rimossi anche `execution/paper.py` e `execution/risk.py` (sostituiti da `order_flow`, `order_draft` e `risk_gate`). Anche il prototipo legacy (`storage/sqlite.py`, `portfolio.py`, `data/ingestion.py`, `analysis/indicator_worker.py`, `interface/dashboard.py`, `interface/server.py`, la directory `scripts/`, `compose.yaml` e `Dockerfile`) è stato rimosso.
+The old agent graph prototype (`agents/desks`, `graph`, `portfolio_manager*`, `research`, `risk*`, `workflows/langgraph_workflow`, `paper_runtime`, `trade_cycle`, `triggers`, `analysis/strategy_state`) was removed on 2026-11-18 with its tests. On 2026-11-18 `execution/paper.py` and `execution/risk.py` were also removed (replaced by `order_flow`, `order_draft` and `risk_gate`). The legacy prototype (`storage/sqlite.py`, `portfolio.py`, `data/ingestion.py`, `analysis/indicator_worker.py`, `interface/dashboard.py`, `interface/server.py`, the `scripts/` directory, `compose.yaml` and `Dockerfile`) was also removed.
 
-## Obiettivo
+## Objective
 
-Codice leggibile da Luca mentre cresce, con broker, fonti dati, analisi e agenti sostituibili. La wiki adiacente conserva requisiti e decisioni; questo documento presenta una possibile organizzazione del codice. L'ordine attuale richiesto da Luca è struttura → broker Alpaca paper → ulteriori moduli.
+Code readable by Luca as it grows, with broker, data sources, analysis and agents replaceable. The adjacent wiki keeps requirements and decisions; this document presents a possible code organization. The order currently requested by Luca is structure → Alpaca paper broker → further modules.
 
-## Alternative considerate
+## Alternatives considered
 
-| Struttura | Vantaggio | Costo |
+| Structure | Advantage | Cost |
 |---|---|---|
-| Monolite modulare per responsabilità (proposta) | Contratti e implementazioni vicini; aggiunte locali; test offline | Occorre rispettare le dipendenze tra moduli |
-| Layer generici `classes/`, `providers/`, `services/` | Primo orientamento immediato per tipo tecnico | Una funzionalità si disperde tra cartelle e `Provider` diventa ambiguo |
-| Framework di plugin caricati dinamicamente | Estensioni installabili separatamente | Packaging, compatibilità e discovery da gestire prima di un caso concreto |
+| Responsibility modular monolith (proposal) | Contracts and implementations close; local additions; offline tests | Module dependencies must be respected |
+| Generic `classes/`, `providers/`, `services/` layers | Immediate orientation by technical type | A functionality disperses across folders and `Provider` becomes ambiguous |
+| Dynamically loaded plugin framework | Separately installable extensions | Packaging, compatibility and discovery to manage before a concrete case |
 
-Proposta: monolite modulare, composizione esplicita in un punto. Rivalutare plugin dinamici solo se emergerà la necessità di installare estensioni indipendenti. Modularità non equivale a creare una classe per ogni operazione.
+Proposal: modular monolith, explicit composition in one place. Reevaluate dynamic plugins only if the need to install independent extensions arises. Modularity does not mean creating a class for every operation.
 
-## Alberatura di destinazione
+## Destination layout
 
-È una mappa di crescita, non un elenco di directory da creare subito.
+It is a growth map, not a list of directories to create immediately.
 
 ```text
 trading-agent/
-├── .agents/skills/                 # skill di Matt Pocock e altre pertinenti
+├── .agents/skills/                 # Matt Pocock skills and other relevant ones
 ├── AGENTS.md
 ├── README.md
 ├── docs/
-│   ├── architecture.md            # questa proposta
-│   ├── documentation.md           # come mantenere la documentazione
-│   └── research/alpaca-broker.md   # ricerca tecnica con fonti ufficiali
-├── pyproject.toml                 # quando inizierà lo scaffolding
-├── config/                         # impostazioni validate da ambiente
-├── .env.example                   # nomi dei segreti, senza valori reali
+│   ├── architecture.md            # this proposal
+│   ├── documentation.md           # how to maintain documentation
+│   └── research/alpaca-broker.md   # technical research with official sources
+├── pyproject.toml                 # when scaffolding begins
+├── config/                         # environment-validated settings
+├── .env.example                   # secret names, without real values
 ├── agents/ · analysis/ · brokers/ · data/
 ├── execution/ · interface/ · storage/ · tools/ · workflows/
-│   ├── execution/risk_gate.py     # veto deterministico prima del broker
-│   ├── brokers/                   # conto, posizioni, ordini; broker intercambiabili
-│   │   ├── interface.py           # contratto Broker, indipendente da SDK
-│   │   ├── models.py              # dati ed errori normalizzati del broker
-│   │   └── alpaca.py              # AlpacaBroker, SDK confinato qui
-│   ├── data/                      # acquisizione, freshness, rate limit, coordinamento
-│   │   └── providers/             # fonti finanziarie e relativa normalizzazione
-│   ├── storage/                   # DB, migrazioni, repository, dedup e retention
-│   ├── analysis/                  # analisi e calcoli deterministici
-│   │   ├── technical/             # esempi di future aree, create solo quando servono
+│   ├── execution/risk_gate.py     # deterministic veto before broker
+│   ├── brokers/                   # account, positions, orders; interchangeable brokers
+│   │   ├── interface.py           # Broker contract, independent of SDK
+│   │   ├── models.py              # normalized broker data and errors
+│   │   └── alpaca.py              # AlpacaBroker, SDK confined here
+│   ├── data/                      # acquisition, freshness, rate limit, coordination
+│   │   └── providers/             # financial sources and their normalization
+│   ├── storage/                   # DB, migrations, repository, dedup and retention
+│   ├── analysis/                  # analysis and deterministic calculations
+│   │   ├── technical/             # examples of future areas, create only when needed
 │   │   ├── fundamentals/
 │   │   └── backtesting/
-│   ├── tools/                     # capacità esposte agli agenti
-│   ├── agents/                    # singoli agenti, schemi, contesto e prompt
-│   │   └── market/                # esempio di un agente con prompt locale
-│   ├── workflows/                 # topologia LangGraph, trigger e scheduling
-│   ├── execution/                 # guardrail, intent log, invio/recovery, costi e uscite
-│   ├── interface/                 # CLI/UI su contratti applicativi
-│   ├── config.py                  # lettura/validazione parametri e segreti
-│   └── bootstrap.py               # sceglie e collega le implementazioni
+│   ├── tools/                     # capabilities exposed to agents
+│   ├── agents/                    # individual agents, schemas, context and prompts
+│   │   └── market/                # example of an agent with local prompt
+│   ├── workflows/                 # LangGraph topology, triggers and scheduling
+│   ├── execution/                 # guardrails, intent log, send/recovery, costs and exits
+│   ├── interface/                 # CLI/UI on application contracts
+│   ├── config.py                  # parameter and secret reading/validation
+│   └── bootstrap.py               # chooses and connects implementations
 └── tests/
-    ├── brokers/                   # comportamento del contratto e mapping Alpaca
-    ├── fakes/                     # fake offline utilizzabili dai test
-    └── integration/               # prove Alpaca paper esplicite, separate dall'offline
+    ├── brokers/                   # contract behavior and Alpaca mapping
+    ├── fakes/                     # offline fakes usable by tests
+    └── integration/               # explicit Alpaca paper tests, separate from offline
 ```
 
-`brokers/` co-localizza contratto e adapter invece di distribuire la stessa responsabilità tra più layer. La wiki suggerisce nomi diversi (`connectors`, `capabilities`, `orchestration`) ma li dichiara orientativi; qui corrispondono a broker/fonti, `analysis` e `workflows`. Il layout `src/` e il nome `trading_agent` sono approvati con questa alberatura.
+`brokers/` co-locates contract and adapter instead of distributing the same responsibility across layers. The wiki suggests other names (`connectors`, `capabilities`, `orchestration`) but declares them indicative; here they correspond to broker/sources, `analysis` and `workflows`. The `src/` layout and the name `trading_agent` are approved with this layout.
 
-## Regole che rendono la struttura modificabile
+## Rules making the structure modifiable
 
-- I modelli Alpaca non escono da `brokers/alpaca.py`. Chiamanti e test usano dati del progetto.
-- `brokers` parla con il broker; `execution` decide come eseguire un intento già validato, conserva l'intent e riconcilia gli esiti. Il broker non sceglie investimenti.
-- `data` acquisisce e normalizza, con storico DB-first e live decision-critical con write-through secondo la wiki. `data/providers` confina l'SDK OpenBB: `OpenBBProvider` è l'unico adapter dati e delega a `data.openbb_gateway.OpenBBGateway`, che espone l'intero catalogo OpenBB (tutti i vendor, tutti i comandi); entrambi normalizzano OHLCV in `PriceBar`. OpenBB è il single data layer per ogni vendor che copre (yfinance compreso): non esistono adapter diretti duplicati (Yahoo rimosso). Gli agenti non chiamano vendor direttamente. `storage` persiste; non chiama vendor o LLM.
-- `analysis` contiene la complessità di un'analisi; `tools` presenta agli agenti un'interfaccia piccola. Un tool complesso può usare un intero package analitico.
-- `agents` definisce comportamenti riutilizzabili; `workflows` decide chi chiama chi, sequenza, parallelismo e state isolato per ticker/run.
-- `bootstrap.py` è il punto di composizione: sceglie adapter e strumenti e li passa ai chiamanti. I moduli ricevono dipendenze invece di creare client esterni nascosti.
-- Eventuali funzioni numeriche pure rimangono funzioni. Protocollo astratto soltanto dove serve sostituire un'implementazione reale, ad esempio Alpaca e fake offline.
-- UI e dashboard usano contratti applicativi; il database è hub persistente, non un obbligo di far comunicare ogni chiamata Python attraverso SQL.
+- Alpaca models do not leave `brokers/alpaca.py`. Callers and tests use project data.
+- `brokers` talks to the broker; `execution` decides how to execute an already validated intent, keeps the intent and reconciles outcomes. The broker does not choose investments.
+- `data` acquires and normalizes, with DB-first history and live decision-critical with write-through per the wiki. `data/providers` confines the OpenBB SDK: `OpenBBProvider` is the only data adapter and delegates to `data.openbb_gateway.OpenBBGateway`, which exposes the entire OpenBB catalog (all vendors, all commands); both normalize OHLCV into `PriceBar`. OpenBB is the single data layer for every vendor it covers (yfinance included): there are no duplicate direct adapters (Yahoo removed). Agents do not call vendors directly. `storage` persists; it does not call vendor or LLM.
+- `analysis` contains analysis complexity; `tools` presents agents a small interface. A complex tool can use an entire analytic package.
+- `agents` defines reusable behaviors; `workflows` decides who calls whom, sequence, parallelism and isolated state per ticker/run.
+- `bootstrap.py` is the composition point: chooses adapters and tools and passes them to callers. Modules receive dependencies instead of creating hidden external clients.
+- Eventual pure numeric functions remain pure functions. Abstract Protocol only where replacing a real implementation is needed, e.g. Alpaca and offline fakes.
+- UI and dashboard use application contracts; the database is the persistent hub, not an obligation for every Python call to communicate through SQL.
 
-Esempi: aggiungere IBKR modifica `brokers` e la composizione, non gli agenti; aggiungere un'analisi di bilancio modifica `analysis/fundamentals`, il relativo tool e la sua registrazione; cambiare la topologia interessa `workflows`, mantenendo invariati i contratti degli agenti se i loro input/output restano uguali.
+Examples: adding IBKR modifies `brokers` and composition, not agents; adding a balance sheet analysis modifies `analysis/fundamentals`, the related tool and its registration; changing topology concerns `workflows`, keeping agent contracts unchanged if their inputs/outputs remain the same.
 
-## Prima slice Broker: letture implementate
+## First Broker slice: reads implemented
 
 ## Dashboard read-only
 
-La dashboard locale vive in `openbb-ui/` come modulo sostituibile. Il backend
-serve una UI responsive e contratti HTTP di sola lettura (`/health` e
-`/api/dashboard`); non chiama vendor direttamente e non espone mutazioni.
-L'avvio documentato è `./openbb-ui/openbb-ui`, con controllo health idempotente.
-Database e OpenBB restano non collegati finché non viene implementato il
-relativo read model.
+The local dashboard lives in `openbb-ui/` as a replaceable module. The backend serves a responsive UI and read-only HTTP contracts (`/health` and `/api/dashboard`); it does not call vendor directly and does not expose mutations. Documented startup is `./openbb-ui/openbb-ui`, with idempotent health check. Database and OpenBB remain unconnected until the relative read model is implemented.
 
-1. Concordare i dati minimi di conto, posizione e ordine e il contratto di lettura: `get_account()`, `get_positions()`, `get_orders()`.
-2. Con TDD, test offline dello stesso contratto con fake e adapter Alpaca tramite client sostituibile; normalizzare importi, valuta, identificatori, stati ed errori senza far trapelare SDK.
-3. Eventuale prova esplicita su conto Alpaca paper per lettura, quando esistono credenziali. Nessun ordine necessario per questa slice.
-4. Separatamente, aggiungere invio e cancellazione con gestione degli esiti incerti, ricerca tramite ID cliente e intent log persistente, prima di integrare gli agenti.
-5. Integrare la policy limit + SL/TP del progetto, riconciliazione e guardrail: la presenza di un metodo SDK non autorizza un'operazione nella strategia.
+1. Agree on minimum account, position and order data and the read contract: `get_account()`, `get_positions()`, `get_orders()`.
+2. With TDD, offline tests of the same contract with fakes and Alpaca adapter via replaceable client; normalize amounts, currency, identifiers, states and errors without leaking SDK.
+3. Optional explicit test on Alpaca paper account for reading, when credentials exist. No order needed for this slice.
+4. Separately, add sending and cancellation with uncertain-outcome handling, client-ID search and persistent intent log, before integrating agents.
+5. Integrate the project limit + SL/TP policy, reconciliation and guardrails: the presence of an SDK method does not authorize an operation in the strategy.
 
-Controlli mercato aperto e disponibilità dello strumento si aggiungono quando servono al primo flusso ordini. Il contratto cresce per casi verificabili, senza replicare l'intero SDK. Il backend backtest dovrà rispettare gli stessi contratti quando arriverà il suo slice.
+Open market availability and instrument checks are added when needed for the first order flow. The contract grows for verifiable cases, without replicating the whole SDK. The backend backtest will have to respect the same contracts when its slice arrives.
 
-Il paper trading Alpaca richiede `TradingClient(..., paper=True)` e chiavi paper; la documentazione distingue TradingClient dal prodotto Broker API. [TradingClient ufficiale](https://alpaca.markets/sdks/python/api_reference/trading/trading-client.html), [guida Trading](https://alpaca.markets/sdks/python/trading.html). Per vincoli e lifecycle vedere [ricerca Alpaca](research/alpaca-broker.md).
+Alpaca paper trading requires `TradingClient(..., paper=True)` and paper keys; documentation distinguishes TradingClient from the Broker API product. [TradingClient official](https://alpaca.markets/sdks/python/api_reference/trading/trading-client.html), [Trading guide](https://alpaca.markets/sdks/python/trading.html). For constraints and lifecycle see [Alpaca research](research/alpaca-broker.md).
 
-## Ambiente Notizie e Calendario (Runtime & Dashboard)
+## News and Calendar environment (Runtime & Dashboard)
 
-L'ambiente Notizie estende il Runtime unico per centralizzare l'ingestione e la consultazione delle notizie finanziarie e dei calendari macro ed earnings:
-- **Fonti supportate**: Alpaca (con paginazione), RSS/Atom (tramite `RSSNewsProvider` con timeout e validazione URL `http(s)`), OpenBB (`company`, `world`, `economy.calendar`, `equity.calendar.earnings` con gestione graziosa di indisponibilità `unavailable`).
-- **Ingestion Job**: Eseguito periodicamente dallo scheduler del Runtime (`NewsIngestionJob`), deduplica per URL o titolo/fonte, assegna i ticker in modo deterministico e registra `news.ingested` sugli eventi committati.
-- **Traccia d'uso (`news_usage`)**: Registra interazioni di tipo `read` (quando un agente consulta notizie tramite tool), `cited` (citazioni nei messaggi o dossier) e `forwarded` (inoltri operativi da parte di Luca).
-- **Comandi e Contratto API**: Comandi di gestione fonti (`add_news_source`, `set_news_source_enabled`, `remove_news_source`, `refresh_news`, `forward_news`) con `Idempotency-Key` e `X-Actor`, ed endpoint di lettura `/v1/read/news`, `/v1/read/news_item`, `/v1/read/news_sources`, `/v1/read/calendar`.
+The News environment extends the single Runtime to centralize ingestion and consultation of financial news and macro and earnings calendars:
+- **Supported sources**: Alpaca (with pagination), RSS/Atom (via `RSSNewsProvider` with timeout and `http(s)` URL validation), OpenBB (`company`, `world`, `economy.calendar`, `equity.calendar.earnings` with graceful `unavailable` unavailability handling).
+- **Ingestion Job**: run periodically by the Runtime scheduler (`NewsIngestionJob`), deduplicates by URL or title/source, assigns tickers deterministically and registers `news.ingested` on committed events.
+- **Usage trace (`news_usage`)**: records interaction types `read` (when an agent reads news via tool), `cited` (citations in messages or dossiers) and `forwarded` (operational forwards by Luca).
+- **Commands and API contract**: source management commands (`add_news_source`, `set_news_source_enabled`, `remove_news_source`, `refresh_news`, `forward_news`) with `Idempotency-Key` and `X-Actor`, and read endpoints `/v1/read/news`, `/v1/read/news_item`, `/v1/read/news_sources`, `/v1/read/calendar`.
 
-## Tracciabilità alla wiki
+## Traceability to the wiki
 
-- [Confini e sequenza](../wiki/system/foundation/codebase-architecture.md), sezioni «Principio operativo», «Boundary dei package», «Slice 1».
-- [Piano operativo](../wiki/artifacts/piano-operativo-trading-agent.md), principi e fasi 0–1.
-- [Broker ed execution](../wiki/system/execution/execution.md), «Exchange — broker intercambiabili».
-- [Dati e recovery](../wiki/system/data/data-layer.md), freshness e riconciliazione.
-- [Decisioni correnti](../wiki/system/foundation/decision-log.md), precedenza delle decisioni consolidate sulle reference storiche.
+- [Boundaries and sequence](../wiki/system/foundation/codebase-architecture.md), sections "Operating principle", "Package boundaries", "Slice 1".
+- [Operating plan](../wiki/artifacts/piano-operativo-trading-agent.md), principles and phases 0–1.
+- [Broker and execution](../wiki/system/execution/execution.md), "Exchange — interchangeable brokers".
+- [Data and recovery](../wiki/system/data/data-layer.md), freshness and reconciliation.
+- [Current decisions](../wiki/system/foundation/decision-log.md), precedence of consolidated decisions over historical references.
 
-I link alla wiki richiedono entrambe le repository affiancate. L'alberatura è approvata; i tre metodi Broker di lettura sono implementati e descritti in [brokers.md](brokers.md); strategia, ruolo Risk Analyst e UI non vengono risolti da questa proposta.
+Wiki links require both repositories side by side. The layout is approved; the three read-only Broker methods are implemented and described in [brokers.md](brokers.md); strategy, Risk Analyst role and UI are not resolved by this proposal.
 
-## Distribuzione Docker — requisito confermato
+## Docker distribution — confirmed requirement
 
-Luca richiede che il progetto sia distribuibile in produzione con Docker. Il package Python deve essere installabile nell'immagine e avviabile senza dipendenze dal percorso del Mac o dalla wiki locale.
+Luca requires the project to be deployable in production with Docker. The Python package must be installable in the image and startable without dependencies on the Mac path or local wiki.
 
-Il rilascio dovrà includere Dockerfile e procedura di build riproducibile con dipendenze bloccate; configurazione e segreti forniti a runtime; dati persistenti esterni al filesystem effimero del container; log su stdout/stderr; processo senza privilegi e gestione SIGTERM con riconciliazione degli ordini. Paper o live dipende solo dalle credenziali dell'account configurato (un Runtime per account), non da una modalità separata. Il database può essere un servizio separato pur mantenendo l'applicazione come monolite modulare.
+The release must include Dockerfile and reproducible build procedure with locked dependencies; configuration and secrets provided at runtime; persistent data outside the container's ephemeral filesystem; logs on stdout/stderr; unprivileged process and SIGTERM handling with order reconciliation. Paper or live depends only on the configured account credentials (one Runtime per account), not on a separate mode. The database may be a separate service while keeping the application as a modular monolith.
 
-Stato di questo step: packaging `src/` e `.dockerignore` presenti. Dockerfile, comando applicativo, lock delle dipendenze e validazione container arriveranno con il primo flusso eseguibile. Nessuna immagine o distribuzione produzione è attestata da questo scaffolding.
+Status of this step: `src/` packaging and `.dockerignore` present. Dockerfile, application command, dependency lock and container validation will arrive with the first executable flow. No image or production deployment is attested by this scaffolding.
 
-## Market proxy e gate PM — 2026-11-02
+## Market proxy and PM gate — 2026-11-02
 
-Il desk market può ricevere una barra di un proxy indipendente, acquisita tramite il provider e con fonte e timestamp. Una singola quotazione non costituisce analisi macro; non viene persistita in questa slice. Il grafo mantiene il PM `pending` anche se tutti i desk hanno qualche evidenza: la presenza di dati non è una sintesi o un'autorizzazione a fare trading. Il percorso approvato resta intenzionalmente bloccato fino a una vera review PM. L'audit delle decisioni pending indica esplicitamente che manca la review PM; eventuali lacune dei desk e della review tecnica sono indicate come possibili, non accertate.
+The market desk can receive a bar from an independent proxy, acquired via the provider with source and timestamp. A single quote does not constitute macro analysis; it is not persisted in this slice. The graph keeps the PM `pending` even if all desks have some evidence: the presence of data is not a synthesis or authorization to trade. The approved path remains intentionally blocked until a real PM review. The audit of pending decisions explicitly indicates that the PM review is missing; possible desk and technical review gaps are indicated as possible, not ascertained.
 
-## Fundamentals correnti — 2026-11-02
+## Current fundamentals — 2026-11-02
 
-`OpenBBProvider` espone la capitalizzazione corrente (metrica ``market_cap``) con simbolo, fonte e istante di osservazione al desk fundamentals, servita attraverso OpenBB (default vendor ``yfinance``, senza chiave); è un dato singolo, non un'analisi fondamentale completa né una serie point-in-time utilizzabile per backtest. Il ciclo rifiuta osservazioni successive ad `as_of`. Adapter e desk verificati offline con fixture. Freschezza specifica e persistenza non ancora verificate.
+`OpenBBProvider` exposes current market capitalization (metric `market_cap`) with symbol, source and observation instant to the fundamentals desk, served through OpenBB (default vendor `yfinance`, no key); it is a single data point, not a complete fundamental analysis nor a point-in-time series usable for backtest. The cycle rejects observations after `as_of`. Adapter and desk verified offline with fixtures. Specific freshness and persistence not yet verified.
 
-## News e desk sentiment — 2026-11-02
+## News and sentiment desk — 2026-11-02
 
-`AlpacaNewsProvider` normalizza titoli con fonte, URL e data; il ciclo provider può passarli al desk sentiment. Le notizie sono osservazioni, non un punteggio o una conclusione di sentiment. Copertura limitata alle prime 50 notizie della risposta: paginazione, persistenza delle fonti e sintesi LLM restano aperte. Il feed Alpaca news è stato interrogato in sola lettura; il collegamento al desk è verificato con client simulato.
+`AlpacaNewsProvider` normalizes headlines with source, URL and date; the provider cycle can pass them to the sentiment desk. News are observations, not a score or sentiment conclusion. Coverage limited to the first 50 news items of the response: pagination, source persistence and LLM synthesis remain open. The Alpaca news feed was queried read-only; the desk connection was verified with simulated client.
 
-## Provider e desk tecnico — 2026-11-02
+## Provider and technical desk — 2026-11-02
 
-`run_provider_research_cycle` acquisisce barre tramite il provider configurato, le persiste e usa la chiusura dell'ultima barra nell'intervallo richiesto come prezzo e contesto della review tecnica. Il test copre provider simulato → SQLite → desk → decisione pending → HTTP. Calcola ATR Wilder a 14 periodi dalle barre di una sola fonte, rifiutando storico insufficiente o timestamp duplicati, e sostituisce l'ATR preesistente nello state. Richiede un `as_of` esplicito e una soglia `max_age` positiva, rifiutando barre obsolete e intervalli futuri. La soglia è responsabilità del chiamante; anche la sequenza dei timestamp attesi è richiesta esplicitamente e le barre mancanti sono rifiutate. Per barre Alpaca giornaliere la sequenza può essere generata dal calendario Alpaca, usando le sessioni e la mezzanotte America/New_York come etichetta della barra; il controllo è verificato con calendario simulato. Per barre hourly il calendario genera le etichette intere sovrapposte alla sessione regolare, includendo chiusure anticipate e fuso New York; il feed può comunque comprendere dati extended-hours. La verifica delle etichette con un feed IEX reale è puntuale, non una garanzia per tutti i provider. Non sono disponibili evidenze per gli altri desk. Non è pronto per decisioni automatiche di trading.
+`run_provider_research_cycle` acquires bars via the configured provider, persists them and uses the close of the last bar in the requested interval as price and context for the technical review. The test covers simulated provider → SQLite → desk → pending decision → HTTP. It calculates Wilder ATR over 14 periods from bars of a single source, rejecting insufficient history or duplicate timestamps, and replaces the existing ATR in state. It requires an explicit `as_of` and a positive `max_age` threshold, rejecting obsolete bars and future intervals. The threshold is the caller's responsibility; the expected timestamp sequence is also explicitly required and missing bars are rejected. For Alpaca daily bars the sequence can be generated from the Alpaca calendar, using sessions and America/New_York midnight as bar label; the check is verified with simulated calendar. For hourly bars the calendar generates whole labels overlapping the regular session, including early closures and New York timezone; the feed may still include extended-hours data. Label verification with a real IEX feed is punctual, not a guarantee for all providers. No evidence available for other desks. Not ready for automatic trading decisions.
 
-## Evidenze desk — 2026-11-02
+## Desk evidence — 2026-11-02
 
-Il desk tecnico riporta nome, fonte, versione della formula e istante delle valutazioni quantitative effettivamente presenti; non presenta etichette generiche come evidenze. Questo migliora la tracciabilità, ma non verifica autonomamente la validità della fonte né abilita il PM.
+The technical desk reports name, source, formula version and instant of quantitative evaluations actually present; it does not present generic labels as evidence. This improves traceability but does not autonomously verify source validity nor enable the PM.
 
-Il grafo di ricerca lascia `pending` la decisione quando mancano evidenze dei desk o la review tecnica è incompleta; un veto risk resta `rejected`. I desk non tecnici sono ancora placeholder senza provider: questo controllo impedisce al grafo di presentarli come una sintesi approvata, `run_research_cycle` collega il grafo a `TradeCycle` solo per decisioni approvate; l'accesso diretto al ciclo resta un seam di basso livello che richiede uno state approvato dal chiamante. I desk placeholder mantengono la pipeline in attesa. Gli esiti `pending` e `rejected` vengono registrati nel repository decisioni e sono leggibili dalla dashboard; sono audit distinti dalla decisione di invio ordine.
+The research graph leaves `pending` the decision when desk evidence is missing or technical review is incomplete; a risk veto remains `rejected`. Non-technical desks are still placeholders without provider: this control prevents the graph from presenting them as an approved synthesis, `run_research_cycle` connects the graph to `TradeCycle` only for approved decisions; direct cycle access remains a low-level seam requiring a caller-approved state. Placeholder desks keep the pipeline waiting. Outcomes `pending` and `rejected` are recorded in the decisions repository and readable from the dashboard; they are audits distinct from the order-send decision.
 
-## Composizione paper — 2026-11-02
+## Paper composition — 2026-11-02
 
+## Shared risk — 2026-11-02
 
-## Rischio condiviso — 2026-11-02
+`RiskAnalyst` and `TradeCycle` use the same provisional ATR sizing policy in `execution.risk.size_trade`, avoiding a review on a fixed quantity different from the order. The cycle re-evaluates risk before sending; if portfolio or price change, the decision can change. Parameters remain to be validated in backtest. The offline test traverses review, cycle, SQLite and dashboard HTTP with simulated broker: it does not test an Alpaca order nor a complete provider pipeline.
 
-`RiskAnalyst` e `TradeCycle` usano la stessa policy provvisoria di dimensionamento ATR in `execution.risk.size_trade`, evitando una review su quantità fissa diversa dall'ordine. Il ciclo rivaluta il rischio prima dell'invio; se portfolio o prezzo cambiano, la decisione può cambiare. I parametri restano da validare in backtest. Il test offline attraversa review, ciclo, SQLite e dashboard HTTP con broker simulato: non prova un ordine Alpaca né una pipeline provider completa.
+## First module verification — 2026-10-31
 
-## Verifica del primo modulo — 2026-10-31
+Implemented `Broker` (Protocol), project immutable models and `AlpacaBroker` with `get_account`, `get_positions`, `get_orders`. SDK is confined in `brokers/alpaca.py`; contract has no send or cancel methods. Order reading returns a limited window, with explicit filters and nested legs; it promises neither a complete history nor an atomic snapshot across three requests.
 
-Implementati `Broker` (Protocol), modelli immutabili del progetto e `AlpacaBroker` con `get_account`, `get_positions`, `get_orders`. Lo SDK è confinato in `brokers/alpaca.py`; il contratto non ha metodi di invio o cancellazione. La lettura ordini restituisce una finestra limitata, con filtri espliciti e gambe annidate; non promette uno storico completo o uno snapshot atomico tra tre richieste.
+Factories are paper-only; the explicitly injected client remains the caller's responsibility. For SDK 0.44 HTTP timeout, its private session is used only inside the adapter: version pinned `>=0.44,<0.45`, lock 0.44.0 and dedicated regression test. Details, examples and errors in [brokers.md](brokers.md).
 
-Le factory sono paper-only; il client esplicitamente iniettato resta responsabilità del chiamante. Per il timeout HTTP dello SDK 0.44 si usa la sua sessione privata solo dentro l'adapter: versione vincolata `>=0.44,<0.45`, lock 0.44.0 e regression test dedicato. Dettagli, esempi ed errori in [brokers.md](brokers.md).
-
-Suite offline: 25 test passati; 1 prova paper opzionale saltata per impostazione predefinita. Nessuna verifica autenticata del conto di Luca né ordini inviati. Non è un runtime di trading né una validazione del deploy Docker.
+Offline suite: 25 tests passed; 1 optional paper test skipped by default. No authenticated verification of Luca's account nor orders sent. It is not a trading runtime nor a Docker deploy validation.

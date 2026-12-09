@@ -1,64 +1,63 @@
-# Piano di unificazione
+# Unification plan
 
-Branch: `unify/main` (da `main` = `db765d6`), pubblicato nella PR #34. Nessuna cartella o worktree cancellato.
+Branch: `unify/main` (from `main` = `db765d6`), published in PR #34. No folder or worktree deleted.
 
-## Ordine dei merge
+## Merge order
 
-| # | Ramo | Conflitti | Verifica |
+| # | Branch | Conflicts | Verification |
 |---|---|---|---|
-| 0 | `integrate-pages`, `main-merge`, `cockpit-backend-terminale`, `ticker-agents-frontend` | nessuno: già in `main` | n/a |
+| 0 | `integrate-pages`, `main-merge`, `cockpit-backend-terminale`, `ticker-agents-frontend` | none: already in `main` | n/a |
 | 1 | `shadcn-ui-migration` (PR #33) | 0 | pytest 465, typecheck, build |
 | 2 | `configurazioni-frontend` (backend) | 0 | pytest 481 |
-| 3 | `notizie-frontend` (backend) | 6, entrambi i lati | pytest 496 |
-| 4 | `assistente-frontend` (backend) | 9, entrambi i lati, scenario dev a mano | pytest 515 |
+| 3 | `notizie-frontend` (backend) | 6, both sides | pytest 496 |
+| 4 | `assistente-frontend` (backend) | 9, both sides, manual dev scenario | pytest 515 |
 | 5 | `claude/configurazioni-frontend-ui-4e88cd` | 1 (`vite.config.ts`) | typecheck, build |
 | 6 | `claude/notizie-frontend-ui-a38556` | 4 | typecheck, build |
-| 7 | `claude/assistente-frontend-ui-a54415` | 10, base shadcn + funzioni Assistente | typecheck, build |
+| 7 | `claude/assistente-frontend-ui-a54415` | 10, base shadcn + Assistant functions | typecheck, build |
 
-Stato finale: `pytest` 515 passati, `npm run typecheck` e `npm run build` verdi.
+Final state: `pytest` 515 passed, `npm run typecheck` and `npm run build` green.
 
-## Scelte da conoscere
+## Choices to know
 
-- **Migrazioni DB rinumerate.** `009` Configurazioni, `010` Notizie, `011` Bridge. La `012` crea le tabelle di Configurazioni se una vecchia migrazione `009` di un altro ramo aveva già occupato il numero. Verificato su quattro snapshot SQLite con `PRAGMA integrity_check`, senza migrare gli originali.
-- **Shell frontend.** Vince la `Sidebar` shadcn di `main`. Dall'Assistente restano: `/` accende la voce Assistente (`useHomeActive`) e il pannello Bridge è nascosto su `/assistente`.
-- **Sheet.** `onOpenAutoFocus` (Radix) sostituito da `initialFocus={false}` (Base UI).
-- **Pannello Bridge.** `bridge.tsx` prende la versione dell'Assistente, che sostituisce il segnaposto.
+- **DB migrations renumbered.** `009` Settings, `010` News, `011` Bridge. The `012` creates Settings tables if an old migration `009` from another branch already occupied the number. Verified on four SQLite snapshots with `PRAGMA integrity_check`, without migrating originals.
+- **Frontend shell.** The `Sidebar` shadcn from `main` wins. From the Assistant remain: `/` turns on the Assistant voice (`useHomeActive`) and the Bridge panel is hidden on `/assistente`.
+- **Sheet.** `onOpenAutoFocus` (Radix) replaced by `initialFocus={false}` (Base UI).
+- **Bridge panel.** `bridge.tsx` takes the Assistant version, which replaces the placeholder.
 
-## Lavoro non committato salvato
+## Uncommitted work saved
 
-Rami di sicurezza, creati senza toccare i worktree originali:
-`wip/ai-fund-public` (Docker/deploy), `wip/terminale-ui-2026` (frontend alternativo), `wip/backend-terminale`, `wip/github-workflow`.
-`wip/ai-fund-public` è stato integrato; il prototipo `terminal-ui-2026` è conservato come riferimento, fuori dalla build. Gli altri rami di sicurezza restano separati.
+Safety branches, created without touching original worktrees:
+`wip/ai-fund-public` (Docker/deploy), `wip/terminale-ui-2026` (alternative frontend), `wip/backend-terminale`, `wip/github-workflow`.
+`wip/ai-fund-public` has been integrated; the `terminal-ui-2026` prototype is kept as reference, outside the build. The other safety branches remain separate.
 
-## Passaggio al checkout principale
+## Switch to main checkout
 
-1. Dopo il merge della PR #34, verificare che la #33 sia interamente assorbita prima di chiuderla. Rinominare il repository GitHub in `ai-fund`.
-2. Preparare un clone di `main` in un percorso adiacente, senza sovrascrivere `/home/luca/ai-fund`. Verificare il commit e ripetere test offline, typecheck e build.
-3. Copiare `raw/` nel nuovo checkout con permessi privati, verificare contenuti e integrità contro l'originale e controllare con `git check-ignore raw/` e `git ls-files -- raw/` che la cartella sia ignorata e non tracciata. `.gitignore` non retroagisce sulla storia del vecchio repository wiki.
-4. Inventariare e salvare modifiche, rami locali, dati e worktree. Per i worktree `public` e `shadcn-ui-migration`, mantenere i riferimenti Git validi durante lo spostamento (`git worktree move` o `git worktree repair`). Solo dopo la verifica promuovere il clone a `/home/luca/ai-fund`. Nessuna eliminazione degli originali senza conferma specifica.
+1. After PR #34 merge, verify that #33 is fully absorbed before closing it. Rename the GitHub repository to `ai-fund`.
+2. Prepare a clone of `main` in an adjacent path, without overwriting `/home/luca/ai-fund`. Verify the commit and repeat offline tests, typecheck and build.
+3. Copy `raw/` into the new checkout with private permissions, verify contents and integrity against the original and check with `git check-ignore raw/` and `git ls-files -- raw/` that the folder is ignored and not tracked. `.gitignore` does not retroact on the old repository wiki history.
+4. Inventory and save changes, local branches, data and worktrees. For worktrees `public` and `shadcn-ui-migration`, keep Git references valid during move (`git worktree move` or `git worktree repair`). Only after verification promote the clone to `/home/luca/ai-fund`. No deletion of originals without specific confirmation.
 
-## Progetto: wiki locale -> GitHub Wiki
+## Project: local wiki -> GitHub Wiki
 
-Stato rilevato (`/home/luca/trading-agent-wiki`): vault Obsidian con `wiki/` (105 file `.md`, 1,6 MB) e `raw/` (363 file, 383 MB).
-Il repo `cookkie03/trading-agent-wiki` e il repo codice sono **pubblici**.
+Detected state (`/home/luca/trading-agent-wiki`): Obsidian vault with `wiki/` (105 `.md` files, 1.6 MB) and `raw/` (363 files, 383 MB). The repo `cookkie03/trading-agent-wiki` and the code repo are **public**.
 
-### Regola di sicurezza (bloccante)
-La GitHub Wiki di un repo pubblico è pubblica. Pubblicare solo pagine e allegati approvati da `wiki/`, dopo una revisione di contenuti e link. Non pubblicare mai `raw/`:
-- contiene conversazioni personali, videochiamate, audio WhatsApp (`.opus`, `.m4a`) e note giornaliere;
-- pesa 383 MB (le wiki GitHub non sono pensate per questo).
+### Security rule (blocker)
+The GitHub Wiki of a public repo is public. Publish only pages and attachments approved from `wiki/`, after a content and link review. Never publish `raw/`:
+- contains personal conversations, video calls, audio WhatsApp (`.opus`, `.m4a`) and daily notes;
+- weighs 383 MB (GitHub wikis are not meant for this).
 
-Nota: `raw/` oggi è già tracciato (298 file) nel repo pubblico `trading-agent-wiki`. Va valutato a parte se togliere quei file dalla storia pubblica. Non è parte di questa migrazione e non è stato toccato.
-Escludere i file di stato del browser e ogni altro dato locale di autenticazione dalla migrazione.
+Note: `raw/` is already tracked (298 files) in the public repo `trading-agent-wiki`. It should be evaluated separately whether to remove those files from public history. It is not part of this migration and has not been touched.
+Exclude browser state files and any other local authentication data from migration.
 
-### Struttura di destinazione
-- `Home.md`: da `wiki/overview.md`.
-- `_Sidebar.md`: una sezione per cartella (`system`, `strategy`, `prior-art`, `artifacts`, `syntheses`, `_meta`), con un link per pagina.
-- Pagine: **nomi file piatti** (la Wiki GitHub non ha cartelle). Prefisso per evitare collisioni, es. `system-agents-agents.md`. Esistono già nomi duplicati (es. `architecture.md`), quindi il prefisso è obbligatorio.
-- Link: `[[system/foundation/architecture]]` va riscritto come `[[system-foundation-architecture]]` (con script, mappa vecchio->nuovo percorso, report dei link rotti).
-- Media: solo i pochi file in `wiki/` che servono; vanno in `images/` nel repo wiki o committati nel repo codice e linkati. Frontmatter Obsidian e canvas/base: non supportati, da togliere o convertire.
+### Destination structure
+- `Home.md`: from `wiki/overview.md`.
+- `_Sidebar.md`: one section per folder (`system`, `strategy`, `prior-art`, `artifacts`, `syntheses`, `_meta`), with a link per page.
+- Pages: **flat file names** (GitHub Wiki has no folders). Prefix to avoid collisions, e.g. `system-agents-agents.md`. Duplicate names already exist (e.g. `architecture.md`), so the prefix is mandatory.
+- Links: `[[system/foundation/architecture]]` must be rewritten as `[[system-foundation-architecture]]` (with script, old->new path map, broken link report).
+- Media: only the few files in `wiki/` that are needed; they go in `images/` in the wiki repo or committed in the code repo and linked. Obsidian frontmatter and canvas/base: not supported, to remove or convert.
 
-### Procedura
-1. Script in `scripts/wiki_to_github.py` (sola lettura su `trading-agent-wiki/wiki`, scrive in una cartella di output vuota).
-2. Dopo il rename, inizializzare la Wiki dalla UI se necessario. Il repository Wiki di destinazione sarà `https://github.com/cookkie03/ai-fund.wiki.git`.
-3. Controllo a secco: elenco link rotti e collisioni, nessun push.
-4. Push della Wiki solo dopo ok esplicito di Luca.
+### Procedure
+1. Script in `scripts/wiki_to_github.py` (read-only on `trading-agent-wiki/wiki`, writes to an empty output folder).
+2. After the rename, initialize the Wiki from the UI if necessary. The destination Wiki repository will be `https://github.com/cookkie03/ai-fund.wiki.git`.
+3. Dry run: list of broken links and collisions, no push.
+4. Wiki push only after Luca's explicit ok.

@@ -180,7 +180,7 @@ def test_run_once_returns_quickly_while_cycles_run(tmp_path):
 
 def test_exception_inside_cycle_closes_idles_and_frees_slot(tmp_path):
     """An exception inside the cycle body closes the cycle (PM failure is handled as
-    rimando; truly unhandled exceptions close as ``interrupted`` via the run()
+    auto-deferral; truly unhandled exceptions close as ``interrupted`` via the run()
     finally block), returns agents to idle and frees the slot."""
     db = OfficeDB(tmp_path / "exc.db")
     now = datetime(2026, 6, 1, 10, 0, 0, tzinfo=UTC)
@@ -221,7 +221,7 @@ def test_exception_inside_cycle_closes_idles_and_frees_slot(tmp_path):
     assert cycle_id not in office._running_futures
     assert db.count_open_cycles() == 0
 
-    # Cycle closed (PM failure is handled as rimando; truly unhandled exceptions
+    # Cycle closed (PM failure is handled as auto-deferral; truly unhandled exceptions
     # close as interrupted via the run() finally block).
     row = db.get_cycle(cycle_id)
     assert row is not None and row["status"] == "closed"

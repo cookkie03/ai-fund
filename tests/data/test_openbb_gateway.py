@@ -1,4 +1,4 @@
-"""Test per data.openbb_gateway: routing, errori, credenziali, normalizzazione date."""
+"""Test for data.openbb_gateway: routing, errors, credentials, date normalization."""
 
 from datetime import UTC, date, datetime
 
@@ -78,7 +78,7 @@ def test_gateway_run_returns_plain_records_with_utc_dates():
     assert records[0]["symbol"] == "AAPL"
     assert records[0]["date"] == datetime(2024, 1, 2, tzinfo=UTC)
     assert records[0]["close"] == 104.0
-    # I tipi OpenBB non escono: solo dizionari.
+    # OpenBB types don't come out: only dicts.
     assert isinstance(records, list) and isinstance(records[0], dict)
     assert gw._obb.equity.price.calls == [  # noqa: SLF001
         ("AAPL", "2024-01-01", "2024-01-03", "yfinance", "1d")
@@ -115,20 +115,20 @@ def test_gateway_apply_credentials_sets_fields():
 
 def test_gateway_apply_credentials_rejects_unknown_field():
     gw = _gateway()
-    with pytest.raises(OpenBBGatewayError, match="Campo di credenziale OpenBB sconosciuto"):
+    with pytest.raises(OpenBBGatewayError, match="Unknown OpenBB credential field"):
         gw.apply_credentials({"campo_inesistente": "x"})
 
 
 def test_gateway_unknown_route_raises():
     gw = _gateway()
-    with pytest.raises(OpenBBGatewayError, match="Route OpenBB sconosciuta"):
-        gw.run("nessuna.route", "yfinance")
+    with pytest.raises(OpenBBGatewayError, match="Unknown OpenBB route"):
+        gw.run("nonexistent.route", "yfinance")
 
 
 def test_gateway_provider_that_does_not_serve_route_raises():
     gw = _gateway()
-    # "fred" non serve equity.price.historical nel catalogo finto.
-    with pytest.raises(OpenBBGatewayError, match="non serve la route"):
+    # "fred" does not serve equity.price.historical in the fake catalog.
+    with pytest.raises(OpenBBGatewayError, match="does not serve the route"):
         gw.run("equity.price.historical", "fred")
 
 
@@ -142,8 +142,8 @@ def test_gateway_execution_failure_is_not_silent():
     gw = _gateway()
 
     def failing(*, symbol, provider, **kwargs):
-        raise RuntimeError("rete caduta")
+        raise RuntimeError("network down")
 
     gw._obb.equity.price.historical = failing  # noqa: SLF001
-    with pytest.raises(OpenBBGatewayError, match="Esecuzione OpenBB fallita"):
+    with pytest.raises(OpenBBGatewayError, match="OpenBB execution failed"):
         gw.run("equity.price.historical", "yfinance", symbol="AAPL")

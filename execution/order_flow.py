@@ -763,7 +763,7 @@ class OrderFlow:
                 "SELECT 1 FROM order_events WHERE order_id = ? AND event = 'exit_recorded'",
                 (int(local_order["id"]),),
             ).fetchone():
-                return  # chiusura manuale già registrata al momento dell'invio
+                return  # manual close already recorded at submission time
             ticker_to_find = symbol or (local_order["ticker"] if local_order else "")
             if ticker_to_find and self.trade_manager is not None:
                 open_trade = self.db.connection.execute(
@@ -1142,12 +1142,12 @@ class OrderFlow:
                     payload={"order_id": order_id, "reason": rej_reason},
                     actor="order_flow",
                 )
-            # US 62: Write Rimando with reason to PM chat so PM takes it into account
+            # US 62: Write auto-deferral with reason to PM chat so PM takes it into account
             pm_chat_id = self.db.get_or_create_chat("portfolio_manager", order["ticker"])
             self.db.append_message(
                 chat_id=pm_chat_id,
                 author="system",
-                text=f"Rimando: ordine rifiutato. Motivo: {rej_reason}",
+                text=f"Auto-deferred: order rejected. Reason: {rej_reason}",
                 kind="original",
                 ts=ts,
             )

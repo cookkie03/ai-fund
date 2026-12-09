@@ -489,7 +489,7 @@ def build_bridge_tools(
             msg_id = db.append_message(
                 chat_id=chat_id,
                 author="bridge",
-                text=f"[Per conto di Luca]\n{body}",
+                text=f"[On behalf of Luca]\n{body}",
                 kind="original",
                 ts=now_iso,
             )
@@ -573,7 +573,7 @@ def build_bridge_tools(
     )
 
     def h_add_dossier_note(ticker: str, text: str) -> dict[str, Any]:
-        signed_text = f"[Bridge per Luca] {text.strip()}"
+        signed_text = f"[Bridge for Luca] {text.strip()}"
         cmd = AddDossierNote(ticker=ticker, text=signed_text)
         res = handle_add_dossier_note(runtime._ctx, cmd, actor="bridge")
         return {"ok": res.ok, "data": res.data, "reasons": res.reasons}
@@ -581,7 +581,7 @@ def build_bridge_tools(
     tools.append(
         make_tool(
             "add_dossier_note",
-            "Add an authoritative note to a ticker dossier signed 'Bridge per Luca'.",
+            "Add an authoritative note to a ticker dossier signed 'Bridge for Luca'.",
             schemas.AddDossierNoteInput,
             h_add_dossier_note,
         )

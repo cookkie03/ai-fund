@@ -1,43 +1,43 @@
-# Handoff: pagina Ufficio del cockpit (Impeccable, code-led)
+# Handoff: Office cockpit page (Impeccable, code-led)
 
-Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (ex `docs/agent-restart`, contiene shell e Terminale in stile Legend). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: commit e push sul tuo branch (non su `feat/cockpit-frontend`: l'unione la decide Luca).
+Repo `/home/luca/trading-agent`, starting branch `feat/cockpit-frontend` (ex `docs/agent-restart`, contains shell and Terminal in Legend style). Reply in English, concise, action before explanation. At the end: commit and push on your branch (not on `feat/cockpit-frontend`: the merge is decided by Luca).
 
-## Da leggere prima
+## To read before
 
-`PRODUCT.md`, `docs/frontend.md` (regole vincolanti, sezioni sulla rifinitura e sullo stile Legend), `.scratch/cockpit/brief-office.md` (brief confermato da Luca), `DESIGN.md` e `.impeccable/design.json` (sistema Legend già approvato), `docs/dashboard.md` (API del Runtime), il codice di shell e Terminale in `frontend/src/`.
+`PRODUCT.md`, `docs/frontend.md` (binding rules, refinement and Legend style sections), `.scratch/cockpit/brief-office.md` (brief confirmed by Luca), `DESIGN.md` and `.impeccable/design.json` (Legend system already approved), `docs/dashboard.md` (Runtime API), the shell and Terminal code in `frontend/src/`.
 
-## Ambiente: leggere bene
+## Environment: read carefully
 
-Claude gira su un PC Linux headless (`192.168.68.107`, utente `luca`); Luca usa l'app Claude su un MacBook. **Luca vuole l'esperienza Impeccable completa.** Ogni pagina da aprire va servita qui (per Impeccable `IMPECCABLE_QUESTION_FORCE=1`) e a Luca va dato il comando da lanciare sul Mac:
+Claude runs on a headless Linux PC (`192.168.68.107`, user `luca`); Luca uses the Claude app on a MacBook. **Luca wants the full Impeccable experience.** Every page to open must be served here (for Impeccable `IMPECCABLE_QUESTION_FORCE=1`) and Luca must be given the command to run on the Mac:
 
 ```bash
 ssh -N -L 5174:127.0.0.1:5174 luca@192.168.68.107
 ```
 
-poi `open http://127.0.0.1:5174/ufficio`. Dev server con dati finti: `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit-ufficio.db`, Vite sulla 5174 con proxy verso 8766.
+then `open http://127.0.0.1:5174/ufficio`. Dev server with fake data: `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit-ufficio.db`, Vite on 5174 with proxy to 8766.
 
-## Decisioni già prese (non rimetterle in discussione)
+## Decisions already made (do not reopen)
 
-- Mode **Operate**, build **code-led**, mondo **Legend** esistente: estendi il sistema di `DESIGN.md`, niente nuove direzioni. Riferimenti: app di Claude, Slack, Linear.
-- Struttura: panoramica dell'ufficio, poi vista agente a tre zone (agenti e loro **più chat**, conversazione, stream dei tool con blocchi espandibili). Azioni: scrivere (`say` sul topic), assegnare un task (`enqueue_task`), costi e token per agente. Dettagli nel brief.
-- Il collega jolly: Luca legge e scrive gli stessi ambienti degli agenti via Runtime; ogni messaggio mostra il suo autore.
-- Stack e componenti già presenti in `frontend/`: riusa shell, client tipizzato di `/v1`, SSE con replay, stati, scorciatoie e layout ridimensionabile del Terminale.
+- Mode **Operate**, build **code-led**, existing **Legend** world: extend `DESIGN.md` system, no new direction. References: Claude app, Slack, Linear.
+- Structure: office overview, then three-zone agent view (agents and their **multiple chats**, conversation, tool stream with expandable blocks). Actions: write (`say` on topic), assign a task (`enqueue_task`), costs and tokens per agent. Details in brief.
+- The jack-of-all-trades colleague: Luca reads and writes the same agent environments via Runtime; every message shows its author.
+- Stack and components already present in `frontend/`: reuse shell, typed `/v1` client, SSE with replay, states, shortcuts and resizable Terminal layout.
 
-## Flusso Impeccable
+## Impeccable flow
 
-1. `.claude/skills/impeccable/scripts/impeccable context --target frontend/src` una volta, poi `reference/new-work.md` per una nuova superficie in un mondo esistente; surface brief dell'Ufficio con `impeccable surface-brief write`.
-2. Leggi `reference/craft-floor.md` prima di ogni modifica UI.
-3. Costruisci panoramica, vista agente, stream dei tool, azioni e tutti gli stati del brief, desktop e 390 px.
-4. Verifica: `impeccable first-viewport ... --capture .impeccable/review` (desktop e 390 px), `impeccable detect`, screenshot Playwright, poi finish review, `/impeccable critique` e `/impeccable audit` e aggiornamento di `DESIGN.md`. Se i subagenti non rispondono, esegui le valutazioni inline secondo le rubric.
+1. `.claude/skills/impeccable/scripts/impeccable context --target frontend/src` once, then `reference/new-work.md` for a new surface in an existing world; Office surface brief with `impeccable surface-brief write`.
+2. Read `reference/craft-floor.md` before every UI change.
+3. Build overview, agent view, tool stream, actions and all brief states, desktop and 390 px.
+4. Verify: `impeccable first-viewport ... --capture .impeccable/review` (desktop and 390 px), `impeccable detect`, Playwright screenshots, then finish review, `/impeccable critique` and `/impeccable audit` and `DESIGN.md` update. If subagents don't respond, run inline evaluations per rubric.
 
-## Dipendenze dal backend
+## Backend dependencies
 
-Un'altra sessione aggiunge al Runtime `agents`, `chat_topics`, `tool_calls`, `usage`, gli eventi SSE `chat.message`, `tool.called`, `agent.status` e lo scenario di sviluppo (`.scratch/cockpit/handoff-backend-office.md`). Finché non è sul tuo branch: costruisci con gli endpoint esistenti (`chat`, `say`, `enqueue_task`, `cycles`, `cycle`) e metti i dati mancanti dietro adattatori tipizzati con i contratti del handoff backend; niente dati inventati in produzione. Quando il branch del backend è pronto, chiedi a Luca se unirlo.
+Another session adds to Runtime `agents`, `chat_topics`, `tool_calls`, `usage`, SSE events `chat.message`, `tool.called`, `agent.status` and dev scenario (`.scratch/cockpit/handoff-backend-office.md`). Until it's on your branch: build with existing endpoints (`chat`, `say`, `enqueue_task`, `cycles`, `cycle`) and put missing data behind typed adapters with backend handoff contracts; no invented data in production. When backend branch is ready, ask Luca whether to merge it.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere sorgenti; `graphify update .` dopo modifiche al codice.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo con `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non toccare il backend (`runtime/`, `storage/`, `scripts/`): lo fa l'altra sessione.
-- Wiki e docs le aggiorna la sessione principale: annota in `.scratch/cockpit/wiki-notes-office.md` cosa andrebbe registrato.
+- graphify: `graphify query "<question>"` before reading sources; `graphify update .` after changes.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only with `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not touch backend (`runtime/`, `storage/`, `scripts/`): the other session does it.
+- Wiki and docs are updated by main session: annotate in `.scratch/cockpit/wiki-notes-office.md` what to register in the wiki.

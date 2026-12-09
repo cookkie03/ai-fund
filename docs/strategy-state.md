@@ -1,24 +1,24 @@
 # Strategy state
 
-Stato: **contratto iniziale implementato e verificato** il 2026-11-01. Non è ancora lo schema LangGraph finale.
+Status: **initial contract implemented and verified** as of 2026-11-01. Not yet the final LangGraph schema.
 
-## Scopo
+## Scope
 
-`StrategyState` rappresenta una valutazione deterministica di un simbolo per una specifica strategia e run. La struttura comune resta stabile mentre ogni strategia porta i propri parametri in `StrategyDefinition.parameters` e le proprie feature in `MarketContext.features`.
+`StrategyState` represents a deterministic evaluation of a symbol for a specific strategy and run. The common structure stays stable while each strategy brings its own parameters in `StrategyDefinition.parameters` and its own features in `MarketContext.features`.
 
-Questo evita di codificare nel contratto campi come `sma_20`, che appartengono alla definizione/versione della strategia e alla provenance del segnale, non all'identità dello state.
+This avoids encoding fields like `sma_20` in the contract, which belong to the strategy definition/version and signal provenance, not to state identity.
 
-## Contratto corrente
+## Current contract
 
-- `StrategyDefinition`: identità, famiglia, timeframe, modalità direzionale e parametri versionati.
-- `MarketContext`: prezzo di riferimento, source watermark e feature numeriche.
-- `Signal`: direzione (`long`, `short`, `flat`), score normalizzato tra -1 e 1 e motivazione.
-- `RiskPlan`: stop loss e quantità per segnali non flat.
-- `StrategyState`: `run_id`, simbolo, data di valutazione, definizione, contesto, segnale e piano rischio.
+- `StrategyDefinition`: identity, family, timeframe, directional mode and versioned parameters.
+- `MarketContext`: reference price, source watermark and numeric features.
+- `Signal`: direction (`long`, `short`, `flat`), normalized score between -1 and 1 and motivation.
+- `RiskPlan`: stop loss and quantity for non-flat signals.
+- `StrategyState`: `run_id`, symbol, evaluation date, definition, context, signal and risk plan.
 
-`is_ready_for_trade()` considera pronto uno state `flat` senza piano rischio; un segnale operativo richiede un `RiskPlan`. Le regole specifiche della strategia rifiutano direzioni incompatibili, ad esempio `short` per `long_only`.
+`is_ready_for_trade()` considers a `flat` state without a risk plan ready; an operational signal requires a `RiskPlan`. Strategy-specific rules reject incompatible directions, e.g. `short` for `long_only`.
 
-## Esempio MVP
+## MVP example
 
 ```python
 StrategyDefinition(
@@ -31,13 +31,13 @@ StrategyDefinition(
 )
 ```
 
-Le finestre, gli indicatori e le regole operative appartengono alla definizione versionata della strategia; verranno chiusi nel protocollo di backtest. Il contratto è deliberatamente più generico per supportare, in seguito, mean reversion, pairs trading o strategie multi-feature senza cambiare la forma base.
+Windows, indicators and operational rules belong to the versioned strategy definition; they will be closed in the backtest protocol. The contract is deliberately more general to support, later, mean reversion, pairs trading or multi-feature strategies without changing the base form.
 
-## Limiti consapevoli
+## Known limits
 
-- Non serializza ancora lo state per LangGraph o SQLite.
-- Non contiene ancora provenance individuale per ogni feature, costi, portfolio context o audit trail.
-- Non autorizza ordini: il risk gate e l'execution sono moduli successivi.
-- `parameters` e `features` sono flessibili ma devono ricevere una validazione specifica quando verrà implementata una strategia concreta.
+- Does not yet serialize state for LangGraph or SQLite.
+- Does not yet contain per-feature provenance, costs, portfolio context or audit trail.
+- Does not authorize orders: the risk gate and execution are later modules.
+- `parameters` and `features` are flexible but must receive specific validation when a concrete strategy is implemented.
 
-Pagine correlate: `wiki/system/investment/state-schemas.md`, `wiki/strategy/index.md`, `wiki/system/quant/quant-backtesting.md`.
+Related pages: `wiki/system/investment/state-schemas.md`, `wiki/strategy/index.md`, `wiki/system/quant/quant-backtesting.md`.

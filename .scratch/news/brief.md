@@ -1,22 +1,22 @@
-# Brief: pagina Notizie
+# Brief: News page
 
-Decisioni di Luca del 2026-11-24, che completano quella del 2026-11-20 (wiki `system/interface/frontend-module.md`: «Notizie: l'ambiente news degli agenti, con gli stessi tool: Luca legge, filtra, seleziona e invia notizie agli agenti»). Branch della pagina: **`notizie-frontend`** (backend e frontend insieme, PR verso `main` con CI verde).
+Luca's decisions of 2026-11-24, which complete the one of 2026-11-20 (wiki `system/interface/frontend-module.md`: «News: the agents' news environment, with the same tools: Luca reads, filters, selects and sends news to the agents»). Page branch: **`notizie-frontend`** (backend and frontend together, PR to `main` with green CI).
 
-## Cosa è
+## What it is
 
-`/notizie` è lo stesso ambiente notizie che usano gli agenti, aperto a Luca come collega: le stesse fonti, salvate nel DB del Runtime, lette dagli agenti con i loro tool e da Luca nella pagina. Luca legge, filtra, vede quali agenti hanno usato una notizia e la inoltra a chi deve pesarla.
+`/notizie` is the same news environment the agents use, opened to Luca as a colleague: the same sources, saved in the Runtime DB, read by the agents with their tools and by Luca in the page. Luca reads, filters, sees which agents have used a news item and forwards it to whoever must weigh it.
 
-## Decisioni
+## Decisions
 
-1. **Fonti: tutte.** Alpaca (come oggi), **feed RSS** che Luca aggiunge e toglie, **OpenBB** (notizie per società e mondo), **calendario macro ed earnings** (CPI, FOMC, trimestrali). Una sola ingestione nel Runtime per agenti e pagina; ogni notizia porta fonte e provider.
-2. **Invio: inoltro con nota.** Luca sceglie un agente o un ticker (va all'agente del ticker `ticker:<SYM>`), aggiunge una nota sua; la notizia arriva nella chat del destinatario come parere da pesare, non come ordine.
-3. **Layout: flusso + lettore + uso.** Flusso filtrabile (ticker, tema, fonte, provider, portafoglio/watchlist, ricerca), lettore a destra, e per ogni notizia la traccia d'uso: quali agenti l'hanno letta, citata o ricevuta, con link al ciclo e alla chat. Calendario macro/earnings accanto al flusso.
-4. **Nessuna sintesi LLM nella pagina.** Solo lettura; per un riassunto Luca chiede al Bridge. Etichette di ticker deterministiche, niente costi LLM continui.
+1. **Sources: all of them.** Alpaca (as today), **RSS feeds** that Luca adds and removes, **OpenBB** (company and world news), **macro and earnings calendar** (CPI, FOMC, earnings). A single ingestion in the Runtime for agents and page; every news item carries source and provider.
+2. **Sending: forward with a note.** Luca chooses an agent or a ticker (it goes to the ticker agent `ticker:<SYM>`), adds a note of his own; the news item arrives in the recipient's chat as an opinion to weigh, not as an order.
+3. **Layout: stream + reader + usage.** Filterable stream (ticker, theme, source, provider, portfolio/watchlist, search), reader on the right, and for each news item the usage trace: which agents read, cited or received it, with links to the cycle and the chat. Macro/earnings calendar next to the stream.
+4. **No LLM summary in the page.** Read-only; for a summary Luca asks the Bridge. Deterministic ticker labels, no continuous LLM costs.
 
-## Regole che non cambiano
+## Rules that do not change
 
-Runtime unico writer, comandi con `Idempotency-Key` e `X-Actor`, eventi nella stessa transazione; le notizie sono osservazioni, non punteggi; il parere di Luca è un'opinione che gli agenti pesano; nessuna distinzione paper/live.
+Single-writer Runtime, commands with `Idempotency-Key` and `X-Actor`, events in the same transaction; news items are observations, not scores; Luca's opinion is an opinion the agents weigh; no paper/live distinction.
 
-## Fuori scope ora
+## Out of scope for now
 
-Sintesi o punteggi di sentiment automatici, social (X, Reddit), notifiche push, paywall e scraping del testo integrale oltre quanto la fonte fornisce.
+Automatic summaries or sentiment scores, social (X, Reddit), push notifications, paywalls and full-text scraping beyond what the source provides.

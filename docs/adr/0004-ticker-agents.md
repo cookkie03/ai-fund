@@ -1,22 +1,22 @@
-# 0004. Agenti del ticker e scheda del ticker
+# 0004. Ticker agents and ticker card
 
-- **Stato**: Accettato
-- **Data**: 2026-11-22
-- **Autore**: Backend team
+- **Status**: Accepted
+- **Date**: 2026-11-22
+- **Author**: Backend team
 
-## Contesto
+## Context
 
-In precedenza il Portfolio Manager apriva direttamente un ciclo per ciascun ticker, coordinando gli specialisti nella chat del titolo. Questa struttura appesantiva il ruolo del PM e mancava di un documento persistente e strutturato da consultare prima delle decisioni.
+Previously the Portfolio Manager opened a cycle directly for each ticker, coordinating specialists in the ticker's chat. This structure weighed on the PM role and lacked a persistent, structured document to consult before decisions.
 
-## Decisione
+## Decision
 
-1. **Agenti del ticker**: viene introdotto il ruolo `ticker:<SIMBOLO>` (`ticker_agent`) che coordina gli specialisti, aggiorna la scheda e sottopone una proposta al PM (`submit_proposal`) senza poter piazzare ordini.
-2. **Portfolio Manager a livello di portafoglio**: confronta le proposte aperte (`read_proposals`), valuta cassa, posizioni e concentrazione, quindi decide con `decide_proposal` (`accept`, `defer`, `reject`, `ask`).
-3. **Scheda del ticker (Dossier)**: `ticker_state` evolve in una scheda strutturata e versionata (`dossier_versions`), con autore, data di riferimento, confidenza e marcatura deterministica `stale`. I comandi `add_dossier_note` permettono all'utente di aggiungere pareri senior firmati e idempotenti.
-4. **Risk Gate invariato**: `accept` avvia sempre la verifica deterministica del Risk Gate prima dell'inoltro al broker.
+1. **Ticker agents**: the `ticker:<SYMBOL>` role (`ticker_agent`) is introduced, which coordinates specialists, updates the card and submits a proposal to the PM (`submit_proposal`) without being able to place orders.
+2. **Portfolio Manager at portfolio level**: compares open proposals (`read_proposals`), evaluates cash, positions and concentration, then decides with `decide_proposal` (`accept`, `defer`, `reject`, `ask`).
+3. **Ticker card (Dossier)**: `ticker_state` evolves into a structured, versioned card (`dossier_versions`), with author, reference date, confidence and deterministic `stale` marking. `add_dossier_note` commands allow the user to add signed, idempotent senior opinions.
+4. **Risk Gate unchanged**: `accept` always starts the deterministic Risk Gate verification before forwarding to the broker.
 
-## Conseguenze
+## Consequences
 
-- Separazione netta tra proposta del ticker e allocazione complessiva di portafoglio.
-- Storico delle versioni consultabile (`dossier_history`), con piena compatibilità per i client esistenti.
-- Eventi dedicati per scheda e proposte (`dossier.updated`, `proposal.submitted`, `proposal.decided`).
+- Clear separation between ticker proposal and overall portfolio allocation.
+- Version history consultable (`dossier_history`), with full compatibility for existing clients.
+- Dedicated events for card and proposals (`dossier.updated`, `proposal.submitted`, `proposal.decided`).

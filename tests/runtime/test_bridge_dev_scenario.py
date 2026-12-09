@@ -1,4 +1,4 @@
-"""Tests verifying the dev cockpit scenario extension for Assistente & Bridge Agent."""
+"""Tests verifying the dev cockpit scenario extension for Assistant & Bridge Agent."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def test_dev_cockpit_scenario_seeds_four_bridge_conversations_with_required_prop
             for m in c1["messages"]
         )
         assert any(
-            m["author"] == "bridge" and "supporto di AMD" in m["text"]
+            m["author"] == "bridge" and "AMD support" in m["text"]
             for m in c1["messages"]
         )
 

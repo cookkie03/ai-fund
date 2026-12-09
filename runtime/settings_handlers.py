@@ -56,7 +56,7 @@ def handle_update_settings(ctx: Any, cmd: UpdateSettings, actor: str) -> Command
             return CommandResult(ok=False, reasons=exc.reasons)
 
     if "approval_mode" in cmd.changes and not cmd.confirm:
-        return CommandResult(ok=False, reasons=["approval_mode richiede confirm: true (azione su capitale)"])
+        return CommandResult(ok=False, reasons=["approval_mode requires confirm: true (capital action)"])
 
     try:
         with ctx.office.db.transaction():
@@ -73,7 +73,7 @@ def handle_restore_settings(ctx: Any, cmd: RestoreSettings, actor: str) -> Comma
     versions = ctx.office.db.list_settings_versions(limit=200)
     target = next((v for v in versions if int(v["version"]) == cmd.version), None)
     if target and "approval_mode" in json.loads(target["after_json"]) and not cmd.confirm:
-        return CommandResult(ok=False, reasons=["Il ripristino tocca approval_mode e richiede confirm: true (azione su capitale)"])
+        return CommandResult(ok=False, reasons=["The restore touches approval_mode and requires confirm: true (capital action)"])
     try:
         with ctx.office.db.transaction():
             res = store.restore(cmd.version, cmd.reason, actor)
@@ -97,7 +97,7 @@ def handle_update_prompt(ctx: Any, cmd: UpdatePrompt, actor: str) -> CommandResu
         return CommandResult(ok=True, data={"agent": canonical, "diff": diff, "chars": len(cmd.text)})
 
     if not cmd.reason or not cmd.reason.strip():
-        return CommandResult(ok=False, reasons=["Il motivo è obbligatorio"])
+        return CommandResult(ok=False, reasons=["The reason is required"])
 
     with ctx.office.db.transaction():
         version, chars = ctx.office.db.insert_prompt_version(
@@ -119,17 +119,17 @@ def handle_update_prompt(ctx: Any, cmd: UpdatePrompt, actor: str) -> CommandResu
 def handle_restore_prompt(ctx: Any, cmd: RestorePrompt, actor: str) -> CommandResult:
     canonical = normalize_agent_name(cmd.agent)
     if not cmd.reason or not cmd.reason.strip():
-        return CommandResult(ok=False, reasons=["Il motivo è obbligatorio"])
+        return CommandResult(ok=False, reasons=["The reason is required"])
     versions = ctx.office.db.list_prompt_versions(canonical, limit=200)
     target = next((v for v in versions if int(v["version"]) == cmd.version), None)
     if not target:
-        return CommandResult(ok=False, reasons=[f"Versione prompt {cmd.version} non trovata per {canonical}"])
+        return CommandResult(ok=False, reasons=[f"Prompt version {cmd.version} not found for {canonical}"])
 
     with ctx.office.db.transaction():
         version, chars = ctx.office.db.insert_prompt_version(
             agent=canonical,
             actor=actor,
-            reason=f"Ripristino v{cmd.version}: {cmd.reason.strip()}",
+            reason=f"Restore v{cmd.version}: {cmd.reason.strip()}",
             text=target["text"],
         )
         if hasattr(ctx, "event_log") and ctx.event_log is not None:
@@ -145,7 +145,7 @@ def handle_restore_prompt(ctx: Any, cmd: RestorePrompt, actor: str) -> CommandRe
 def handle_set_secret(ctx: Any, cmd: SetSecret, actor: str) -> CommandResult:
     manager = SecretsManager()
     if cmd.name in ("ALPACA_API_KEY", "ALPACA_SECRET_KEY") and not cmd.confirm:
-        return CommandResult(ok=False, reasons=["Le chiavi del broker richiedono confirm: true"])
+        return CommandResult(ok=False, reasons=["Broker keys require confirm: true"])
 
     try:
         res = manager.set(cmd.name, cmd.value, actor, cmd.reason)
@@ -165,7 +165,7 @@ def handle_set_secret(ctx: Any, cmd: SetSecret, actor: str) -> CommandResult:
 
 def handle_clear_secret(ctx: Any, cmd: ClearSecret, actor: str) -> CommandResult:
     if not cmd.confirm:
-        return CommandResult(ok=False, reasons=["clear_secret richiede confirm: true"])
+        return CommandResult(ok=False, reasons=["clear_secret requires confirm: true"])
     manager = SecretsManager()
     try:
         manager.clear(cmd.name, actor, cmd.reason)
@@ -186,7 +186,7 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
     manager = SecretsManager()
     target = cmd.target.lower()
     ok = True
-    detail = "Connessione riuscita (mock/simulata)"
+    detail = "Connection succeeded (mock/simulated)"
 
     env = getattr(ctx, "env", None) or os.environ
 
@@ -194,9 +194,9 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
         key = manager.get("LLM_API_KEY", env=env)
         if not key:
             ok = False
-            detail = "LLM_API_KEY non impostata"
+            detail = "LLM_API_KEY not set"
         else:
-            detail = "Chiave LLM configurata"
+            detail = "LLM key configured"
             base_url = env.get("LLM_BASE_URL", "").strip()
             if base_url:
                 try:
@@ -208,17 +208,17 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
                             headers={"Authorization": f"Bearer {key}"},
                         )
                     if resp.is_success:
-                        detail = "LLM endpoint raggiunto"
+                        detail = "LLM endpoint reached"
                     else:
                         detail = f"LLM endpoint HTTP {resp.status_code}"
                 except Exception:  # network may be unavailable; key presence is the gate
-                    detail = "Chiave LLM configurata, endpoint non raggiungibile"
+                    detail = "LLM key configured, endpoint unreachable"
     elif target == "alpaca":
         k1 = manager.get("ALPACA_API_KEY", env=env)
         k2 = manager.get("ALPACA_SECRET_KEY", env=env)
         if not k1 or not k2:
             ok = False
-            detail = "Coppia chiavi Alpaca incompleta"
+            detail = "Incomplete Alpaca key pair"
 
     for name in KNOWN_SECRETS:
         if target in name.lower() or (target == "alpaca" and "ALPACA" in name):

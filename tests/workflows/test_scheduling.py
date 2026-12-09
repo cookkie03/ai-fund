@@ -192,23 +192,23 @@ def test_route_task():
     assert route_task(task_aapl, open_cycles=set()) == "new_cycle"
 
 
-def test_translators_italian_uniform_sections():
+def test_prompt_builder_uniform_sections():
     task = ScheduledTask(
         task_id="t1",
         agent="Portfolio Manager",
         chat="AAPL",
         when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
         source=TaskSource.ALERT_PRICE,
-        reason="Prezzo sotto MA200",
-        data={"prezzo": Decimal("145.00"), "ma200": Decimal("150.00")},
+        reason="Price below MA200",
+        data={"price": Decimal("145.00"), "ma200": Decimal("150.00")},
     )
     prompt = translate_task(task)
-    assert "Fonte:" in prompt
+    assert "Source:" in prompt
     assert "Ticker:" in prompt
-    assert "Motivo:" in prompt
-    assert "Dati:" in prompt
+    assert "Reason:" in prompt
+    assert "Data:" in prompt
     assert "AAPL" in prompt
-    assert "Prezzo sotto MA200" in prompt
+    assert "Price below MA200" in prompt
 
 
 def test_translators_all_sources():
@@ -228,14 +228,14 @@ def test_translators_all_sources():
             chat="AAPL",
             when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
             source=source,
-            reason="Motivo di test",
-            data={"dettaglio": "valore"},
+            reason="Reason for test",
+            data={"detail": "value"},
         )
         prompt = translate_task(task)
-        assert "Fonte:" in prompt
+        assert "Source:" in prompt
         assert "Ticker:" in prompt
-        assert "Motivo:" in prompt
-        assert "Dati:" in prompt
+        assert "Reason:" in prompt
+        assert "Data:" in prompt
 
 
 def test_record_task_failure_backoff():

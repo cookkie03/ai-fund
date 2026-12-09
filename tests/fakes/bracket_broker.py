@@ -99,13 +99,13 @@ class FakeBracketBroker:
         residual_stop: Decimal | None,
         residual_target: Decimal | None,
     ):
-        """Vendita immediata al prezzo di mercato configurato; il bracket diventa residuo."""
+        """Immediate sale at the configured market price; the bracket becomes residual."""
         from execution.position_exits import CloseResult
 
         price = Decimal(str(limit_price)) if order_type == "limit" and limit_price is not None \
             else self.market_prices.get(symbol)
         if price is None:
-            raise RuntimeError(f"Nessun prezzo di mercato per {symbol}")
+            raise RuntimeError(f"No market price for {symbol}")
         if bracket_order_id and bracket_order_id in self.orders:
             self.orders[bracket_order_id].status = "cancelled"
             self.cancelled_orders.append(bracket_order_id)

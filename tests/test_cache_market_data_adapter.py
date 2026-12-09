@@ -1,4 +1,4 @@
-"""CacheMarketDataAdapter: ultime barre in ordine cronologico, nessun prezzo inventato."""
+"""CacheMarketDataAdapter: latest bars in chronological order, no invented prices."""
 
 import pytest
 

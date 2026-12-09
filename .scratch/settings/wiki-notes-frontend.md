@@ -1,26 +1,26 @@
-# Configurazioni — note per il wiki (frontend)
+# Settings — notes for the wiki (frontend)
 
-Branch: `claude/configurazioni-frontend-ui-4e88cd`. Pagina `/configurazioni` (e `/configurazioni/:section[/:agent]`), sezioni `agenti`, `chiavi`, `mercato`, `dati`, `salute`.
+Branch: `claude/configurazioni-frontend-ui-4e88cd`. Page `/configurazioni` (and `/configurazioni/:section[/:agent]`), sections `agenti`, `chiavi`, `mercato`, `dati`, `salute`.
 
-## Da registrare nel wiki
+## To record in the wiki
 
-- **Struttura**: indice delle sezioni con una riga di stato ciascuna + gruppo «Altrove» (Limiti di rischio → `/portafoglio?tab=risk`, Notizie, Terminale, Ufficio). Su telefono l'indice è la pagina e ogni sezione è una pagina a sé.
-- **Impostazioni in bozza**: si modificano in riga, la barra in basso dice «N modifiche · Rivedi»; il pannello di revisione chiama `update_settings` con `dry_run: true`, mostra accettate/rifiutate e avvisi alla lettera, chiede il motivo e, per le voci `capital`, la conferma (`confirm: true`). Storico per sezione con Ripristina (`restore_settings`).
-- **Prompt**: editor nella sezione Agenti, diff affiancato/unificato, versione N+1 con motivo, versioni con Ripristina (`restore_prompt`). Vale dal ciclo successivo.
-- **Chiavi in sola scrittura**: campo password non controllato, mai precompilato, svuotato prima che la richiesta risponda; `set_secret` non passa da una mutation di react-query (la MutationCache terrebbe le variabili); il risultato è ricostruito campo per campo. Verificato con Playwright: il valore non compare in DOM, valori degli input, storage, URL, history, console; esce solo nel body di `POST /v1/commands/set_secret`. Le chiavi del broker richiedono la conferma esplicita; quelle da ambiente non si rimuovono dal cockpit.
-- **Deep link Portafoglio**: `?tab=` (`risk`, …) apre la scheda indicata; ha la precedenza sulla scheda ricordata.
-- **SSE** (`lib/runtime/provider.tsx` `keysFor`): `settings.updated` → cfg settings/agents/health; `prompt.updated` → cfg prompt/agents; `secret.updated` → cfg secrets/health; `health.changed` → cfg health/backups. Chiavi query `["cfg", kind, accountId, …]`.
-- **Fixture di sviluppo**: `COCKPIT_SETTINGS_FIXTURES=1` (ufficio pieno) o `=empty` (installazione nuova) → middleware Vite in `frontend/dev/settings-fixtures.ts`, solo `vite serve`; l'intestazione mostra «Dati di esempio». Nel build non entrano (verificato su `dist/`).
-- **DESIGN.md**: aggiunti Settings ledger, Draft bar and review sheet, Prompt editor, Write-only keys, Runtime health.
+- **Structure**: section index with one status line each + «Elsewhere» group (Risk limits → `/portafoglio?tab=risk`, News, Terminal, Office). On phone the index is the page and each section is a page of its own.
+- **Draft settings**: they are edited inline, the bottom bar says «N changes · Review»; the review panel calls `update_settings` with `dry_run: true`, shows accepted/rejected and warnings verbatim, asks for the reason and, for `capital` entries, the confirmation (`confirm: true`). History per section with Restore (`restore_settings`).
+- **Prompts**: editor in the Agents section, side-by-side/unified diff, version N+1 with reason, versions with Restore (`restore_prompt`). Applies from the next cycle.
+- **Write-only keys**: uncontrolled password field, never pre-filled, cleared before the request responds; `set_secret` does not go through a react-query mutation (the MutationCache would keep the variables); the result is rebuilt field by field. Verified with Playwright: the value does not appear in the DOM, input values, storage, URL, history, console; it leaves only in the body of `POST /v1/commands/set_secret`. The broker keys require explicit confirmation; the ones from the environment cannot be removed from the cockpit.
+- **Portfolio deep link**: `?tab=` (`risk`, …) opens the indicated tab; it takes precedence over the remembered tab.
+- **SSE** (`lib/runtime/provider.tsx` `keysFor`): `settings.updated` → cfg settings/agents/health; `prompt.updated` → cfg prompt/agents; `secret.updated` → cfg secrets/health; `health.changed` → cfg health/backups. Query keys `["cfg", kind, accountId, …]`.
+- **Development fixtures**: `COCKPIT_SETTINGS_FIXTURES=1` (full office) or `=empty` (fresh install) → Vite middleware in `frontend/dev/settings-fixtures.ts`, only `vite serve`; the header shows «Sample data». They do not enter the build (verified on `dist/`).
+- **DESIGN.md**: added Settings ledger, Draft bar and review sheet, Prompt editor, Write-only keys, Runtime health.
 
-## Adapter in attesa del backend (nomi esatti del contratto)
+## Adapters waiting for the backend (exact contract names)
 
-Letture (`features/settings/api.ts`): `/v1/read/settings`, `settings_history`, `agent_configs`, `prompt?agent=`, `prompt_history?agent=`, `secrets`, `runtime_health`, `backups`. Finché rispondono 404 «Read endpoint not found», la sezione mostra «Non disponibile» con l'endpoint atteso.
+Reads (`features/settings/api.ts`): `/v1/read/settings`, `settings_history`, `agent_configs`, `prompt?agent=`, `prompt_history?agent=`, `secrets`, `runtime_health`, `backups`. As long as they return 404 «Read endpoint not found», the section shows «Not available» with the expected endpoint.
 
-Comandi: `update_settings`, `restore_settings`, `update_prompt`, `restore_prompt`, `set_secret`, `clear_secret`, `test_connection`, `backup_db`. Un 404 «Command … not found» diventa un messaggio che nomina il comando.
+Commands: `update_settings`, `restore_settings`, `update_prompt`, `restore_prompt`, `set_secret`, `clear_secret`, `test_connection`, `backup_db`. A 404 «Command … not found» becomes a message that names the command.
 
-## Punti aperti per il backend
+## Open points for the backend
 
-- **Diff di `update_prompt` in dry run**: il frontend usa `data.diff` solo se è una lista `[{op: "eq"|"add"|"del", text}]`; altrimenti calcola il diff da sé (LCS per righe). Proposta: adottare questa forma.
-- **Testo di una versione vecchia del prompt**: il contratto non ha una lettura per il testo di una versione passata, quindi «Ripristina» mostra autore, motivo e data ma non l'anteprima del testo. Serve `GET /v1/read/prompt?agent=&version=` (o `text` in `prompt_history`).
-- **Ripristino del database**: resta manuale (Runtime fermo, copia del backup); la UI lo dice e non offre un comando.
+- **`update_prompt` diff in dry run**: the frontend uses `data.diff` only if it is a list `[{op: "eq"|"add"|"del", text}]`; otherwise it computes the diff itself (LCS per line). Proposal: adopt this shape.
+- **Text of an old prompt version**: the contract has no read for the text of a past version, so «Restore» shows author, reason and date but not the text preview. `GET /v1/read/prompt?agent=&version=` is needed (or `text` in `prompt_history`).
+- **Database restore**: remains manual (Runtime stopped, copy of the backup); the UI says so and does not offer a command.

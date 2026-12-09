@@ -52,12 +52,12 @@ def create_dev_app(db_path: str = "data/dev-cockpit.db", approval_mode: str = "m
             lambda: rt.office.db.append_message(
                 rt.office.db.get_or_create_chat("market_analyst", "semiconductors"),
                 author="market_analyst",
-                text="Volumi SOXX costanti nella sessione pomeridiana, supporto a 220 confermato.",
+                text="SOXX volumes steady in the afternoon session, support at 220 confirmed.",
             ),
             lambda: rt.office.db.set_agent_status(
                 "technical_analyst",
                 "working",
-                {"type": "cycle", "ticker": "AMD", "cycle_id": 3, "description": "Verifica candela 1h"},
+                {"type": "cycle", "ticker": "AMD", "cycle_id": 3, "description": "Check 1h candle"},
             ),
             lambda: rt.office.db.log_tool_call(
                 agent="market_analyst",
@@ -88,7 +88,7 @@ def create_dev_app(db_path: str = "data/dev-cockpit.db", approval_mode: str = "m
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Avvia il dev server con dati finti")
+    parser = argparse.ArgumentParser(description="Start the dev server with fake data")
     parser.add_argument("--host", choices=("127.0.0.1", "localhost", "::1"), default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--db", default="data/dev-cockpit.db")

@@ -89,23 +89,24 @@ class RetentionConfig(BaseModel):
 
 
 class DataVendorConfig(BaseModel):
-    """Vendor OpenBB per tipo di dato.
+    """OpenBB vendor per data type.
 
-    ``yfinance`` è il default keyless per prezzi e fondamentali. I calendari
-    usano l'estensione OpenBB ``nasdaq`` (keyless): ``macro_calendar`` accetta
-    più vendor separati da virgola, uniti e deduplicati (default ``nasdaq``,
-    USA + 19 paesi). ``fred`` è selezionabile ma il suo ``economy.calendar``
-    interroga ogni release una per una e impiega minuti anche per un giorno.
-    ``earnings_calendar`` default ``nasdaq``.
-    Le notizie restano su Alpaca + RSS a meno che non si scelga un vendor
-    OpenBB (default ``alpaca``).
+    ``yfinance`` is the default keyless vendor for prices and fundamentals.
+    Calendars use the OpenBB ``nasdaq`` extension (keyless): ``macro_calendar``
+    accepts multiple comma-separated vendors, merged and deduplicated (default
+    ``nasdaq``, USA + 19 countries). ``fred`` is selectable but its
+    ``economy.calendar`` queries each release one by one and takes minutes even
+    for a single day. ``earnings_calendar`` defaults to ``nasdaq``.
+    News stays on Alpaca + RSS unless an OpenBB vendor is chosen (default
+    ``alpaca``).
 
-    ``macro_series`` usa FRED (``fred_series``) quando il conto ha una
-    ``fred_api_key``, altrimenti i fallback keyless OECD / Federal Reserve /
-    IMF. Il vendor configurato è un suggerimento: la scelta effettiva tra FRED
-    e i fallback keyless è fatta dal provider in base alla credenziale presente.
-    ``fx``, ``insider``, ``ratios``, ``ratings``, ``securities`` e
-    ``sector_performance`` usano vendor keyless di default (yfinance / sec).
+    ``macro_series`` uses FRED (``fred_series``) when the account has a
+    ``fred_api_key``, otherwise the keyless OECD / Federal Reserve / IMF
+    fallbacks. The configured vendor is a hint: the effective choice between
+    FRED and the keyless fallbacks is made by the provider based on the
+    credential present. ``fx``, ``insider``, ``ratios``, ``ratings``,
+    ``securities`` and ``sector_performance`` use keyless vendors by default
+    (yfinance / sec).
     """
 
     prices: str = "yfinance"

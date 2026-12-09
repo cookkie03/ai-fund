@@ -1,4 +1,4 @@
-"""AlpacaBracketAdapter modifica le gambe stop/take-profit, mai il limite d'ingresso."""
+"""AlpacaBracketAdapter modifies stop/take-profit legs, never the entry limit."""
 
 from decimal import Decimal
 from types import SimpleNamespace

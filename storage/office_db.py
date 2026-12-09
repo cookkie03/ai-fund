@@ -593,8 +593,8 @@ _MIGRATIONS: list[tuple[int, str, str]] = [
         """,
     ),
     (
-        # Le tre 009 (Configurazioni, Notizie, Bridge) furono rinumerate all'unificazione. I DB di sviluppo che avevano
-        # gia la vecchia 009_bridge_and_briefing saltano la 009 di Configurazioni: qui si ricreano le sue tabelle.
+        # The three 009 (Settings, News, Bridge) were renumbered at unification. Development DBs that had
+        # already the old 009_bridge_and_briefing skip the Settings 009: here its tables are recreated.
         12,
         "012_configurazioni_repair",
         """
@@ -657,10 +657,10 @@ class OfficeDB:
         self._tx_depth = 0
         self.event_log: Any = None
         self.on_bridge_relay: Callable[[int], None] | None = None
-        # Connessione condivisa tra thread (runtime, BridgeRunner, scheduler): ogni execute
-        # passa dallo stesso RLock di transaction(), altrimenti `cursor.lastrowid` può
-        # riportare il rowid di un insert concorrente e un writer può finire dentro la
-        # transazione di un altro thread (#41).
+        # Connection shared across threads (runtime, BridgeRunner, scheduler): every execute
+        # goes through the same RLock of transaction(), otherwise `cursor.lastrowid` can
+        # report the rowid of a concurrent insert and a writer can end up inside
+        # another thread's transaction (#41).
         db_lock = self._lock
 
         class _SerializedCursor(sqlite3.Cursor):
@@ -871,8 +871,8 @@ class OfficeDB:
                 self.add_inbox(
                     kind="db_size",
                     text=(
-                        f"Allarme dimensione DB: {size_mb:.2f} MB supera la soglia configurata "
-                        f"di {threshold_mb} MB"
+                        f"DB size alert: {size_mb:.2f} MB exceeds configured threshold of "
+                        f"{threshold_mb} MB"
                     ),
                     ts=ts,
                 )
@@ -1009,7 +1009,7 @@ class OfficeDB:
                 conv_ids = self.list_bridge_relay_subscriptions(agent_name, topic_name)
                 if conv_ids:
                     ctx = {
-                        "page": "ufficio",
+                        "page": "office",
                         "ticker": topic_name,
                         "ref": {"type": "agent", "id": author},
                     }
@@ -1588,7 +1588,7 @@ class OfficeDB:
         target_price: float | None = None,
         events: list | str | None = None,
     ) -> None:
-        """Aggiorna stop/target correnti (None = invariato) ed eventualmente gli eventi."""
+        """Updates current stop/target (None = unchanged) and optionally the events."""
         sets: list[str] = []
         params: list[Any] = []
         if stop_price is not None:
@@ -1608,7 +1608,7 @@ class OfficeDB:
     def add_trade_partial_close(
         self, trade_id: int, qty: float, pnl: float, events: list | str | None = None
     ) -> None:
-        """Registra una chiusura parziale: quantità chiusa e PnL realizzato cumulati."""
+        """Records a partial close: cumulative closed quantity and realized PnL."""
         events_json = (
             None if events is None else (events if isinstance(events, str) else json.dumps(events))
         )

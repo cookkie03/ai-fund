@@ -1,4 +1,4 @@
-// Contracts the Ufficio reads. `/v1/read/agents`, `chat_topics`, `tool_calls` and `usage` are proposed by
+// Contracts the Office reads. `/v1/read/agents`, `chat_topics`, `tool_calls` and `usage` are proposed by
 // the frontend (see .scratch/cockpit/handoff-backend-office.md) and land with the `backend-ufficio` branch;
 // until then the adapters in ./api.ts derive what real data allows and mark the rest unavailable.
 

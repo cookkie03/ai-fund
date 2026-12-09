@@ -115,7 +115,7 @@ export type Proposal = {
   cycle_id: number | null;
 };
 
-/** `GET /v1/read/dossiers?limit=`: one summary row per ticker, for the Ufficio desk and lists. */
+/** `GET /v1/read/dossiers?limit=`: one summary row per ticker, for the Office desk and lists. */
 export type DossierSummary = {
   ticker: string;
   status: DossierStatus | string;

@@ -1,4 +1,4 @@
-"""Le prove sul conto paper richiedono un'opzione esplicita."""
+"""Paper account tests require an explicit option."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -9,7 +9,7 @@ def pytest_addoption(parser):
         "--alpaca-paper",
         action="store_true",
         default=False,
-        help="Esegue anche letture autenticate Alpaca paper (mai ordini)",
+        help="Also performs authenticated Alpaca paper reads (never orders)",
     )
 
 

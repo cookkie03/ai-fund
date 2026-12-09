@@ -79,9 +79,9 @@ class AlpacaTradeUpdateStream:
                 self._loop = asyncio.new_event_loop()
                 asyncio.set_event_loop(self._loop)
 
-                # L'URL websocket si deriva dall'endpoint di trading configurato
-                # (stesso host, path /stream che alpaca-py si aspetta), senza
-                # dedurre il tipo di conto dall'URL.
+                # The websocket URL is derived from the configured trading endpoint
+                # (same host, /stream path that alpaca-py expects), without
+                # inferring the account type from the URL.
                 url_override = _stream_url(self.trading_url) if self.trading_url else None
 
                 self._stream = TradingStream(
@@ -136,10 +136,10 @@ class AlpacaTradeUpdateStream:
 
 
 def _stream_url(trading_url: str) -> str:
-    """Deriva l'URL websocket dallo URL di trading configurato.
+    """Derives the websocket URL from the configured trading URL.
 
-    Stesso host dell'endpoint di trading, path ``/stream`` che alpaca-py si
-    aspetta, schema ``wss``. Equivalente all'endpoint stream paper per
+    Same host as the trading endpoint, ``/stream`` path that alpaca-py
+    expects, ``wss`` scheme. Equivalent to the paper stream endpoint for
     ``https://paper-api.alpaca.markets/v2``.
     """
     from urllib.parse import urlparse

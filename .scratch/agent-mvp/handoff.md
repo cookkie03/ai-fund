@@ -1,85 +1,84 @@
-# Handoff: chiudere la spec "ufficio di agenti di trading" (MVP)
+# Handoff: close the "trading agent office" spec (MVP)
 
-## Goal (da impostare con `/goal`)
+## Goal (to set with `/goal`)
 
 ```
-/goal Completare .scratch/agent-mvp/spec.md nel repo /home/luca/trading-agent: chiudere i 9 gap elencati in "Gap residui" (verificandoli prima nel codice), con test, motore ridistribuito via Docker Compose e verificato con un ciclo reale; aggiornare il wiki (/home/luca/trading-agent-wiki, log + board); commit e push di entrambi i repo. Delega a `claude -p --model my-combo` i lavori circoscritti dove possibile.
+/goal Complete .scratch/agent-mvp/spec.md in repo /home/luca/trading-agent: close the 9 gaps listed in "Residual gaps" (verifying them first in code), with tests, engine redeployed via Docker Compose and verified with a real cycle; update the wiki (/home/luca/trading-agent-wiki, log + board); commit and push both repos. Delegate to `claude -p --model my-combo` the circumscribed jobs where possible.
 ```
 
-Il Goal è finito quando: tutti i punti di "Definizione di fatto" sono veri e li hai verificati con comandi, non a memoria.
+The Goal is done when: all "Definition of done" points are true and verified with commands, not from memory.
 
-## Contesto (stato al 2026-11-19)
+## Context (state as of 2026-11-19)
 
-Repo: `/home/luca/trading-agent`, branch `docs/agent-restart` (pushato, working tree pulito salvo file untracked non da committare: `.serena/`, `data/trading-agent.db*`, `graphify-out/`, `nohup.out`, `frontend/tsconfig.tsbuildinfo`). Wiki: `/home/luca/trading-agent-wiki` (log in `wiki/_meta/log.md`, board in `wiki/artifacts/project-board`).
+Repo: `/home/luca/trading-agent`, branch `docs/agent-restart` (pushed, clean working tree except untracked files not to commit: `.serena/`, `data/trading-agent.db*`, `graphify-out/`, `nohup.out`, `frontend/tsconfig.tsbuildinfo`). Wiki: `/home/luca/trading-agent-wiki` (log in `wiki/_meta/log.md`, board in `wiki/artifacts/project-board`).
 
-Già fatto e verificato (247 test passati, 2 skipped):
-- Motore Python con sei agenti pari (PM + Market/Sentiment/Technical/Fundamental/Risk), Scheduled task, cicli, budget, Rimando, Risk Gate, coda approvazioni, bracket order, trailing, registro LLM/tool, cache dati DB-first (Yahoo, Alpaca news, OpenBB opzionale via `DATA_PRICES_PROVIDER`), CLI `trading-agent`.
-- Deploy in produzione su questo host (Debian, è il "Minisforum"): `docker compose -f compose.engine.yaml up -d --build`, servizio `engine`, endpoint LLM `OFFICE_LLM_ENDPOINT=http://omniroute:20128/v1` sulla rete `omniroute_default`.
-- Ordine bracket reale su Alpaca paper inviato e cancellato; sync stato ordini dal broker (`orders sync`, ogni 30 s).
-- Prototipo legacy rimosso (sqlite.py, dashboard, scripts, compose.yaml vecchio). Restano `frontend/`, `openbb-ui/`, `telegram-claude/` (app separate, non toccare).
-- Prompt in `prompts/*.md` (bozze per la revisione di Luca: lascia il marker "DRAFT per la revisione di Luca").
+Already done and verified (247 tests passed, 2 skipped):
+- Python engine with six peer agents (PM + Market/Sentiment/Technical/Fundamental/Risk), Scheduled task, cycles, budget, auto-deferral, Risk Gate, approval queue, bracket order, trailing, LLM/tool record, DB-first data cache (Yahoo, Alpaca news, OpenBB optional via `DATA_PRICES_PROVIDER`), CLI `trading-agent`.
+- Production deploy on this host (Debian, the "Minisforum"): `docker compose -f compose.engine.yaml up -d --build`, `engine` service, LLM endpoint `OFFICE_LLM_ENDPOINT=http://omniroute:20128/v1` on network `omniroute_default`.
+- Real bracket order sent and cancelled on Alpaca paper; broker order status sync (`orders sync`, every 30 s).
+- Legacy prototype removed (sqlite.py, dashboard, scripts, old compose.yaml). `frontend/`, `openbb-ui/`, `telegram-claude/` remain (separate apps, do not touch).
+- Prompts in `prompts/*.md` (drafts for Luca's review: leave the "DRAFT for Luca's review" marker).
 
-## Gap residui (da un audit automatico: VERIFICA OGNUNO nel codice prima di lavorarci)
+## Residual gaps (from automatic audit: VERIFY EACH ONE in code before working on it)
 
-Audit: 117 storie implementate, 6 parziali, 3 mancanti.
+Audit: 117 stories implemented, 6 partial, 3 missing.
 
-| US | Gap | Dove |
+| US | Gap | Where |
 |---|---|---|
-| 12 | Handler che trasforma allarmi esterni (prezzo/calendario/utili) in Scheduled task immediati | `workflows/scheduling.py`, `workflows/office.py` |
-| 16 | Attivazioni fisse del Market Analyst (pre-market, eventi del calendario macro) generate dallo scheduler | `workflows/office.py` |
-| 62 | Rifiuto manuale di un ordine non scrive il Rimando con motivo nella chat del PM | `execution/order_flow.py` |
-| 77 | Il Market Analyst non ha un tool per scrivere la vista di settore nello stato | `tools/environment.py` |
-| 85 | `portfolio_risk` non calcola la correlazione di portafoglio | `tools/environment.py` |
-| 89 | Pre-fetch watchlist/portafoglio (`refresh_watchlist_and_portfolio`) non è eseguito periodicamente nel loop | `workflows/office.py` |
-| 101 | Job settimanale di retention/downsampling + incremental vacuum non cablato | `storage/retention.py`, `workflows/office.py` |
-| 102 | Allarme in Inbox quando `db_size_bytes()` supera `db_size_alert_mb` | `storage/office_db.py`, `workflows/office.py` |
-| 117 | Inbox senza avvisi sulla dimensione del DB (stessa causa di 102) | idem |
+| 12 | Handler that turns external alerts (price/calendar/earnings) into immediate Scheduled tasks | `workflows/scheduling.py`, `workflows/office.py` |
+| 16 | Market Analyst fixed activations (pre-market, macro calendar events) generated by scheduler | `workflows/office.py` |
+| 62 | Manual rejection of an order does not write the auto-deferral with motivation in the PM chat | `execution/order_flow.py` |
+| 77 | Market Analyst has no tool to write sector view into state | `tools/environment.py` |
+| 85 | `portfolio_risk` does not calculate portfolio correlation | `tools/environment.py` |
+| 89 | Watchlist/portfolio pre-fetch (`refresh_watchlist_and_portfolio`) not run periodically in the loop | `workflows/office.py` |
+| 101 | Weekly retention/downsampling job + incremental vacuum not wired | `storage/retention.py`, `workflows/office.py` |
+| 102 | Inbox alert when `db_size_bytes()` exceeds `db_size_alert_mb` | `storage/office_db.py`, `workflows/office.py` |
+| 117 | Inbox without DB size alerts (same cause as 102) | idem |
 
-Se un gap risulta già coperto, scrivilo nel log wiki con la prova (file + test) e passa oltre. Se la spec e il codice divergono su un punto ambiguo, scegli l'interpretazione più semplice coerente con la spec e annotala nel log; non fermarti a chiedere.
+If a gap turns out already covered, write it in the wiki log with proof (file + test) and move on. If spec and code diverge on an ambiguous point, choose the simplest interpretation consistent with the spec and annotate it in the log; don't stop to ask.
 
-Nota di priorità: 62, 102/117, 101, 89 sono piccoli e a basso rischio. 12, 16, 77, 85 sono più grandi: implementali nella forma minima che soddisfa la storia nella spec (leggila), non estenderli.
+Priority note: 62, 102/117, 101, 89 are small and low risk. 12, 16, 77, 85 are larger: implement them in the minimal form that satisfies the story in the spec (read it), don't extend them.
 
-## Regole non negoziabili
+## Non-negotiable rules
 
-- Il modello `free` di OmniRoute NON va MAI usato (nemmeno per sottotask). Se deleghi, solo `claude -p --model my-combo` con una brief autocontenuta; verifica sempre il diff del delegato.
-- Non stampare né committare segreti (`.env`, `OMNIROUTE_API_KEY`, chiavi Alpaca). Il `.env` del progetto è privato.
-- Alpaca è **paper**: ordini reali di prova sono autorizzati da Luca, ma cancellali dopo e non lasciare posizioni/ordini aperti.
-- Risposte concise, azione prima della spiegazione. Codice **e** wiki sempre sincronizzati, con commit e push di entrambi.
-- Non usare `git add -A` alla cieca nel repo: escludi i file untracked elencati sopra. Messaggi di commit in stile convenzionale (`fix(...)`, `feat(...)`).
-- Navigazione codice: prima `graphify query "<domanda>"` (esiste `graphify-out/`), poi lettura mirata. Dopo modifiche al codice: `graphify update .`.
+- The `free` model of OmniRoute must NEVER be used (not even for subtasks). If delegating, only `claude -p --model my-combo` with a self-contained brief; always verify the delegate's diff.
+- Do not print or commit secrets (`.env`, `OMNIROUTE_API_KEY`, Alpaca keys). The project `.env` is private.
+- Alpaca is **paper**: real test orders authorized by Luca, but cancel them after and leave no positions or orders open.
+- Concise replies, action before explanation. Code **and** wiki always synchronized, with commit and push of both. Conventional commit style (`fix(...)`, `feat(...)`).
+- Code navigation: first `graphify query "<question>"` (there is `graphify-out/`), then targeted reading. After code changes: `graphify update .`.
 
-## Come lavorare e verificare
+## How to work and verify
 
-Test e lint (devono restare verdi; nessun `# noqa`):
+Tests and lint (must stay green; no `# noqa`):
 
 ```bash
 cd /home/luca/trading-agent && uv run pytest -q
 uv run ruff check execution tools workflows storage bootstrap.py interface agents data analysis
 ```
 
-Deploy e CLI nel container:
+Deploy and CLI in container:
 
 ```bash
 docker compose -f compose.engine.yaml up -d --build
 E="docker compose -f compose.engine.yaml exec -T engine uv run --no-sync trading-agent"
-$E task AAPL --reason "Valuta un ingresso long su AAPL"   # accoda un ciclo reale (LLM my-combo, dati live, Alpaca paper)
+$E task AAPL --reason "Evaluate a long entry on AAPL"   # queues a real cycle (LLM my-combo, live data, Alpaca paper)
 $E cycles list; $E orders list; $E inbox; $E orders sync
 ```
 
-Aspetta i cicli con un loop `until`/Monitor, non con `sleep` lunghi in foreground (un ciclo reale dura 30 s – 4 min).
+Wait for cycles with an `until`/monitor loop, not long foreground `sleep` (a real cycle lasts 30 s – 4 min).
 
-Smoke test reale opt-in (broker finto): `OMNIROUTE_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s` (la chiave si legge da `/home/luca/.claude/.env`, mai stamparla).
+Real smoke test opt-in (fake broker): `OMNIROUTE_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s` (key read from `/home/luca/.claude/.env`, never print it).
 
-Buone pratiche già validate in questo progetto:
-- Ogni bug trovato in produzione ottiene un test di regressione che fallisce senza la correzione.
-- I prezzi di ordine sono arrotondati al centesimo; l'errore del broker marca l'ordine `rejected` e il ciclo chiude in "rimando".
-- Il PM deve consultare gli Analyst prima di decidere; non indebolire questa guardia.
+Best practices already validated in this project:
+- Every bug found in production gets a regression test that fails without the fix.
+- Order prices rounded to the cent; broker error marks the order `rejected` and cycle closes in "auto-deferral".
+- The PM must consult Analysts before deciding; don't weaken this guard.
 
-## Definizione di fatto
+## Definition of done
 
-1. Ognuno dei 9 gap è chiuso con test automatico (o documentato come già coperto con la prova).
-2. `uv run pytest -q` tutto verde, ruff pulito sui percorsi sopra.
-3. Motore ricostruito e in esecuzione (`docker compose -f compose.engine.yaml ps` mostra `engine` Up) e almeno un ciclo reale completato dopo le modifiche, senza errori nel log del container.
-4. Nessun ordine o posizione aperti su Alpaca paper (`$E orders sync` poi `$E orders list`).
-5. Wiki aggiornato (`wiki/_meta/log.md` con una voce per ogni blocco di lavoro, e la board), repo codice e wiki committati e pushati (`git status -sb` senza avanti/indietro).
-6. Report finale breve a Luca: cosa è chiuso, cosa no e perché, e il ricordo che i prompt in `prompts/` restano bozze da rivedere.
+1. Each of the 9 gaps closed with automatic test (or documented as already covered with proof).
+2. `uv run pytest -q` all green, ruff clean on the paths above.
+3. Engine rebuilt and running (`docker compose -f compose.engine.yaml ps` shows `engine` Up) and at least one real cycle completed after changes, without errors in container log.
+4. No open orders or positions on Alpaca paper (`$E orders sync` then `$E orders list`).
+5. Wiki updated (`wiki/_meta/log.md` with one entry per work block, and board), code repo and wiki committed and pushed (`git status -sb` without ahead/behind).
+6. Short final report to Luca: what is closed, what isn't and why, and the reminder that prompts in `prompts/` remain drafts for review.

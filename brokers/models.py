@@ -1,4 +1,4 @@
-"""Dati pubblici del broker: nessuna dipendenza dall'SDK di un fornitore."""
+"""Public broker data: no dependency on a vendor's SDK."""
 
 from dataclasses import dataclass
 from datetime import datetime
@@ -8,10 +8,10 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class Account:
-    """Snapshot del conto normalizzato dal broker.
+    """Snapshot of the account normalized from the broker.
 
-    ``cash`` è liquidità; ``buying_power`` può includere margine e quindi non
-    deve essere usato come sinonimo di cash nei controlli finanziari.
+    ``cash`` is liquidity; ``buying_power`` may include margin and therefore
+    must not be used as a synonym of cash in financial checks.
     """
 
     id: str
@@ -38,10 +38,10 @@ class Position:
 
 @dataclass(frozen=True)
 class OrderQuery:
-    """Definisce una finestra limitata di ordini, non lo storico completo.
+    """Defines a limited window of orders, not the full history.
 
-    ``after`` e ``until`` sono estremi temporali esclusivi; il limite protegge
-    il contratto da richieste involontariamente illimitate.
+    ``after`` and ``until`` are exclusive time bounds; the limit protects the
+    contract from unintentionally unlimited requests.
     """
 
     status: Literal["open", "closed", "all"] = "open"
@@ -92,7 +92,7 @@ ErrorKind = Literal[
 
 
 class BrokerError(Exception):
-    """Errore controllabile dal chiamante, senza tipi o credenziali del vendor."""
+    """Caller-controllable error, without vendor types or credentials."""
 
     def __init__(
         self, kind: ErrorKind, *, status_code: int | None = None, broker_code: str | None = None

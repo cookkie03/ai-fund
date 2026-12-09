@@ -1,87 +1,85 @@
-# HANDOFF: messa in produzione locale (Debian)
+# HANDOFF: local production setup (Debian)
 
-> Data: 2026-12-06 · Branch: `claude/production-readiness` (da `main` @ `ab60a97`)
-> Obiettivo: produzione seria dello stack su questa macchina Debian, raggiungibile su
-> `https://fund.tail0f7f67.ts.net` (solo tailnet).
+> Date: 2026-12-06 · Branch: `claude/production-readiness` (from `main` @ `ab60a97`)
+> Objective: serious stack production on this Debian machine, reachable on
+> `https://fund.tail0f7f67.ts.net` (tailnet only).
 
-## Decisioni prese dall'utente (non rimetterle in discussione)
+## User decisions (do not reopen)
 
-- `approval_mode = "auto"` resta così: gli ordini vanno al broker senza conferma.
-- Il software **non distingue paper e live**: opera sul conto a cui puntano `ALPACA_TRADING_URL`
-  e le chiavi. Oggi il `.env` punta a un conto paper.
-- **OmniRoute è dismesso.** Il provider LLM è un endpoint OpenAI-compatibile generico; in
-  produzione si usa OpenRouter.
-- Orchestrazione: il lavoro di implementazione si delega a OpenCode (skill `opencode-delegate`).
-  `omniroute/my-combo` non è più disponibile; funziona `kilo/kilo-auto/free`, con fallback
+- `approval_mode = "auto"` stays: orders go to the broker without confirmation.
+- The software **does not distinguish paper and live**: it operates on the account that `ALPACA_TRADING_URL` and the keys point to. Today the `.env` points to a paper account.
+- **OmniRoute is discontinued.** The LLM provider is a generic OpenAI-compatible endpoint; in production OpenRouter is used.
+- Orchestration: implementation work is delegated to OpenCode (skill `opencode-delegate`).
+  `omniroute/my-combo` is no longer available; `kilo/kilo-auto/free` works, with fallback
   `openrouter/openrouter/free`.
 
-## Fatto e verificato
+## Done and verified
 
-Commit sul branch:
-1. `2caeaf3`: provider LLM generico (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` facoltativa;
-   test di connessione `omniroute` → `llm`) e broker agnostico (`ALPACA_TRADING_URL`
-   obbligatoria, passata ad alpaca-py via `url_override`; `AlpacaOrders`, `OrderRequest`,
+Commits on the branch:
+1. `2caeaf3`: generic LLM provider (`LLM_BASE_URL`, `LLM_API_KEY`, optional `LLM_MODEL`;
+   connection test `omniroute` → `llm`) and broker-agnostic (`ALPACA_TRADING_URL`
+   mandatory, passed to alpaca-py via `url_override`; `AlpacaOrders`, `OrderRequest`,
    `OrderSubmission`).
-2. `14fdb59`: stack Docker funzionante. L'engine richiede `TRADING_AGENT_API_TOKEN`,
-   l'healthcheck lo invia, nginx lo inietta lato server su `/v1/`
-   (`frontend/nginx.conf.template`). Tolta la rete `omniroute_default`. README e
-   `.env.example` riscritti, tolto il consiglio su `manual`, eliminato `HANDOFF-deploy.md`.
+2. `14fdb59`: working Docker stack. The engine requires `TRADING_AGENT_API_TOKEN`,
+   the healthcheck sends it, nginx injects it server-side on `/v1/`
+   (`frontend/nginx.conf.template`). Removed the `omniroute_default` network. README and
+   `.env.example` rewritten, removed the `manual` advice, removed `HANDOFF-deploy.md`.
 
-Verifiche eseguite:
-- 522 test unitari verdi (`.venv/bin/python -m pytest -m "not integration" -q`); build frontend
-  normale e demo ok.
-- `docker compose up -d --build`: engine *healthy*, cockpit attivo. Senza token l'API dà 401;
-  attraverso il cockpit `/v1/health` dà 200 e lo stream SSE `/v1/events` funziona.
-  `trading-agent config check` dentro il container dà "no issues found".
+Checks performed:
+- 522 unit tests green (`.venv/bin/python -m pytest -m "not integration" -q`); normal frontend build
+  and demo ok.
+- `docker compose up -d --build`: engine *healthy*, cockpit active. Without token the API returns 401;
+  through the cockpit `/v1/health` returns 200 and SSE stream `/v1/events` works.
+  `trading-agent config check` inside the container gives "no issues found".
   `broker_stream_connected: true`.
 
-## Stato del `.env` (locale, mai committato)
+## `.env` state (local, never committed)
 
-- Contiene `LLM_BASE_URL` (OpenRouter), `LLM_API_KEY`, `LLM_MODEL=openrouter/free`, le chiavi
-  Alpaca e `ALPACA_TRADING_URL`.
-- Aggiunte in questa sessione: `TRADING_AGENT_API_TOKEN` (generato) e `COCKPIT_PUBLIC_PORT=4318`.
-- Le vecchie righe OmniRoute sono commentate. Copia di sicurezza fatta prima della modifica:
-  `/tmp/claude-1000/s/410258716350/scratchpad/env.bak` (temporanea).
+- Contains `LLM_BASE_URL` (OpenRouter), `LLM_API_KEY`, `LLM_MODEL=openrouter/free`, the Alpaca
+  keys and `ALPACA_TRADING_URL`.
+- Added in this session: `TRADING_AGENT_API_TOKEN` (generated) and `COCKPIT_PUBLIC_PORT=4318`.
+- Old OmniRoute lines are commented. Backup copy made before modification:
+  `/tmp/claude-1000/s/410258716350/scratchpad/env.bak` (temporary).
 
-## Bloccanti aperti
+## Open blockers
 
-1. **OpenRouter rifiuta le chiamate (404).** Con `openrouter/free` tutti i 10 endpoint vengono
-   esclusi dalle impostazioni privacy dell'account: "ZDR violation (account settings)" e
-   "(guardrail)". L'utente deve scegliere tra:
-   - allentare il vincolo Zero Data Retention su <https://openrouter.ai/settings/privacy>;
-   - impostare in `LLM_MODEL` (o per agente in `config/office.toml`) un modello con endpoint ZDR.
+1. **OpenRouter rejects calls (404).** With `openrouter/free` all 10 endpoints are
+   excluded from the account privacy settings: "ZDR violation (account settings)" and
+   "(guardrail)". The user must choose between:
+   - loosening the Zero Data Retention constraint on <https://openrouter.ai/settings/privacy>;
+   - setting in `LLM_MODEL` (or per agent in `config/office.toml`) a model with ZDR endpoint.
 
-   Finché resta così gli agenti non possono ragionare.
-2. **`fund.tail0f7f67.ts.net` non è stato verificato da un altro dispositivo.** `tailscale serve
-   status` mostra `svc:fund → http://127.0.0.1:4318`, e il cockpit ora ascolta su quella porta
-   (`COCKPIT_PUBLIC_PORT=4318`). Da questo host i nomi dei servizi Tailscale (`fund`,
-   `appflowy`, …) non si risolvono, quindi va provato da un altro dispositivo della tailnet.
+   Until this is resolved the agents cannot reason.
+2. **`fund.tail0f7f67.ts.net` not verified from another device.** `tailscale serve
+   status` shows `svc:fund → http://127.0.0.1:4318`, and the cockpit now listens on that port
+   (`COCKPIT_PUBLIC_PORT=4318`). From this host Tailscale service names (`fund`,
+   `appflowy`, …) do not resolve, so it must be tested from another tailnet device.
 
-## Prossimi passi verso la produzione
+## Next steps toward production
 
-1. Risolvere il bloccante OpenRouter, poi ripetere la prova LLM nel container:
-   `docker compose exec engine uv run --no-sync trading-agent config check` e lo smoke test
-   (`tests/integration/test_office_smoke.py`, vedi README).
-2. Aprire `https://fund.tail0f7f67.ts.net` da un altro dispositivo e controllare che cockpit,
-   eventi live e impostazioni funzionino.
-3. Collaudo completo sul conto attuale (issue #22): un ciclo intero ticker → ordine bracket.
-4. **Backup automatici** del volume `trading-agent-data`. Esiste già `storage/backup.py`, ma
-   niente lo esegue: serve un timer systemd o cron sull'host.
-5. **Avvisi** se l'engine si ferma o diventa unhealthy (issue #31: email/Telegram).
-6. Avvio al boot: Docker ha `restart: unless-stopped`; verificare che il servizio docker sia
-   abilitato.
-7. Funzionalità ancora aperte: #14 (cockpit sul Runtime reale), #21 (alert e trailing a
-   chiusura barra), #20 (contratti agenti); prompt in `prompts/` ancora "DRAFT".
-8. Pulizia: chiudere le issue #10, #11, #15 se l'utente è d'accordo; ruff segnala 2 errori
-   preesistenti in `storage/office_db.py` (righe 1973, 1985).
+1. Resolve the OpenRouter blocker, then repeat the LLM test in the container:
+   `docker compose exec engine uv run --no-sync trading-agent config check` and the smoke test
+   (`tests/integration/test_office_smoke.py`, see README).
+2. Open `https://fund.tail0f7f67.ts.net` from another device and check cockpit,
+   live events and settings work.
+3. Full test on current account (issue #22): a complete ticker → bracket order cycle.
+4. **Automatic backups** of volume `trading-agent-data`. `storage/backup.py` already exists, but
+   nothing runs it: a systemd timer or cron on the host is needed.
+5. **Alerts** if the engine stops or becomes unhealthy (issue #31: email/Telegram).
+6. Boot startup: Docker has `restart: unless-stopped`; verify the docker service is
+   enabled.
+7. Open features: #14 (cockpit on real Runtime), #21 (alerts and trailing at
+   bar close), #20 (agent contracts); prompts in `prompts/` still "DRAFT".
+8. Cleanup: close issues #10, #11, #15 if the user agrees; ruff reports 2 preexisting errors
+   in `storage/office_db.py` (lines 1973, 1985).
 
-## Note pratiche
+## Practical notes
 
-- Nel `.venv` lo script `pytest` punta al vecchio percorso `ai-fund.staging`: usare
-  `.venv/bin/python -m pytest`, oppure ricreare il venv.
-- `skills-lock.json` e `.playwright-mcp/` hanno modifiche locali non legate a questo lavoro,
-  lasciate fuori dai commit.
-- Comandi utili:
+- In `.venv` the `pytest` script points to the old path `ai-fund.staging`: use
+  `.venv/bin/python -m pytest`, or recreate the venv.
+- `skills-lock.json` and `.playwright-mcp/` have local changes unrelated to this work,
+  left out of commits.
+- Useful commands:
   ```bash
   docker compose up -d --build
   docker compose ps

@@ -60,10 +60,10 @@ def test_account_crud_and_validation(tmp_path):
         store.create_account("Uno", "alpaca", None, str(account_db_path("acc_2", tmp_path / "data")))
 
     # Update name.
-    a1 = store.update_account(a1.id, name="Uno-aggiornato")
-    assert a1.name == "Uno-aggiornato"
+    a1 = store.update_account(a1.id, name="One-updated")
+    assert a1.name == "One-updated"
     assert store.get_account_by_name("Uno") is None
-    assert store.get_account_by_name("Uno-aggiornato") is not None
+    assert store.get_account_by_name("One-updated") is not None
 
     # config_version bumps on change.
     v1 = a1.config_version
@@ -148,7 +148,7 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
     assert default is not None and default["name"] == "openrouter.ai"
     assert store.get_secret(account.id, SECRET_KIND_LLM, "openrouter.ai") == "MIG-LLM-KEY"
 
-    # Second call: no-op (conti già presenti).
+    # Second call: no-op (accounts already present).
     account2 = migrate_legacy_store(store, data_dir)
     assert account2 is None
     assert store.list_accounts() == [account]
@@ -159,7 +159,7 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
 # ---------------------------------------------------------------------------
 
 class _FakeRuntime:
-    """Ministro runtime falso per test di routing e stato."""
+    """Fake runtime for routing and state tests."""
 
     def __init__(self, health=None) -> None:
         self.scheduler = _FakeScheduler()
@@ -227,7 +227,7 @@ def _make_supervisor_with_account(tmp_path, name="Main", running=False):
 
 def test_supervisor_needs_setup_without_creds(tmp_path):
     store = ControlStore(tmp_path / "data")
-    acc = store.create_account("Vuoto", "alpaca", "https://paper-api.alpaca.markets",
+    acc = store.create_account("Empty", "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", tmp_path / "data")))
     sup = Supervisor(store)
     sup.start_all()
@@ -538,7 +538,7 @@ class _FakeResponse:
 
 
 class _CapturingCommand:
-    """Registra le credenziali viste su obb.user.credentials al momento della chiamata."""
+    """Records the credentials seen on obb.user.credentials at call time."""
 
     def __init__(self, obb: _FakeObb) -> None:
         self.obb = obb
@@ -555,20 +555,20 @@ def _fake_to_df_response(records):
 
 
 def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
-    """Due conti nello stesso processo non vedono mai le chiavi dell'altro.
+    """Two accounts in the same process never see each other's keys.
 
-    Il gateway applica le proprie credenziali subito prima della chiamata ed esegue
-    la chiamata dentro lo stesso lock di module.
+    The gateway applies its own credentials immediately before the call and executes
+    the call within the same module lock.
     """
     from data.openbb_gateway import OpenBBGateway
 
     obb = _FakeObb()
     gateway = OpenBBGateway(obb)
     captor = _CapturingCommand(obb)
-    # Forza _resolve_command a restituire il captor (simula la risoluzione della rotta OpenBB).
+    # Forces _resolve_command to return the captor (simulates OpenBB route resolution).
     gateway._resolve_command = lambda route: captor  # type: ignore[method-assign]
 
-    # Conto A: chiave fmp (fred nullo).
+    # Account A: fmp key (fred null).
     with gateway._credential_lock:
         gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP", "fred_api_key": None})
         gateway._run_unlocked("economy.calendar", "fmp")
@@ -576,7 +576,7 @@ def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
     assert seen_a["fmp_api_key"] == "KEY-A-FMP"
     assert seen_a["fred_api_key"] is None
 
-    # Conto B: chiave fred (fmp nullo), non deve vedere la chiave di A.
+    # Account B: fred key (fmp null), must not see A's key.
     with gateway._credential_lock:
         gateway.apply_credentials({"fmp_api_key": None, "fred_api_key": "KEY-B-FRED"})
         gateway._run_unlocked("economy.calendar", "fred")
@@ -584,7 +584,7 @@ def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
     assert seen_b["fred_api_key"] == "KEY-B-FRED"
     assert seen_b["fmp_api_key"] is None
 
-    # run_with_credentials applica ed esegue dentro lo stesso lock (isolation sottesa).
+    # run_with_credentials applies and runs inside the same lock (implied isolation).
     with gateway._credential_lock:
         gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None})
         res_c = gateway.run_with_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None},
@@ -651,11 +651,11 @@ def test_supervisor_error_status_on_start_exception(tmp_path, monkeypatch):
     ar = sup.get(acc.id)
     assert ar.status == "error"
     assert ar.status_detail == "broker handshake failed"
-    # Nessun segreto nel detail.
+    # No secret in the detail.
     assert "AK1" not in (ar.status_detail or "")
     assert "SK1" not in (ar.status_detail or "")
     assert ar.runtime is None
-    # restart ricostruisce e, se il build fallisce di nuovo, resta in error.
+    # restart rebuilds and, if the build fails again, stays in error.
     ar2 = sup.restart(acc.id)
     assert ar2.status == "error"
 

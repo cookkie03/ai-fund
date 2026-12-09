@@ -8,52 +8,52 @@ from typing import Any
 from config.office_settings import OfficeSettings, load_office_settings
 
 SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
-    "max_parallel": {"type": "int", "min": 1, "max": 32, "apply": "live", "section": "mercato", "label": "Concorrenza massima", "description": "Numero massimo di cicli di analisi eseguiti in parallelo."},
-    "approval_mode": {"type": "enum", "options": ["auto", "manual"], "apply": "restart", "section": "mercato", "label": "Modalità approvazione", "description": "Invio automatico al broker o richiesta di approvazione manuale.", "capital": True},
-    "db_size_alert_mb": {"type": "int", "min": 10, "max": 10000, "apply": "live", "section": "dati", "label": "Soglia avviso DB (MB)", "description": "Allarme quando il database SQLite supera questa dimensione."},
-    "scheduled_task_min_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "mercato", "label": "Min giorni task schedulati", "description": "Limiti in giorni di borsa per Scheduled tasks."},
-    "scheduled_task_max_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "mercato", "label": "Max giorni task schedulati", "description": "Limiti in giorni di borsa per Scheduled tasks."},
-    "market.bar_timeframe": {"type": "enum", "options": ["1m", "5m", "15m", "1h", "1d"], "apply": "restart", "section": "mercato", "label": "Timeframe predefinito", "description": "Timeframe predefinito del grafico. Nota: cambiare timeframe richiede attenzione sui coefficienti k."},
-    "schedule.market_open": {"type": "time", "apply": "restart", "section": "mercato", "label": "Apertura mercato", "description": "Orario di apertura sessione US (HH:MM)."},
-    "schedule.market_close": {"type": "time", "apply": "restart", "section": "mercato", "label": "Chiusura mercato", "description": "Orario di chiusura sessione US (HH:MM)."},
-    "schedule.premarket_open": {"type": "time", "apply": "restart", "section": "mercato", "label": "Apertura pre-market", "description": "Orario di apertura pre-market (HH:MM)."},
-    "schedule.timezone": {"type": "string", "apply": "restart", "section": "mercato", "label": "Timezone", "description": "Fuso orario di riferimento (es. America/New_York)."},
-    "budgets.cycle_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agenti", "label": "Budget ciclo", "description": "Budget messaggi e chiamate subagent per ciclo."},
-    "budgets.market_analyst_activation_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agenti", "label": "Budget Market Analyst", "description": "Budget per singola attivazione del Market Analyst."},
-    "retention.daily_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "dati", "label": "Retention barre giornaliere", "description": "Giorni di conservazione barre giornaliere."},
-    "retention.weekly_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "dati", "label": "Retention barre settimanali", "description": "Giorni di conservazione barre settimanali."},
-    "retention.hourly_bars_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention barre orarie", "description": "Giorni di conservazione barre orarie."},
-    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention news complete", "description": "Giorni di conservazione testo completo news."},
-    "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "dati", "label": "Retention log LLM", "description": "Giorni di conservazione prompt e risposte LLM."},
-    "data.vendor.prices": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor prezzi OHLCV", "description": "Vendor OpenBB per lo storico prezzi (default yfinance, senza chiave)."},
-    "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor fondamentali", "description": "Vendor OpenBB per i dati fondamentali (default yfinance, senza chiave)."},
-    "data.vendor.news": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor notizie", "description": "Vendor OpenBB per le notizie; lascia 'alpaca' per Alpaca + RSS (default)."},
-    "data.vendor.macro_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario macro", "description": "Vendor OpenBB per il calendario macro, separati da virgola e uniti (default nasdaq, senza chiave; fred è supportato ma molto lento)."},
-    "data.vendor.earnings_calendar": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor calendario utili", "description": "Vendor OpenBB per il calendario utili (default nasdaq, senza chiave)."},
-    "data.vendor.macro_series": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor serie macro", "description": "Vendor OpenBB per le serie macroeconomiche. FRED viene usato automaticamente quando il conto ha una fred_api_key, altrimenti i fallback keyless OECD / Federal Reserve / IMF."},
-    "data.vendor.fx": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor tassi di cambio", "description": "Vendor OpenBB per i tassi di cambio FX (default yfinance, senza chiave). Memorizzati come serie macro FX_EURUSD ecc."},
-    "data.vendor.insider": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor insider", "description": "Vendor OpenBB per il trading degli insider (default sec, senza chiave)."},
-    "data.vendor.ratios": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor ratio", "description": "Vendor OpenBB per i ratio fondamentali (default yfinance, senza chiave)."},
-    "data.vendor.ratings": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor ratings", "description": "Vendor OpenBB per i rating degli analisti (default yfinance, senza chiave)."},
-    "data.vendor.securities": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor titoli", "description": "Vendor OpenBB per l'identità dei titoli (default yfinance, senza chiave)."},
-    "data.vendor.sector_performance": {"type": "string", "apply": "restart", "section": "dati", "label": "Vendor performance settori", "description": "Vendor OpenBB per la performance dei settori (default yfinance, senza chiave)."},
+    "max_parallel": {"type": "int", "min": 1, "max": 32, "apply": "live", "section": "market", "label": "Maximum concurrency", "description": "Maximum number of analysis cycles executed in parallel."},
+    "approval_mode": {"type": "enum", "options": ["auto", "manual"], "apply": "restart", "section": "market", "label": "Approval mode", "description": "Automatic submission to the broker or manual approval request.", "capital": True},
+    "db_size_alert_mb": {"type": "int", "min": 10, "max": 10000, "apply": "live", "section": "data", "label": "DB size alert threshold (MB)", "description": "Alert when the SQLite database exceeds this size."},
+    "scheduled_task_min_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "market", "label": "Minimum days for Scheduled tasks", "description": "Limits in trading days for Scheduled tasks."},
+    "scheduled_task_max_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "market", "label": "Maximum days for Scheduled tasks", "description": "Limits in trading days for Scheduled tasks."},
+    "market.bar_timeframe": {"type": "enum", "options": ["1m", "5m", "15m", "1h", "1d"], "apply": "restart", "section": "market", "label": "Default timeframe", "description": "Chart default timeframe. Note: changing the timeframe requires care with the k coefficients."},
+    "schedule.market_open": {"type": "time", "apply": "restart", "section": "market", "label": "Market open", "description": "US session opening time (HH:MM)."},
+    "schedule.market_close": {"type": "time", "apply": "restart", "section": "market", "label": "Market close", "description": "US session closing time (HH:MM)."},
+    "schedule.premarket_open": {"type": "time", "apply": "restart", "section": "market", "label": "Pre-market open", "description": "Pre-market opening time (HH:MM)."},
+    "schedule.timezone": {"type": "string", "apply": "restart", "section": "market", "label": "Timezone", "description": "Reference timezone (e.g. America/New_York)."},
+    "budgets.cycle_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agents", "label": "Cycle budget", "description": "Budget for messages and subagent calls per cycle."},
+    "budgets.market_analyst_activation_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agents", "label": "Market Analyst budget", "description": "Budget per single Market Analyst activation."},
+    "retention.daily_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Daily bar retention", "description": "Days of retention for daily bars."},
+    "retention.weekly_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Weekly bar retention", "description": "Days of retention for weekly bars."},
+    "retention.hourly_bars_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Hourly bar retention", "description": "Days of retention for hourly bars."},
+    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."},
+    "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "LLM log retention", "description": "Days of retention for LLM prompts and responses."},
+    "data.vendor.prices": {"type": "string", "apply": "restart", "section": "data", "label": "OHLCV price vendor", "description": "OpenBB vendor for price history (default yfinance, keyless)."},
+    "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "data", "label": "Fundamentals vendor", "description": "OpenBB vendor for fundamentals data (default yfinance, keyless)."},
+    "data.vendor.news": {"type": "string", "apply": "restart", "section": "data", "label": "News vendor", "description": "OpenBB vendor for news; leave 'alpaca' for Alpaca + RSS (default)."},
+    "data.vendor.macro_calendar": {"type": "string", "apply": "restart", "section": "data", "label": "Macro calendar vendor", "description": "OpenBB vendor for the macro calendar, comma-separated and merged (default nasdaq, keyless; fred is supported but very slow)."},
+    "data.vendor.earnings_calendar": {"type": "string", "apply": "restart", "section": "data", "label": "Earnings calendar vendor", "description": "OpenBB vendor for the earnings calendar (default nasdaq, keyless)."},
+    "data.vendor.macro_series": {"type": "string", "apply": "restart", "section": "data", "label": "Macro series vendor", "description": "OpenBB vendor for macroeconomic series. FRED is used automatically when the account has a fred_api_key, otherwise the keyless OECD / Federal Reserve / IMF fallbacks."},
+    "data.vendor.fx": {"type": "string", "apply": "restart", "section": "data", "label": "FX rate vendor", "description": "OpenBB vendor for FX rates (default yfinance, keyless). Stored as macro series FX_EURUSD etc."},
+    "data.vendor.insider": {"type": "string", "apply": "restart", "section": "data", "label": "Insider vendor", "description": "OpenBB vendor for insider trading (default sec, keyless)."},
+    "data.vendor.ratios": {"type": "string", "apply": "restart", "section": "data", "label": "Ratios vendor", "description": "OpenBB vendor for fundamental ratios (default yfinance, keyless)."},
+    "data.vendor.ratings": {"type": "string", "apply": "restart", "section": "data", "label": "Ratings vendor", "description": "OpenBB vendor for analyst ratings (default yfinance, keyless)."},
+    "data.vendor.securities": {"type": "string", "apply": "restart", "section": "data", "label": "Securities vendor", "description": "OpenBB vendor for security identities (default yfinance, keyless)."},
+    "data.vendor.sector_performance": {"type": "string", "apply": "restart", "section": "data", "label": "Sector performance vendor", "description": "OpenBB vendor for sector performance (default yfinance, keyless)."},
     # --- Alert rules (section "alerts", apply "live") ---
-    "alerts.price.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Price alerts enabled", "description": "Valuta alert di prezzo a ogni chiusura di barra su posizioni e watchlist."},
-    "alerts.price.atr_k": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Price alert ATR multiplier (k)", "description": "Movimento >= k·ATR(14) dal close precedente. Default 2.", "unit": "×ATR"},
-    "alerts.price.volume_multiplier": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Volume multiplier (m)", "description": "Volume >= m× media volume stesso orario su N sedute. Default 2.", "unit": "×avg"},
-    "alerts.price.volume_sessions": {"type": "int", "min": 1, "max": 252, "apply": "live", "section": "alerts", "label": "Volume sessions (N)", "description": "Numero di sedute usate per la media volume stessa fascia oraria. Default 20.", "unit": "sessions"},
-    "alerts.price.level_distance_d": {"type": "float", "min": 0.0, "max": 5.0, "apply": "live", "section": "alerts", "label": "Level distance (d)", "description": "Prezzo entro d·ATR da stop loss, take profit o livello di tesi. Default 0,5.", "unit": "×ATR"},
-    "alerts.price.gap_g": {"type": "float", "min": 0.0, "max": 10.0, "apply": "live", "section": "alerts", "label": "Opening gap (g)", "description": "Gap in apertura >= g·ATR. Default 1.", "unit": "×ATR"},
-    "alerts.price.cooldown_hours": {"type": "int", "min": 0, "max": 168, "apply": "live", "section": "alerts", "label": "Cooldown (hours)", "description": "Ore minime tra due alert sullo stesso ticker. Default 3.", "unit": "hours"},
-    "alerts.earnings.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Earnings alerts enabled", "description": "Crea un alert per ogni posizione con utili entro N giorni di borsa."},
-    "alerts.earnings.window_days": {"type": "int", "min": 1, "max": 30, "apply": "live", "section": "alerts", "label": "Earnings window (trading days)", "description": "Giorni di borsa entro cui scatta l'avviso sugli utili. Default 3.", "unit": "trading days"},
-    "alerts.calendar.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Macro calendar alerts enabled", "description": "Crea un alert per ogni evento calendario in linea con i filtri, programmato prima dell'evento."},
-    "alerts.calendar.countries": {"type": "string", "apply": "live", "section": "alerts", "label": "Countries", "description": "Paesi ammessi, separati da virgola. Default United States.", "default": "United States"},
-    "alerts.calendar.importance_min": {"type": "enum", "options": ["low", "medium", "high"], "apply": "live", "section": "alerts", "label": "Minimum importance", "description": "Soglia di importanza dell'evento (quando il vendor la fornisce). Default high."},
-    "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Parole chiave ammesse nel nome evento, separate da virgola. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
-    "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minuti prima dell'evento in cui programmare l'alert. Default 30.", "unit": "minutes"},
-    # --- News settings (section "dati", apply "live") ---
-    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "dati", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"},
+    "alerts.price.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Price alerts enabled", "description": "Evaluates price alerts at every bar close on positions and watchlist."},
+    "alerts.price.atr_k": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Price alert ATR multiplier (k)", "description": "Movement >= k·ATR(14) from the previous close. Default 2.", "unit": "×ATR"},
+    "alerts.price.volume_multiplier": {"type": "float", "min": 0.1, "max": 10.0, "apply": "live", "section": "alerts", "label": "Volume multiplier (m)", "description": "Volume >= m× average volume at the same time over N sessions. Default 2.", "unit": "×avg"},
+    "alerts.price.volume_sessions": {"type": "int", "min": 1, "max": 252, "apply": "live", "section": "alerts", "label": "Volume sessions (N)", "description": "Number of sessions used for the average volume over the same time band. Default 20.", "unit": "sessions"},
+    "alerts.price.level_distance_d": {"type": "float", "min": 0.0, "max": 5.0, "apply": "live", "section": "alerts", "label": "Level distance (d)", "description": "Price within d·ATR of stop loss, take profit or thesis level. Default 0,5.", "unit": "×ATR"},
+    "alerts.price.gap_g": {"type": "float", "min": 0.0, "max": 10.0, "apply": "live", "section": "alerts", "label": "Opening gap (g)", "description": "Opening gap >= g·ATR. Default 1.", "unit": "×ATR"},
+    "alerts.price.cooldown_hours": {"type": "int", "min": 0, "max": 168, "apply": "live", "section": "alerts", "label": "Cooldown (hours)", "description": "Minimum hours between two alerts on the same ticker. Default 3.", "unit": "hours"},
+    "alerts.earnings.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Earnings alerts enabled", "description": "Creates an alert for each position with earnings within N trading days."},
+    "alerts.earnings.window_days": {"type": "int", "min": 1, "max": 30, "apply": "live", "section": "alerts", "label": "Earnings window (trading days)", "description": "Trading days within which the earnings alert triggers. Default 3.", "unit": "trading days"},
+    "alerts.calendar.enabled": {"type": "int", "min": 0, "max": 1, "apply": "live", "section": "alerts", "label": "Macro calendar alerts enabled", "description": "Creates an alert for each calendar event in line with the filters, scheduled before the event."},
+    "alerts.calendar.countries": {"type": "string", "apply": "live", "section": "alerts", "label": "Countries", "description": "Allowed countries, comma-separated. Default United States.", "default": "United States"},
+    "alerts.calendar.importance_min": {"type": "enum", "options": ["low", "medium", "high"], "apply": "live", "section": "alerts", "label": "Minimum importance", "description": "Event importance threshold (when the vendor provides it). Default high."},
+    "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Allowed keywords in the event name, comma-separated. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
+    "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minutes before the event to schedule the alert. Default 30.", "unit": "minutes"},
+    # --- News settings (section "data", apply "live") ---
+    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "data", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"},
 }
 
 
@@ -117,16 +117,16 @@ class SettingsStore:
         reasons: list[str] = []
         clean: dict[str, Any] = {}
         if not partial:
-            raise SettingsValidationError(["Nessuna impostazione da modificare"])
+            raise SettingsValidationError(["No setting to modify"])
         for k, raw in partial.items():
             if k not in SETTINGS_SCHEMA and not k.startswith("agents."):
-                reasons.append(f"Impostazione sconosciuta: {k}")
+                reasons.append(f"Unknown setting: {k}")
                 continue
             if k.startswith("agents."):
                 # agents.<id>.model, endpoint, effort, daily_budget_usd
                 parts = k.split(".")
                 if len(parts) != 3 or parts[2] not in ("model", "endpoint", "effort", "daily_budget_usd"):
-                    reasons.append(f"Impostazione agente non valida: {k}")
+                    reasons.append(f"Invalid agent setting: {k}")
                     continue
                 if parts[2] == "daily_budget_usd":
                     # The UI speaks USD; AgentConfig stores it as daily_budget.
@@ -140,23 +140,23 @@ class SettingsStore:
                 try:
                     val = int(raw)
                 except (TypeError, ValueError):
-                    reasons.append(f"{k}: deve essere un intero ({raw!r})")
+                    reasons.append(f"{k}: must be an integer ({raw!r})")
                     continue
                 if "min" in meta and val < meta["min"]:
-                    reasons.append(f"{k}: {val} minore del minimo ({meta['min']})")
+                    reasons.append(f"{k}: {val} below the minimum ({meta['min']})")
                     continue
                 if "max" in meta and val > meta["max"]:
-                    reasons.append(f"{k}: {val} maggiore del massimo ({meta['max']})")
+                    reasons.append(f"{k}: {val} above the maximum ({meta['max']})")
                     continue
                 clean[k] = val
             elif t == "enum":
                 if raw not in meta["options"]:
-                    reasons.append(f"{k}: valore non valido {raw!r}, ammessi {meta['options']}")
+                    reasons.append(f"{k}: invalid value {raw!r}, allowed {meta['options']}")
                     continue
                 clean[k] = raw
             elif t == "time" or t == "string":
                 if not isinstance(raw, str) or not raw.strip():
-                    reasons.append(f"{k}: stringa non valida")
+                    reasons.append(f"{k}: invalid string")
                     continue
                 clean[k] = raw.strip()
             else:
@@ -185,13 +185,13 @@ class SettingsStore:
                     "reason": None,
                 })
                 if k == "market.bar_timeframe":
-                    warnings.append("Attenzione: cambiare il timeframe richiede attenzione sui coefficienti k.")
+                    warnings.append("Caution: changing the timeframe requires care with the k coefficients.")
         return changes, warnings
 
     def update(self, partial: dict[str, Any], reason: str, actor: str) -> dict[str, Any]:
         clean = self.validate_partial(partial)
         if not reason or not reason.strip():
-            raise SettingsValidationError(["Il motivo è obbligatorio"])
+            raise SettingsValidationError(["The reason is required"])
         current_dict = self.active_dict()
         row = self.latest_version_row()
 
@@ -207,7 +207,7 @@ class SettingsStore:
                 changed[k] = v
 
         if not changed:
-            raise SettingsValidationError(["Nessuna differenza rispetto alle impostazioni attive"])
+            raise SettingsValidationError(["No difference from the active settings"])
 
         new_version = self.db.insert_settings_version(
             actor=actor,
@@ -238,11 +238,11 @@ class SettingsStore:
 
     def restore(self, version: int, reason: str, actor: str) -> dict[str, Any]:
         if not reason or not reason.strip():
-            raise SettingsValidationError(["Il motivo è obbligatorio"])
+            raise SettingsValidationError(["The reason is required"])
         versions = self.db.list_settings_versions(limit=200)
         target = next((v for v in versions if int(v["version"]) == version), None)
         if not target:
-            raise SettingsValidationError([f"Versione impostazioni {version} non trovata"])
+            raise SettingsValidationError([f"Settings version {version} not found"])
         after_json = target["after_json"]
         overrides = json.loads(after_json)
         # Apply as a new version restoring those overrides
@@ -250,7 +250,7 @@ class SettingsStore:
         before_subset = {k: get_nested(current_dict, k) for k in overrides}
         new_version = self.db.insert_settings_version(
             actor=actor,
-            reason=f"Ripristino v{version}: {reason.strip()}",
+            reason=f"Restore v{version}: {reason.strip()}",
             before=before_subset,
             after=overrides,
         )

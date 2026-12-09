@@ -1,51 +1,51 @@
-# 0005. Bridge Agent e briefing del Cockpit
+# 0005. Bridge Agent and Cockpit briefing
 
-- **Stato**: Accettato
-- **Data**: 2026-11-23
-- **Autore**: Backend team
+- **Status**: Accepted
+- **Date**: 2026-11-23
+- **Author**: Backend team
 
-## Contesto
+## Context
 
-L'Ufficio di Trading è un motore autonomo al 100%, governato dal Risk Gate. Con l'evoluzione del cockpit verso uno spazio di lavoro collaborativo in cui Luca è un membro dell'ufficio alla pari degli agenti, serviva un interlocutore centrale capace di dialogare in linguaggio naturale, interrogare lo stato di tutto l'ufficio, relazionarsi con gli agenti specialisti e predisporre interventi operativi richiesti da Luca.
+The Trading Office is a 100% autonomous engine, governed by the Risk Gate. With the cockpit evolving toward a collaborative workspace where Luca is a member of the office on par with the agents, a central interlocutor was needed, capable of conversing in natural language, querying the state of the whole office, relating to specialist agents and preparing operational interventions requested by Luca.
 
-Inizialmente ipotizzato come "Configuration & State Agent" post-MVP, la decisione del 2026-11-20 e le specifiche dell'Assistente ne hanno anticipato la costruzione all'interno del Runtime principale.
+Initially hypothesized as a post-MVP "Configuration & State Agent", the 2026-11-20 decision and the Assistant specs anticipated its construction within the main Runtime.
 
-## Decisione
+## Decision
 
-1. **Agente `bridge` nativo nel Runtime**:
-   - Viene introdotto l'agente `bridge` (`kind: "core"`, `supervisor: null`) configurato in `config/office.toml` e `config/office_settings.py` con prompt dedicato in italiano (`prompts/bridge.md`).
-   - I turni girano nel thread worker asincrono del Runtime (mai nel thread HTTP), con budget di passi per turno, blocco delle chiamate concorrenti per conversazione e limite di costo giornaliero (`daily_budget`).
-   - Comandi dedicati per Luca: `bridge_say`, `bridge_rename_conversation`, `bridge_archive_conversation`, `bridge_stop`, `bridge_action_decide`.
+1. **`bridge` agent native in the Runtime**:
+   - The `bridge` agent (`kind: "core"`, `supervisor: null`) is introduced, configured in `config/office.toml` and `config/office_settings.py` with a dedicated prompt in English (`prompts/bridge.md`).
+   - Turns run in the Runtime's async worker thread (never in the HTTP thread), with step budget per turn, blocking of concurrent calls per conversation and daily cost limit (`daily_budget`).
+   - Commands dedicated to Luca: `bridge_say`, `bridge_rename_conversation`, `bridge_archive_conversation`, `bridge_stop`, `bridge_action_decide`.
 
-2. **Accesso completo in lettura e sintesi compatta**:
-   - Il Bridge dispone di tool di lettura su portafoglio, posizioni, ordini, trade, limiti di rischio, schede (dossier), proposte, chat degli agenti, chiamate ai tool, costi/token, watchlist, annotazioni, dati di mercato (OHLCV, indicatori), inbox, eventi e briefing.
-   - I risultati restituiti al modello sono sintetici e compatti per favorire risposte dense e leggibili.
+2. **Full read access and compact synthesis**:
+   - The Bridge has read tools on portfolio, positions, orders, trades, risk limits, cards (dossier), proposals, agent chats, tool calls, costs/tokens, watchlist, annotations, market data (OHLCV, indicators), inbox, events and briefing.
+   - Results returned to the model are synthetic and compact to favor dense and readable responses.
 
-3. **Canale bidirezionale verso gli agenti (`message_agent`)**:
-   - Il Bridge può scrivere a qualunque agente (`message_agent`) con prefisso `[Per conto di Luca]`.
-   - Se l'agente risponde in quella chat, la risposta viene catturata deterministicamente e inserita nella conversazione del Bridge con `kind: "agent_relay"`, avviando un turno di sintesi per Luca.
-   - Un messaggio destinato al Portfolio Manager genera contestualmente uno Scheduled task sul ticker, preservando le invarianti di attivazione.
+3. **Bidirectional channel to agents (`message_agent`)**:
+   - The Bridge can write to any agent (`message_agent`) with prefix `[On behalf of Luca]`.
+   - If the agent replies in that chat, the response is deterministically captured and inserted into the Bridge conversation with `kind: "agent_relay"`, starting a synthesis turn for Luca.
+   - A message destined for the Portfolio Manager concurrently generates a Scheduled task on the ticker, preserving activation invariants.
 
-4. **Separazione rigida tra azioni senza capitale e azioni con capitale**:
-   - **Azioni senza capitale** (`add_watchlist`, `remove_watchlist`, `add_dossier_note`, `enqueue_task`, `refresh_data`, `upsert_annotation`, `strike_annotation`, `mark_inbox_read`): eseguite immediatamente dal Bridge con attore `bridge`.
-   - **Azioni con capitale** (`approve_order`, `reject_order`, `close_position`, `modify_exit`, `decide_proposal`, `halt`, `resume`, `update_risk_limits`): **nessun tool di esecuzione diretta esiste nel registro dell'agente**. Il Bridge può unicamente invocare `propose_action`, che valida il payload con il modello Pydantic del comando, esegue il `dry_run`/preview e salva l'azione con stato `pending`.
+4. **Rigid separation between capital-free and capital actions**:
+   - **Capital-free actions** (`add_watchlist`, `remove_watchlist`, `add_dossier_note`, `enqueue_task`, `refresh_data`, `upsert_annotation`, `strike_annotation`, `mark_inbox_read`): executed immediately by the Bridge with actor `bridge`.
+   - **Capital actions** (`approve_order`, `reject_order`, `close_position`, `modify_exit`, `decide_proposal`, `halt`, `resume`, `update_risk_limits`): **no direct execution tool exists in the agent registry**. The Bridge can only invoke `propose_action`, which validates the payload with the command's Pydantic model, performs the `dry_run`/preview and saves the action with status `pending`.
 
-5. **Esecuzione dallo stesso handler con conferma di Luca**:
-   - L'azione in attesa viene eseguita solo se Luca invia `bridge_action_decide` con `decision: "confirm"` e `confirm: true`.
-   - L'esecuzione riutilizza **lo stesso identico handler** del comando originario con attore `luca`, rieseguendo tutti i controlli real-time: stato attuale della posizione/ordine, controlli di Halt, e soprattutto la verifica del **Risk Gate sovrano**.
-   - Se le condizioni di mercato o lo stato sono mutati, l'azione fallisce con motivazione chiara e l'esito viene commentato dal Bridge nella conversazione.
+5. **Execution from the same handler with Luca's confirmation**:
+   - The pending action is executed only if Luca sends `bridge_action_decide` with `decision: "confirm"` and `confirm: true`.
+   - Execution reuses **the exact same handler** of the original command with actor `luca`, re-running all real-time checks: current position/order state, Halt checks, and above all the **sovereign Risk Gate** verification.
+   - If market conditions or state have changed, the action fails with a clear reason and the outcome is commented by the Bridge in the conversation.
 
-6. **Briefing deterministico e aggiornato**:
-   - Endpoint `GET /v1/read/briefing?since=` che raccoglie in modo deterministico le 10 categorie di eventi e aggiornamenti da `since` (default: ultima lettura `mark_briefing_seen`, altrimenti 24h): `trade`, `order_pending`, `proposal_pending`, `proposal_decided`, `alert`, `halt`, `resume`, `dossier`, `agent_error`, `risk_limits`.
-   - Sintesi `summary_text` scritta dal Bridge, memorizzata in cache SQLite (`briefing_state`) e invalidata dai nuovi eventi.
+6. **Deterministic and updated briefing**:
+   - Endpoint `GET /v1/read/briefing?since=` that deterministically collects the 10 event categories and updates from `since` (default: last `mark_briefing_seen` read, otherwise 24h): `trade`, `order_pending`, `proposal_pending`, `proposal_decided`, `alert`, `halt`, `resume`, `dossier`, `agent_error`, `risk_limits`.
+   - `summary_text` synthesis written by the Bridge, stored in SQLite cache (`briefing_state`) and invalidated by new events.
 
-7. **Ciclo di vita delle conversazioni e titolazione**:
-   - `bridge_say` senza ID crea un nuovo thread con titolo provvisorio ricavato dalle prime parole; al completamento del primo turno, il Bridge sintetizza automaticamente un titolo breve e nitido correlato al ticker o argomento trattato.
-   - Paginazione retrograda con `before` e ricerca full-text `q` su titolo e corpo dei messaggi.
+7. **Conversation lifecycle and titling**:
+   - `bridge_say` without ID creates a new thread with a provisional title derived from the first words; on completion of the first turn, the Bridge automatically synthesizes a short, crisp title correlated with the ticker or topic covered.
+   - Backward pagination with `before` and full-text search `q` on title and message body.
 
 
-## Conseguenze
+## Consequences
 
-- **Sicurezza finanziaria assoluta**: nessun comando che muove capitale o modifica vincoli di rischio può essere eseguito senza l'azione esplicita e deliberata di Luca nella UI.
-- **Coerenza logica e zero codice duplicato**: la validazione e l'esecuzione passano per gli stessi handler del Runtime usati dalla CLI e dalla UI.
-- **Osservabilità SSE completa**: flusso di eventi dal vivo arricchito con `bridge.conversation`, `bridge.message`, `bridge.status`, `bridge.action`, `briefing.updated`, oltre a `tool.started` e `tool.finished` per tutti gli agenti.
+- **Absolute financial security**: no command that moves capital or modifies risk limits can be executed without Luca's explicit and deliberate action in the UI.
+- **Logical consistency and zero duplicate code**: validation and execution go through the same Runtime handlers used by CLI and UI.
+- **Complete SSE observability**: live event flow enriched with `bridge.conversation`, `bridge.message`, `bridge.status`, `bridge.action`, `briefing.updated`, plus `tool.started` and `tool.finished` for all agents.

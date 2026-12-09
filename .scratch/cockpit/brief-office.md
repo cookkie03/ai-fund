@@ -1,40 +1,40 @@
-# Brief Impeccable: Ufficio (confermato da Luca il 2026-11-22)
+# Impeccable Brief: Office (confirmed by Luca on 2026-11-22)
 
-Mode: **Operate**. Build path: **code-led**. Mondo visivo: quello già stabilito e approvato (stile **Legend**, `DESIGN.md` e `.impeccable/design.json` su `feat/cockpit-frontend`). È una nuova superficie dentro un mondo esistente: niente nuovo giro di direzioni, si estende il sistema. Contesto: `PRODUCT.md`, `docs/frontend.md`, `docs/dashboard.md`.
+Mode: **Operate**. Build path: **code-led**. Visual direction: the one already established and approved (Legend style, `DESIGN.md` and `.impeccable/design.json` on `feat/cockpit-frontend`). It is a new surface within an existing world: no new direction round, the system is extended. Context: `PRODUCT.md`, `docs/frontend.md`, `docs/dashboard.md`.
 
-## Job e pubblico
+## Job and audience
 
-Luca entra nell'ufficio autonomo come **collega jolly**. L'Ufficio gli mostra chi sta lavorando e su cosa, gli fa leggere ogni conversazione degli agenti e vedere in diretta le chiamate ai tool, e gli permette di intervenire: scrivere a un agente, assegnargli un task. Il motore non lo aspetta: le sue parole sono un parere che gli agenti pesano.
+Luca enters the autonomous office as **wildcard colleague**. The Office shows him who is working and on what, lets him read every agent conversation and see tool calls live, and lets him intervene: write to an agent, assign them a task. The engine does not wait for him: his words are an opinion the agents weigh.
 
-## Riferimenti di qualità
+## Quality references
 
-App di Claude (conversazione e blocchi dei tool), Slack (agenti e conversazioni come canali), Linear (densità con calma, stati). Stile Legend: tessere grafite su fondo quasi nero, avatar pieni, controlli segmentati, raggi concentrici 12/8/6/4.
+Claude app (conversation and tool blocks), Slack (agents and conversations as channels), Linear (density with calm, states). Legend style: graphite tiles on near-black background, filled avatars, segmented controls, concentric radii 12/8/6/4.
 
-## Struttura (scelta di Luca: panoramica + chat)
+## Structure (Luca's choice: overview + chat)
 
-1. **Panoramica dell'ufficio** (vista d'ingresso): una tessera per agente con avatar e ruolo, stato (sta lavorando, in attesa, inattivo), task o ciclo corrente con ticker, ultima attività e da quanto, costo e token di oggi. Si aggiorna dal vivo.
-2. **Vista agente** (clic su una tessera), tre zone come Slack:
-   - **sinistra**: gli agenti (per passare dall'uno all'altro) e, sotto l'agente scelto, **le sue chat**. Ogni agente ha più chat (topic): per ticker, per ciclo, con Luca, ecc. Ogni chat mostra titolo, ultimo messaggio e quando;
-   - **centro**: la conversazione della chat scelta, in stile app di Claude, con autore di ogni messaggio (agente, altro agente, Luca); in fondo il campo per scrivere (comando `say` sul topic);
-   - **destra**: lo **stream delle chiamate ai tool** di quell'agente, dal vivo. Ogni chiamata è un blocco compatto (tool, argomenti principali, durata, esito ok/errore) che si espande per mostrare input e output completi, come nell'app di Claude. Se il contenuto è stato compattato dalla retention, lo dice.
-3. **Azioni di Luca**: scrivere nella chat (`say`), assegnare un task a un agente su un ticker (`enqueue_task`), vedere costi e token per agente (oggi e periodo). Niente pausa degli agenti per ora.
+1. **Office overview** (entry view): one tile per agent with avatar and role, status (working, waiting, inactive), current task or cycle with ticker, last activity and how long ago, today's cost and tokens. Updates live.
+2. **Agent view** (click a tile), three zones like Slack:
+   - **left**: the agents (to switch between them) and, under the chosen agent, **their chats**. Each agent has multiple chats (topic): per ticker, per cycle, with Luca, etc. Each chat shows title, last message and when;
+   - **center**: the conversation of the chosen chat, Claude-app style, with author of every message (agent, another agent, Luca); at the bottom the field to write (command `say` on the topic);
+   - **right**: the **live stream of tool calls** of that agent. Each call is a compact block (tool, main arguments, duration, outcome ok/error) that expands to show complete input and output, as in the Claude app. If the content was compacted by retention, it says so.
+3. **Luca's actions**: write in the chat (`say`), assign a task to an agent on a ticker (`enqueue_task`), see costs and tokens per agent (today and period). No agent pause for now.
 
-## Stati
+## States
 
-Caricamento (skeleton), ufficio fermo (nessun agente attivo), agente senza chat, chat vuota, chiamata ai tool in corso, chiamata fallita, contenuto compattato dalla retention, stream disconnesso (età visibile), Halt, Runtime irraggiungibile, rifiuto di un comando (`ok: false` con ragioni). Mai dati finti in produzione; per sviluppo il dev server.
+Loading (skeleton), office stopped (no active agent), agent without chat, empty chat, tool call in progress, failed tool call, content compacted by retention, stream disconnected (visible age), Halt, Runtime unreachable, command rejected (`ok: false` with reasons). Never fake data in production; for development the dev server.
 
 ## Responsive
 
-Telefono (390 px): panoramica come lista; vista agente come schede Chat / Tool, con le chat dell'agente in un selettore. Tutto usabile da tastiera; i pannelli si nascondono con le stesse scorciatoie del Terminale.
+Phone (390 px): overview as list; agent view as Chat/Tool cards, with the agent's chats in a selector. Everything keyboard-usable; panels hide with the same shortcuts as the Terminal.
 
-## Backend necessario (nel Runtime)
+## Backend needed (in the Runtime)
 
-Vedi `.scratch/cockpit/handoff-backend-office.md`: elenco agenti con stato, chat per agente, chiamate ai tool, uso e costi, eventi SSE dal vivo, scenario di sviluppo.
+See `.scratch/cockpit/handoff-backend-office.md`: agent list with status, chats per agent, tool calls, usage and costs, live SSE events, development scenario.
 
-## Fuori scope
+## Out of scope
 
-Bridge funzionante, pausa degli agenti, sezione Evaluation completa (qui solo costi e token per agente), altre pagine.
+Working Bridge, agent pause, full Evaluation section (here only costs and tokens per agent), other pages.
 
-## Chiusura (regola Impeccable)
+## Closing (Impeccable rule)
 
 Unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance.

@@ -1,29 +1,29 @@
-# Handoff: backend del Runtime per l'Ufficio del cockpit
+# Handoff: Runtime backend for the Office cockpit page
 
-Repo `/home/luca/trading-agent`, branch di partenza `feat/cockpit-frontend` (ex `docs/agent-restart`). Rispondi in italiano, conciso, azione prima della spiegazione. A fine lavoro: test verdi, ruff pulito, `graphify update .`, commit e push sul tuo branch.
+Repo `/home/luca/trading-agent`, starting branch `feat/cockpit-frontend` (ex `docs/agent-restart`). Reply in English, concise, action before explanation. At the end of the work: green tests, clean ruff, `graphify update .`, commit and push on your branch.
 
-## Perché
+## Why
 
-La prossima pagina del cockpit è l'Ufficio (`.scratch/cockpit/brief-office.md`): panoramica degli agenti, più chat per agente, stream dal vivo delle chiamate ai tool, costi e token. Il frontend legge e scrive passando dal Runtime come gli agenti ("collega jolly"). API attuale: `docs/dashboard.md`. Architettura: `docs/adr/0003-single-writer-event-driven-runtime.md`. Le tabelle `llm_calls` e `tool_calls` esistono già in `storage/office_db.py` (scritte via `storage/registry.py`), ma non sono esposte.
+The next cockpit page is the Office (`.scratch/cockpit/brief-office.md`): agents overview, multiple chats per agent, live tool call stream, costs and tokens. The frontend reads and writes through the Runtime like the agents ("jack-of-all-trades colleague"). Current API: `docs/dashboard.md`. Architecture: `docs/adr/0003-single-writer-event-driven-runtime.md`. Tables `llm_calls` and `tool_calls` already exist in `storage/office_db.py` (written via `storage/registry.py`), but they are not exposed.
 
-## Cosa fare (test-first, skill `tdd`)
+## What to do (test-first, skill `tdd`)
 
-1. **Agenti**: `GET /v1/read/agents`: per ogni agente configurato (`config/office.toml`) nome, ruolo, modello, stato (`working` / `waiting` / `idle`), task o ciclo corrente con ticker, ultima attività (timestamp), costo e token di oggi.
-2. **Chat per agente**: `GET /v1/read/chat_topics?agent=` con i topic di quell'agente (id, titolo leggibile, ticker o ciclo se presenti, ultimo messaggio, timestamp, numero di messaggi). Verifica che `/v1/read/chat?agent=&topic=` e il comando `say` coprano già leggere e scrivere su un topic specifico; se manca qualcosa, aggiungilo.
-3. **Chiamate ai tool**: `GET /v1/read/tool_calls?agent=&cycle=&after=&limit=`: tool, argomenti, risultato, durata, esito, errore, timestamp, ciclo e topic se noti. Se la retention ha compattato input o output, un campo esplicito lo dice (non `null` silenzioso).
-4. **Uso e costi**: `GET /v1/read/usage?agent=&from=&to=` aggregato da `llm_calls` (token in e out, costo, numero di chiamate) per agente e periodo.
-5. **Eventi SSE dal vivo**, nella tabella `events`: `chat.message`, `tool.called` (con esito e durata; se utile anche un evento di inizio), `agent.status`. Rispetta il modello single-writer: gli eventi nascono quando il Runtime registra davvero il dato, non da polling. Controlla come il buffer di `storage/registry.py` scrive e scegli il punto giusto.
-6. **Scenario di sviluppo**: estendi `scripts/dev_cockpit_scenario.py` (e `scripts/dev_cockpit_server.py`) con agenti in stati diversi, più chat per agente con messaggi di agenti e di Luca, chiamate ai tool riuscite, fallite e compattate, uso e costi, e qualche evento dal vivo periodico così il frontend vede lo stream muoversi. Mai usato in produzione.
-7. Aggiorna `docs/dashboard.md` (endpoint, eventi).
+1. **Agents**: `GET /v1/read/agents`: for every configured agent (`config/office.toml`) name, role, model, status (`working` / `waiting` / `idle`), current task or cycle with ticker, last activity (timestamp), today's cost and tokens.
+2. **Chats per agent**: `GET /v1/read/chat_topics?agent=` with that agent's topics (id, readable title, ticker or cycle if present, last message, timestamp, message count). Verify that `/v1/read/chat?agent=&topic=` and the `say` command already cover reading and writing on a specific topic; if something is missing, add it.
+3. **Tool calls**: `GET /v1/read/tool_calls?agent=&cycle=&after=&limit=`: tool, arguments, result, duration, outcome, error, timestamp, cycle and topic if known. If retention has compacted input or output, an explicit field says so (no silent `null`).
+4. **Usage and costs**: `GET /v1/read/usage?agent=&from=&to=` aggregated from `llm_calls` (in and out tokens, cost, call count) per agent and period.
+5. **Live SSE events**, in `events` table: `chat.message`, `tool.called` (with outcome and duration; also a start event if useful), `agent.status`. Respect single-writer model: events are born when Runtime really records the data, not from polling. Check how `storage/registry.py` buffer writes and choose the right point.
+6. **Development scenario**: extend `scripts/dev_cockpit_scenario.py` (and `scripts/dev_cockpit_server.py`) with agents in different states, multiple chats per agent with agent and Luca messages, successful, failed and compacted tool calls, usage and costs, and some periodic live events so the frontend sees the stream moving. Never used in production.
+7. Update `docs/dashboard.md` (endpoints, events).
 
-## Fuori scope
+## Out of scope
 
-Bridge agent, pausa degli agenti, sezione Evaluation completa, CORS (il frontend usa il proxy di Vite), modifiche a `frontend/`.
+Bridge agent, agent pause, full Evaluation section, CORS (frontend uses Vite proxy), modifications to `frontend/`.
 
-## Note operative
+## Operational notes
 
-- graphify: `graphify query "<domanda>"` prima di leggere i sorgenti.
-- Ignora `openbb-ui/` e `telegram-claude/`.
-- Deleghe `claude -p`: solo con `~/.local/bin/claude-my-combo`, mai `free`. Subagenti solo Sonnet o Haiku.
-- Non committare `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (salvo il grafo se già tracciato), `frontend/tsconfig.tsbuildinfo`.
-- Lavori in un worktree: un'altra sessione costruisce in parallelo la pagina Ufficio in `frontend/`; non toccare `frontend/`. Non fare push su `feat/cockpit-frontend`: l'unione la decide Luca.
+- graphify: `graphify query "<question>"` before reading sources.
+- Ignore `openbb-ui/` and `telegram-claude/`.
+- Delegations `claude -p`: only with `~/.local/bin/claude-my-combo`, never `free`. Subagents only Sonnet or Haiku.
+- Do not commit `data/*.db*`, `nohup.out`, `.serena/`, `graphify-out/` (except graph if already tracked), `frontend/tsconfig.tsbuildinfo`.
+- You work in a worktree: another session builds the Office page in `frontend/` in parallel; don't touch `frontend/`. Don't push to `feat/cockpit-frontend`: the merge is decided by Luca.

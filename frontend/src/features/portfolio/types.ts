@@ -1,4 +1,4 @@
-// Contracts the Portafoglio reads and writes. Field names are fixed by
+// Contracts the Portfolio reads and writes. Field names are fixed by
 // .scratch/cockpit/handoff-backend-portfolio.md (binding): amounts in account currency, percentages as
 // fractions (0.12 = 12%), timestamps ISO UTC. Do not rename or add variants here: the backend uses these names.
 
@@ -88,7 +88,7 @@ export type Attribution = {
   by_agent: { agent: string; pnl: number; contribution_fraction: number; trades: number }[];
 };
 
-/** 6. One row of `GET /v1/read/trades`, with the fields the backend adds for the Portafoglio. */
+/** 6. One row of `GET /v1/read/trades`, with the fields the backend adds for the Portfolio. */
 export type PortfolioTrade = {
   id: number;
   ticker: string;

@@ -1,4 +1,4 @@
-"""Comandi del Portafoglio: update_risk_limits, close_position, modify_exit (con eventi al commit)."""
+"""Portfolio commands: update_risk_limits, close_position, modify_exit (with events at commit)."""
 
 from __future__ import annotations
 
@@ -67,14 +67,14 @@ def post(client, name, body, key=None):
 
 def test_update_risk_limits_versions_inbox_event_and_gate(env):
     res = post(env["client"], "update_risk_limits",
-               {"limits": {"max_position_fraction": 0.05}, "reason": "più prudente",
+               {"limits": {"max_position_fraction": 0.05}, "reason": "more cautious",
                 "confirm": True}).json()
     assert res["ok"] and res["data"]["version"] == 1
     types = [e.type for e in drain(env["sub"])]
     assert "risk_limits.updated" in types
     assert env["rt"].office.build_risk_gate_context().limits.max_position_size == Decimal("0.05")
     hist = env["client"].get("/v1/read/risk_limits_history").json()
-    assert hist[0]["actor"] == "luca" and hist[0]["reason"] == "più prudente"
+    assert hist[0]["actor"] == "luca" and hist[0]["reason"] == "more cautious"
     cur = env["client"].get("/v1/read/risk_limits").json()
     assert cur["version"] == 1 and cur["limits"]["max_position_fraction"] == 0.05
     assert "max_position_fraction" in cur["bounds"]
@@ -130,7 +130,7 @@ def test_close_position_partial_reduces_and_keeps_residual_protection(env):
     assert env["broker"].closed_positions[0]["qty"] == Decimal("40")
     pos = env["client"].get("/v1/read/positions").json()
     assert pos[0]["qty"] == 60 and pos[0]["stop_price"] == 95.0
-    # chiudere di nuovo più della quantità residua è bloccato
+    # closing more than the residual quantity again is blocked
     again = post(env["client"], "close_position",
                  {"ticker": "AAPL", "qty": 61, "order_type": "market", "confirm": True}).json()
     assert again["ok"] is False and again["reasons"]
@@ -201,7 +201,7 @@ def test_modify_exit_tighten_ok_updates_broker_trade_and_event(env):
 
 def test_modify_exit_widen_beyond_limit_rejected_with_reasons(env):
     tid = seed_trade(env)
-    # rischio 100 * (105-60) = 4500 > 1% di 100000
+    # risk 100 * (105-60) = 4500 > 1% of 100000
     res = post(env["client"], "modify_exit",
                {"ticker": "AAPL", "stop_price": 60.0, "confirm": True}).json()
     assert res["ok"] is False and res["reasons"]
@@ -211,9 +211,9 @@ def test_modify_exit_widen_beyond_limit_rejected_with_reasons(env):
 
 def test_modify_exit_widen_within_limit_allowed(env):
     tid = seed_trade(env)
-    # rischio 100 * (105-96)... allargare da 95 a 94: 1100 > 1000 => alza limite
+    # risk 100 * (105-96)... widening from 95 to 94: 1100 > 1000 => raise limit
     post(env["client"], "update_risk_limits",
-         {"limits": {"max_risk_per_trade_fraction": 0.02}, "reason": "più spazio", "confirm": True})
+         {"limits": {"max_risk_per_trade_fraction": 0.02}, "reason": "more room", "confirm": True})
     res = post(env["client"], "modify_exit",
                {"ticker": "AAPL", "stop_price": 94.0, "confirm": True}).json()
     assert res["ok"], res
@@ -239,7 +239,7 @@ def test_modify_exit_allowed_in_halt_when_tightening(env):
 def test_modify_exit_widening_blocked_in_halt(env):
     tid = seed_trade(env)
     post(env["client"], "update_risk_limits",
-         {"limits": {"max_risk_per_trade_fraction": 0.02}, "reason": "più spazio", "confirm": True})
+         {"limits": {"max_risk_per_trade_fraction": 0.02}, "reason": "more room", "confirm": True})
     post(env["client"], "halt", {"cancel_open": False, "confirm": True})
     res = post(env["client"], "modify_exit", {"ticker": "AAPL", "stop_price": 94.0, "confirm": True}).json()
     assert res["ok"] is False and "halted" in res["reasons"][0]
@@ -258,10 +258,10 @@ def test_modify_exit_dry_run_reports_risk_and_writes_nothing(env):
 
 
 def test_events_not_published_when_close_rolls_back(env):
-    """Gli eventi di dominio vanno sul bus solo al commit: un errore del broker non ne pubblica."""
+    """Domain events go on the bus only at commit: a broker error does not publish them."""
     seed_trade(env)
     drain(env["sub"])
-    env["broker"].market_prices.clear()  # il broker finto solleva: nessuna chiusura
+    env["broker"].market_prices.clear()  # the fake broker raises: no close
     res = post(env["client"], "close_position",
                {"ticker": "AAPL", "qty": None, "order_type": "market", "confirm": True}).json()
     assert res["ok"] is False
@@ -289,13 +289,13 @@ def test_stream_fill_of_manual_close_is_not_applied_twice(env):
     res = post(env["client"], "close_position",
                {"ticker": "AAPL", "qty": 30, "order_type": "market", "confirm": True}).json()
     cid = res["data"]["order"]["client_order_id"]
-    _stream_sell(env, cid, 30, 105.0, "2026-11-22T11:00:00Z")  # eco dello stream: già registrato
+    _stream_sell(env, cid, 30, 105.0, "2026-11-22T11:00:00Z")  # stream echo: already recorded
     t = env["db"].get_trade(tid)
     assert t["closed_qty"] == 30 and t["realized_pnl"] == pytest.approx(150.0)
 
 
 def test_stream_fill_of_pending_manual_sell_reduces_or_closes(env):
-    """Broker reale: la vendita parte 'submitted' e il fill arriva dallo stream."""
+    """Real broker: the sale starts as 'submitted' and the fill arrives from the stream."""
     tid = seed_trade(env)
     db = env["db"]
     for qty, expect_closed in ((40, False), (60, True)):

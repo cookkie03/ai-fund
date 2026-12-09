@@ -20,7 +20,7 @@ The old stylesheet (`src/index.css`) and the DS theme (`src/ds/theme/index.css`)
 
 - `src/components/ui/*` (old shadcn copy), `src/components/{author-chip,collapsed-rail,gutter,panel-tabs,tile}.tsx`
 - `src/shell/*` (rail, top bar, inbox, status, bridge panel)
-- `src/pages/*` (assistente, terminal, ufficio, portafoglio, configurazioni, notizie, ticker, pending)
+- `src/pages/*` (assistant, terminal, agents, portfolio, settings, news, ticker, pending)
 - `src/index.css`
 - The per-author colours in `src/lib/authors.ts`: the author sign lives only in `ds/identity/agent-avatar.tsx`
 - The UI pieces in `features/*` (`*.tsx` that render, such as bridge thread, composer and action card, dossier parts, news forward). They are replaced by DS blocks; their logic moves into hooks.

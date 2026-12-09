@@ -28,7 +28,7 @@ def default_trading_days_between(start: date, end: date) -> int:
 
 
 def _pct(fraction: Decimal) -> str:
-    """Frazione -> percentuale senza zeri finali (0.01 -> '1', 0.075 -> '7.5')."""
+    """Fraction -> percentage without trailing zeros (0.01 -> '1', 0.075 -> '7.5')."""
     text = format((fraction * 100).normalize(), "f")
     return text
 
@@ -103,7 +103,7 @@ class RiskGateContext:
 
 
 def _disabled_if_off(ctx: RiskGateContext, key: str) -> GuardResult | None:
-    """Restituisce un GuardResult "disabled" se la regola è spenta, None altrimenti."""
+    """Returns a "disabled" GuardResult if the rule is off, None otherwise."""
     if not ctx.enabled.get(key, True):
         return GuardResult(ok=True, reason="disabled")
     return None

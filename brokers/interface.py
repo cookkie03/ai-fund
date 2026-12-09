@@ -1,4 +1,4 @@
-"""Contratto piccolo, implementabile anche da broker futuri o fake offline."""
+"""Small contract, implementable also by future brokers or offline fakes."""
 
 from typing import Protocol
 
@@ -7,25 +7,26 @@ from .models import Account, Order, OrderQuery, Position
 
 class Broker(Protocol):
     def get_account(self) -> Account:
-        """Restituisce il conto normalizzato.
+        """Returns the normalized account.
 
-        Un errore di lettura resta un errore: non equivale a un conto vuoto o
-        a un saldo pari a zero.
+        A read error remains an error: it does not equate to an empty account
+        or a zero balance.
         """
         ...
 
     def get_positions(self) -> tuple[Position, ...]:
-        """Restituisce le posizioni aperte osservate dal broker.
+        """Returns the open positions observed by the broker.
 
-        Short e asset non-equity restano nel risultato; la policy che decide
-        quali strumenti siano ammessi appartiene alla strategia, non all'adapter.
+        Short and non-equity assets remain in the result; the policy that
+        decides which instruments are allowed belongs to the strategy, not
+        to the adapter.
         """
         ...
 
     def get_orders(self, query: OrderQuery | None = None) -> tuple[Order, ...]:
-        """Restituisce una finestra limitata dal più recente.
+        """Returns a limited window from the most recent.
 
-        Le gambe degli ordini restano annidate e gli errori del broker non
-        vengono trasformati in una sequenza vuota.
+        Order legs remain nested and broker errors are not turned into an
+        empty sequence.
         """
         ...

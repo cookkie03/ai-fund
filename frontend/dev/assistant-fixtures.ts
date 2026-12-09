@@ -50,12 +50,12 @@ type Turn = { status: "thinking" | "tool"; tool: string | null; timers: ReturnTy
 
 const ORDER_COMMANDS = new Set(["approve_order", "close_position", "modify_exit", "decide_proposal"]);
 const AGENT_NAMES: Record<string, string> = {
-  portfolio_manager: "il PM",
-  technical_analyst: "il Tecnico",
-  fundamental_analyst: "il Fondamentale",
-  sentiment_analyst: "il Sentiment",
-  market_analyst: "il Mercato",
-  risk_analyst: "il Rischio",
+  portfolio_manager: "the PM",
+  technical_analyst: "the Technical Analyst",
+  fundamental_analyst: "the Fundamental Analyst",
+  sentiment_analyst: "the Sentiment Analyst",
+  market_analyst: "the Market Analyst",
+  risk_analyst: "the Risk Analyst",
 };
 const agentName = (id: string) => AGENT_NAMES[id] ?? id;
 const TICKERS = ["AAPL", "NVDA", "AMD", "AVGO", "MSFT", "GOOGL", "LLY", "JPM", "TSLA", "META", "COST", "XOM", "MU"];
@@ -84,42 +84,42 @@ function seed(): { convs: Map<number, Conv>; nextMsg: number; nextAction: number
     id: ++aid,
   });
 
-  const arch = conv(35, "Watchlist dei semiconduttori", 3 * 24 * H, true);
-  msg(arch, 3 * 24 * H, "luca", "Aggiungi AVGO e MU alla watchlist, voglio che il Tecnico li segua.");
-  msg(arch, 3 * 24 * H - 40_000, "bridge", "Fatto: AVGO e MU sono in watchlist (aggiunti come Bridge per te). Il Tecnico li vedrà al prossimo giro di analisi.", {
+  const arch = conv(35, "Semiconductor watchlist", 3 * 24 * H, true);
+  msg(arch, 3 * 24 * H, "luca", "Add AVGO and MU to the watchlist, I want the Technical Analyst to follow them.");
+  msg(arch, 3 * 24 * H - 40_000, "bridge", "Done: AVGO and MU are in the watchlist (added by the Bridge for you). The Technical Analyst will see them at the next analysis cycle.", {
     refs: [
       { type: "ticker", id: "AVGO", label: null },
       { type: "ticker", id: "MU", label: null },
     ],
   });
 
-  const costs = conv(38, "Costi del Sentiment questa settimana", 26 * H);
-  msg(costs, 26 * H, "luca", "Quanto ci è costato il Sentiment questa settimana? Mi sembra tanto.");
-  msg(costs, 26 * H - 50_000, "bridge", "Sette giorni: 4,82 $ su 61 chiamate, il 21% della spesa degli agenti. Il picco è martedì (1,90 $): due cicli NVDA rifatti dopo il timeout del provider notizie.", {
+  const costs = conv(38, "Sentiment costs this week", 26 * H);
+  msg(costs, 26 * H, "luca", "How much did the Sentiment cost us this week? Seems like a lot.");
+  msg(costs, 26 * H - 50_000, "bridge", "Seven days: $4.82 over 61 calls, 21% of agent spend. The peak is Tuesday ($1.90): two NVDA cycles redone after the news provider timeout.", {
     refs: [{ type: "agent", id: "sentiment_analyst", label: null }],
   });
-  msg(costs, 25 * H, "luca", "E il dettaglio per giorno?");
-  msg(costs, 25 * H - 8000, "bridge", "Budget giornaliero del Bridge esaurito (2,00 $ su 2,00 $): non posso fare altre letture oggi. Riprendo domani alle 00:00 UTC, o prima se alzi il budget del Bridge.", { kind: "error" });
+  msg(costs, 25 * H, "luca", "And the breakdown per day?");
+  msg(costs, 25 * H - 8000, "bridge", "Bridge daily budget exhausted ($2.00 of $2.00): I can't do more reads today. I resume tomorrow at 00:00 UTC, or sooner if you raise the Bridge budget.", { kind: "error" });
 
-  const jpm = conv(39, "Perché il PM ha rimandato JPM", 5 * H);
-  msg(jpm, 5 * H, "luca", "Perché il PM ha rimandato JPM?");
-  msg(jpm, 5 * H - 60_000, "bridge", "L'ha rimandata ieri alle 15:20. Il R:R della proposta è 1,50, esattamente sulla soglia del Risk Gate, e il Fondamentale aspetta i dati sui tassi di giovedì. Il PM ricontrolla dopo quella data; nella scheda il prossimo controllo è fissato a dopodomani.", {
+  const jpm = conv(39, "Why did the PM defer JPM", 5 * H);
+  msg(jpm, 5 * H, "luca", "Why did the PM defer JPM?");
+  msg(jpm, 5 * H - 60_000, "bridge", "Deferred it yesterday at 15:20. The proposal's R:R is 1.50, exactly on the Risk Gate threshold, and the Fundamental Analyst is waiting for the rate data on Thursday. The PM re-checks after that date; on the sheet the next check is set for the day after tomorrow.", {
     refs: [
-      { type: "proposal", id: "407", label: "Proposta JPM #407" },
+      { type: "proposal", id: "407", label: "JPM proposal #407" },
       { type: "ticker", id: "JPM", label: null },
       { type: "agent", id: "portfolio_manager", label: null },
     ],
   });
-  msg(jpm, 4 * H, "luca", "Ok. Allora approva l'ordine di AAPL in attesa e alza lo stop di LLY a 760.");
-  msg(jpm, 4 * H - 30_000, "bridge", "Due azioni, una per comando. L'ordine #118 è quello che il PM ha lasciato in approvazione manuale.", {
+  msg(jpm, 4 * H, "luca", "OK. Then approve the pending AAPL order and raise the LLY stop to 760.");
+  msg(jpm, 4 * H - 30_000, "bridge", "Two actions, one per command. Order #118 is the one the PM left for manual approval.", {
     kind: "action",
     action: action({
       command: "approve_order",
       payload: { order_id: 118 },
-      summary: "Acquisto 40 AAPL limite 236,70 $, stop 224,00, target 260,80.",
+      summary: "Buy 40 AAPL at limit 236.70, stop 224.00, target 260.80.",
       status: "executed",
-      preview: { ok: true, reasons: ["Tutte le regole del Risk Gate rispettate."], detail: { quantity: 40, price: 236.7, value: 9468, risk_amount: 508 } },
-      result_reasons: ["Ordine inviato al broker: 40 AAPL limite 236,70 $."],
+      preview: { ok: true, reasons: ["All Risk Gate rules respected."], detail: { quantity: 40, price: 236.7, value: 9468, risk_amount: 508 } },
+      result_reasons: ["Order sent to the broker: 40 AAPL at limit 236.70."],
       decided_ts: iso(4 * H - 20_000),
       decided_by: "luca",
     }),
@@ -130,69 +130,69 @@ function seed(): { convs: Map<number, Conv>; nextMsg: number; nextAction: number
     action: action({
       command: "modify_exit",
       payload: { ticker: "LLY", stop_price: 760, target_price: 855 },
-      summary: "Stop di LLY da 741,00 a 760,00; target invariato.",
+      summary: "LLY stop from 741.00 to 760.00; target unchanged.",
       status: "dismissed",
       preview: { ok: true, reasons: [], detail: { new_risk: 312, risk_reward: 2.6 } },
       decided_ts: iso(4 * H - 10_000),
       decided_by: "luca",
     }),
   });
-  msg(jpm, 3 * H, "luca", "Accetta la proposta di AMD.");
-  msg(jpm, 3 * H - 40_000, "bridge", "La propongo, ma l'anteprima dice già che il Risk Gate la fermerà: con il 4% il settore Tecnologia arriverebbe al 34%.", {
+  msg(jpm, 3 * H, "luca", "Accept the AMD proposal.");
+  msg(jpm, 3 * H - 40_000, "bridge", "I'm proposing it, but the preview already says the Risk Gate will stop it: at 4% the Technology sector would reach 34%.", {
     kind: "action",
     action: action({
       command: "decide_proposal",
-      payload: { proposal_id: 401, action: "accept", reason: "Luca: accettata dopo la revisione dei livelli." },
-      summary: "Accetta la proposta long su AMD (4%, R:R 1,70).",
+      payload: { proposal_id: 401, action: "accept", reason: "Luca: accepted after the levels review." },
+      summary: "Accept the long proposal on AMD (4%, R:R 1.70).",
       status: "failed",
-      preview: { ok: false, reasons: ["Settore Tecnologia al 34% dopo l'ingresso: oltre il limite del 30%."], detail: null },
-      result_reasons: ["Risk Gate: settore Tecnologia al 34% dopo l'ingresso, oltre il limite del 30%. Proposta lasciata in attesa."],
+      preview: { ok: false, reasons: ["Technology sector at 34% after entry: over the 30% limit."], detail: null },
+      result_reasons: ["Risk Gate: Technology sector at 34% after entry, over the 30% limit. Proposal left pending."],
       decided_ts: iso(3 * H - 30_000),
       decided_by: "luca",
     }),
     refs: [
-      { type: "proposal", id: "401", label: "Proposta AMD #401" },
+      { type: "proposal", id: "401", label: "Proposal AMD #401" },
       { type: "ticker", id: "AMD", label: null },
     ],
   });
 
-  const amd = conv(40, "Livelli di AMD con il Tecnico", 70 * MIN);
-  msg(amd, 70 * MIN, "luca", "@technical_analyst rivedi i livelli di AMD dopo il gap di stamattina", { context: { page: "terminale", ticker: "AMD", ref: { type: "ticker", id: "AMD" } } });
-  msg(amd, 69 * MIN, "bridge", "Ho scritto al Tecnico nella sua chat AMD, per conto tuo. Ti riporto qui la risposta.", {
+  const amd = conv(40, "AMD levels with the Technical Analyst", 70 * MIN);
+  msg(amd, 70 * MIN, "luca", "@technical_analyst review the AMD levels after this morning's gap", { context: { page: "terminale", ticker: "AMD", ref: { type: "ticker", id: "AMD" } } });
+  msg(amd, 69 * MIN, "bridge", "I wrote to the Technical Analyst in their AMD chat, on your behalf. I'm reporting the answer here.", {
     refs: [
       { type: "agent", id: "technical_analyst", label: null },
       { type: "ticker", id: "AMD", label: null },
     ],
   });
-  msg(amd, 52 * MIN, "technical_analyst", "Il gap ha chiuso a 159,2: sposto il supporto a 158,9, il minimo della candela. Resistenza invariata a 177,5. RSI 44, nessuna divergenza; la struttura resta rialzista finché tiene 158,9.", {
+  msg(amd, 52 * MIN, "technical_analyst", "The gap closed at 159.2: I move the support to 158.9, the candle's low. Resistance unchanged at 177.5. RSI 44, no divergence; the structure remains bullish as long as 158.9 holds.", {
     kind: "agent_relay",
     refs: [{ type: "ticker", id: "AMD", label: null }],
   });
-  msg(amd, 51 * MIN, "bridge", "In sintesi: il supporto scende a 158,9 e coincide con lo stop della proposta, che quindi resta coerente. La proposta AMD è ancora in attesa del PM e il Risk Gate la blocca per l'esposizione al settore, non per i livelli.", {
+  msg(amd, 51 * MIN, "bridge", "In summary: support drops to 158.9 and coincides with the proposal's stop, so it remains consistent. The AMD proposal is still awaiting the PM and the Risk Gate blocks it for sector exposure, not for the levels.", {
     refs: [
-      { type: "proposal", id: "401", label: "Proposta AMD #401" },
+      { type: "proposal", id: "401", label: "Proposal AMD #401" },
       { type: "cycle", id: "11", label: null },
     ],
   });
 
-  const aapl = conv(41, "Ridurre AAPL prima della trimestrale", 9 * MIN);
-  msg(aapl, 9 * MIN, "luca", "AAPL è in perdita e la trimestrale si avvicina. Ha senso alleggerire?", { context: { page: "portafoglio", ticker: "AAPL", ref: { type: "position", id: "AAPL" } } });
-  msg(aapl, 8 * MIN, "bridge", "Fatti: 40 azioni a 236,72 $, prezzo 229,00 $, P&L −308,80 $ (9,2% del portafoglio). Lo stop è a 224,00, a 2,2% dal prezzo. Il Tecnico vede supporto a 225, il Sentiment è fermo da 11 giorni. Opinione mia: ridurre di metà dimezza il rischio sul gap della trimestrale senza uscire dalla tesi, che il PM considera ancora valida.", {
+  const aapl = conv(41, "Reduce AAPL before earnings", 9 * MIN);
+  msg(aapl, 9 * MIN, "luca", "AAPL is at a loss and earnings are approaching. Does it make sense to lighten?", { context: { page: "portfolio", ticker: "AAPL", ref: { type: "position", id: "AAPL" } } });
+  msg(aapl, 8 * MIN, "bridge", "Facts: 40 shares at 236.72, price 229.00, P&L −308.80 (9.2% of the portfolio). The stop is at 224.00, 2.2% from the price. The Technical Analyst sees support at 225, the Sentiment Analyst has been idle for 11 days. My view: halving halves the risk on the earnings gap without exiting the thesis, which the PM still considers valid.", {
     refs: [
-      { type: "position", id: "AAPL", label: "Posizione AAPL" },
+      { type: "position", id: "AAPL", label: "AAPL position" },
       { type: "ticker", id: "AAPL", label: null },
     ],
   });
-  msg(aapl, 6 * MIN, "bridge", "Ecco l'azione: parte solo se la confermi.", {
+  msg(aapl, 6 * MIN, "bridge", "Here's the action: it only goes through if you confirm.", {
     kind: "action",
     action: action({
       command: "close_position",
-      payload: { ticker: "AAPL", qty: 20, reason: "Riduzione prudenziale prima della trimestrale" },
-      summary: "Vendita di 20 azioni AAPL a mercato; ne restano 20 con stop 224,00.",
+      payload: { ticker: "AAPL", qty: 20, reason: "Prudent reduction before earnings" },
+      summary: "Sale of 20 AAPL shares at market; 20 remain with stop 224.00.",
       status: "pending",
-      preview: { ok: true, reasons: ["Tutte le regole del Risk Gate rispettate."], detail: { quantity: 20, price: 229.0, value: 4580, realized_pnl: -154.4, remaining_qty: 20 } },
+      preview: { ok: true, reasons: ["All Risk Gate rules respected."], detail: { quantity: 20, price: 229.0, value: 4580, realized_pnl: -154.4, remaining_qty: 20 } },
     }),
-    refs: [{ type: "position", id: "AAPL", label: "Posizione AAPL" }],
+    refs: [{ type: "position", id: "AAPL", label: "AAPL position" }],
   });
 
   return { convs, nextMsg: mid, nextAction: aid };
@@ -200,16 +200,16 @@ function seed(): { convs: Map<number, Conv>; nextMsg: number; nextAction: number
 
 function briefingItems(): Row[] {
   return [
-    { id: "b-halt-1", type: "resume", ts: iso(12 * H), title: "Trading ripreso dopo l'Halt di ieri sera", detail: "Ripreso da Luca via Telegram alle 21:04.", ticker: null, ref: null, severity: "info" },
-    { id: "b-agent-err-2", type: "agent_error", ts: iso(2.2 * H), title: "Il Sentiment ha fallito due volte su NVDA", detail: "Provider notizie: timeout dopo 10 s (retry 2/2).", ticker: "NVDA", ref: { type: "agent", id: "sentiment_analyst" }, severity: "attention" },
-    { id: "b-order-118", type: "order_pending", ts: iso(4.5 * H), title: "Ordine AAPL in attesa di approvazione", detail: "Acquisto 40 AAPL limite 236,70 $.", ticker: "AAPL", ref: { type: "order", id: "118" }, severity: "attention" },
-    { id: "b-trade-311", type: "trade", ts: iso(6 * H), title: "Chiuso LLY parziale con +224,28 $", detail: "6 azioni a 812,00 $ (take profit parziale).", ticker: "LLY", ref: { type: "trade", id: "311" }, severity: "info" },
-    { id: "b-prop-401", type: "proposal_pending", ts: iso(112 * MIN), title: "AMD aspetta il PM, bloccata dal Risk Gate", detail: "Settore Tecnologia al 34% dopo l'ingresso.", ticker: "AMD", ref: { type: "proposal", id: "401" }, severity: "critical" },
-    { id: "b-prop-400", type: "proposal_pending", ts: iso(38 * MIN), title: "NVDA proposta long al 4,5%, pronta per il PM", detail: "Conviction 0,72, R:R 2,10.", ticker: "NVDA", ref: { type: "proposal", id: "400" }, severity: "info" },
-    { id: "b-prop-407", type: "proposal_decided", ts: iso(20 * H), title: "Il PM ha rimandato JPM", detail: "R:R al limite; rivedere dopo i dati sui tassi.", ticker: "JPM", ref: { type: "proposal", id: "407" }, severity: "info" },
-    { id: "b-alert-9", type: "alert", ts: iso(3 * H), title: "Stop di AAPL a 2,2% dal prezzo", detail: null, ticker: "AAPL", ref: { type: "position", id: "AAPL" }, severity: "attention" },
-    { id: "b-dossier-msft", type: "dossier", ts: iso(2 * MIN + 30 * MIN), title: "Scheda MSFT aggiornata (v14)", detail: "Il Tecnico e il Fondamentale hanno riscritto le loro sezioni.", ticker: "MSFT", ref: { type: "ticker", id: "MSFT" }, severity: "info" },
-    { id: "b-limits-7", type: "risk_limits", ts: iso(13 * H), title: "Vincoli di rischio v7: riserva di cassa al 5%", detail: "Cambiati da Luca: era 8%.", ticker: null, ref: null, severity: "info" },
+    { id: "b-halt-1", type: "resume", ts: iso(12 * H), title: "Trading resumed after last night's Halt", detail: "Resumed by Luca via Telegram at 21:04.", ticker: null, ref: null, severity: "info" },
+    { id: "b-agent-err-2", type: "agent_error", ts: iso(2.2 * H), title: "The Sentiment Analyst failed twice on NVDA", detail: "News provider: timeout after 10 s (retry 2/2).", ticker: "NVDA", ref: { type: "agent", id: "sentiment_analyst" }, severity: "attention" },
+    { id: "b-order-118", type: "order_pending", ts: iso(4.5 * H), title: "AAPL order awaiting approval", detail: "Buy 40 AAPL at limit 236.70.", ticker: "AAPL", ref: { type: "order", id: "118" }, severity: "attention" },
+    { id: "b-trade-311", type: "trade", ts: iso(6 * H), title: "Closed LLY partial for +224.28", detail: "6 shares at 812.00 (partial take profit).", ticker: "LLY", ref: { type: "trade", id: "311" }, severity: "info" },
+    { id: "b-prop-401", type: "proposal_pending", ts: iso(112 * MIN), title: "AMD awaits the PM, blocked by the Risk Gate", detail: "Technology sector at 34% after entry.", ticker: "AMD", ref: { type: "proposal", id: "401" }, severity: "critical" },
+    { id: "b-prop-400", type: "proposal_pending", ts: iso(38 * MIN), title: "NVDA long proposal at 4.5%, ready for the PM", detail: "Conviction 0.72, R:R 2.10.", ticker: "NVDA", ref: { type: "proposal", id: "400" }, severity: "info" },
+    { id: "b-prop-407", type: "proposal_decided", ts: iso(20 * H), title: "The PM deferred JPM", detail: "R:R at the limit; review after the rate data.", ticker: "JPM", ref: { type: "proposal", id: "407" }, severity: "info" },
+    { id: "b-alert-9", type: "alert", ts: iso(3 * H), title: "AAPL stop 2.2% from the price", detail: null, ticker: "AAPL", ref: { type: "position", id: "AAPL" }, severity: "attention" },
+    { id: "b-dossier-msft", type: "dossier", ts: iso(2 * MIN + 30 * MIN), title: "MSFT sheet updated (v14)", detail: "The Technical Analyst and the Fundamental Analyst have rewritten their sections.", ticker: "MSFT", ref: { type: "ticker", id: "MSFT" }, severity: "info" },
+    { id: "b-limits-7", type: "risk_limits", ts: iso(13 * H), title: "Risk limits v7: cash reserve at 5%", detail: "Changed by Luca: it was 8%.", ticker: null, ref: null, severity: "info" },
   ];
 }
 
@@ -316,13 +316,13 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
       turns.delete(c.id);
       status(c, "idle");
       emit("bridge.conversation", { conversation: summary(c) });
-      if (t.queued) runTurn(c, "(messaggio arrivato durante il turno)", null);
+      if (t.queued) runTurn(c, "(message arrived during the turn)", null);
     };
 
     at(250, () => status(c, "thinking"));
     if (nobudget || /budget/.test(lower)) {
       at(1100, () => {
-        touch(c, newMsg(c, "bridge", "Budget giornaliero del Bridge esaurito (2,00 $ su 2,00 $): non posso leggere né rispondere fino a domani alle 00:00 UTC, o finché non alzi il budget del Bridge.", { kind: "error" }));
+        touch(c, newMsg(c, "bridge", "Bridge daily budget exhausted ($2.00 of $2.00): I can't read or reply until tomorrow at 00:00 UTC, or until you raise the Bridge budget.", { kind: "error" }));
         end();
       });
       return;
@@ -332,30 +332,30 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
     at(3300, () => status(c, "thinking"));
     at(4300, () => {
       if (mention) {
-        touch(c, newMsg(c, "bridge", `Ho scritto ${agentName(mention).replace(/^il /, "al ")} nella sua chat${ticker ? ` ${ticker}` : ""}, per conto tuo. Ti riporto qui la risposta.`, { refs: [{ type: "agent", id: mention, label: null }] }));
+        touch(c, newMsg(c, "bridge", `I wrote to ${agentName(mention)} in their${ticker ? ` ${ticker}` : ""} chat, on your behalf. I'm reporting the answer here.`, { refs: [{ type: "agent", id: mention, label: null }] }));
         end();
         setTimeout(() => {
-          touch(c, newMsg(c, mention, `Ricevuto. ${ticker ? `Su ${ticker} ` : ""}rileggo i dati e aggiorno la mia sezione della scheda entro il prossimo ciclo; per ora non vedo motivi per cambiare la lettura.`, { kind: "agent_relay", refs: ticker ? [{ type: "ticker", id: ticker, label: null }] : [] }));
+          touch(c, newMsg(c, mention, `Received. ${ticker ? `On ${ticker} ` : ""}I re-read the data and update my section of the sheet by the next cycle; for now I see no reason to change the reading.`, { kind: "agent_relay", refs: ticker ? [{ type: "ticker", id: ticker, label: null }] : [] }));
           runTurnSummary(c, mention);
         }, 5000);
         return;
       }
-      if (/chiud|riduc|vend|alleggeri/.test(lower)) {
+      if (/clos|reduc|sell|lighten/.test(lower)) {
         const tk = ticker ?? "AAPL";
         const blocked = tk === "AMD";
-        touch(c, newMsg(c, "bridge", `Ti propongo l'azione qui sotto: non parte finché non la confermi, e il Runtime ricontrolla tutto al momento dell'esecuzione.`, {
+        touch(c, newMsg(c, "bridge", `I'm proposing the action below: it won't go through until you confirm, and the Runtime rechecks everything at execution time.`, {
           kind: "action",
-          refs: [{ type: "position", id: tk, label: `Posizione ${tk}` }],
+          refs: [{ type: "position", id: tk, label: `Position ${tk}` }],
           action: {
             id: ++nextAction,
             command: "close_position",
-            payload: { ticker: tk, qty: /met[aà]/.test(lower) ? 20 : null, reason: "Richiesta di Luca via Bridge" },
-            summary: /met[aà]/.test(lower) ? `Vendita di metà della posizione ${tk} a mercato.` : `Chiusura completa della posizione ${tk} a mercato.`,
+            payload: { ticker: tk, qty: /half/.test(lower) ? 20 : null, reason: "Request from Luca via Bridge" },
+            summary: /half/.test(lower) ? `Sell half of the ${tk} position at market.` : `Close the entire ${tk} position at market.`,
             capital: true,
             status: "pending",
             preview: blocked
-              ? { ok: false, reasons: ["Nessuna posizione aperta su AMD: niente da chiudere."], detail: null }
-              : { ok: true, reasons: ["Tutte le regole del Risk Gate rispettate."], detail: { quantity: 20, price: 229.0, value: 4580, realized_pnl: -154.4 } },
+              ? { ok: false, reasons: ["No open position on AMD: nothing to close."], detail: null }
+              : { ok: true, reasons: ["All Risk Gate rules respected."], detail: { quantity: 20, price: 229.0, value: 4580, realized_pnl: -154.4 } },
             result_reasons: [],
             decided_ts: null,
             decided_by: null,
@@ -366,12 +366,12 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
         return;
       }
       touch(c, newMsg(c, "bridge", ticker
-        ? `Su ${ticker}: la scheda è alla versione 14, aggiornata 28 minuti fa dall'agente del ticker. Tesi long con conviction 0,72; il Tecnico vede supporto a 171,6 e il Rischio conferma lo stop entro l'1% del capitale. Nessun ordine aperto. Se vuoi, chiedo al Tecnico di rivedere i livelli.`
-        : "Dall'ultima visita: portafoglio +0,4%, nessun trade nuovo, due proposte in attesa del PM (NVDA pronta, AMD bloccata dal Risk Gate per il settore). L'unica cosa che richiede te è l'ordine AAPL in approvazione manuale.", {
-        refs: ticker ? [{ type: "ticker", id: ticker, label: null }] : [{ type: "proposal", id: "400", label: "Proposta NVDA #400" }, { type: "order", id: "118", label: null }],
+        ? `On ${ticker}: the sheet is at version 14, updated 28 minutes ago by the ticker agent. Long thesis with conviction 0.72; the Technical Analyst sees support at 171.6 and Risk confirms the stop within 1% of capital. No open orders. Want me to ask the Technical Analyst to review the levels?`
+        : "Since your last visit: portfolio +0.4%, no new trades, two proposals awaiting the PM (NVDA ready, AMD blocked by the Risk Gate for sector exposure). The only thing that needs you is the AAPL order for manual approval.", {
+        refs: ticker ? [{ type: "ticker", id: ticker, label: null }] : [{ type: "proposal", id: "400", label: "NVDA proposal #400" }, { type: "order", id: "118", label: null }],
       }));
-      if (c.title.startsWith("Nuova") || c.messages.length <= 2) {
-        c.title = ticker ? `Domande su ${ticker}` : "Cosa è successo oggi";
+      if (c.title.startsWith("New") || c.messages.length <= 2) {
+        c.title = ticker ? `Questions on ${ticker}` : "What happened today";
       }
       end();
     });
@@ -383,7 +383,7 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
     status(c, "thinking");
     t.timers.push(
       setTimeout(() => {
-        touch(c, newMsg(c, "bridge", `In breve: ${agentName(agent)} non cambia la sua lettura per ora e aggiornerà la scheda al prossimo ciclo. Ti avviso qui se cambia qualcosa.`));
+        touch(c, newMsg(c, "bridge", `In short: ${agentName(agent)} does not change their reading for now and will update the sheet by the next cycle. I'll let you know here if anything changes.`));
         turns.delete(c.id);
         status(c, "idle");
       }, 1800),
@@ -397,7 +397,7 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
     return {
       since,
       generated_ts: new Date().toISOString(),
-      summary_text: nobudget || !items.length ? null : "Notte tranquilla sul portafoglio (+0,4%). Due proposte aspettano il PM: NVDA è pronta, AMD è bloccata dal Risk Gate per l'esposizione al settore. Il Sentiment ha fallito due volte sul provider notizie, e l'ordine AAPL attende la tua approvazione.",
+      summary_text: nobudget || !items.length ? null : "Quiet night on the portfolio (+0.4%). Two proposals await the PM: NVDA is ready, AMD is blocked by the Risk Gate for sector exposure. The Sentiment Analyst failed twice on the news provider, and the AAPL order awaits your approval.",
       summary_ts: nobudget || !items.length ? null : iso(12 * MIN),
       portfolio: { value: 101284.12, change: 402.9, change_fraction: 0.004 },
       counts: {
@@ -425,7 +425,7 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
     name: "cockpit-assistant-fixtures",
     apply: "serve",
     configureServer(server) {
-      server.config.logger.info(`  ⚠ Assistente: fixture di sviluppo attive per il Bridge (COCKPIT_ASSISTANT_FIXTURES=${mode})`);
+      server.config.logger.info(`  ⚠ Assistant: development fixtures active for the Bridge (COCKPIT_ASSISTANT_FIXTURES=${mode})`);
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://dev");
         const p = url.pathname;
@@ -473,7 +473,7 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
           });
           upReq.on("error", () => {
             clients.delete(res);
-            if (!res.headersSent) send(res, 502, { detail: "Runtime irraggiungibile" });
+            if (!res.headersSent) send(res, 502, { detail: "Runtime unreachable" });
             else res.end();
           });
           req.on("close", () => {
@@ -499,7 +499,7 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
         }
         if (req.method === "GET" && p === "/v1/read/bridge_conversation") {
           const c = convs.get(Number(q("id")));
-          if (!c) return send(res, 404, { detail: `Conversazione ${q("id")} inesistente` });
+          if (!c) return send(res, 404, { detail: `Conversation ${q("id")} does not exist` });
           const limit = Number(q("limit") ?? 100);
           return send(res, 200, { id: c.id, title: c.title, created_ts: c.created_ts, updated_ts: c.updated_ts, status: turns.has(c.id) ? "thinking" : "idle", archived: c.archived, messages: c.messages.slice(-limit) });
         }
@@ -516,9 +516,9 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
 
           if (name === "bridge_say") {
             const text = String(body.text ?? "").trim();
-            if (!text) return refuse("Il messaggio è vuoto");
+            if (!text) return refuse("The message is empty");
             let c = body.conversation_id === null || body.conversation_id === undefined ? null : convs.get(Number(body.conversation_id));
-            if (body.conversation_id !== null && body.conversation_id !== undefined && !c) return refuse(`Conversazione ${body.conversation_id} inesistente`);
+            if (body.conversation_id !== null && body.conversation_id !== undefined && !c) return refuse(`Conversation ${body.conversation_id} does not exist`);
             if (!c) {
               const id = ++nextConv;
               c = { id, title: text.split(/\s+/).slice(0, 6).join(" "), created_ts: new Date().toISOString(), updated_ts: new Date().toISOString(), archived: false, messages: [] };
@@ -535,27 +535,27 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
           }
           if (name === "bridge_stop") {
             const c = convs.get(Number(body.conversation_id));
-            if (!c) return refuse(`Conversazione ${body.conversation_id} inesistente`);
+            if (!c) return refuse(`Conversation ${body.conversation_id} does not exist`);
             const t = turns.get(c.id);
-            if (!t) return refuse("Nessun turno in corso in questa conversazione");
+            if (!t) return refuse("No turn in progress in this conversation");
             t.timers.forEach(clearTimeout);
             turns.delete(c.id);
-            touch(c, newMsg(c, "bridge", "Mi fermo qui, come hai chiesto. Riprendo dal tuo prossimo messaggio."));
+            touch(c, newMsg(c, "bridge", "I'll stop here, as you asked. I'll resume from your next message."));
             status(c, "idle");
             return send(res, 200, { ok: true, data: { conversation_id: c.id }, reasons: [] });
           }
           if (name === "bridge_rename_conversation") {
             const c = convs.get(Number(body.conversation_id));
             const title = String(body.title ?? "").trim();
-            if (!c) return refuse(`Conversazione ${body.conversation_id} inesistente`);
-            if (!title) return refuse("Il titolo è vuoto");
+            if (!c) return refuse(`Conversation ${body.conversation_id} does not exist`);
+            if (!title) return refuse("The title is empty");
             c.title = title.slice(0, 120);
             emit("bridge.conversation", { conversation: summary(c) });
             return send(res, 200, { ok: true, data: { conversation_id: c.id }, reasons: [] });
           }
           if (name === "bridge_archive_conversation") {
             const c = convs.get(Number(body.conversation_id));
-            if (!c) return refuse(`Conversazione ${body.conversation_id} inesistente`);
+            if (!c) return refuse(`Conversation ${body.conversation_id} does not exist`);
             c.archived = body.archived === true;
             emit("bridge.conversation", { conversation: summary(c) });
             return send(res, 200, { ok: true, data: { conversation_id: c.id }, reasons: [] });
@@ -567,31 +567,31 @@ export function assistantFixtures(runtimeUrl: string, mode: string): Plugin {
           }
           if (name === "bridge_action_decide") {
             const hit = findAction(Number(body.action_id));
-            if (!hit) return refuse(`Azione #${body.action_id} inesistente`);
+            if (!hit) return refuse(`Action #${body.action_id} does not exist`);
             const { c, a } = hit;
-            if (body.decision !== "confirm" && body.decision !== "dismiss") return refuse(`Decisione non valida: ${body.decision}`);
-            if (body.decision === "confirm" && body.confirm !== true) return refuse("Per eseguire un'azione con capitale serve confirm: true");
-            if (a.status !== "pending") return refuse(`L'azione è già ${a.status}`);
+            if (body.decision !== "confirm" && body.decision !== "dismiss") return refuse(`Invalid decision: ${body.decision}`);
+            if (body.decision === "confirm" && body.confirm !== true) return refuse("To execute a capital action confirm: true is required");
+            if (a.status !== "pending") return refuse(`The action is already ${a.status}`);
             const now = new Date().toISOString();
             if (body.decision === "dismiss") {
               Object.assign(a, { status: "dismissed", decided_ts: now, decided_by: "luca" });
               emit("bridge.action", { conversation_id: c.id, action: a });
-              touch(c, newMsg(c, "bridge", "Annullata: non ho eseguito nulla."));
+              touch(c, newMsg(c, "bridge", "Cancelled: I did not execute anything."));
               return send(res, 200, { ok: true, data: { action_id: a.id, status: a.status }, reasons: [] });
             }
             Object.assign(a, { status: "confirmed", decided_ts: now, decided_by: "luca" });
             emit("bridge.action", { conversation_id: c.id, action: a });
             const isHalted = ORDER_COMMANDS.has(a.command) && (await halted());
             setTimeout(() => {
-              if (isHalted) Object.assign(a, { status: "failed", result_reasons: ["Halt attivo: nessun ordine viene inviato al broker. Riprendi il trading e chiedimelo di nuovo."] });
+              if (isHalted) Object.assign(a, { status: "failed", result_reasons: ["Halt active: no order is sent to the broker. Resume trading and ask me again."] });
               else if (a.preview && !a.preview.ok) Object.assign(a, { status: "failed", result_reasons: a.preview.reasons.map((r) => `Risk Gate: ${r}`) });
               else
                 Object.assign(a, {
                   status: "executed",
-                  result_reasons: [a.command === "close_position" ? `Ordine di vendita inviato al broker: ${a.payload.qty ?? "tutte le"} azioni ${a.payload.ticker} a mercato.` : "Comando eseguito dal Runtime."],
+                  result_reasons: [a.command === "close_position" ? `Sell order sent to the broker: ${a.payload.qty ?? "all the"} shares ${a.payload.ticker} at market.` : "Command executed by the Runtime."],
                 });
               emit("bridge.action", { conversation_id: c.id, action: a });
-              touch(c, newMsg(c, "bridge", a.status === "executed" ? "Eseguita. Il Portafoglio si aggiorna appena il broker conferma il fill." : `Non è partita: ${a.result_reasons.join(" ")}`));
+              touch(c, newMsg(c, "bridge", a.status === "executed" ? "Executed. The portfolio updates as soon as the broker confirms the fill." : `Did not start: ${a.result_reasons.join(" ")}`));
             }, 1200);
             return send(res, 200, { ok: true, data: { action_id: a.id, status: "confirmed" }, reasons: [] });
           }

@@ -18,5 +18,5 @@ None.
 
 ## Verify by hand
 
-- Click tabs in terminal dock (Ordini aperti / Eseguiti / Trade), portfolio panels, and office views.
+- Click tabs in terminal dock (Open orders / Executed / Trade), portfolio panels, and office views.
 - Confirm active tab styling lights up and panels switch correctly.
