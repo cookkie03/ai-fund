@@ -18,6 +18,7 @@ _INTERVALS: dict[str, TimeFrame] = {
     "15m": TimeFrame(15, TimeFrameUnit.Minute),
     "1h": TimeFrame(1, TimeFrameUnit.Hour),
     "1d": TimeFrame.Day,
+    "1w": TimeFrame.Week,
 }
 
 

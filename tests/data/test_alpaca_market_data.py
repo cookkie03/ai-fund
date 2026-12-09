@@ -51,3 +51,12 @@ def test_alpaca_history_is_normalized_with_explicit_feed():
     assert bars[0].source == "alpaca:iex"
     assert client.request.symbol_or_symbols == "AAPL"
     assert client.request.feed.value == "iex"
+
+
+def test_alpaca_intervals_include_weekly():
+    from alpaca.data.timeframe import TimeFrameUnit
+
+    from data.providers.alpaca_market_data import _INTERVALS
+
+    weekly = _INTERVALS["1w"]
+    assert (weekly.amount, weekly.unit) == (1, TimeFrameUnit.Week)
