@@ -162,6 +162,26 @@ def test_openbb_history_is_normalized_without_exposing_openbb_types():
     assert bars[0].source == "openbb:yfinance"
 
 
+def test_openbb_history_translates_weekly_interval_to_vendor_spelling():
+    """Canonical "1w" is sent to OpenBB/vendor as "1W"; returned bar keeps "1w"."""
+    obb = _FakeObb()
+    provider = OpenBBProvider(client=obb, provider="yfinance")
+
+    bars = provider.get_ohlcv_history(
+        "AAPL",
+        datetime(2024, 1, 1, tzinfo=UTC),
+        datetime(2024, 1, 8, tzinfo=UTC),
+        interval="1w",
+    )
+
+    # The call to the vendor uses the vendor spelling "1W".
+    (_symbol, _start, _end, _provider, interval), = obb.equity.price.calls
+    assert interval == "1W"
+    # The returned PriceBar keeps the canonical interval "1w".
+    assert len(bars) == 1
+    assert bars[0].interval == "1w"
+
+
 def test_openbb_history_normalizes_date_values():
     class DateResponse:
         def to_df(self):

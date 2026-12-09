@@ -6,6 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+# Canonical bar intervals the agents accept. Kept in sync with the data
+# providers (Alpaca/OpenBB) that translate them to vendor spellings.
+BarInterval = Literal["1m", "5m", "15m", "1h", "1d", "1w"]
+
 
 class ReadStateInput(BaseModel):
     """Input for reading the current shared state for a ticker."""
@@ -201,7 +205,13 @@ class OHLCVInput(BaseModel):
     """Input for fetching historical OHLCV price bars."""
 
     ticker: str = Field(description="Ticker symbol")
-    interval: str | None = Field(default=None, description="Bar interval; defaults to configured timeframe")
+    interval: BarInterval | None = Field(
+        default=None,
+        description=(
+            "Bar interval; one of: 1m, 5m, 15m, 1h, 1d, 1w "
+            "(defaults to configured timeframe)"
+        ),
+    )
     limit: int = Field(default=100, ge=1, le=500, description="Number of bars")
 
 

@@ -23,6 +23,11 @@ from ..symbols import SymbolResolver
 
 logger = logging.getLogger(__name__)
 
+# Canonical agent intervals -> OpenBB/vendor spellings. Values not present
+# pass through unchanged (e.g. 1m, 5m, 15m, 1h, 1d). The returned PriceBar
+# keeps the canonical interval.
+_OHLCV_INTERVAL_TO_VENDOR: dict[str, str] = {"1w": "1W"}
+
 
 class OpenBBProvider:
     """Normalizes OpenBB data into the internal contract.
@@ -123,13 +128,18 @@ class OpenBBProvider:
             raise ValueError("start must be earlier than end")
 
         try:
+            # Translate the canonical agent interval to the vendor spelling
+            # (e.g. "1w" -> "1W") just before the OpenBB call. Other canonical
+            # values pass through unchanged; the returned PriceBar keeps the
+            # canonical interval.
+            vendor_interval = _OHLCV_INTERVAL_TO_VENDOR.get(interval, interval)
             records = self._run_symbol(
                 "equity.price.historical",
                 provider,
                 symbol=symbol,
                 start_date=start.date().isoformat(),
                 end_date=end.date().isoformat(),
-                interval=interval,
+                interval=vendor_interval,
             )
         except OpenBBGatewayError as exc:
             raise RuntimeError(f"OpenBB OHLCV unavailable: {exc}") from exc
