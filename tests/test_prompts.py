@@ -206,6 +206,19 @@ def test_prompt_content_and_domain_rules():
         assert "token" in txt_lower or "costs" in txt_lower
 
 
+def test_ticker_agent_never_announces_pm_decision():
+    """The ticker agent must never announce, predict or paraphrase a PM decision on a proposal.
+
+    Only the Portfolio Manager decides proposals through decide_proposal; the ticker may mention a
+    PM decision only after read_proposals shows that status, quoting it exactly.
+    """
+    ticker_text, _ = load_prompt("ticker_agent")
+    ticker_lower = ticker_text.lower()
+    assert "never announce a portfolio manager decision" in ticker_lower
+    assert "read_proposals" in ticker_text
+    assert "awaiting the pm" in ticker_lower
+
+
 def test_bootstrap_build_agent_spec():
     """Verify bootstrap.build_agent_spec initializes AgentSpec with loaded prompt and hash."""
     settings = OfficeSettings()
