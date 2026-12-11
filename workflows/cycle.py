@@ -23,7 +23,7 @@ from execution.risk_gate import RiskGateContext
 from execution.risk_limits import active_gate_enabled, active_gate_limits
 from scheduling.tasks import (
     TaskSource,
-    _add_trading_days,
+    add_trading_days,
     clamp_schedule_date,
     ensure_next_check_task,
 )
@@ -417,7 +417,7 @@ class CycleRunner:
             (sym, f"%{sym}%", now_ts),
         ).fetchone()
         if not row:
-            next_date = _add_trading_days(self.get_now().date(), 1, self.env.calendar)
+            next_date = add_trading_days(self.get_now().date(), 1, self.env.calendar)
             next_dt = datetime.combine(next_date, datetime.min.time(), tzinfo=UTC)
             next_iso = next_dt.isoformat().replace("+00:00", "Z")
             self.db.enqueue_scheduled_task(

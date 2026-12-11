@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 from analysis.indicators import average_true_range
 from config.office_settings import OfficeSettings
 from execution.order_draft import parse_draft_json
-from scheduling.tasks import TaskSource
+from scheduling.tasks import TaskSource, add_trading_days, premarket_at
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
@@ -578,26 +578,12 @@ class MarketAnalystFixedJob(Job):
             now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
             today = now_dt.date()
             premkt_str = getattr(self.runtime.office.settings.schedule, "premarket_open", "09:00")
-            try:
-                hour_str, min_str = premkt_str.split(":")
-                premkt_hour, premkt_min = int(hour_str), int(min_str)
-            except Exception:
-                premkt_hour, premkt_min = 9, 0
-
-            today_premkt = datetime.combine(today, datetime.min.time(), tzinfo=UTC).replace(
-                hour=premkt_hour, minute=premkt_min
-            )
+            today_premkt = premarket_at(today, premkt_str)
             if now_dt < today_premkt and today.weekday() < 5:
                 return today_premkt
 
-            from scheduling.tasks import _add_trading_days
-
             cal = getattr(self.runtime.office.get_env(), "calendar", None)
-            next_tday = _add_trading_days(today, 1, cal)
-            next_premkt = datetime.combine(next_tday, datetime.min.time(), tzinfo=UTC).replace(
-                hour=premkt_hour, minute=premkt_min
-            )
-            return next_premkt
+            return premarket_at(add_trading_days(today, 1, cal), premkt_str)
         except Exception:
             return (now if now.tzinfo else now.replace(tzinfo=UTC)) + timedelta(minutes=30)
 

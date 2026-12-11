@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field
 
 from config.office_settings import OfficeSettings, resolve_agent_llm
-from config.settings_store import SETTINGS_SCHEMA, SettingsStore, get_nested
+from config.settings_store import SETTINGS_SCHEMA, SettingsStore, get_nested, settings_history
 from execution.order_draft import parse_draft_json
 from execution.risk_limits import (
     BOUNDS,
@@ -1238,20 +1238,7 @@ class ReadModel:
         db = office.db if office else self._with_conn(lambda c: c)
         if not hasattr(db, "list_settings_versions"):
             return []
-        rows = db.list_settings_versions(limit=limit)
-        out = []
-        for r in rows:
-            before = json.loads(r["before_json"])
-            after = json.loads(r["after_json"])
-            changes = [{"key": k, "old": before.get(k), "new": after.get(k)} for k in before.keys() | after.keys()]
-            out.append({
-                "version": int(r["version"]),
-                "ts": r["ts"],
-                "actor": r["actor"],
-                "reason": r["reason"],
-                "changes": changes,
-            })
-        return out
+        return settings_history(db, limit=limit)
 
     def agent_configs(self) -> list[dict[str, Any]]:
         office = getattr(self._runtime, "office", None)

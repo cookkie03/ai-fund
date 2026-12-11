@@ -65,7 +65,7 @@ def _is_trading_day(cal: TradingCalendar, day: date) -> bool:
     return day.weekday() < 5
 
 
-def _add_trading_days(start_date: date, count: int, calendar: TradingCalendar) -> date:
+def add_trading_days(start_date: date, count: int, calendar: TradingCalendar) -> date:
     """Advance `count` trading days forward from `start_date`."""
     current = start_date
     added = 0
@@ -87,8 +87,8 @@ def clamp_schedule_date(
     if requested.utcoffset() is None or now.utcoffset() is None:
         raise ValueError("Dates must be timezone-aware (UTC)")
 
-    min_date = _add_trading_days(now.date(), min_trading_days, calendar)
-    max_date = _add_trading_days(now.date(), max_trading_days, calendar)
+    min_date = add_trading_days(now.date(), min_trading_days, calendar)
+    max_date = add_trading_days(now.date(), max_trading_days, calendar)
 
     req_date = requested.date()
 
@@ -305,3 +305,13 @@ def ensure_next_check_task(
             actor="office",
         )
     return task_id
+
+
+def premarket_at(day: date, premarket_open: str) -> datetime:
+    """The pre-market activation instant (UTC) on ``day``; a malformed ``HH:MM`` falls back to 09:00."""
+    try:
+        hour_str, min_str = premarket_open.split(":")
+        hour, minute = int(hour_str), int(min_str)
+    except Exception:
+        hour, minute = 9, 0
+    return datetime.combine(day, datetime.min.time(), tzinfo=UTC).replace(hour=hour, minute=minute)

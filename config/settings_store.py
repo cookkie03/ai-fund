@@ -268,18 +268,19 @@ class SettingsStore:
             )
         return {"version": new_version}
 
-    def history(self, limit: int = 50) -> list[dict[str, Any]]:
-        rows = self.db.list_settings_versions(limit=limit)
-        out = []
-        for r in rows:
-            before = json.loads(r["before_json"])
-            after = json.loads(r["after_json"])
-            changes = [{"key": k, "old": before.get(k), "new": after.get(k)} for k in before.keys() | after.keys()]
-            out.append({
-                "version": int(r["version"]),
-                "ts": r["ts"],
-                "actor": r["actor"],
-                "reason": r["reason"],
-                "changes": changes,
-            })
-        return out
+
+def settings_history(db: Any, limit: int = 50) -> list[dict[str, Any]]:
+    """Settings versions, newest first, each with the per-key changes it made."""
+    out = []
+    for r in db.list_settings_versions(limit=limit):
+        before = json.loads(r["before_json"])
+        after = json.loads(r["after_json"])
+        changes = [{"key": k, "old": before.get(k), "new": after.get(k)} for k in before.keys() | after.keys()]
+        out.append({
+            "version": int(r["version"]),
+            "ts": r["ts"],
+            "actor": r["actor"],
+            "reason": r["reason"],
+            "changes": changes,
+        })
+    return out

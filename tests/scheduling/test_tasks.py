@@ -281,3 +281,19 @@ def test_make_external_alert_task():
     # Earnings alert
     t_earn = make_external_alert_task("earnings", "NVDA", "Q3 Earnings Announcement", now=now)
     assert t_earn.source == TaskSource.ALERT_EARNINGS
+
+
+def test_premarket_at_parses_hh_mm():
+    from datetime import UTC, date, datetime
+
+    from scheduling.tasks import premarket_at
+
+    assert premarket_at(date(2026, 3, 2), "08:45") == datetime(2026, 3, 2, 8, 45, tzinfo=UTC)
+
+
+def test_premarket_at_falls_back_to_nine_on_malformed_value():
+    from datetime import UTC, date, datetime
+
+    from scheduling.tasks import premarket_at
+
+    assert premarket_at(date(2026, 3, 2), "soon") == datetime(2026, 3, 2, 9, 0, tzinfo=UTC)

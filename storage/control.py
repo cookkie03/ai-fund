@@ -18,7 +18,7 @@ import sqlite3
 import stat
 import threading
 from collections.abc import Mapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,6 +28,7 @@ from cryptography.fernet import Fernet
 
 from storage.auth import data_dir as _auth_data_dir
 from storage.secrets import runtime_env
+from storage.sqlite import connect
 
 logger = logging.getLogger(__name__)
 
@@ -118,12 +119,6 @@ def _resolve_data_dir(data_dir: Path | str | None = None) -> Path:
     return _auth_data_dir()
 
 
-def control_db_path(data_dir: Path | str | None = None) -> Path:
-    """Path to control.db (the same file auth.py uses)."""
-    dd = _resolve_data_dir(data_dir)
-    return dd / "control.db"
-
-
 def accounts_dir(data_dir: Path | str | None = None) -> Path:
     """Directory holding per-account office databases."""
     dd = _resolve_data_dir(data_dir)
@@ -161,15 +156,8 @@ class ControlStore:
 
     # -- connection -------------------------------------------------------
 
-    @contextmanager
-    def _connect(self):
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
+    def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        return connect(self.db_path)
 
     def _init_db(self) -> None:
         with self._connect() as conn:

@@ -18,10 +18,11 @@ from execution.order_flow import OrderFlow, SystemHalt
 from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
-    _add_trading_days,
+    add_trading_days,
     ensure_next_check_task,
     make_external_alert_task,
     merge_tasks,
+    premarket_at,
     record_task_failure,
     translate_task,
 )
@@ -649,24 +650,13 @@ class Office:
 
         # 1. Pre-market activation on trading days
         premkt_str = getattr(self.settings.schedule, "premarket_open", "09:00")
-        try:
-            hour_str, min_str = premkt_str.split(":")
-            premkt_hour, premkt_min = int(hour_str), int(min_str)
-        except Exception:
-            premkt_hour, premkt_min = 9, 0
-
-        today_premkt = datetime.combine(today, datetime.min.time(), tzinfo=UTC).replace(
-            hour=premkt_hour, minute=premkt_min
-        )
+        today_premkt = premarket_at(today, premkt_str)
         if now_dt <= today_premkt and today.weekday() < 5:
             target_premkt = today_premkt
         else:
             env = self.get_env()
             cal = getattr(env, "calendar", None)
-            next_tday = _add_trading_days(today, 1, cal)
-            target_premkt = datetime.combine(next_tday, datetime.min.time(), tzinfo=UTC).replace(
-                hour=premkt_hour, minute=premkt_min
-            )
+            target_premkt = premarket_at(add_trading_days(today, 1, cal), premkt_str)
 
         target_str = target_premkt.date().isoformat()
         row = self.db.connection.execute(
