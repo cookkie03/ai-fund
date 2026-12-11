@@ -15,7 +15,7 @@ tags:
 - **Già nel codice ma ancora aperti su board/issue**: alert a chiusura barra S9 (#21), Bridge agent (#23), repo unico (#28), credenziali dalla UI (#15). La card SMA v1 ✅ si riferisce a codice rimosso.
 - **Gap principali**: emulatore commissioni (la wiki cita `CommissionModel`, sparito con `tradingagents/`), strategia MVP non codificata, nessun backtest, nessun substrato tesi↔esito, `office.toml`/`.env.example` ancora fonte dei default (ADR 0007 slice 4), contratto `Vendor` assente.
 - **Divergenze da decidere**: conviction float 0–1 nel codice vs enum a 5 livelli in wiki; `PRODUCT.md` (scuro, Legend) vs `DESIGN.md` (banking app chiara). Entrambe ora card 🟠 in board.
-- **Allineamento fatto**: board aggiornata (S9, cockpit, Bridge spuntati; SMA v1 rimossa; nuove card 🔴 strategia+backtest, tesi↔esito, ADR 0007); pagine che citavano `tradingagents/`/`brain/` come implementati riscritte come storiche. **Le copie in radice di `wiki/system/*.md` sono obsolete**: usare sempre le versioni in sottocartella (`system/investment/…`, `system/orchestration/…`); eliminazione in attesa di Luca.
+- **Allineamento fatto**: board aggiornata (S9, cockpit, Bridge spuntati; SMA v1 rimossa; nuove card 🔴 strategia+backtest, tesi↔esito, ADR 0007); pagine che citavano `tradingagents/`/`brain/` come implementati riscritte come storiche. Le 23 copie obsolete in radice di `wiki/system/` sono state eliminate: valgono solo le pagine in sottocartella (`system/investment/…`, `system/orchestration/…`).
 
 ## Sessione 2026-12-08 — Fix di produzione, repo solo inglese, revisione log giornaliera
 
