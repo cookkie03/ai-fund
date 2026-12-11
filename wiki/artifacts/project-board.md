@@ -7,12 +7,13 @@ tags:
   - execution
   - architecture
 created: 2026-04-30T00:00:00.000Z
-updated: 2026-11-20
+updated: 2026-12-11
 status: active
 related:
   - "[[system/foundation/decision-log]]"
   - "[[system/foundation/implementation-status]]"
   - "[[comment-resolution-2026-07-13]]"
+  - "[[syntheses/feature-gap-2026-12-11]]"
 confidence: high
 priority: high
 area: ops
@@ -21,22 +22,27 @@ kanban-plugin: board
 
 ## Priorità operative correnti — 2026-11-04
 
+> [!warning] Sequenza superata dai fatti (audit 2026-12-11)
+> I cinque passi sotto sono stati in gran parte eseguiti: sei agenti configurati con prompt (ancora DRAFT), tool in `tools/environment.py`, dati via OpenBB e Alpaca, cockpit con sei pagine collegato al Runtime. Il «grafo» del punto 2 non è stato costruito: lo sostituiscono task programmati, messaggi tra agenti e sub-agent. Stato dettagliato e lacune in [[syntheses/feature-gap-2026-12-11]]; le priorità nuove sono le card 🔴 aggiunte il 2026-12-11.
+
 > [!important] Promemoria UI da non dimenticare
 > Prima di progettare o implementare la UI del Trading Agent su GitHub, **chiedere a Giuseppe (vedi lista contatti)** un confronto e un aiuto.
 
 La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [[artifacts/piano-operativo-trading-agent]] sono riferimento storico, non una roadmap concorrente. **Solo questa sezione è attiva**: tutte le card e i filoni nelle sezioni successive, inclusi quelli indicati come «In corso» (chat/vendor/UI e catalogo provider), sono sospesi, conservati e non cancellati, finché non rientrano nella sequenza seguente.
 
-1. [ ] 🔀 **Verificare e definire i sei agenti** — Market, Sentiment, Technical, Fundamental, Risk e Portfolio Manager separati; valutare il codice residuo, ruoli, contratti e comportamenti prima di deciderne la destinazione → [[system/agents/agent-behaviors]]
-2. [ ] 🛠 **Definire grafo e confini dopo la verifica** — grafo sotto `agents`; distinguere trigger, grafo e tool. Nomi e collocazione dei trigger/workflow esterni e cartelle `orchestration`/`steps` restano aperti; nessuna creazione ora. Testare il workflow con fake prima dell'infrastruttura reale → [[system/foundation/codebase-architecture#Decisione e confini — 2026-11-05]]
-3. [ ] 🛠 **Definire e realizzare i tool** — dopo il workflow → [[system/tools/tools-inventory]]
-4. [ ] 🛠 **Collegare adapter, provider e dati reali** — dopo i tool; mantenere risk e safety deterministici, senza attivare esecuzione reale → [[system/data/data-vendors]]
-5. [ ] 🛠 **Progettare e costruire il cockpit UI end-to-end** — dopo i livelli precedenti; prima chiedere a **Giuseppe (vedi lista contatti)** un confronto sulla UI. Usare **[21st.dev](https://21st.dev/)** per ricerca/selezione e integrazione di componenti React/shadcn e la skill **[Impeccable](https://github.com/pbakaus/impeccable)** per shape, design direction, critique, audit e polish. Realizzare le schermate e gli stati previsti dalla spec, integrandoli con API e contratti applicativi reali e verificando responsive, accessibilità e interazioni → [[system/interface/frontend-module]] · [[system/interface/observability-dashboard]] · [[artifacts/mvp-dashboard-2026-10-31]]
+1. [x] 🔀 **Verificare e definire i sei agenti** *(fatto; prompt ancora DRAFT)* — Market, Sentiment, Technical, Fundamental, Risk e Portfolio Manager separati; valutare il codice residuo, ruoli, contratti e comportamenti prima di deciderne la destinazione → [[system/agents/agent-behaviors]]
+2. [x] 🔀 **Definire grafo e confini dopo la verifica** *(superato: nessun grafo fisso, task + messaggi + sub-agent)* — grafo sotto `agents`; distinguere trigger, grafo e tool. Nomi e collocazione dei trigger/workflow esterni e cartelle `orchestration`/`steps` restano aperti; nessuna creazione ora. Testare il workflow con fake prima dell'infrastruttura reale → [[system/foundation/codebase-architecture#Decisione e confini — 2026-11-05]]
+3. [ ] 🛠 **Definire e realizzare i tool** *(in gran parte fatto, issue #29 aperta)* — dopo il workflow → [[system/tools/tools-inventory]]
+4. [x] 🛠 **Collegare adapter, provider e dati reali** *(OpenBB + Alpaca; manca il contratto `Vendor` comune, ADR 0007 slice 5)* — dopo i tool; mantenere risk e safety deterministici, senza attivare esecuzione reale → [[system/data/data-vendors]]
+5. [x] 🛠 **Progettare e costruire il cockpit UI end-to-end** *(sei pagine nel codice)* — dopo i livelli precedenti; prima chiedere a **Giuseppe (vedi lista contatti)** un confronto sulla UI. Usare **[21st.dev](https://21st.dev/)** per ricerca/selezione e integrazione di componenti React/shadcn e la skill **[Impeccable](https://github.com/pbakaus/impeccable)** per shape, design direction, critique, audit e polish. Realizzare le schermate e gli stati previsti dalla spec, integrandoli con API e contratti applicativi reali e verificando responsive, accessibilità e interazioni → [[system/interface/frontend-module]] · [[system/interface/observability-dashboard]] · [[artifacts/mvp-dashboard-2026-10-31]]
 
 ## 🟠 Decisioni da prendere
 
 - [x] 🔀 **Definire il ruolo del Risk Analyst** — deciso 2026-11-18: due livelli (Risk Analyst pari + Risk Gate deterministico) → desk pari, gate finale o modello a due livelli; aggiornare routing e prompt dopo la decisione → [[system/agents/agent-behaviors]]
 - [x] 🔀 **Chiudere il confine Market / Sentiment** — confermato 2026-11-18, per tipo di informazione → Market: macro e catalizzatori; Sentiment: mood e posizionamento multi-fonte → [[system/agents/agent-behaviors]]
 - [x] 🔀 **Scegliere la strategia MVP** — trend following hourly, long-only, azioni USA, USD-only, swing trading; indicatori e protocollo di backtest da chiudere → [[strategy/index]]
+- [ ] 🔀 **Conviction: float 0–1 o cinque livelli?** — la wiki ha deciso un enum a 5 livelli (Strong Buy…Strong Sell) che scala il budget di rischio; il codice usa `conviction: float` 0–1 (`tools/schemas.py`) e il sizing non ne dipende. Scegliere e allineare codice o wiki → [[system/investment/position-sizing]] · [[syntheses/feature-gap-2026-12-11]] §8
+- [ ] 🔀 **Direzione visiva: `PRODUCT.md` o `DESIGN.md`?** — `PRODUCT.md` dice tema scuro unico stile Legend; `DESIGN.md`, `docs/design-system/DECISIONS.md` e il codice seguono una banking app chiara (default) + scura. Confermare e aggiornare `PRODUCT.md` → [[syntheses/feature-gap-2026-12-11]] §8
 - [ ] 🔀 **Rivedere prompt e investment state insieme** — convalidare ruoli, fonti, stop e campi obbligatori → [[system/agents/system-prompts]]
 - [ ] 🔀 **Rivedere il catalogo esteso dell'investment state** — Luca e Salvatore potano insieme campi core, opzionali e fuori scope → [[system/investment/investment-state-template]]
 - [ ] 🛠 **Formalizzare la policy `next_check_date`** — fattori, intervallo massimo, eccezioni e spiegazione richiesta al PM → [[system/orchestration/trigger-engine]]
@@ -46,16 +52,20 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🔴 Da fare
 
+- [ ] 🛠 **Strategia MVP in codice + backtest minimo** — tradurre il trend following hourly long-only in regole deterministiche e misurarlo con un backtest riproducibile (vectorbt o equivalente), come baseline contro cui confrontare gli agenti → [[strategy/index]] · [[system/quant/quant-backtesting]] · [[syntheses/feature-gap-2026-12-11]] §5
+- [ ] 🛠 **Substrato tesi ↔ esito per il learning loop** — collegare ogni tesi/proposta all'esito del trade (`exit_reason`, P&L) per lezioni e rating degli agenti → [[system/quant/learning-feedback-loop]] · [[system/investment/rating-scoring]]
+- [ ] 🛠 **Chiudere ADR 0007: slice 4 e 5** — togliere `config/office.toml` e `.env.example` come fonte dei default (ancora letti da `bootstrap.py` e `config/office_settings.py`); contratto `Vendor` comune per i provider → `docs/adr/0007-zero-config-multi-account.md`
+
 - [ ] 🛠 **Prova reale del Runtime su Minisforum** — container `engine` aggiornato, Alpaca paper + LLM reale: stream connesso, riconciliazione, un ciclo completo. Ultimo gate prima di ordini reali; Luca la rimanda a dopo il cockpit (frontend prima, per avere visibilità) → [[system/foundation/architecture#Runtime unico — 2026-11-20]]
-- [ ] 🛠 **S9 Runtime: timeframe globale, trailing e Alert a chiusura barra** — deciso il 2026-11-20; da implementare dopo la review di S1–S8 (spec §14). Prima di ordini reali: ritarare i coefficienti `k` sull'ATR orario → [[system/orchestration/trigger-engine]]
-- [ ] 🛠 **Cockpit: sei pagine** — Assistente, Ufficio, Terminale, Notizie, Portafoglio, Configurazioni; collega jolly ovunque; prima i gap di backend per pagina (ambienti in lettura/scrittura per il frontend, annotazioni condivise, stream tool, equity, vincoli e config; Bridge agent dopo), poi shell e pagine con workflow Impeccable → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
-- [ ] 🛠 **Collegamento browser → Runtime** — proxy same-origin (Vite in sviluppo) o CORS, e autenticazione dello stream SSE (`EventSource` non invia `Authorization`); da fare insieme al cockpit → [[system/interface/frontend-module]]
-- [ ] 🛠 **Pulizia del repo `trading-agent`** — eliminare i ~25 branch `worktree-*` obsoleti, PR/merge di `docs/agent-restart` su `main` (84 commit), `.gitignore` per `nohup.out` e `data/*.db*`, decidere se committare `.impeccable/config.json` → [[system/foundation/codebase-architecture]]
+- [x] 🛠 **S9 Runtime: timeframe globale, trailing e Alert a chiusura barra** — deciso il 2026-11-20; *verificato nel codice 2026-12-11*: `PriceAlertJob` a chiusura barra su `market.bar_timeframe` con cooldown (`runtime/jobs.py`), trailing in `execution/trailing.py`. Resta aperto, prima di ordini reali: ritarare i coefficienti `k` sull'ATR orario → [[system/orchestration/trigger-engine]]
+- [x] 🛠 **Cockpit: sei pagine** — *verificato nel codice 2026-12-11: pagine in `frontend/src/app/pages`, annotazioni condivise, stream tool e Bridge agent presenti* — Assistente, Ufficio, Terminale, Notizie, Portafoglio, Configurazioni; collega jolly ovunque; prima i gap di backend per pagina (ambienti in lettura/scrittura per il frontend, annotazioni condivise, stream tool, equity, vincoli e config; Bridge agent dopo), poi shell e pagine con workflow Impeccable → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
+- [x] 🛠 **Collegamento browser → Runtime** — *verificato nel codice 2026-12-11: proxy same-origin in `frontend/vite.config.ts`* — proxy same-origin (Vite in sviluppo) o CORS, e autenticazione dello stream SSE (`EventSource` non invia `Authorization`); da fare insieme al cockpit → [[system/interface/frontend-module]]
+- [ ] 🛠 **Pulizia del repo `trading-agent`** — *(repo ora unificato in `ai-fund`: rivalutare cosa resta)* — eliminare i ~25 branch `worktree-*` obsoleti, PR/merge di `docs/agent-restart` su `main` (84 commit), `.gitignore` per `nohup.out` e `data/*.db*`, decidere se committare `.impeccable/config.json` → [[system/foundation/codebase-architecture]]
 - [x] 🛠 **Completare e verificare il runtime Docker MVP** — Dockerfile, lock dipendenze, volume SQLite, healthcheck e smoke test verificati; il dev launcher resta locale e senza Docker → [[system/foundation/codebase-architecture#Alberatura approvata e requisito Docker — 2026-10-30]]
 
 - [x] 🛠 **Analizzare Alpaca come vendor dati oltre il broker** — catalogo iniziale completato; equities, crypto, options, news, corporate actions, feed, limiti e licensing documentati. Fundamentals non confermati come prodotto API dedicato; adapter diretto avviato con OHLCV storico equities → [[system/data/data-vendors]]
 - [ ] 🛠 **Costruire raccolta dati multi-vendor controllata** — capability catalog, schema normalizzato, provenance, rate limits, licensing e job opt-in per OpenBB, Alpaca e adapter diretti; niente scraping massivo implicito → [[system/data/data-vendors]]
-- [ ] 🛠 **Verificare il flusso end-to-end provider → SQLite → outbox/SMA → dashboard** — fixture deterministica, freshness/source visibili e caso vuoto/errore; coordinare vendor, storage e read model → [[artifacts/mvp-parallel-work-2026-10-31]]
+- [ ] 🛠 **Verificare il flusso end-to-end provider → SQLite → outbox/SMA → dashboard** — *(outbox/SMA rimossi con `384362b`: da riformulare sul flusso attuale OpenBB → cache → read model)* — fixture deterministica, freshness/source visibili e caso vuoto/errore; coordinare vendor, storage e read model → [[artifacts/mvp-parallel-work-2026-10-31]]
 - [ ] 🛠 **Decidere il destino del bridge Telegram locale** — validare confini di sicurezza, packaging e test; poi committare o rimuovere il lavoro non tracciato → [[system/interface/telegram-claude-bridge]]
 - [x] 🛠 **Completare smoke test runtime Yahoo/Alpaca/OpenBB** — OpenBB reale e Alpaca paper in modalità di consultazione verificata con configurazione locale; evidenze separate dai test offline → [[artifacts/mvp-database-2026-10-31]]
 
@@ -77,7 +87,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 - [x] 🛠 **Runtime unico: secondo giro di correzioni** — N1–N4 verificati offline; N6 unifica il percorso del DB nel wiring di produzione. N5 rinviato; rimane il backoff da 1 s. Evidenze e limiti → [[system/foundation/implementation-status]].
 - [ ] 🛠 **MVP in quattro chat: vendor/schema, database, OpenBB e dashboard** — guida operativa, SQLite MVP e frontend React/TypeScript operativo; nuove implementazioni da verificare → [[artifacts/mvp-parallel-work-2026-10-31]]
-- [x] 🛠 **Implementare la materializzazione incrementale dei derivati — SMA v1** — migration `indicator_values`/outbox, ingestion atomica, worker idempotente, watermark, status, retry e rebuild verificati; estendere agli altri indicatori solo dopo chiusura delle formule/parametri MVP → [[system/db-access-performance]]
+- [ ] 🗄️ **Implementare la materializzazione incrementale dei derivati — SMA v1** — *fatta in `6ae11e0`, poi **rimossa** con il prototipo in `384362b`; oggi non esiste materializzazione dei derivati* — migration `indicator_values`/outbox, ingestion atomica, worker idempotente, watermark, status, retry e rebuild verificati; estendere agli altri indicatori solo dopo chiusura delle formule/parametri MVP → [[system/data/db-access-performance]]
 - [x] 🛠 **Formalizzare le formule tecniche pure iniziali** — EMA, RSI Wilder, MACD, ATR Wilder e Pivot Points classici disponibili e testati in `analysis.indicators`; la materializzazione resta SMA-only finché la strategia MVP non chiude i parametri → [[system/quant/quant-backtesting]]
 
 - [ ] 🛠 **Catalogo tool/vendor per capacità, OpenBB-first** — mantenere l'inventario per capacità e completare la vista navigabile multi-provider; fallback da definire → [[artifacts/tool-catalog.base]]
@@ -88,7 +98,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 💡 **Sezione Evaluation del cockpit** — da progettare anche a livello di idea: performance del portafoglio e degli agenti, costo per token, evaluation degli agenti specialisti → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
 - [ ] 💡 **Repository unica «AI Fund», GitHub-friendly** — fondere `trading-agent` e `trading-agent-wiki` in un solo repo (cartelle `raw/`, `wiki/` e quelle del codice), sul modello di repo di servizi noti (es. OmniRoute): README, struttura, contributi, release. Posizionamento: piattaforma a 360° per gestire un portafoglio in autonomia, aumentata dall'apporto umano.
 - [ ] 💡 **Toolset del Technical sul grafico TradingView** — il grafico TradingView integrato è l'ambiente condiviso da Luca (cockpit) e dal Technical Analyst; nelle prossime versioni un toolset estremamente efficiente in token che dà all'agente pieno controllo del grafico (indicatori, timeframe, titoli, disegni), con la cura di ottimizzazione di [antirez/ds4](https://github.com/antirez/ds4). Non un progetto MCP a sé → [[system/agents/agent-tools#Grafico TradingView come ambiente principale (visione, 2026-11-20)]]
-- [ ] 💡 **Bridge agent nel Runtime** — la UI/UX si progetta ora, l'implementazione nel backend dopo il cockpit.
+- [x] 💡 **Bridge agent nel Runtime** — *verificato nel codice 2026-12-11*: `runtime/bridge_runner.py`, `tools/bridge_tools.py`, comandi `bridge_*` in `runtime/http.py`, pagina Assistente.
 
 - [ ] 🛠 **Configuration & State Agent conversazionale** — evoluzione Post-MVP del cockpit: permettere modifiche in linguaggio naturale a configurazioni personali, state, strategie e provider autorizzati tramite preview/diff, validazione, conferma, API tipizzate, audit e rollback ove supportato. Nessuna modifica a codice sorgente, prompt protetti o segreti → [[system/interface/frontend-module]] · [[system/interface/observability-dashboard]]
 
@@ -103,7 +113,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 💡 **Mappa geografica investimenti** — dove geograficamente si è investiti, con metriche per area → [[system/interface/observability-dashboard]] § Evoluzione
 - [ ] 💡 **Grafico a torta asset allocation** — equity / bond / commodities / cash → [[system/interface/observability-dashboard]] § Evoluzione
 - [ ] 💡 **Grafico per settori con metriche** — ognuno con le proprie metriche → [[system/interface/observability-dashboard]] § Evoluzione
-- [ ] 💡 **Emulatore commissioni a runtime** — commissioni *expected* dal broker incluse nei calcoli rischio/rendimento → [[system/foundation/decision-log]] (2026-12-06) · [[system/investment/cost-accounting]]
+- [ ] 💡 **Emulatore commissioni a runtime** — *nessun codice: il vecchio `CommissionModel` è stato rimosso* — commissioni *expected* dal broker incluse nei calcoli rischio/rendimento → [[system/foundation/decision-log]] (2026-12-06) · [[system/investment/cost-accounting]]
 - [ ] 💡 **Registro transazioni** → [[system/investment/cost-accounting]] · [[system/execution/execution]]
 
 ## ✅ Fatto
@@ -121,7 +131,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🛠 **Assorbiti i commenti Obsidian e le daily note rilevanti** — ogni annotazione ha una destinazione; le pagine operative non contengono più commenti nascosti → [[comment-resolution-2026-07-13]]
 - [x] 🛠 **Riorganizzato `wiki/system/` per dominio** — spostati i file, aggiornati i wikilink e separato il reference design → [[system/foundation/wiki-reorganization]]
 - [x] 🛠 **Stabilita la policy di stato del vault** — la wiki descrive requisiti; il repository esterno non viene attestato senza verifica → [[system/foundation/implementation-status]]
-- [x] 🛠 **Scelta framework consolidata** — LangGraph + LangSmith; Datapizza AI resta prior-art storico → [[system/foundation/stack]]
+- [x] 🛠 **Scelta framework consolidata** — LangGraph + LangSmith *(2026-12-11: `langgraph` è dichiarato in `pyproject.toml` ma nessun modulo lo importa; il Runtime usa `agents/backend.py`)*; Datapizza AI resta prior-art storico → [[system/foundation/stack]]
 - [x] 🛠 **State schema aggiornato** — struttura annidata a campi fissi, senza Opzione C/sealing → [[system/investment/state-schemas]]
 
 %% kanban:settings

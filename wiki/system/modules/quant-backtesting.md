@@ -11,9 +11,9 @@ status: active
 priority: high
 area: software
 related:
-  - "[[system/architecture]]"
-  - "[[system/stack]]"
-  - "[[system/mvp]]"
+  - "[[system/foundation/architecture]]"
+  - "[[system/foundation/stack]]"
+  - "[[system/foundation/mvp]]"
   - "[[strategy/index]]"
   - "[[strategy/methods/trend-following]]"
   - "[[strategy/methods/factor-investing]]"
@@ -55,7 +55,7 @@ Il backtesting è la risposta alla domanda: *"se avessimo applicato questa strat
 
 Si costruiscono **script Python con regole deterministiche** di entrata/uscita (es. "entra se succede X, esci se succede Y"), li si fa girare su serie storiche del DB interno (yfinance / Alpha Vantage) — con VectorBT come motore (vettorizzato, veloce, molte combinazioni in parallelo). Si fanno girare molte simulazioni in stile Monte Carlo per ottenere la distribuzione dei rendimenti. L'AI **non gira durante la simulazione** — il processo è puramente Python deterministico.
 
-L'output (hit-rate, rendimento medio, drawdown per configurazione e per agente) alimenta poi: la taratura delle soglie operative + i pesi degli agenti nel learning loop → [[system/learning-feedback-loop]].
+L'output (hit-rate, rendimento medio, drawdown per configurazione e per agente) alimenta poi: la taratura delle soglie operative + i pesi degli agenti nel learning loop → [[system/quant/learning-feedback-loop]].
 
 **Dati**: già risolti — il DB interno storico (yfinance per dev, Alpha Vantage / Twelve Data per prod). Nessuna API esterna da chiamare durante la simulazione; si legge dal DB.
 
@@ -69,17 +69,17 @@ L'output (hit-rate, rendimento medio, drawdown per configurazione e per agente) 
 
 Il backtesting **non è un'attività una-tantum** che si fa prima di partire: è un **processo permanente** che gira **in parallelo e in asincrono** rispetto al ciclo operativo, con il compito di **tarare e ri-validare di continuo i parametri "definiti a monte"**. Sono parametri-soglia oggi fissati a mano (default ragionevoli) che il backtest deve confermare o correggere sui dati reali via via che si accumulano:
 
-- **R:R minimo** (default ≥ 1.5) e i coefficienti **`k_stop` / `k_tp` / `k_entry`** in unità di ATR → [[system/state-schemas]];
+- **R:R minimo** (default ≥ 1.5) e i coefficienti **`k_stop` / `k_tp` / `k_entry`** in unità di ATR → [[system/investment/state-schemas]];
 - periodo dell'**ATR** (default 14) e altri parametri degli indicatori;
 - soglie dello **Statuto** (VaR max ~10%, cap settore/area, soglia di approvazione Risk ~60-70%) → [[system/modules/agents]];
-- moltiplicatori del **position sizing** per livello di [[_meta/glossario#Conviction Level|conviction]] → [[system/position-sizing]];
+- moltiplicatori del **position sizing** per livello di [[_meta/glossario#Conviction Level|conviction]] → [[system/investment/position-sizing]];
 - soglie di attivazione degli **alert** (±X%, N deviazioni standard) → [[system/modules/data-layer]];
-- **pesi degli agenti** (ponderazione dinamica): la hit-rate storica per-agente → pesi nell'aggregazione del PM (input di Luca 2026-06-04) → [[system/learning-feedback-loop]] §4.
+- **pesi degli agenti** (ponderazione dinamica): la hit-rate storica per-agente → pesi nell'aggregazione del PM (input di Luca 2026-06-04) → [[system/quant/learning-feedback-loop]] §4.
 
 **Implicazioni di design**:
 - gira come **job asincrono** separato dal ciclo decisionale (non blocca il PM), sul mini-server 24/7;
 - **continuo**: ri-esegue man mano che entrano nuovi dati di mercato e nuovi esiti di trade reali;
-- **chiude il loop** con il [[system/learning-feedback-loop]]: i risultati possono *proporre* nuovi valori-soglia, applicati con cautela (validazione [[_meta/glossario#Walk-Forward Backtesting|walk-forward]] / out-of-sample per non overfittare → [[strategy/questions-for-salvatore]]);
+- **chiude il loop** con il [[system/quant/learning-feedback-loop]]: i risultati possono *proporre* nuovi valori-soglia, applicati con cautela (validazione [[_meta/glossario#Walk-Forward Backtesting|walk-forward]] / out-of-sample per non overfittare → [[strategy/questions-for-salvatore]]);
 - ogni parametro tarabile va quindi tenuto come **configurazione esterna**, non hardcodato, così il backtest può scriverne di aggiornati.
 
 ---
@@ -154,4 +154,4 @@ Salvatore porta il contenuto della strategia in **[[strategy/index]]** — quest
 2. L'agente ingesta e struttura il materiale in `strategy/methods/`, `strategy/indicators/`, `strategy/metrics/`
 3. Quando un metodo è validato, Luca costruisce il tool Python corrispondente qui
 
-*Vedere [[system/decision-log]] per le decisioni aperte legate a questo modulo.*
+*Vedere [[system/foundation/decision-log]] per le decisioni aperte legate a questo modulo.*

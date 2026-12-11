@@ -7,6 +7,23 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-11] ALLINEAMENTO — Board, pagine con moduli rimossi, link ai duplicati
+
+- **Type**: maintenance + verification
+- **Owner**: 🛠 Luca / Agent (Claude)
+- **Contenuto**: seguito dell'audit. Board: sequenza «Priorità 2026-11-04» marcata come superata; S9, cockpit sei pagine, collegamento browser→Runtime e Bridge agent spuntati con evidenze nel codice; card SMA v1 marcata come rimossa (`384362b`); nuove card 🔴 (strategia MVP in codice + backtest minimo, substrato tesi↔esito, ADR 0007 slice 4–5) e 🟠 (conviction float vs enum, direzione visiva). Riquadri «🟢 Implementato» che citavano `tradingagents/` o `brain/` riscritti come storici con il codice attuale in `data-layer`, `execution`, `modules/agents`, `cost-accounting` (ora ❌), `agent-memory`, `stack`, `universe-watchlist`. 64 wikilink verso le 23 copie radice di `wiki/system/` ripuntati alle pagine canoniche in sottocartella. `PRODUCT.md`: Bridge e gap di backend aggiornati; il tema resta da decidere.
+- **Aperto**: le 23 copie radice obsolete in `wiki/system/` (`position-sizing.md`, `trigger-engine.md`, …) non sono state eliminate, in attesa di conferma di Luca. Issue #23 chiudibile (Bridge, test offline verdi); #21 manca solo il test di riconnessione e la taratura `k`; #28 da confermare (storia della wiki, nome repo).
+- **Verifica**: `pytest` su alert, trailing, trade manager e Bridge: 55 passed.
+- **Pagine**: [[artifacts/project-board]], [[syntheses/feature-gap-2026-12-11]], [[_meta/hot-cache]].
+
+## [2026-12-11] AUDIT — Feature pianificate vs implementate
+
+- **Type**: synthesis + verification
+- **Owner**: 🛠 Luca / Agent (Claude; estrazioni per dominio delegate a OpenCode `kilo-auto/free`, ricontrollate sul codice)
+- **Contenuto**: confronto fra feature pensate (wiki, `docs/`, ADR, `PRODUCT.md`, conversazioni in Knowledge OS) e codice di `main` al commit `35c85d6`, con grafo graphify aggiornato. Motore operativo più avanti di board e issue (S9, Bridge, multi-account già nel codice); indietro backtest, strategia MVP codificata, learning loop, emulatore commissioni e chiusura di ADR 0007. Segnalate divergenze (conviction float vs enum, direzione visiva `PRODUCT.md` vs `DESIGN.md`) e pagine wiki che citano moduli rimossi.
+- **Verifica**: lettura mirata del codice; nessun test né Runtime eseguito.
+- **Pagine**: [[syntheses/feature-gap-2026-12-11]], [[_meta/hot-cache]].
+
 ## [2026-12-08] IMPLEMENTAZIONE — Fix di produzione, repo solo inglese, revisione log giornaliera
 
 - **Type**: fix + process + verification
@@ -268,7 +285,7 @@ tags:
 - **Decisione consolidata**: raw normalizzati e provenance nella stessa transazione DB; outbox/evento dopo commit; worker incrementale idempotente; `indicator_values` con provenance, source watermark, formula version, parameters e status; rebuild deterministico.
 - **Operational policy**: scheduling solo per backfill, recovery e reconciliation; lettura production da valori materializzati `ready`; calcolo on-the-fly solo fuori dal percorso production (preview, test o analisi esplorative).
 - **Implementazione**: non attestata; nessuna migrazione, worker o verifica di runtime è dichiarata da questa registrazione.
-- **Riferimento**: [[system/db-access-performance]]; decisione corrente in [[system/foundation/decision-log]].
+- **Riferimento**: [[system/data/db-access-performance]]; decisione corrente in [[system/foundation/decision-log]].
 
 ## [2026-11-01] CODICE + VERIFICA — SMA nella capability read-only
 

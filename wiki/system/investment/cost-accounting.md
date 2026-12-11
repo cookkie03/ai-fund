@@ -51,16 +51,16 @@ confidence: medium
 ## Dove vive (riassunto)
 | Pezzo | Dove |
 |-------|------|
-| `CommissionModel.estimate` | adapter broker (`tradingagents/broker/`) |
+| `CommissionModel.estimate` | **assente** — da scrivere (vecchio adapter `tradingagents/broker/` rimosso) |
 | net-EV / R:R-after-cost check | funzione Trade / Risk gate ([[system/execution/execution]]) |
 | campi costo (`commission`, `token_cost`) | storage (`trades` o tabella `costs`) |
 | token meter | wrapper LLM / client OpenRouter |
 
 ## Stato
-> 🟢 **Prima implementazione (alpha v0, 2026-06-06)** — `tradingagents/broker/commission.py` (`CommissionModel`: Zero/PerTrade/PerShare/Percent) + `tradingagents/execution/costs.py` (`expected_reward`/`expected_risk`, `assess_costs` = **guardrail net-EV**); integrato nel `run_cycle` ([[system/orchestration/trigger-engine]]): prima di eseguire, se la ricompensa potenziale non copre commissione + token cost → **no-trade** (`skipped_cost`). **Mancano ancora**: consuntivo post-fill (campi `commission`/`token_cost` sul `trade`), token metering reale da OpenRouter, fee auto-adattiva dal broker live.
+> ❌ **Non implementato (verificato 2026-12-11)** — la prima implementazione alpha v0 (`tradingagents/broker/commission.py`, `tradingagents/execution/costs.py`, guardrail net-EV) è stata rimossa con la ripartenza e nel codice attuale non c'è alcun modello di commissioni né controllo net-EV. L'emulatore descritto sotto va scritto da zero. Vedi [[syntheses/feature-gap-2026-12-11]] §3.
 
 ### Novità dalla chat 2026-12-06 (Luca → Salvatore)
-Luca propone un **emulatore di commissioni**: prendere dal broker le commissioni *expected* e includerle nei calcoli rischio/rendimento (net EV e R:R al netto dei costi), non solo come guardrail di blocco. Salvatore conferma: le commissioni sono fondamentali. Questo estende l'impianto esistente (`CommissionModel.estimate`) rendendo esplicito il costo atteso dentro il processo decisionale del PM, non solo come gate pre-trade.
+Luca propone un **emulatore di commissioni**: prendere dal broker le commissioni *expected* e includerle nei calcoli rischio/rendimento (net EV e R:R al netto dei costi), non solo come guardrail di blocco. Salvatore conferma: le commissioni sono fondamentali. Questo riprende l'impianto del vecchio `CommissionModel.estimate` (oggi rimosso) rendendo esplicito il costo atteso dentro il processo decisionale del PM, non solo come gate pre-trade.
 
 Resto **aperto / da progettare**. Card in [[artifacts/project-board]]; decisione in [[system/foundation/decision-log]].
 

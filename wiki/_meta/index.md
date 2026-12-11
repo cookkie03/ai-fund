@@ -82,6 +82,7 @@
 ## Artifacts
 
 - [[artifacts/project-board]] — board unica di progetto
+- [[syntheses/feature-gap-2026-12-11]] — audit feature pianificate vs implementate (2026-12-11)
 - [[artifacts/mvp-parallel-work-2026-10-31]] — coordinamento quattro chat MVP e decisioni SQLite/frontend
 - [[artifacts/mvp-database-2026-10-31]] — dettaglio incarico
 - [[artifacts/mvp-openbb-2026-10-31]] — dettaglio incarico
