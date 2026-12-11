@@ -15,11 +15,7 @@ from typing import Any
 from agents.backend import AgentBackend, AgentSpec, ChatMessage, OutgoingMessage, StepResult
 from config.office_settings import OfficeSettings
 from execution.order_flow import OrderFlow, SystemHalt
-from storage.office_db import OfficeDB
-from storage.registry import RegistryWriter
-from tools.environment import AgentEnvironment
-from workflows.cycle import CycleRunner
-from workflows.scheduling import (
+from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
     _add_trading_days,
@@ -29,6 +25,10 @@ from workflows.scheduling import (
     record_task_failure,
     translate_task,
 )
+from storage.office_db import OfficeDB
+from storage.registry import RegistryWriter
+from tools.environment import AgentEnvironment
+from workflows.cycle import CycleRunner
 
 logger = logging.getLogger(__name__)
 
@@ -458,7 +458,7 @@ class Office:
         next_check_date: str | date | datetime | None,
         note: str | None = None,
     ) -> int | None:
-        """See :func:`workflows.scheduling.ensure_next_check_task`."""
+        """See :func:`scheduling.tasks.ensure_next_check_task`."""
         return ensure_next_check_task(self.db, self.event_log, ticker, next_check_date, note)
 
     def deliver(self, scheduled_task: Any, wait: bool = True) -> Any:

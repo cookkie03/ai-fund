@@ -163,7 +163,7 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
     _wait_for_turn(rt, res_pm.data["conversation_id"])
 
     # Directly verify tool message_agent to PM creates scheduled task
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conv_id)
     msg_tool = next(t for t in tools if t.name == "message_agent")
@@ -178,7 +178,7 @@ def test_action_without_capital_executed_immediately_with_actor_bridge(tmp_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
 
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conversation_id=1)
     add_w_tool = next(t for t in tools if t.name == "add_watchlist")
@@ -204,7 +204,7 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     rt = Runtime(office=office)
     conv_id = db.create_bridge_conversation(title="Test Stocks")
 
-    from tools.bridge_tools import CAPITAL_COMMAND_MODELS, build_bridge_tools
+    from runtime.bridge_tools import CAPITAL_COMMAND_MODELS, build_bridge_tools
 
     # 1. Negative test: Capital commands are NOT in the Bridge tools catalog directly
     tools = build_bridge_tools(rt, conversation_id=conv_id)
@@ -654,7 +654,7 @@ def test_bridge_sse_event_shapes_conform_to_handoff_contract(tmp_path):
     assert ev_brf.payload["since"] == seen_ts
 
     # 5. tool.started and tool.finished emission for bridge tools
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conversation_id=cid)
     port_tool = next(t for t in tools if t.name == "read_portfolio")

@@ -35,8 +35,8 @@ from runtime.handlers import (
     handle_strike_annotation,
     handle_upsert_annotation,
 )
+from scheduling.tasks import TaskSource
 from tools import schemas
-from workflows.scheduling import TaskSource
 
 if TYPE_CHECKING:
     from runtime.core import Runtime

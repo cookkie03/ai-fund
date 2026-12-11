@@ -34,6 +34,7 @@ COPY runtime ./runtime
 COPY storage ./storage
 COPY tools ./tools
 COPY workflows ./workflows
+COPY scheduling ./scheduling
 COPY data ./data
 COPY bootstrap.py ./bootstrap.py
 

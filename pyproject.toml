@@ -30,7 +30,7 @@ py-modules = ["bootstrap"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agents*", "analysis*", "brokers*", "config*", "data*", "execution*", "interface*", "prompts*", "runtime*", "storage*", "telegram_claude*", "tools*", "workflows*"]
+include = ["agents*", "analysis*", "brokers*", "config*", "data*", "execution*", "interface*", "prompts*", "runtime*", "scheduling*", "storage*", "telegram_claude*", "tools*", "workflows*"]
 
 [project.optional-dependencies]
 telegram = [

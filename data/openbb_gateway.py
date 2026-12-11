@@ -193,3 +193,28 @@ def _as_utc_optional(value: Any) -> Any:
         else:
             value = value.astimezone(UTC)
     return value
+
+
+def openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """OpenBB account credentials: ``OPENBB_<UPPER_FIELD>`` from the account env.
+
+    Considers all fields of ``obb.user.credentials``. With an explicit ``env``
+    (the account) it reads only that one, never the global secrets store.
+    Never exposes the values.
+    """
+    from openbb import obb
+
+    from storage.secrets import SecretsManager
+
+    credentials = obb.user.credentials
+    fields = getattr(type(credentials), "model_fields", None)
+    names = list(fields) if isinstance(fields, dict) else [
+        n for n in vars(credentials) if not n.startswith("_")
+    ]
+    manager = SecretsManager()
+    mapping: dict[str, str] = {}
+    for field in names:
+        value = manager.get("OPENBB_" + field.upper(), env=env)
+        if value:
+            mapping[field] = value
+    return mapping

@@ -313,7 +313,7 @@ class Runtime:
         The persisted flag survives a later empty watchlist, so a user who clears
         the starter names on purpose is respected.
         """
-        from runtime.watchlist import add_to_watchlist
+        from tools.watchlist import add_to_watchlist
 
         flag_key = "watchlist.seeded"
         if self.office.db.get_flag(flag_key):

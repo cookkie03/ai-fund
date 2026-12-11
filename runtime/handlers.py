@@ -41,8 +41,8 @@ from runtime.commands import (
     UpdateRiskLimits,
     UpsertAnnotation,
 )
-from runtime.watchlist import add_to_watchlist, remove_from_watchlist
-from workflows.scheduling import TaskSource
+from scheduling.tasks import TaskSource
+from tools.watchlist import add_to_watchlist, remove_from_watchlist
 
 logger = logging.getLogger(__name__)
 
@@ -733,7 +733,7 @@ def handle_bridge_action_decide(
         return CommandResult(ok=True, data={"action_id": cmd.action_id, "status": "dismissed"})
 
     # decision == "confirm"
-    from tools.bridge_tools import CAPITAL_COMMAND_MODELS
+    from runtime.bridge_tools import CAPITAL_COMMAND_MODELS
 
     cmd_name = action["command"]
     cmd_cls = CAPITAL_COMMAND_MODELS.get(cmd_name)

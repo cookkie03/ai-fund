@@ -14,12 +14,12 @@ from agents.backend import ChatMessage, OutgoingMessage, StepResult, ToolCall
 from agents.fake_backend import ScriptedBackend
 from config.office_settings import BudgetsConfig, OfficeSettings
 from execution.order_flow import OrderFlow, SystemHalt
+from scheduling.tasks import ScheduledTask, TaskSource
 from storage.office_db import OfficeDB
 from storage.registry import RegistryWriter
 from tests.fakes.bracket_broker import FakeBracketBroker
 from tools.environment import AgentEnvironment
 from workflows.office import Office
-from workflows.scheduling import ScheduledTask, TaskSource
 
 
 class FakeMarketData:

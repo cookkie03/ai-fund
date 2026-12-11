@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from analysis.indicators import average_true_range
 from config.office_settings import OfficeSettings
-from workflows.scheduling import TaskSource
+from scheduling.tasks import TaskSource
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
@@ -479,7 +479,7 @@ class NewsIngestionJob(Job):
             if kind == "openbb":
                 from openbb import obb
 
-                from bootstrap import _openbb_credentials
+                from data.openbb_gateway import openbb_credentials
                 from data.providers.openbb import OpenBBProvider
 
                 settings = getattr(self.runtime.office, "settings", None)
@@ -492,7 +492,7 @@ class NewsIngestionJob(Job):
                 return OpenBBProvider(
                     client=obb,
                     provider=vendor,
-                    credentials=_openbb_credentials(env),
+                    credentials=openbb_credentials(env),
                 )
         except Exception as exc:
             logger.debug("Cannot build %s news provider: %s", kind, exc)
@@ -589,7 +589,7 @@ class MarketAnalystFixedJob(Job):
             if now_dt < today_premkt and today.weekday() < 5:
                 return today_premkt
 
-            from workflows.scheduling import _add_trading_days
+            from scheduling.tasks import _add_trading_days
 
             cal = getattr(self.runtime.office.get_env(), "calendar", None)
             next_tday = _add_trading_days(today, 1, cal)

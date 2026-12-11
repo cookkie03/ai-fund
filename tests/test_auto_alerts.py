@@ -11,8 +11,8 @@ from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from runtime.core import Runtime
 from runtime.jobs import EarningsAlertJob, MacroAlertJob, PriceAlertJob
+from scheduling.tasks import TaskSource
 from storage.office_db import OfficeDB
-from workflows.scheduling import TaskSource
 
 
 class FakeMarketData:

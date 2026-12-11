@@ -29,10 +29,10 @@ from execution.order_draft import (
     build_order_draft,
     default_k_entry,
 )
-from runtime.watchlist import add_to_watchlist, remove_from_watchlist
+from scheduling.tasks import clamp_schedule_date
 from storage.office_db import OfficeDB
 from tools import schemas
-from workflows.scheduling import clamp_schedule_date
+from tools.watchlist import add_to_watchlist, remove_from_watchlist
 
 logger = logging.getLogger(__name__)
 

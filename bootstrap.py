@@ -29,6 +29,7 @@ from config.office_settings import (
 )
 from config.settings_store import get_nested
 from data.cache import DataCache
+from data.openbb_gateway import openbb_credentials as _openbb_credentials
 from data.symbols import IssuerSiblings, SymbolResolver
 from execution.order_flow import BracketBroker, OrderFlow
 from execution.trade_manager import TradeManager
@@ -459,31 +460,6 @@ class AlpacaBracketAdapter:
             return bool(clock.is_open)
         except Exception:
             return True
-
-
-def _openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
-    """OpenBB account credentials: ``OPENBB_<UPPER_FIELD>`` from the account env.
-
-    Considers all fields of ``obb.user.credentials``. With an explicit ``env``
-    (the account) it reads only that one, never the global secrets store.
-    Never exposes the values.
-    """
-    from openbb import obb
-
-    from storage.secrets import SecretsManager
-
-    credentials = obb.user.credentials
-    fields = getattr(type(credentials), "model_fields", None)
-    names = list(fields) if isinstance(fields, dict) else [
-        n for n in vars(credentials) if not n.startswith("_")
-    ]
-    manager = SecretsManager()
-    mapping: dict[str, str] = {}
-    for field in names:
-        value = manager.get("OPENBB_" + field.upper(), env=env)
-        if value:
-            mapping[field] = value
-    return mapping
 
 
 def _make_earnings_fetcher(method: Any) -> Any:

@@ -16,7 +16,7 @@ from agents.backend import (
     StepResult,
     Usage,
 )
-from tools.bridge_tools import build_bridge_tools
+from runtime.bridge_tools import build_bridge_tools
 
 if TYPE_CHECKING:
     from runtime.core import Runtime

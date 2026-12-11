@@ -4,7 +4,7 @@ from decimal import Decimal
 
 import pytest
 
-from workflows.scheduling import (
+from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
     clamp_schedule_date,
@@ -224,7 +224,7 @@ def test_translators_all_sources():
 
 
 def test_record_task_failure_backoff():
-    from workflows.scheduling import record_task_failure
+    from scheduling.tasks import record_task_failure
 
     task = ScheduledTask(
         task_id="t1",
@@ -263,7 +263,7 @@ def test_record_task_failure_backoff():
 
 def test_make_external_alert_task():
     """Story 12: Transform external alerts (price, calendar, earnings) into immediate Scheduled tasks."""
-    from workflows.scheduling import make_external_alert_task
+    from scheduling.tasks import make_external_alert_task
 
     now = datetime(2026, 11, 18, 14, 0, tzinfo=UTC)
 
