@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-11] PULIZIA — Eliminate le copie radice di `wiki/system/`
+
+- **Type**: maintenance
+- **Owner**: 🛠 Luca / Agent (Claude), su conferma di Luca
+- **Contenuto**: rimosse le 23 copie obsolete in radice di `wiki/system/` (es. `position-sizing.md`, `trigger-engine.md`, `decision-log.md`), duplicati superati delle pagine in sottocartella; nessun wikilink puntava più a loro. Restano nella storia git. Issue #23 chiusa (Bridge implementato e testato); commenti di stato su #21 e #28.
+- **Pagine**: [[_meta/hot-cache]].
+
 ## [2026-12-11] ALLINEAMENTO — Board, pagine con moduli rimossi, link ai duplicati
 
 - **Type**: maintenance + verification
