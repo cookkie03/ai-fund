@@ -9,6 +9,13 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-11 — Audit feature pianificate vs implementate
+
+- Fotografia completa in [[syntheses/feature-gap-2026-12-11]]: per ogni feature come doveva funzionare e cosa c'è nel codice.
+- **Già nel codice ma ancora aperti su board/issue**: alert a chiusura barra S9 (#21), Bridge agent (#23), repo unico (#28), credenziali dalla UI (#15). La card SMA v1 ✅ si riferisce a codice rimosso.
+- **Gap principali**: emulatore commissioni (la wiki cita `CommissionModel`, sparito con `tradingagents/`), strategia MVP non codificata, nessun backtest, nessun substrato tesi↔esito, `office.toml`/`.env.example` ancora fonte dei default (ADR 0007 slice 4), contratto `Vendor` assente.
+- **Divergenze da decidere**: conviction float 0–1 nel codice vs enum a 5 livelli in wiki; `PRODUCT.md` (scuro, Legend) vs `DESIGN.md` (banking app chiara).
+
 ## Sessione 2026-12-08 — Fix di produzione, repo solo inglese, revisione log giornaliera
 
 - **Ordini**: inviati subito ad Alpaca anche a mercato chiuso (Alpaca tiene i bracket DAY fino alla sessione). Un solo ordine di entrata attivo per (ticker, lato): stessa bozza idempotente, bozza diversa sostituisce la vecchia (`superseded`); fill parziale, stato broker illeggibile o cancel fallito → rinvio.

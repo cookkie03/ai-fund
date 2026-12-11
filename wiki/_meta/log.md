@@ -7,6 +7,14 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-11] AUDIT — Feature pianificate vs implementate
+
+- **Type**: synthesis + verification
+- **Owner**: 🛠 Luca / Agent (Claude; estrazioni per dominio delegate a OpenCode `kilo-auto/free`, ricontrollate sul codice)
+- **Contenuto**: confronto fra feature pensate (wiki, `docs/`, ADR, `PRODUCT.md`, conversazioni in Knowledge OS) e codice di `main` al commit `35c85d6`, con grafo graphify aggiornato. Motore operativo più avanti di board e issue (S9, Bridge, multi-account già nel codice); indietro backtest, strategia MVP codificata, learning loop, emulatore commissioni e chiusura di ADR 0007. Segnalate divergenze (conviction float vs enum, direzione visiva `PRODUCT.md` vs `DESIGN.md`) e pagine wiki che citano moduli rimossi.
+- **Verifica**: lettura mirata del codice; nessun test né Runtime eseguito.
+- **Pagine**: [[syntheses/feature-gap-2026-12-11]], [[_meta/hot-cache]].
+
 ## [2026-12-08] IMPLEMENTAZIONE — Fix di produzione, repo solo inglese, revisione log giornaliera
 
 - **Type**: fix + process + verification
