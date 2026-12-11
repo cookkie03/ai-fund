@@ -1422,3 +1422,10 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Verifica**: 560 test offline, ruff con i soli 2 errori noti, build frontend normale e demo; in Docker: setup, login, sessione dopo riavvio, SSE con cookie, reset password, CLI con token interno, catalogo OpenBB e barre reali.
 - **Pagine**: [[_meta/hot-cache]] · `docs/adr/0007-zero-config-multi-account.md`.
 
+
+## [2026-12-11] DECISIONE — Refactoring e hardening del repo
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: intervista chiusa (perimetro, vivo/morto, layout, intoccabili, doc, dati locali), diagnosi e piano approvati. Track A senza cambi di comportamento, poi Track B sui difetti B1–B13. Nome `trading-agent` → `ai-fund` con fallback delle env; dati locali in `./var`.
+- **Verifica**: baseline 738 test offline verdi, ruff pulito, tsc e build frontend ok.
+- **Pagine**: [[system/foundation/decision-log]] · [[artifacts/project-board]] · issue #61.

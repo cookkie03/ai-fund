@@ -9,6 +9,11 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-11 — Refactoring e hardening (issue #61)
+
+- Branch `refactor/61-repo-cleanup`. Track A: eliminazione codice morto, rottura dei cicli tra package, parsing condiviso di bozze e stato ticker, divisione dei file > 400 righe, config centralizzata, rinomina `trading-agent` → `ai-fund` (env `AI_FUND_*` con fallback), doc aggiornate. Track B: difetti B1–B13 con test rosso prima del fix.
+- Decisioni di Luca: package piatti, doc non spostate ma deduplicate, dati locali in `./var`, UI toccata solo con approvazione, componenti `ds/ui` inutilizzati tenuti se potenzialmente utili (eliminati solo i duplicati). Idea nuova: prompt degli agenti modificabili dalla UI.
+
 ## Sessione 2026-12-11 — Audit feature pianificate vs implementate
 
 - Fotografia completa in [[syntheses/feature-gap-2026-12-11]]: per ogni feature come doveva funzionare e cosa c'è nel codice.
