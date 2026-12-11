@@ -24,6 +24,10 @@ jobs:
           version: '0.13.9'
           python-version: '3.11'
       - run: uv sync --locked
+      # Build OpenBB's extension package up front, as Dockerfile.engine does. Otherwise the
+      # first `import openbb` happens inside a request worker thread and its build step
+      # fails installing a SIGTERM handler outside the main thread.
+      - run: uv run --no-sync python -c "import openbb; openbb.build()"
       - run: uv run --no-sync pytest -m 'not integration'
 
   frontend:
