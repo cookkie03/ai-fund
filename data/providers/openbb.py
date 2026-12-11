@@ -397,26 +397,6 @@ class OpenBBProvider:
         """True when the account holds an OpenBB FRED API key."""
         return bool(self._credentials.get("fred_api_key"))
 
-    def _run_vendors(
-        self, attempts: Sequence[tuple[str, str, dict[str, Any]]]
-    ) -> list[dict[str, Any]]:
-        """Try (route, provider, params) in order; return the first successful result.
-
-        A failing vendor is logged once and skipped; if every attempt fails the
-        last error is surfaced.
-        """
-        last_error: str | None = None
-        for route, provider, params in attempts:
-            try:
-                return self._gateway.run(route, provider, **params)
-            except OpenBBGatewayError as exc:
-                last_error = f"{provider}: {exc}"
-                logger.warning("OpenBB vendor %s skipped for %s: %s", provider, route, exc)
-                continue
-        if last_error is not None:
-            raise RuntimeError(last_error)
-        return []
-
     def _series_row(
         self,
         series_id: str,

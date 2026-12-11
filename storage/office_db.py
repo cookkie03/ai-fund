@@ -1394,33 +1394,6 @@ class OfficeDB:
         row = self._connection.execute("SELECT COUNT(*) FROM watchlist").fetchone()
         return int(row[0]) if row else 0
 
-    def get_watchlist_activity(self, limit: int = 50) -> list[dict]:
-        """Get recent watchlist events from the event log."""
-        rows = self._connection.execute(
-            """
-            SELECT id, ts, type, actor, subject, payload
-            FROM events
-            WHERE type IN ('watchlist.added', 'watchlist.removed', 'watchlist.changed')
-            ORDER BY id DESC
-            LIMIT ?
-            """,
-            (limit,),
-        ).fetchall()
-        result = []
-        for r in rows:
-            payload = json.loads(r["payload"]) if r["payload"] else {}
-            reason = payload.get("reason") or payload.get("note")
-            result.append({
-                "id": r["id"],
-                "ts": r["ts"],
-                "action": payload.get("action"),
-                "ticker": payload.get("ticker"),
-                "reason": reason,
-                "note": reason,
-                "actor": r["actor"],
-            })
-        return result
-
     # Briefing state (key/value) can be used for flags
     def set_flag(self, key: str, value: str = "1", ts: str | None = None) -> None:
         ts = ts or utc_now_iso()
@@ -2208,31 +2181,6 @@ class OfficeDB:
             ).fetchone()
             return dict(row) if row else None
 
-    def list_bridge_conversations(
-        self,
-        limit: int = 50,
-        q: str | None = None,
-        archived: bool | None = False,
-    ) -> list[dict]:
-        query = "SELECT * FROM bridge_conversations WHERE 1=1"
-        params: list[Any] = []
-        if archived is not None:
-            query += " AND archived = ?"
-            params.append(int(archived))
-        if q and q.strip():
-            query += """ AND (
-                title LIKE ? OR id IN (
-                    SELECT conversation_id FROM bridge_messages WHERE text LIKE ?
-                )
-            )"""
-            pattern = f"%{q.strip()}%"
-            params.extend([pattern, pattern])
-        query += " ORDER BY updated_ts DESC, id DESC LIMIT ?"
-        params.append(limit)
-        with self._lock:
-            rows = self._connection.execute(query, params).fetchall()
-            return [dict(r) for r in rows]
-
     def update_bridge_conversation(
         self,
         conversation_id: int,
@@ -2435,26 +2383,6 @@ class OfficeDB:
             a["capital"] = bool(a["capital"])
             return a
 
-    def list_bridge_actions(
-        self,
-        status: str | None = None,
-        conversation_id: int | None = None,
-        limit: int = 50,
-    ) -> list[dict]:
-        query = "SELECT * FROM bridge_actions WHERE 1=1"
-        params: list[Any] = []
-        if status:
-            query += " AND status = ?"
-            params.append(status)
-        if conversation_id is not None:
-            query += " AND conversation_id = ?"
-            params.append(conversation_id)
-        query += " ORDER BY id DESC LIMIT ?"
-        params.append(limit)
-        with self._lock:
-            rows = self._connection.execute(query, params).fetchall()
-            return [dict(r) for r in rows]
-
     def update_bridge_action(
         self,
         action_id: int,
@@ -2540,9 +2468,3 @@ class OfficeDB:
                 )
         return ts
 
-    def get_briefing_seen(self) -> str | None:
-        with self._lock:
-            row = self._connection.execute(
-                "SELECT value FROM briefing_state WHERE key = 'last_seen_ts'"
-            ).fetchone()
-            return str(row["value"]) if row else None

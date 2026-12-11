@@ -252,21 +252,6 @@ class Supervisor:
                     return ar.runtime
         return None
 
-    def running_accounts(self) -> list[str]:
-        with self._lock:
-            return [aid for aid, ar in self._runtimes.items() if ar.status == "running"]
-
-    def is_running(self, account_id: str) -> bool:
-        ar = self.get(account_id)
-        return ar is not None and ar.status == "running" and ar.runtime is not None
-
-    def account_env(self, account_id: str) -> dict[str, str] | None:
-        """Returns the account's env mapping (for isolation tests)."""
-        account = self.store.get_account(account_id)
-        if account is None:
-            return None
-        return account_env_mapping(account, self.store)
-
     def pending_restart_for(self, account_id: str) -> bool:
         """True if the configuration changed after the account started."""
         ar = self._runtimes.get(account_id)

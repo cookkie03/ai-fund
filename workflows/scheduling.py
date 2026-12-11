@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Any
 
 
 class TaskSource(StrEnum):
@@ -194,15 +194,6 @@ def merge_tasks(tasks: Sequence[ScheduledTask]) -> tuple[ScheduledTask, ...]:
         merged.append(composite)
 
     return tuple(merged)
-
-
-def route_task(
-    task: ScheduledTask, open_cycles: set[str]
-) -> Literal["new_cycle", "message_into_open_cycle"]:
-    """Route a task to a new cycle or as a message into an open cycle."""
-    if task.chat in open_cycles:
-        return "message_into_open_cycle"
-    return "new_cycle"
 
 
 _SOURCE_LABELS: dict[TaskSource, str] = {

@@ -9,7 +9,6 @@ from workflows.scheduling import (
     TaskSource,
     clamp_schedule_date,
     merge_tasks,
-    route_task,
     translate_task,
 )
 
@@ -176,20 +175,6 @@ def test_merge_tasks_deterministic_ordering():
     assert merged1 == merged2
     # Check that AAPL was merged and distinct chats remain in deterministic order
     assert len(merged1) == 4
-
-
-def test_route_task():
-    task_aapl = ScheduledTask(
-        task_id="t1",
-        agent="Portfolio Manager",
-        chat="AAPL",
-        when=datetime(2026, 11, 18, 10, 0, tzinfo=UTC),
-        source=TaskSource.ALERT_PRICE,
-        reason="Alert",
-    )
-    assert route_task(task_aapl, open_cycles={"AAPL", "MSFT"}) == "message_into_open_cycle"
-    assert route_task(task_aapl, open_cycles={"NVDA", "MSFT"}) == "new_cycle"
-    assert route_task(task_aapl, open_cycles=set()) == "new_cycle"
 
 
 def test_prompt_builder_uniform_sections():

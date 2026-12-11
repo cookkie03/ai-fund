@@ -676,13 +676,6 @@ def account_env_mapping(
     return env_map
 
 
-def is_account_scoped_key(key: str) -> bool:
-    """True if an env key is account-scoped and must be threaded per-account."""
-    if key in ACCOUNT_ENV_KEYS:
-        return True
-    return key.startswith(ACCOUNT_ENV_PREFIXES)
-
-
 # ---------------------------------------------------------------------------
 # First-start migration (ADR 0007 point 10, amended 2026-12-06)
 # ---------------------------------------------------------------------------
