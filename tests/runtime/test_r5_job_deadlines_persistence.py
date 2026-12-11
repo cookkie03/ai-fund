@@ -113,8 +113,8 @@ def test_r5_release_queued_orders_job_deadlines(tmp_path):
     assert next_due == now
 
     # After a run that left the order queued (e.g. broker outage), retry in 60 s.
-    from runtime.jobs import _record_job_run
+    from runtime.jobs import record_job_run
 
-    _record_job_run(rt, job.name, now)
+    record_job_run(rt, job.name, now)
     assert job.next_run(now + timedelta(seconds=5)) == now + timedelta(seconds=60)
     assert job.next_run(now + timedelta(seconds=90)) == now + timedelta(seconds=90)

@@ -255,7 +255,7 @@ def test_adapt_news_batch_list_with_single_symbol_provider() -> None:
 
 def test_news_ingestion_job_batches_through_sibling_adapter() -> None:
     """Regression: the ingestion job hands the adapter a list, which used to crash."""
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
 
     prov = _TaggedMultiNewsProvider()
     fetch = adapt_news_provider(prov, siblings=lambda s: [])

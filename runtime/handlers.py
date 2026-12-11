@@ -552,7 +552,7 @@ def handle_remove_news_source(ctx: RuntimeContext, cmd: RemoveNewsSource, actor:
 
 
 def handle_refresh_news(ctx: RuntimeContext, cmd: RefreshNews, actor: str) -> CommandResult:
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
     interval = getattr(ctx.office.settings.news, "interval_minutes", 15)
     job = NewsIngestionJob(ctx.runtime, interval_minutes=interval)
     job.run(datetime.now(UTC))

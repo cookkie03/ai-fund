@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from runtime.alert_jobs import PriceAlertJob
+from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.commands import (
     AddDossierNote,
     AddNewsSource,
@@ -88,16 +90,13 @@ from runtime.handlers import (
 )
 from runtime.jobs import (
     DataRefreshJob,
-    EarningsAlertJob,
     ExpirePendingOrdersJob,
-    MacroAlertJob,
     MarketAnalystFixedJob,
-    NewsIngestionJob,
     PortfolioSyncJob,
-    PriceAlertJob,
     ReleaseQueuedOrdersJob,
     RetentionJob,
 )
+from runtime.news_job import NewsIngestionJob
 from runtime.queries import ReadModel
 from runtime.scheduler import Scheduler
 from runtime.settings_handlers import (
