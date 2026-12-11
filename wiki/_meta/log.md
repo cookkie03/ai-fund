@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-12] FIX — Titolo della pagina del cockpit e della demo
+
+- **Type**: maintenance
+- **Owner**: 🛠 Luca / Agent (Claude)
+- **Contenuto**: il `<title>` di `frontend/index.html` passa da «Cockpit · Trading Agent» a «AI Fund · Cockpit», sia nel cockpit sia nella demo su GitHub Pages. Issue #66. Impatto di rilascio: `patch`.
+- **Verifica**: `npm run build` e `npm run build:demo` riusciti, titolo presente in `dist/index.html`.
+
 ## [2026-12-11] PULIZIA — Eliminate le copie radice di `wiki/system/`
 
 - **Type**: maintenance
