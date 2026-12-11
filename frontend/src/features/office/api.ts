@@ -34,7 +34,7 @@ const json = (v: unknown): unknown => {
 };
 
 
-export function topicTitle(topic: string): string {
+function topicTitle(topic: string): string {
   if (topic === COCKPIT_TOPIC) return "With you";
   if (isSymbol(topic)) return topic;
   return topic.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase());
@@ -136,7 +136,7 @@ async function exposed<T>(read: () => Promise<T>, fallback: () => Promise<Source
 }
 
 /** Recent cycles with their messages: the real trace the derived views are rebuilt from. */
-export async function recentCycleMessages(client: RuntimeClient, limit = 12): Promise<Cycle[]> {
+async function recentCycleMessages(client: RuntimeClient, limit = 12): Promise<Cycle[]> {
   const cycles = await client.cycles({ limit });
   const details = await Promise.all(cycles.map((c) => client.cycle(c.id).catch(() => null)));
   return details.filter((c): c is Cycle => !!c);

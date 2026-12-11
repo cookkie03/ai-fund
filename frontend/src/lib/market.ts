@@ -9,7 +9,7 @@ const fmt = new Intl.DateTimeFormat("en-US", {
   hour12: false,
 });
 
-export function nyParts(now: number) {
+function nyParts(now: number) {
   const parts = Object.fromEntries(fmt.formatToParts(new Date(now)).map((p) => [p.type, p.value]));
   return { weekday: parts.weekday as string, h: Number(parts.hour) % 24, m: Number(parts.minute) };
 }

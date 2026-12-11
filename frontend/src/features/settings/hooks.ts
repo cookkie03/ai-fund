@@ -14,9 +14,7 @@ import {
   fetchRiskGateHistory,
   fetchRiskGateRules,
   fetchRuntimeHealth,
-  fetchSecrets,
   fetchSettings,
-  fetchSettingsHistory,
   updateRiskGateRules,
 } from "./api";
 
@@ -26,11 +24,6 @@ import {
 export function useSettings() {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["cfg", "settings", target.id], queryFn: () => fetchSettings(client), refetchInterval: 120_000 });
-}
-
-export function useSettingsHistory() {
-  const { client, target } = useRuntime();
-  return useQuery({ queryKey: ["cfg", "settings", target.id, "history"], queryFn: () => fetchSettingsHistory(client), refetchInterval: 300_000 });
 }
 
 export function useAgentConfigs() {
@@ -46,11 +39,6 @@ export function usePrompt(agent: string | null) {
 export function usePromptHistory(agent: string | null) {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["cfg", "prompt", target.id, agent, "history"], queryFn: () => fetchPromptHistory(client, agent!), enabled: !!agent });
-}
-
-export function useSecrets() {
-  const { client, target } = useRuntime();
-  return useQuery({ queryKey: ["cfg", "secrets", target.id], queryFn: () => fetchSecrets(client), refetchInterval: 120_000 });
 }
 
 export function useRuntimeHealth() {

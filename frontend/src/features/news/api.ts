@@ -17,19 +17,12 @@ const num = (v: unknown): number | null => {
 };
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : []);
 
-export const ENDPOINT = {
+const ENDPOINT = {
   news: "GET /v1/read/news",
   item: "GET /v1/read/news_item",
   sources: "GET /v1/read/news_sources",
   calendar: "GET /v1/read/calendar",
 } as const;
-
-export const COMMAND_ENDPOINT = (name: string) => `POST /v1/commands/${name}`;
-
-/** The Runtime answers 404 "Command 'x' not found" for commands it does not have yet. */
-export function isCommandMissing(err: unknown): boolean {
-  return err instanceof RuntimeError && err.status === 404 && /command '.*' not found/i.test(err.message);
-}
 
 async function guarded<T>(endpoint: string, read: () => Promise<T | null>): Promise<Read<T>> {
   try {

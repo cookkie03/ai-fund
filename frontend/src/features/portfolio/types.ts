@@ -45,7 +45,7 @@ export type PortfolioPosition = {
 };
 
 /** 3. `GET /v1/read/allocation` */
-export type AllocationRow = { value: number; weight: number; limit: number | null };
+type AllocationRow = { value: number; weight: number; limit: number | null };
 export type Allocation = {
   by_sector: (AllocationRow & { sector: string })[];
   by_position: (AllocationRow & { ticker: string })[];
@@ -126,7 +126,7 @@ export const LIMIT_NAMES: LimitName[] = [
 ];
 
 export type RiskLimits = Record<LimitName, number>;
-export type LimitStatus = "ok" | "near" | "breach";
+type LimitStatus = "ok" | "near" | "breach";
 export type LimitUsage = { limit: LimitName | string; current: number | null; threshold: number; status: LimitStatus; detail: string | null };
 
 /** 7. `GET /v1/read/risk_limits` */

@@ -81,7 +81,7 @@ export function useRiskHistory() {
 }
 
 /** Why a capital command failed in a way the dialog should say in words. */
-export function commandErrorText(err: unknown, name: string): string {
+function commandErrorText(err: unknown, name: string): string {
   if (isCommandMissing(err)) return `The Runtime does not expose ${name} yet.`;
   if (err instanceof RuntimeError && err.unreachable) return "Runtime unreachable: the command was not sent.";
   return err instanceof Error ? err.message : String(err);

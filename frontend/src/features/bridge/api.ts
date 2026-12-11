@@ -31,7 +31,7 @@ const num = (v: unknown): number | null => {
 };
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : []);
 
-export const ENDPOINT = {
+const ENDPOINT = {
   conversations: "GET /v1/read/bridge_conversations",
   conversation: "GET /v1/read/bridge_conversation",
   actions: "GET /v1/read/bridge_actions",
@@ -62,7 +62,7 @@ function preview(v: unknown): ActionPreview | null {
   return { ok: r.ok === true, reasons: strs(r.reasons), detail: obj(r.detail) };
 }
 
-export function normalizeAction(r: Row): BridgeAction {
+function normalizeAction(r: Row): BridgeAction {
   const status = str(r.status) as ActionStatus | null;
   return {
     id: num(r.id) ?? 0,
@@ -79,7 +79,7 @@ export function normalizeAction(r: Row): BridgeAction {
   };
 }
 
-export function normalizeMessage(r: Row): BridgeMessage {
+function normalizeMessage(r: Row): BridgeMessage {
   const kind = str(r.kind) as MessageKind | null;
   const action = obj(r.action);
   return {
@@ -101,7 +101,7 @@ export function normalizeMessage(r: Row): BridgeMessage {
   };
 }
 
-export function normalizeSummary(r: Row): ConversationSummary {
+function normalizeSummary(r: Row): ConversationSummary {
   const last = obj(r.last_message);
   return {
     id: num(r.id) ?? 0,

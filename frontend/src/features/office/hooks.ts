@@ -1,8 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { parseTs } from "@/lib/format";
 import { useRuntime } from "@/lib/runtime/provider";
-import type { Message } from "@/lib/runtime/types";
-import { fetchAgents, fetchChat, fetchToolCalls, fetchTopics, fetchUsage, recentCycleMessages } from "./api";
+import { fetchAgents, fetchChat, fetchToolCalls, fetchTopics, fetchUsage } from "./api";
 
 // Query keys start with ["office", kind] so the SSE invalidation map can target them by prefix.
 
@@ -61,24 +59,6 @@ export function useUsage(agent: string | null, period: UsagePeriod) {
   return useQuery({
     queryKey: ["office", "usage", target.id, agent, from],
     queryFn: () => fetchUsage(client, { agent: agent ?? undefined, from }),
-    refetchInterval: 60_000,
-  });
-}
-
-export type RecentMessage = Message & { ticker: string; cycleStatus: string };
-
-/** The office's latest messages across recent cycles, newest first: what the agents are saying right now. */
-export function useRecentMessages(limit = 14) {
-  const { client, target } = useRuntime();
-  return useQuery({
-    queryKey: ["office", "chat", target.id, "recent", limit],
-    queryFn: async () => {
-      const cycles = await recentCycleMessages(client, 10);
-      return cycles
-        .flatMap((c) => c.messages.map<RecentMessage>((m) => ({ ...m, ticker: c.ticker, cycleStatus: c.status })))
-        .sort((a, b) => (parseTs(b.ts) ?? 0) - (parseTs(a.ts) ?? 0) || b.id - a.id)
-        .slice(0, limit);
-    },
     refetchInterval: 60_000,
   });
 }

@@ -30,7 +30,7 @@ function readTargets(): RuntimeTarget[] {
 
 const STORAGE_KEY = "cockpit.runtime";
 
-export type Connection = {
+type Connection = {
   /** Runtime answered the last health check. */
   reachable: boolean;
   /** Health has never loaded yet. */

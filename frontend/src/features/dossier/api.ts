@@ -4,7 +4,6 @@ import type {
   DeskFact,
   Dossier,
   DossierProposal,
-  DossierSummary,
   DossierVersion,
   FactStatus,
   Proposal,
@@ -85,7 +84,7 @@ function risk(v: unknown): RiskVerdict | null {
   };
 }
 
-export function normalizeDossier(raw: unknown, ticker: string): Dossier | null {
+function normalizeDossier(raw: unknown, ticker: string): Dossier | null {
   const r = obj(raw);
   if (!r) return null;
   const id = obj(r.identity) ?? {};
@@ -125,7 +124,7 @@ export function normalizeDossier(raw: unknown, ticker: string): Dossier | null {
   };
 }
 
-export function normalizeProposal(r: Row): Proposal {
+function normalizeProposal(r: Row): Proposal {
   return {
     id: num(r.id) ?? 0,
     ticker: str(r.ticker) ?? "",
@@ -143,19 +142,6 @@ export function normalizeProposal(r: Row): Proposal {
   };
 }
 
-function summary(r: Row): DossierSummary {
-  return {
-    ticker: str(r.ticker) ?? "",
-    status: str(r.status) ?? "idle",
-    direction: str(r.direction),
-    conviction: num(r.conviction),
-    proposal_status: str(r.proposal_status),
-    updated_ts: str(r.updated_ts),
-    stale_count: num(r.stale_count) ?? 0,
-    invested: r.invested === true,
-  };
-}
-
 /** A 404 that is not "endpoint not found" (or a null body) means: no dossier for this ticker yet. */
 async function guarded<T>(endpoint: string, read: () => Promise<T | null>): Promise<Read<T>> {
   try {
@@ -168,7 +154,7 @@ async function guarded<T>(endpoint: string, read: () => Promise<T | null>): Prom
   }
 }
 
-export const ENDPOINT = {
+const ENDPOINT = {
   dossier: "GET /v1/read/dossier",
   history: "GET /v1/read/dossier_history",
   proposals: "GET /v1/read/proposals",
@@ -192,8 +178,4 @@ export function fetchDossierHistory(client: RuntimeClient, ticker: string, limit
 
 export function fetchProposals(client: RuntimeClient, params: { status?: string; ticker?: string; limit?: number }): Promise<Read<Proposal[]>> {
   return guarded(ENDPOINT.proposals, async () => arr(await client.read<unknown>("proposals", { limit: 100, ...params })).map(normalizeProposal));
-}
-
-export function fetchDossiers(client: RuntimeClient, limit = 200): Promise<Read<DossierSummary[]>> {
-  return guarded(ENDPOINT.dossiers, async () => arr(await client.read<unknown>("dossiers", { limit })).map(summary));
 }

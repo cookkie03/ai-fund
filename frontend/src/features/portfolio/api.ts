@@ -76,7 +76,7 @@ const nyDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", y
 const tradingDay = (ms: number) => nyDay.format(new Date(ms));
 
 /** Start of a period window, or null for ALL. */
-export function periodStart(period: Period, now = Date.now()): number | null {
+function periodStart(period: Period, now = Date.now()): number | null {
   const d = new Date(now);
   switch (period) {
     case "1D":
@@ -333,7 +333,7 @@ export function fetchAllocation(client: RuntimeClient): Promise<Sourced<Allocati
 
 // ---------- 9. equity history (with drawdown) ----------
 
-export function withDrawdown(points: EquityPoint[]): EquityPointDD[] {
+function withDrawdown(points: EquityPoint[]): EquityPointDD[] {
   let peak = -Infinity;
   return points.map((p) => {
     const raw = (p as EquityPoint & { drawdown_fraction?: unknown }).drawdown_fraction;
@@ -621,7 +621,7 @@ function gateOf(v: unknown): GateOutcome | null {
   return { ok: g.allowed !== false, reasons: Array.isArray(g.reasons) ? (g.reasons as unknown[]).map(String) : [] };
 }
 
-export function normClosePreview(d: Row, fallbackTicker: string): ClosePreview {
+function normClosePreview(d: Row, fallbackTicker: string): ClosePreview {
   return {
     ticker: str(d.ticker) ?? fallbackTicker,
     qty: num(d.qty),
@@ -633,7 +633,7 @@ export function normClosePreview(d: Row, fallbackTicker: string): ClosePreview {
   };
 }
 
-export function normExitPreview(d: Row, fallbackTicker: string): ExitPreview {
+function normExitPreview(d: Row, fallbackTicker: string): ExitPreview {
   return {
     ticker: str(d.ticker) ?? fallbackTicker,
     qty: num(d.qty),

@@ -3,12 +3,12 @@
 
 export type { Sourced } from "@/features/office/types";
 
-export type SettingType = "int" | "float" | "string" | "enum" | "time" | "bool";
-export type ApplyMode = "live" | "restart";
+type SettingType = "int" | "float" | "string" | "enum" | "time" | "bool";
+type ApplyMode = "live" | "restart";
 export type SettingValue = string | number | boolean | null;
 
 /** A numeric threshold exposed by the Risk Gate for a rule. */
-export type RiskGateThreshold = {
+type RiskGateThreshold = {
   key: string;
   value: number;
   min: number;
@@ -59,7 +59,7 @@ export type SettingItem = {
   resolved: string | null;
 };
 
-export type SettingsSection = { id: string; title: string; items: SettingItem[] };
+type SettingsSection = { id: string; title: string; items: SettingItem[] };
 
 /** `GET /v1/read/settings` */
 export type SettingsRead = {
@@ -68,15 +68,6 @@ export type SettingsRead = {
   updated_by: string | null;
   pending_restart: string[];
   sections: SettingsSection[];
-};
-
-/** `GET /v1/read/settings_history?limit=` */
-export type SettingsVersion = {
-  version: number;
-  ts: string;
-  actor: string;
-  reason: string;
-  changes: { key: string; old: SettingValue; new: SettingValue }[];
 };
 
 /** `GET /v1/read/agent_configs` */
@@ -110,22 +101,7 @@ export type PromptRead = {
 /** `GET /v1/read/prompt_history?agent=&limit=` */
 export type PromptVersion = { version: number; ts: string; actor: string; reason: string; chars: number | null };
 
-export type SecretSource = "store" | "env" | "none";
-export type ConnectionTest = { ok: boolean; detail: string | null; ts: string | null };
-
-/** `GET /v1/read/secrets`: never a value, only whether it is set and its last 4 characters. */
-export type SecretStatus = {
-  name: string;
-  label: string;
-  set: boolean;
-  last4: string | null;
-  updated_ts: string | null;
-  updated_by: string | null;
-  source: SecretSource;
-  test: ConnectionTest | null;
-};
-
-export type JobHealth = {
+type JobHealth = {
   name: string;
   last_run_ts: string | null;
   last_status: "ok" | "error" | null;
@@ -151,7 +127,7 @@ export type RuntimeHealth = {
 export type Backup = { name: string; ts: string; size_bytes: number | null };
 
 /** One extractor row from `GET /v1/read/extractors`: vendor, last fetch, next due, rows, paused-until, last error. */
-export type ExtractorRow = {
+type ExtractorRow = {
   kind: string;
   vendor: string | null;
   last_fetch: string | null;
@@ -180,19 +156,12 @@ export type Alert = {
 
 // ---------- commands ----------
 
-export type SettingsChangePreview = { key: string; old: SettingValue; new: SettingValue; apply: ApplyMode; ok: boolean; reason: string | null };
+type SettingsChangePreview = { key: string; old: SettingValue; new: SettingValue; apply: ApplyMode; ok: boolean; reason: string | null };
 /** `update_settings` dry run → `data` */
 export type SettingsPreview = { changes: SettingsChangePreview[]; warnings: string[] };
 
 export type UpdateSettingsPayload = { changes: Record<string, SettingValue>; reason: string; confirm: boolean; dry_run: boolean };
-export type RestoreSettingsPayload = { version: number; reason: string };
 export type UpdatePromptPayload = { agent: string; text: string; reason: string; dry_run: boolean };
 export type RestorePromptPayload = { agent: string; version: number; reason: string };
-export type SetSecretPayload = { name: string; value: string; reason: string; confirm: boolean };
-export type ClearSecretPayload = { name: string; reason: string; confirm: true };
-export type TestTarget = "llm" | "alpaca" | "openbb";
-
-/** `set_secret` → `data` */
-export type SecretResult = { name: string; set: boolean; last4: string | null; test: { ok: boolean; detail: string | null } | null };
 
 export type DiffLine = { op: "eq" | "add" | "del"; text: string };

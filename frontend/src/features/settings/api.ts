@@ -7,27 +7,20 @@ import type {
   AgentConfig,
   Alert,
   Backup,
-  ClearSecretPayload,
   DiffLine,
   PromptRead,
   PromptVersion,
   RestorePromptPayload,
-  RestoreSettingsPayload,
   RiskGateChange,
   RiskGateRule,
   RiskGateRulesRead,
   RuntimeHealth,
   ExtractorsRead,
-  SecretResult,
-  SecretStatus,
-  SetSecretPayload,
   SettingItem,
   SettingsPreview,
   SettingsRead,
-  SettingsVersion,
   SettingValue,
   Sourced,
-  TestTarget,
   UpdatePromptPayload,
   UpdateSettingsPayload,
 } from "./types";
@@ -54,7 +47,7 @@ async function exposed<T>(endpoint: string, what: string, read: () => Promise<T>
 }
 
 /** Endpoint each read waits for, for the "not exposed yet" notes. */
-export const ENDPOINT = {
+const ENDPOINT = {
   settings: "settings",
   history: "settings_history",
   agents: "agent_configs",
@@ -101,18 +94,6 @@ export function fetchSettings(client: RuntimeClient): Promise<Sourced<SettingsRe
   });
 }
 
-export function fetchSettingsHistory(client: RuntimeClient, limit = 30): Promise<Sourced<SettingsVersion[]>> {
-  return exposed(ENDPOINT.history, "The settings history", async () =>
-    arr(await client.read<unknown>("settings_history", { limit })).map((h) => ({
-      version: num(h.version) ?? 0,
-      ts: str(h.ts) ?? "",
-      actor: str(h.actor) ?? "",
-      reason: str(h.reason) ?? "",
-      changes: arr(h.changes).map((c) => ({ key: str(c.key) ?? "?", old: scalar(c.old), new: scalar(c.new) })),
-    })),
-  );
-}
-
 export function fetchAgentConfigs(client: RuntimeClient): Promise<Sourced<AgentConfig[]>> {
   return exposed(ENDPOINT.agents, "The agent configuration", async () =>
     arr(await client.read<unknown>("agent_configs")).map((a) => ({
@@ -154,28 +135,6 @@ export function fetchPromptHistory(client: RuntimeClient, agent: string, limit =
       actor: str(h.actor) ?? "",
       reason: str(h.reason) ?? "",
       chars: num(h.chars),
-    })),
-  );
-}
-
-const testOf = (v: unknown) => {
-  if (!v || typeof v !== "object") return null;
-  const t = v as Row;
-  return { ok: t.ok === true, detail: str(t.detail), ts: str(t.ts) };
-};
-
-export function fetchSecrets(client: RuntimeClient): Promise<Sourced<SecretStatus[]>> {
-  return exposed(ENDPOINT.secrets, "Key states", async () =>
-    // Only the contract's fields are copied: if the Runtime ever sent more, nothing else reaches the cache.
-    arr(await client.read<unknown>("secrets")).map((s) => ({
-      name: str(s.name) ?? "?",
-      label: str(s.label) ?? str(s.name) ?? "?",
-      set: s.set === true,
-      last4: str(s.last4)?.slice(-4) ?? null,
-      updated_ts: str(s.updated_ts),
-      updated_by: str(s.updated_by),
-      source: s.source === "store" || s.source === "env" ? s.source : "none",
-      test: testOf(s.test),
     })),
   );
 }
@@ -329,7 +288,6 @@ function normDiff(v: unknown): DiffLine[] | null {
 }
 
 export const updateSettings = (c: RuntimeClient, p: UpdateSettingsPayload) => run(c, "update_settings", p, normPreview);
-export const restoreSettings = (c: RuntimeClient, p: RestoreSettingsPayload) => run(c, "restore_settings", p, (d) => d);
 
 /** `update_risk_limits`: enabled/disabled flags and thresholds, with a mandatory reason. */
 export type UpdateRiskGateRulesPayload = { limits: Record<string, unknown>; reason: string; confirm: true };
@@ -338,20 +296,6 @@ export const updateRiskGateRules = (c: RuntimeClient, p: UpdateRiskGateRulesPayl
 export const updatePrompt = (c: RuntimeClient, p: UpdatePromptPayload) => run(c, "update_prompt", p, (d) => ({ diff: normDiff(d.diff), version: num(d.version) }));
 export const restorePrompt = (c: RuntimeClient, p: RestorePromptPayload) => run(c, "restore_prompt", p, (d) => d);
 export const backupDb = (c: RuntimeClient) => run(c, "backup_db", {}, (d) => ({ name: str(d.name) }));
-export const testConnection = (c: RuntimeClient, target: TestTarget) => run(c, "test_connection", { target }, (d) => ({ ok: d.ok === true, detail: str(d.detail) }));
-export const clearSecret = (c: RuntimeClient, p: ClearSecretPayload) => run(c, "clear_secret", p, (d) => ({ name: str(d.name) }));
-
-/**
- * Sends a key. Deliberately not a react-query mutation: a mutation keeps its variables (the key) in the
- * MutationCache. The result is rebuilt field by field from the contract so no echoed value can be kept.
- */
-export const setSecret = (c: RuntimeClient, p: SetSecretPayload) =>
-  run<SecretResult>(c, "set_secret", p, (d) => ({
-    name: str(d.name) ?? p.name,
-    set: d.set === true,
-    last4: str(d.last4)?.slice(-4) ?? null,
-    test: d.test && typeof d.test === "object" ? okOf(d.test) : null,
-  }));
 
 /** Why a command failed, in words, naming the command when the Runtime does not have it yet. */
 export function commandFailure(err: unknown, name: string): string {
@@ -359,17 +303,6 @@ export function commandFailure(err: unknown, name: string): string {
   if (err instanceof RuntimeError && err.unreachable) return "Runtime unreachable: the command was not sent.";
   return err instanceof Error ? err.message : String(err);
 }
-
-/** Which connection test a key belongs to. */
-export function testTargetFor(name: string): TestTarget | null {
-  const n = name.toUpperCase();
-  if (n.startsWith("LLM")) return "llm";
-  if (n.startsWith("ALPACA")) return "alpaca";
-  if (n.startsWith("OPENBB")) return "openbb";
-  return null;
-}
-
-export const isBrokerKey = (name: string) => name.toUpperCase().startsWith("ALPACA");
 
 /** Line diff (LCS) between two texts; used when the Runtime's preview carries no diff. */
 export function lineDiff(before: string, after: string): DiffLine[] {

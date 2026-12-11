@@ -5,7 +5,7 @@
 export type AgentStatus = "working" | "waiting" | "idle";
 
 /** What an agent is doing now: an analysis cycle or a scheduled task, usually on a ticker. */
-export type AgentWork = {
+type AgentWork = {
   kind: "cycle" | "task" | string;
   id: number | null;
   ticker: string | null;
@@ -19,7 +19,7 @@ export type UsageTotals = {
   calls: number;
 };
 
-export type AgentKind = "core" | "ticker";
+type AgentKind = "core" | "ticker";
 
 /** One row of `GET /v1/read/agents`. `kind`, `ticker`, `supervisor` are the ticker-agent contract (.scratch/ticker-agents/handoff-backend.md). */
 export type OfficeAgent = {
@@ -40,7 +40,7 @@ export type OfficeAgent = {
   today: UsageTotals | null;
 };
 
-export type LastMessage = { author: string; text: string; ts: string };
+type LastMessage = { author: string; text: string; ts: string };
 
 /** One row of `GET /v1/read/chat_topics?agent=`. `topic` is the key `say` and `/v1/read/chat` take. */
 export type ChatTopic = {

@@ -1,8 +1,8 @@
 // Field names are the contract's, verbatim (.scratch/news/handoff-backend.md, "Contratto").
 
-export type NewsProvider = "alpaca" | "rss" | "openbb";
+type NewsProvider = "alpaca" | "rss" | "openbb";
 
-export type NewsUsage = { reads: number; citations: number; forwards: number };
+type NewsUsage = { reads: number; citations: number; forwards: number };
 
 export type NewsItem = {
   id: number;
@@ -84,6 +84,3 @@ export type NewsFilters = {
 
 /** A read the Runtime may not expose yet: `unavailable` names the endpoint it waits for. */
 export type Read<T> = { state: "ok"; data: T } | { state: "unavailable"; endpoint: string } | { state: "missing" };
-
-/** Where a forward goes: one agent, or a ticker (its `ticker:<SYM>` agent, else the PM, in the ticker's topic). */
-export type ForwardTarget = { agent: string } | { ticker: string };
