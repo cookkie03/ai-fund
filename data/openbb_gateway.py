@@ -218,3 +218,20 @@ def openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
         if value:
             mapping[field] = value
     return mapping
+
+
+def openbb_credential_configured(
+    field: str, env: Mapping[str, str] | None = None
+) -> bool:
+    """Returns True if the OpenBB credential ``field`` is set.
+
+    Looks up the secret ``OPENBB_<UPPER_FIELD>`` (e.g. ``OPENBB_FMP_API_KEY``)
+    in the secrets store. This is the only function that performs the
+    lookup, so it can be replaced later with per-account credentials.
+    Returns only a boolean, never the value.
+    """
+    from storage.secrets import SecretsManager
+
+    manager = SecretsManager()
+    value = manager.get("OPENBB_" + field.upper(), env=env)
+    return bool(value)
