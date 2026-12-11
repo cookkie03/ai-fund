@@ -61,7 +61,7 @@ VALUTATORE (uno per titolo, in parallelo) = brain per-ticker (analyze_symbol)
 DESK: Market · Sentiment · Technical · Fondamentali
 + RISK ANALYST = ruolo DISTINTO su DUE livelli:
    - singolo titolo: bear + Statuto del titolo (dentro l'Evaluator)
-   - portafoglio: `admit_within_statute` (riserva 5% cassa, VaR totale, settore)
+   - portafoglio: riserva 5% cassa, VaR totale, settore (era `admit_within_statute` nel vecchio prototipo; oggi nel Risk Gate `execution/risk_gate.py`)
      + giudizio finale del Risk sull'intero book (estendibile)
 ```
 Il Risk Analyst resta una figura distinta. Il suo posizionamento definitivo — desk pari, gate finale o combinazione a due livelli — resta una decisione condivisa da chiudere in board.

@@ -11,9 +11,9 @@ status: active
 priority: high
 area: software
 related:
-  - "[[system/architecture]]"
-  - "[[system/stack]]"
-  - "[[system/data-providers]]"
+  - "[[system/foundation/architecture]]"
+  - "[[system/foundation/stack]]"
+  - "[[system/data/data-providers]]"
   - "[[system/modules/agents]]"
   - "[[system/modules/execution]]"
   - "[[system/modules/quant-backtesting]]"
@@ -25,11 +25,11 @@ Il componente fondante. Costruisce la pipe vuota su cui poggia tutto il resto: i
 
 > L'esecuzione ordini e l'exchange sono trattati in [[system/modules/execution]]. Qui sta solo *come i dati entrano e vivono nel DB*.
 
-> 🟢 **Implementato (alpha v0, 2026-06-06)** — pacchetto `tradingagents/storage/` nel repo `/Users/luca/Desktop/trading-agent`: spina dorsale SQLAlchemy 2.0 che copre le **4 aree** + la **scheda ticker** + la persistenza dello `research_state`. SQLite di default (zero setup), pronto per PostgreSQL+TimescaleDB (`price_bars` → hypertable). 7 test di accettazione verdi (`tests/test_storage.py`). Dettaglio in [[system/fork-gap-analysis]] (milestone M2). Tabelle: `instruments`, `ticker_card`, `price_bars` (double-date anti look-ahead), `research_states` (JSON), `portfolio_snapshots`, `trades` (con `client_order_id` idempotente), `charter` (Statuto parametrico). Helper di accesso in `storage/repository.py` = il **contratto** che grafo/agenti useranno.
+> 🗄️ **Storico (verificato 2026-12-11)** — il pacchetto `tradingagents/storage/` (SQLAlchemy, alpha v0 del 2026-06-06) è stato rimosso con la ripartenza. **Oggi**: un file SQLite per account gestito da `storage/office_db.py` (schema e migrazioni), DB di controllo in `storage/control.py`, segreti cifrati in `storage/secrets.py`. Vedi [[syntheses/feature-gap-2026-12-11]] §4.
 
-> 🟢 **Connettori dati implementati (alpha v0, 2026-06-06)** — pacchetto `tradingagents/ingestion/` (branch `feat/data-ingestion`): `price_ingest.py` con `PriceFetcher` (protocol) + `YFinanceFetcher` (adapter reale) + `ingest_price_bars()` **DB-first** (check-presenza: non riscarica lo storico immutabile · write-through su `price_bars`); `screening.py` con `compute_screening_signals()` deterministico (no LLM, Quick Thinker) + `screen_ticker()` che scrive `ticker_card.screening_score` → input della coda di priorità del funnel ([[system/parallelism-design]]). 5 test unit (fake fetcher offline) + 1 integration yfinance reale, verdi. **NB**: i `dataflows/` del fork restituiscono testo per gli LLM; questa è la via *strutturata* che popola il DB (le due convivono).
+> 🗄️ **Storico (verificato 2026-12-11)** — i connettori `tradingagents/ingestion/` (yfinance, screening) non esistono più. **Oggi** i dati passano da OpenBB: `data/openbb_gateway.py`, `data/providers/`, catalogo credenziali in `data/openbb_catalog.py`, cache in `data/cache.py`. Lo screening deterministico non è stato riscritto.
 
-> 🟢 **Esteso (2026-06-06) — tutte le famiglie dati dei desk wired**: oltre ai prezzi, si ingeriscono **news** (`NewsItem`/`ingest_news`/`YFinanceNewsFetcher`), **fondamentali** (`FundamentalSnapshot`/`ingest_fundamentals`/`YFinanceFundamentalsFetcher`), **macro** (`MacroPoint`/`ingest_macro`/`FredFetcher`, `DEFAULT_MACRO_SERIES`), **social** (`SocialPost`/`ingest_social`/`StockTwitsFetcher` keyless). Tutti DB-first con dedup. **I 4 desk leggono dati reali dal DB**: Market (macro+news), Sentiment (news+social), Technical (indicatori da `price_bars`), Fondamentali (metrics). Mancano ancora: queue + adaptive extractor (rate-limit), mantainer, Reddit/X come fonti social aggiuntive.
+> 🗄️ **Storico (verificato 2026-12-11)** — l'estensione 2026-06-06 (news/fondamentali/macro/social sul vecchio storage) riguardava codice rimosso. Oggi gli agenti leggono i dati tramite tool (`tools/environment.py`: `macro`, `sector_perf`, quote, news) e i job di ingestion in `runtime/jobs.py` (`NewsIngestionJob`, `EarningsAlertJob`, `MacroAlertJob`).
 
 ---
 
@@ -65,9 +65,9 @@ La memoria cresce troppo → niente troncamento secco: **clusterizzare + riassum
 - **Rendicontazione** → modello a oggetti (riga = posizione, colonne = caratteristiche);
 - **States e output LLM annidati** → forma documentale/JSON (forma fine ancora da assegnare).
 
-Resta aperta solo la **forma fine per i singoli stati annidati** (orientamento 2026-06-04: **colonna JSON/JSONB** dentro una tabella — campi-chiave come colonne per filtrare + l'intero state come blob JSON; niente secondo DB documentale). Vedi [[system/decision-log]] e [[system/state-schemas]] (sezione *Forma fine di storage*).
+Resta aperta solo la **forma fine per i singoli stati annidati** (orientamento 2026-06-04: **colonna JSON/JSONB** dentro una tabella — campi-chiave come colonne per filtrare + l'intero state come blob JSON; niente secondo DB documentale). Vedi [[system/foundation/decision-log]] e [[system/investment/state-schemas]] (sezione *Forma fine di storage*).
 
-> **Accesso e performance** — *quando* il DB è interrogato (read/write per attore), tecniche per velocizzare lettura/scrittura, approcci per **interrogarlo il meno possibile** (snapshot di ciclo, read-through cache, check-presenza) e **forma fisica** proposta (PostgreSQL + TimescaleDB, hypertable/oggetti/JSONB): dettaglio in [[system/db-access-performance]].
+> **Accesso e performance** — *quando* il DB è interrogato (read/write per attore), tecniche per velocizzare lettura/scrittura, approcci per **interrogarlo il meno possibile** (snapshot di ciclo, read-through cache, check-presenza) e **forma fisica** proposta (PostgreSQL + TimescaleDB, hypertable/oggetti/JSONB): dettaglio in [[system/data/db-access-performance]].
 
 ---
 
@@ -155,7 +155,7 @@ In caso di **disallineamento DB↔broker** rilevato dalla riconciliazione: il si
 ## Tech
 
 - **PostgreSQL** (prod) / **SQLite** (dev locale)
-- Provider dati e broker: vedi [[system/data-providers]]
+- Provider dati e broker: vedi [[system/data/data-providers]]
 - Schema DB versionato (Alembic)
 
 ---
@@ -169,4 +169,4 @@ In caso di **disallineamento DB↔broker** rilevato dalla riconciliazione: il si
 
 ---
 
-*Per l'architettura completa vedi [[system/architecture]]. Per le decisioni tecniche [[system/decision-log]].*
+*Per l'architettura completa vedi [[system/foundation/architecture]]. Per le decisioni tecniche [[system/foundation/decision-log]].*

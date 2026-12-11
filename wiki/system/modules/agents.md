@@ -11,7 +11,7 @@ status: active
 priority: high
 area: software
 related:
-  - "[[system/architecture]]"
+  - "[[system/foundation/architecture]]"
   - "[[system/modules/data-layer]]"
   - "[[system/modules/execution]]"
   - "[[system/modules/quant-backtesting]]"
@@ -21,9 +21,9 @@ related:
 
 # Agents — Portfolio Manager, Desk analisti, Risk Analyst
 
-> 🟢 **Implementato (2026-06-20)** — `tradingagents/brain/`, grafo **Datapizza AI** (migrazione completa da LangGraph, 2026-06-17): `brain/datapizza_graph.py` (grafo agenti), `brain/datapizza_director.py` (orchestratore), `brain/datapizza_llm.py` (LLM wrapper), `brain/datapizza_tools.py` (tool binding). Topologia: `START → desk (market/sentiment/technical/fundamentals) → PM → Risk → (loop "nel dubbio chiedi", capped) → END`. State = `ResearchState`; PM aggrega `agent_opinions` → direction/conviction + coefficienti ATR; Risk = **gate bear singolo** con `check_guardrails` deterministici **binding**. 6 system prompt in `brain/prompts.py`. Si innesta nel `run_cycle` via `orchestration/datapizza_analyze.py`. Vedi [[system/system-prompts]] · [[system/fork-gap-analysis]] · [[prior-art/libraries/datapizza-ai]].
+> 🗄️ **Storico (verificato 2026-12-11)** — il grafo Datapizza in `tradingagents/brain/` (2026-06-20) è stato rimosso. **Oggi** non c'è un grafo fisso: sei agenti configurati in `config/office.toml` `[agents.*]`, prompt in `prompts/*.md` (ancora DRAFT), backend OpenAI-compatibile intercambiabile in `agents/backend.py`, tool in `tools/environment.py` (watchlist, `schedule_task`, `send_message`, `call_subagent`, `submit_proposal`, …), cicli in `workflows/cycle.py`. Vedi [[syntheses/feature-gap-2026-12-11]] §1.
 >
-> **Tool-calling autonomo (2026-06-07)** — ogni agente emette le tool call da sé; `datapizza_tools.py` dà a ciascun agente tutti i tool utili (quote real-time-first, prices/news/fundamentals/macro/social = extractor che fetch→rispondono→write-through DB, indicators, volume, portfolio_risk).
+> **Storico — tool-calling autonomo (2026-06-07)** — ogni agente emette le tool call da sé; `datapizza_tools.py` dà a ciascun agente tutti i tool utili (quote real-time-first, prices/news/fundamentals/macro/social = extractor che fetch→rispondono→write-through DB, indicators, volume, portfolio_risk).
 
 Il cuore di ragionamento del sistema: gli agenti LLM che producono la tesi di investimento (`research_state`) e la sottopongono al gate del rischio. Mappa il gruppo **desk (workflow)** di `architettura.canvas` più il nodo **Portfolio Manager**. La conversione finale in trade è deterministica e vive in [[system/modules/execution]].
 
@@ -59,12 +59,12 @@ Il PM è un **agente LLM** con potere decisionale ed esecutivo (il "CEO" / "GOAT
 
 - **Trigger di attivazione**: il PM **non** si attiva solo in 2 casi. Le casistiche (elenco di riferimento in [[system/modules/data-layer]]) sono: (a) **alert** numerico/prezzo (target/calendario); (b) **periodical synthesis** (state sintetico a intervalli fissi, rendicontazione + market); (c) **`next_check_date` scaduto** di un investimento precedente → il Dynamic Temporal Checkpoint richiama il PM per rivalutare quella posizione *(input di Luca 2026-06-04)*; (d) news anomale / soglia di variazione (alternative ancora da decidere). Per il resto resta libero e orchestra: chiama agenti → li fa ragionare → genera trade → scrive nel DB.
 - **Override**: news contro l'idea → cancella/ribalta la posizione.
-- **Istruzione "nel dubbio, chiedi sempre"** (input di Luca 2026-06-04): essendo il decisore finale, il system prompt del PM deve imporgli di **non risolvere mai un dubbio da solo** — in caso di incertezza, *anche minima*, **interroga di nuovo i desk** per più informazioni, **sempre**, prima di chiudere la tesi. Default verso l'approfondimento; i tetti anti-loop ([[system/parallelism-design]]) sono solo rete di sicurezza, e l'**astensione (no-trade)** è preferibile a un trade su basi incerte.
+- **Istruzione "nel dubbio, chiedi sempre"** (input di Luca 2026-06-04): essendo il decisore finale, il system prompt del PM deve imporgli di **non risolvere mai un dubbio da solo** — in caso di incertezza, *anche minima*, **interroga di nuovo i desk** per più informazioni, **sempre**, prima di chiudere la tesi. Default verso l'approfondimento; i tetti anti-loop ([[system/orchestration/parallelism-design]]) sono solo rete di sicurezza, e l'**astensione (no-trade)** è preferibile a un trade su basi incerte.
 - **Desk di origination** (i due desk analisti) chiamati dal PM come tool. Serve anche un **desk di monitoring/evaluation** che sorveglia le posizioni esistenti e rifà il processo quando le news cambiano la tesi (evita target obsoleti o posizioni di segno opposto sullo stesso titolo). **Punto di partenza per il design: la dashboard SFC Streamlit** ([[prior-art/libraries/sfc-portfolio-tracker]]) — decisione 2026-06-02.
-- **Orchestrazione multi-ticker** (come il PM analizza N ticker in parallelo senza mescolare gli state) e **criteri di "info sufficienti"** (quando decidere di fare/non fare un trade, evitando loop infiniti): alternative di design in **[[system/parallelism-design]]**.
+- **Orchestrazione multi-ticker** (come il PM analizza N ticker in parallelo senza mescolare gli state) e **criteri di "info sufficienti"** (quando decidere di fare/non fare un trade, evitando loop infiniti): alternative di design in **[[system/orchestration/parallelism-design]]**.
 
 ### Autonomia totale: nessun input umano oltre l'accensione (input di Luca 2026-06-04)
-Il sistema **non deve richiedere alcun intervento umano** se non l'**accensione del software**. All'avvio il programma fa partire **da solo** i timer della *periodical synthesis* e il *meccanismo di alert*; da lì in poi il PM si auto-attiva sui trigger sopra e opera senza supervisione. L'override umano resta come *possibilità* nelle prime fasi (finché il sistema non è affidabile), non come *requisito* operativo. → decisione in [[system/decision-log]].
+Il sistema **non deve richiedere alcun intervento umano** se non l'**accensione del software**. All'avvio il programma fa partire **da solo** i timer della *periodical synthesis* e il *meccanismo di alert*; da lì in poi il PM si auto-attiva sui trigger sopra e opera senza supervisione. L'override umano resta come *possibilità* nelle prime fasi (finché il sistema non è affidabile), non come *requisito* operativo. → decisione in [[system/foundation/decision-log]].
 
 ### Attivazione e mercati efficienti
 Le **API funzionano solo a richiesta** (no push news). Risoluzione via **teoria dei mercati efficienti**: i prezzi riflettono le informazioni → un **prezzo anomalo** attiva il monitoring, che poi cerca la spiegazione (news, tassi). Coerente col mid-term: non serve reazione istantanea. Lo **switch di autonomia** si dà nel **system prompt**: "rendere ogni agente quanto più autonomo possibile" è il vero valore aggiunto.
@@ -83,11 +83,11 @@ Due desk (decisione consolidata dal canvas, chiude il dubbio "2 vs 4 agenti"):
 I due desk fanno un **loop di conversazione** e convergono su un `research_state`.
 
 ### `research_state` = tesi di investimento completa
-Non solo l'idea, ma: `buy/hold/sell` + **target price entrata + uscita + stop loss + sizing** + pro/contro + livello di **convinzione**. Versionato (`alpha`/v1), esiti `approved`/`declined`. **Schema dettagliato e contratto dei campi → [[system/state-schemas]]** (tutti i campi obbligatori; `position_sizing` incluso, vedi [[system/position-sizing]]).
+Non solo l'idea, ma: `buy/hold/sell` + **target price entrata + uscita + stop loss + sizing** + pro/contro + livello di **convinzione**. Versionato (`alpha`/v1), esiti `approved`/`declined`. **Schema dettagliato e contratto dei campi → [[system/investment/state-schemas]]** (tutti i campi obbligatori; `position_sizing` incluso, vedi [[system/investment/position-sizing]]).
 
-> **[[_meta/glossario#Conviction Level|Conviction level]]** assegnato dal **Portfolio Manager** date le info degli analisti (decisione 2026-06-02). Fa parte del più ampio [[system/rating-scoring]] (conviction sul trade · scoring del lavoro degli agenti · rating asset per il disinvestimento).
+> **[[_meta/glossario#Conviction Level|Conviction level]]** assegnato dal **Portfolio Manager** date le info degli analisti (decisione 2026-06-02). Fa parte del più ampio [[system/investment/rating-scoring]] (conviction sul trade · scoring del lavoro degli agenti · rating asset per il disinvestimento).
 
-> **Aggregazione `direction` + `conviction`** (deciso 2026-06-04): ogni desk lascia nello state la **propria proposta** (`suggested_direction` + `suggested_conviction`); il **PM raccoglie tutte le opinioni e decide** quella finale — l'aggregazione vive nel nodo PM, non in un nodo desk separato. In prospettiva i **pesi** con cui il PM fida ciascun desk vengono dalla hit-rate storica calcolata dal backtesting → [[system/learning-feedback-loop]] §4. Vedi schema in [[system/state-schemas]].
+> **Aggregazione `direction` + `conviction`** (deciso 2026-06-04): ogni desk lascia nello state la **propria proposta** (`suggested_direction` + `suggested_conviction`); il **PM raccoglie tutte le opinioni e decide** quella finale — l'aggregazione vive nel nodo PM, non in un nodo desk separato. In prospettiva i **pesi** con cui il PM fida ciascun desk vengono dalla hit-rate storica calcolata dal backtesting → [[system/quant/learning-feedback-loop]] §4. Vedi schema in [[system/investment/state-schemas]].
 
 > **Head of Analyst eliminato**: il moderatore anti-bias era ridondante. Gli analisti sono la tesi bullish, il Risk Analyst è l'antitesi bearish.
 
@@ -160,7 +160,7 @@ Obiettivo: **pochi schema potenti e dettagliati**, non tanti frammentati. Patter
 - **LangSmith (UI/CLI)** come interfaccia centrale per debug, logging, monitoring ed **evaluation**: configurare metriche e raffinare i prompt visualmente prima di consolidarli nel codice.
 
 ### Provider LLM: OpenRouter + DeepSeek V4 Pro
-**OpenRouter** come router unico verso tutti i provider (agilità). **[[_meta/glossario#DeepSeek|DeepSeek V4 Pro]]** modello principale: sul report NVDA reale (163k input + 20k output token) costa **~$0,09**, contro ~10× di Claude Sonnet 4.6. Vedi [[system/decision-log]] e [[system/stack]].
+**OpenRouter** come router unico verso tutti i provider (agilità). **[[_meta/glossario#DeepSeek|DeepSeek V4 Pro]]** modello principale: sul report NVDA reale (163k input + 20k output token) costa **~$0,09**, contro ~10× di Claude Sonnet 4.6. Vedi [[system/foundation/decision-log]] e [[system/foundation/stack]].
 
 ---
 
@@ -174,18 +174,18 @@ Obiettivo: **pochi schema potenti e dettagliati**, non tanti frammentati. Patter
 
 ## TODO / Decisioni aperte
 
-- Schema finale di `research_state` / `investment_state` → **bozza in [[system/state-schemas]]** (da raffinare).
-- Formula di **position sizing** → **[[system/position-sizing]]**.
-- **Orchestrazione multi-ticker** + criteri "info sufficienti" + max iterazioni → **[[system/parallelism-design]]**.
-- Sistema di **rating/scoring** (conviction, agenti, asset) → **[[system/rating-scoring]]**.
-- **Loop di valutazione/apprendimento** (reportistica "cosa va male", scoring agenti, ponderazione pesi, feedback post-trade) → **[[system/learning-feedback-loop]]**. Aperto: punto di aggancio della ponderazione pesi (input PM vs nodo aggregazione) — tensione con "conviction dal PM".
+- Schema finale di `research_state` / `investment_state` → **bozza in [[system/investment/state-schemas]]** (da raffinare).
+- Formula di **position sizing** → **[[system/investment/position-sizing]]**.
+- **Orchestrazione multi-ticker** + criteri "info sufficienti" + max iterazioni → **[[system/orchestration/parallelism-design]]**.
+- Sistema di **rating/scoring** (conviction, agenti, asset) → **[[system/investment/rating-scoring]]**.
+- **Loop di valutazione/apprendimento** (reportistica "cosa va male", scoring agenti, ponderazione pesi, feedback post-trade) → **[[system/quant/learning-feedback-loop]]**. Aperto: punto di aggancio della ponderazione pesi (input PM vs nodo aggregazione) — tensione con "conviction dal PM".
 - Integrare i **Dynamic Temporal Checkpoints** nello state (`next_check_date`).
 - Dove vive l'aggregazione/validazione del segnale `Strong`.
-- ~~**Comportamento di ogni singolo agente del desk**~~ → **impianto approvato (2026-06-06)**, dettaglio in **[[system/agent-behaviors]]**: per Market/Sentiment/Technical/Fondamentali sono definiti input · tool (dall'inventario) · output nello state · stile di ragionamento · criterio di stop. Decisi i 3 snodi: news/sentiment spartiti **per tipo di informazione** (Market=catalizzatori, Sentiment=mood multi-fonte incl. social/Reddit); **tutti contribuiscono alla direzione** (ognuno la sua parte, ma può esprimersi su tutto); **stop = auto-stop + il PM può richiamare**. Sotto-lavoro aperto: enumerare le **fonti/tool di sentiment** (famiglia D di [[system/tools-inventory]]). Resta da scrivere il system prompt che realizza tutto questo (Prompt Builder).
-- ~~**Selezione dei tool da costruire per gli agenti**~~ → **impianto approvato (2026-06-06)**, inventario in **[[system/tools-inventory]]**: 9 famiglie (A prezzi · B indicatori · C fondamentali · D news/sentiment · E macro · F calendario · G portafoglio · H opzioni · I guardrail=non-tool), ognuna con 5 etichette (cosa · live/storico · write-through · agente · vendor) + 2 regole trasversali (parametrici mai hardcoded · write-through del dato live). Risolti: portfolio auto+richiamabile, `compute_indicator` parametrico. Restano aperti solo i **vendor** (live MVP + opzioni), a implementazione. Strettamente legato al "comportamento per-agente" qui sotto.
+- ~~**Comportamento di ogni singolo agente del desk**~~ → **impianto approvato (2026-06-06)**, dettaglio in **[[system/agents/agent-behaviors]]**: per Market/Sentiment/Technical/Fondamentali sono definiti input · tool (dall'inventario) · output nello state · stile di ragionamento · criterio di stop. Decisi i 3 snodi: news/sentiment spartiti **per tipo di informazione** (Market=catalizzatori, Sentiment=mood multi-fonte incl. social/Reddit); **tutti contribuiscono alla direzione** (ognuno la sua parte, ma può esprimersi su tutto); **stop = auto-stop + il PM può richiamare**. Sotto-lavoro aperto: enumerare le **fonti/tool di sentiment** (famiglia D di [[system/tools/tools-inventory]]). Resta da scrivere il system prompt che realizza tutto questo (Prompt Builder).
+- ~~**Selezione dei tool da costruire per gli agenti**~~ → **impianto approvato (2026-06-06)**, inventario in **[[system/tools/tools-inventory]]**: 9 famiglie (A prezzi · B indicatori · C fondamentali · D news/sentiment · E macro · F calendario · G portafoglio · H opzioni · I guardrail=non-tool), ognuna con 5 etichette (cosa · live/storico · write-through · agente · vendor) + 2 regole trasversali (parametrici mai hardcoded · write-through del dato live). Risolti: portfolio auto+richiamabile, `compute_indicator` parametrico. Restano aperti solo i **vendor** (live MVP + opzioni), a implementazione. Strettamente legato al "comportamento per-agente" qui sotto.
 - Valutare l'architettura **debate** del Risk (quanti agenti, quali prospettive).
 - Design del **desk di monitoring/evaluation** (partire da SFC Streamlit).
 - ~~Ruolo del nodo `mantainer`~~ → **confermato** (technical → rendicontazione, vedi [[system/modules/data-layer]]).
-- Regole dello **Statuto**: capire quali info dargli e in quale forma (template/wireframe) — vedi [[system/decision-log]].
+- Regole dello **Statuto**: capire quali info dargli e in quale forma (template/wireframe) — vedi [[system/foundation/decision-log]].
 
-*Vedi [[system/decision-log]] per le decisioni aperte e [[system/architecture]] per la vista d'insieme.*
+*Vedi [[system/foundation/decision-log]] per le decisioni aperte e [[system/foundation/architecture]] per la vista d'insieme.*

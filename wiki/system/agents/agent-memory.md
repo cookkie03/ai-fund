@@ -26,7 +26,7 @@ confidence: medium
 > Due livelli distinti. L'**intra-task** è un requisito del design corrente; l'**inter-task** è un tema di design **da affrontare successivamente** (input di Luca 2026-06-07): come ottimizzare la memoria persistente degli agenti *tra* i task, per imparare dai casi/errori precedenti. Il vault non attesta l'implementazione di nessuno dei due nel repository esterno.
 
 ## Livello 1 — memoria intra-task ✅ (fatto)
-La finestra di contesto **per-agente** durante una singola analisi: `brain/agent_context.py` (`AgentContext`), strutturata a sezioni cucite sul compito, parte dal contesto iniettato (warm start) e accumula i tool result mantenendosi intatta per tutto il task (round + revisioni). Trasportata in `BrainState.contexts`.
+La finestra di contesto **per-agente** durante una singola analisi. *Storico: era `brain/agent_context.py` (`AgentContext`), rimosso; oggi la conversazione di ogni agente (messaggi e tool result) è gestita dal backend `agents/backend.py` (`ChatMessage`, `StepResult`).* Impianto originale: strutturata a sezioni cucite sul compito, parte dal contesto iniettato (warm start) e accumula i tool result mantenendosi intatta per tutto il task (round + revisioni). Trasportata in `BrainState.contexts`.
 
 ## Livello 2 — memoria inter-task 🔵 (da progettare/discutere)
 Obiettivo: l'agente ricorda/recupera **come ci si è comportati in casi precedenti** e impara dagli errori, *tra* analisi diverse nel tempo.

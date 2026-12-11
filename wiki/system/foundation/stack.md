@@ -111,6 +111,8 @@ rich>=14.0             # Output terminale
 
 ### Struttura moduli (snapshot storico 2026-06-20)
 
+> 🗄️ Albero del vecchio prototipo `tradingagents/`, **rimosso**. La struttura attuale (`agents/`, `runtime/`, `execution/`, `brokers/`, `data/`, `storage/`, `tools/`, `workflows/`, `frontend/`) è descritta in [[system/foundation/codebase-architecture]].
+
 ```
 tradingagents/
 ├── app.py                  # Entry point applicativo

@@ -59,7 +59,7 @@ area: software
 | Prompt definitivi | Scheletro a 7 blocchi, rivisti con Luca (board: "Rivedere prompt e investment state insieme") | `prompts/*.md` ancora marcati *DRAFT for Luca's review* | 🟡 |
 | Conviction | Enum a 5 livelli Strong Buy…Strong Sell che scala il sizing (rating-scoring §1) | `tools/schemas.py:23` `conviction: float 0–1`; nessun effetto sul sizing | 🔀 |
 | Investment state | Schema annidato a campi fissi con gate di completezza e validazione collettiva ([[system/investment/state-schemas]]) | dossier/tesi testuali per ticker + `next_check_date`; nessuno schema a sezioni A–D | 🟡 |
-| Substrato tesi ↔ esito | Log da subito per confrontare la tesi di ogni agente con l'esito ([[system/learning-feedback-loop]]) | solo `exit_reason` sui trade (`storage/office_db.py:141`); nessun collegamento tesi-esito | ❌ |
+| Substrato tesi ↔ esito | Log da subito per confrontare la tesi di ogni agente con l'esito ([[system/quant/learning-feedback-loop]]) | solo `exit_reason` sui trade (`storage/office_db.py:141`); nessun collegamento tesi-esito | ❌ |
 | Scoring degli agenti / Valutatore | Meta-valutazione agenti, Valutatore post-MVP | nulla | ❌ (post-MVP) |
 | Sentiment social | Reddit/StockTwits/X (social post-MVP) | solo news, ratings, insider | ❌ (post-MVP) |
 | Workspace persistenti per agenti e ticker | Issue #35, idea OpenAlice | nulla | 💡 |
@@ -184,6 +184,8 @@ area: software
 7. **Trigger engine.** La spec a `TriggerEvent` con dedup è stata di fatto sostituita da task + cooldown. Va registrata come superata, non lasciata aperta.
 
 ## 9. Documentazione non allineata al codice
+
+> **Aggiornamento 2026-12-11**: board, pagine con moduli rimossi, link ai duplicati e `PRODUCT.md` (Bridge, gap backend) sono stati allineati, vedi [[_meta/log]]. Restano: eliminazione delle copie radice in `wiki/system/`, chiusura delle issue, scelta del tema in `PRODUCT.md`.
 
 - **Board**: S9 "da fare" e Bridge "dopo il cockpit" sono già nel codice; la card SMA v1 ✅ si riferisce a codice rimosso; la sezione "Priorità operative 2026-11-04" (verificare i sei agenti, definire il grafo) è superata dai fatti.
 - **Issue GitHub**: probabilmente chiudibili o da aggiornare #10 (Docker Compose), #11, #14 (cockpit collegato al Runtime), #15 (credenziali), #21 (alert/trailing a chiusura barra), #23 (Bridge), #24, #28 (repo unico).
