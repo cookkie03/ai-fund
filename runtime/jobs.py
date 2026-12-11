@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 
 from analysis.indicators import average_true_range
 from config.office_settings import OfficeSettings
+from execution.order_draft import parse_draft_json
 from scheduling.tasks import TaskSource
 
 if TYPE_CHECKING:
@@ -625,7 +626,7 @@ class ExpirePendingOrdersJob(Job):
 
         earliest: datetime | None = None
         for row in rows:
-            draft = json.loads(row["draft_json"]) if row["draft_json"] else {}
+            draft = parse_draft_json(row["draft_json"])
             exp_str = draft.get("expires_at")
             if exp_str:
                 try:

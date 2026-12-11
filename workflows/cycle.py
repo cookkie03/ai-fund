@@ -27,7 +27,7 @@ from scheduling.tasks import (
     clamp_schedule_date,
     ensure_next_check_task,
 )
-from storage.office_db import OfficeDB
+from storage.office_db import OfficeDB, parse_state_json
 from storage.registry import LlmCallRecord, RegistryWriter
 from tools.environment import AgentEnvironment
 
@@ -335,7 +335,7 @@ class CycleRunner:
         if not row or not row.get("state_json"):
             return
         try:
-            state = json.loads(row["state_json"])
+            state = parse_state_json(row)
         except Exception:
             return
         if isinstance(state, dict) and state.pop("decision", None) is not None:
@@ -346,7 +346,7 @@ class CycleRunner:
         if not row or not row.get("state_json"):
             return False
         try:
-            decision = json.loads(row["state_json"]).get("decision")
+            decision = parse_state_json(row).get("decision")
         except Exception:
             return False
         return isinstance(decision, dict) and decision.get("status") in ("accepted", "deferred")
@@ -377,7 +377,7 @@ class CycleRunner:
         try:
             state = self.db.get_ticker_state(sym)
             if state and state.get("state_json"):
-                doc = json.loads(state["state_json"])
+                doc = parse_state_json(state)
                 thesis = doc.get("thesis") if isinstance(doc, dict) else None
                 if isinstance(thesis, dict):
                     next_check_iso = thesis.get("next_check_date")
@@ -711,7 +711,7 @@ class CycleRunner:
                     st_row = self.db.get_ticker_state(self.ticker)
                     if st_row and st_row.get("state_json"):
                         try:
-                            state_data = json.loads(st_row["state_json"])
+                            state_data = parse_state_json(st_row)
                         except Exception:
                             state_data = {}
                         decision = state_data.get("decision")

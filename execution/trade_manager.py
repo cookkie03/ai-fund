@@ -7,6 +7,7 @@ import json
 from decimal import Decimal
 from typing import Any, Literal
 
+from execution.order_draft import parse_draft_json
 from execution.order_flow import BracketBroker
 from execution.trailing import (
     DEFAULT_K_TRAIL,
@@ -15,7 +16,7 @@ from execution.trailing import (
     TrailingState,
     next_trailing_stop,
 )
-from storage.office_db import OfficeDB, utc_now_iso
+from storage.office_db import OfficeDB, parse_state_json, utc_now_iso
 
 ExitReason = Literal["tp", "sl", "pm_sell", "expired", "reconciled_unknown"]
 
@@ -81,7 +82,7 @@ class TradeManager:
 
             if order and order.get("draft_json"):
                 try:
-                    d = json.loads(order["draft_json"])
+                    d = parse_draft_json(order["draft_json"])
                     if d.get("stop"):
                         stop = Decimal(str(d["stop"]))
                     if d.get("atr"):
@@ -146,7 +147,7 @@ class TradeManager:
         if not row or not row.get("state_json"):
             return None
         try:
-            return resolve_proposed_by(json.loads(row["state_json"]))
+            return resolve_proposed_by(parse_state_json(row))
         except Exception:
             return None
 
@@ -189,7 +190,7 @@ class TradeManager:
         target_dec: Decimal | None = None
         if order.get("draft_json"):
             try:
-                draft_dict = json.loads(order["draft_json"])
+                draft_dict = parse_draft_json(order["draft_json"])
                 if atr_dec is None and draft_dict.get("atr"):
                     atr_dec = Decimal(str(draft_dict["atr"]))
                 if stop_dec is None and draft_dict.get("stop"):

@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from config.office_settings import OfficeSettings, resolve_agent_llm
 from config.settings_store import SETTINGS_SCHEMA, SettingsStore, get_nested
+from execution.order_draft import parse_draft_json
 from execution.risk_limits import (
     BOUNDS,
     RULE_METADATA,
@@ -26,7 +27,7 @@ from execution.risk_limits import (
 )
 from prompts.loader import normalize_agent_name
 from runtime import portfolio
-from storage.office_db import utc_now_iso
+from storage.office_db import parse_state_json, utc_now_iso
 from storage.secrets import SecretsManager
 
 if TYPE_CHECKING:
@@ -546,7 +547,7 @@ class ReadModel:
                 draft_data = {}
                 if r["draft_json"]:
                     try:
-                        draft_data = json.loads(r["draft_json"])
+                        draft_data = parse_draft_json(r["draft_json"])
                     except Exception:
                         pass
                 orders.append(
@@ -598,7 +599,7 @@ class ReadModel:
             draft_data = {}
             if row["draft_json"]:
                 try:
-                    draft_data = json.loads(row["draft_json"])
+                    draft_data = parse_draft_json(row["draft_json"])
                 except Exception:
                     pass
 
@@ -779,7 +780,7 @@ class ReadModel:
             ).fetchone()
             if not row or not row["state_json"]:
                 return None
-            return json.loads(row["state_json"])
+            return parse_state_json(row)
         finally:
             if self.db_path != ":memory:":
                 conn.close()

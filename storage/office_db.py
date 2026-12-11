@@ -13,7 +13,7 @@ import logging
 import sqlite3
 import threading
 import zlib
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
@@ -643,6 +643,13 @@ _MIGRATIONS: list[tuple[int, str, str]] = [
         """,
     ),
 ]
+
+
+def parse_state_json(row: Mapping[str, Any] | None) -> Any:
+    """Decodes a ``ticker_state`` row's document: ``None`` when absent, ``ValueError`` when malformed."""
+    if not row or not row["state_json"]:
+        return None
+    return json.loads(row["state_json"])
 
 
 class OfficeDB:

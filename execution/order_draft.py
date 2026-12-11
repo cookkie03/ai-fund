@@ -7,6 +7,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from decimal import Decimal
+from typing import Any
 
 DEFAULT_K_STOP = Decimal("2.0")
 DEFAULT_K_TP = Decimal("3.0")
@@ -227,3 +228,8 @@ def build_order_draft(inputs: OrderDraftInputs) -> OrderDraft:
         )
 
     raise ValueError(f"Unsupported side: {inputs.side!r}")
+
+
+def parse_draft_json(raw: str | None) -> Any:
+    """Decodes an order's stored ``draft_json``: ``{}`` when absent, ``ValueError`` when malformed."""
+    return json.loads(raw) if raw else {}

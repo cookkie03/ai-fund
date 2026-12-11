@@ -25,7 +25,7 @@ from scheduling.tasks import (
     record_task_failure,
     translate_task,
 )
-from storage.office_db import OfficeDB
+from storage.office_db import OfficeDB, parse_state_json
 from storage.registry import RegistryWriter
 from tools.environment import AgentEnvironment
 from workflows.cycle import CycleRunner
@@ -264,7 +264,7 @@ class Office:
             sector = sec_row["sector"] if sec_row and sec_row["sector"] else None
 
             st_row = self.db.get_ticker_state(ticker)
-            st_data = json.loads(st_row["state_json"]) if st_row and st_row.get("state_json") else {}
+            st_data = parse_state_json(st_row) or {}
 
             sector_view = st_data.get("sector_view")
             if not sector_view and sector:

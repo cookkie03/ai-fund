@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from analysis.portfolio_metrics import TradeStat, compute_performance, period_start
+from execution.order_draft import parse_draft_json
 
 UNKNOWN_SECTOR = "Unknown"
 NEAR_FRACTION = 0.8  # "near" above 80% of the threshold
@@ -98,7 +99,7 @@ def _draft_levels(conn: sqlite3.Connection, order_id: int) -> tuple[float | None
     if not row:
         return None, None
     try:
-        d = json.loads(row["draft_json"])
+        d = parse_draft_json(row["draft_json"])
     except (TypeError, ValueError):
         return None, None
     stop = float(d["stop"]) if d.get("stop") else None

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from execution.order_draft import OrderDraft
+from execution.order_draft import OrderDraft, parse_draft_json
 from execution.risk_gate import (
     GateOrder,
     RiskGateContext,
@@ -635,7 +635,6 @@ class OrderFlow:
         - Exit fill (TP/SL/sell): calls trade_manager.record_exit_fill (emits trade.closed).
         - Handles 'canceled', 'expired', 'rejected', 'replaced', 'partial_fill'.
         """
-        import json
 
         event_raw = getattr(update, "event", None)
         if event_raw is None and isinstance(update, dict):
@@ -1052,7 +1051,7 @@ class OrderFlow:
             # Reconstruct draft if needed
             draft = current_draft
             if draft is None:
-                draft = _draft_from_dict(json.loads(order["draft_json"]))
+                draft = _draft_from_dict(parse_draft_json(order["draft_json"]))
 
             # Re-run Risk Gate if fresh context provided
             if ctx is not None:
@@ -1328,7 +1327,7 @@ class OrderFlow:
                 ticker = row["ticker"]
                 cid = row["client_order_id"]
                 side = row["side"]
-                draft = _draft_from_dict(json.loads(row["draft_json"]))
+                draft = _draft_from_dict(parse_draft_json(row["draft_json"]))
                 outcome = self._submit_order_locked(order_id, ticker, draft, cid, side)
                 outcomes.append(outcome)
             return outcomes

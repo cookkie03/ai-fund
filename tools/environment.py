@@ -28,9 +28,10 @@ from execution.order_draft import (
     OrderDraftInputs,
     build_order_draft,
     default_k_entry,
+    parse_draft_json,
 )
 from scheduling.tasks import clamp_schedule_date
-from storage.office_db import OfficeDB
+from storage.office_db import OfficeDB, parse_state_json
 from tools import schemas
 from tools.watchlist import add_to_watchlist, remove_from_watchlist
 
@@ -321,7 +322,7 @@ class AgentEnvironment:
                 "decision": None,
             }
         try:
-            return json.loads(row["state_json"])
+            return parse_state_json(row)
         except Exception:
             return {
                 "ticker": ticker.upper(),
@@ -1714,7 +1715,7 @@ class AgentEnvironment:
                     ).fetchone()
                     if order_row and order_row["draft_json"]:
                         try:
-                            dj = json.loads(order_row["draft_json"])
+                            dj = parse_draft_json(order_row["draft_json"])
                             if dj.get("stop"):
                                 spx = float(dj["stop"])
                                 if pentry > spx:
