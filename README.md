@@ -122,7 +122,7 @@ The `.github/workflows/pages.yml` workflow publishes the static build to GitHub 
 | `prompts/` | Agent system prompts |
 | `runtime/` | FastAPI HTTP/SSE API, supervisor, account-scoped runtimes |
 | `frontend/` | Cockpit SPA (Home, Portfolio, Decisions, Agents, Markets, News, Assistant, Settings) |
-| `openbb-ui/` and `telegram-claude/` | Separate apps, not connected to the engine |
+| `telegram-claude/` | Separate app, not connected to the engine |
 | `docs/` | Architecture, git workflow, documentation maintenance and research |
 | `wiki/` | Italian design wiki (requirements, decisions, board, log, hot-cache) |
 

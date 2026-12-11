@@ -49,7 +49,6 @@ markers = ["integration: explicit read-only checks against Alpaca paper"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-extend-exclude = ["openbb-ui"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

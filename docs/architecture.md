@@ -8,7 +8,7 @@ The system adopts a **single-writer single Runtime** architecture:
 - **Runtime process**: a single always-on Python process (`runtime/core.py`), sole writer of the SQLite database under exclusive OS lock (`<db>.lock` with `fcntl.flock`).
 - **Event Bus & Event Log** (`runtime/events.py`): append-only `events` table in SQLite with transactional `on_commit` hook in `OfficeDB.transaction()`. Rollback discards uncommitted events.
 - **Zero-polling event-driven scheduler** (`runtime/scheduler.py`, `runtime/jobs.py`): computes `min(next_due_ts(), min(job.next_run()))` and sleeps until timeout or a domain event (`task.enqueued`, `halt.changed`, `stop`). No busy-loop polling.
-- **Broker Stream & Fills** (`execution/alpaca_stream.py`, `execution/order_flow.py`): Alpaca websocket `trade_updates` stream in its own thread; `apply_broker_update` handles entry fills (`trade.opened`) and exit TP/SL fills (`trade.closed`) connected to the `TradeManager`. Automatic reconciliation at startup and on every reconnection.
+- **Broker Stream & Fills** (`runtime/broker_stream.py`, `execution/order_flow.py`): Alpaca websocket `trade_updates` stream in its own thread; `apply_broker_update` handles entry fills (`trade.opened`) and exit TP/SL fills (`trade.closed`) connected to the `TradeManager`. Automatic reconciliation at startup and on every reconnection.
 - **HTTP & SSE Transport** (`runtime/http.py`): FastAPI serves on `127.0.0.1:8765` command endpoints (`/v1/commands/{name}` with idempotency), serializable reads (`/v1/read/{name}`) and SSE events (`/v1/events` with historical replay and live streaming). Bearer authentication mandatory on non-loopback bind.
 - **Thin clients** (`interface/client.py`, `interface/cli.py`): CLI, cockpit frontend and Telegram communicate exclusively via HTTP/SSE with the Runtime. With the Runtime stopped, the CLI exits cleanly with code 2. Decision: [ADR 0003](adr/0003-single-writer-event-driven-runtime.md); spec: `.scratch/core-runtime/spec.md`.
 
@@ -121,10 +121,6 @@ trading-agent/
 Examples: adding IBKR modifies `brokers` and composition, not agents; adding a balance sheet analysis modifies `analysis/fundamentals`, the related tool and its registration; changing topology concerns `workflows`, keeping agent contracts unchanged if their inputs/outputs remain the same.
 
 ## First Broker slice: reads implemented
-
-## Dashboard read-only
-
-The local dashboard lives in `openbb-ui/` as a replaceable module. The backend serves a responsive UI and read-only HTTP contracts (`/health` and `/api/dashboard`); it does not call vendor directly and does not expose mutations. Documented startup is `./openbb-ui/openbb-ui`, with idempotent health check. Database and OpenBB remain unconnected until the relative read model is implemented.
 
 1. Agree on minimum account, position and order data and the read contract: `get_account()`, `get_positions()`, `get_orders()`.
 2. With TDD, offline tests of the same contract with fakes and Alpaca adapter via replaceable client; normalize amounts, currency, identifiers, states and errors without leaking SDK.

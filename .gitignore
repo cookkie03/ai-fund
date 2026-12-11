@@ -48,3 +48,4 @@ secrets.meta.json
 # Daily log review bundles (ops/log-review)
 .log-review/
 .playwright-mcp/
+.scratch/
