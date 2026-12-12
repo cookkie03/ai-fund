@@ -15,7 +15,8 @@ import type {
   UpdateRiskLimitsPayload,
 } from "./types";
 import { derivePositions } from "./api";
-import { type Row, str, num, list, exposed, unavailable, type Base, base } from "./read-support";
+import { exposed } from "@/lib/runtime/contract-read";
+import { type Row, str, num, list, unavailable, type Base, base } from "./read-support";
 
 // Risk limits reads and the position/exit/limits commands with their Risk Gate previews.
 

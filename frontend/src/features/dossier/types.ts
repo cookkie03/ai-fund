@@ -116,7 +116,4 @@ export type Proposal = {
 };
 
 /** What a read returned: the Runtime answered, the endpoint is not exposed yet, or there is no dossier for the ticker. */
-export type Read<T> =
-  | { state: "ok"; data: T }
-  | { state: "unavailable"; endpoint: string }
-  | { state: "missing" };
+export type { ContractRead as Read } from "@/lib/runtime/contract-read";

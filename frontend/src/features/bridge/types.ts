@@ -102,7 +102,7 @@ export type Briefing = {
 };
 
 /** A Bridge read: the data, or the endpoint the Runtime does not expose yet. */
-export type BridgeRead<T> = { state: "ok"; data: T } | { state: "unavailable"; endpoint: string } | { state: "missing" };
+export type { ContractRead as BridgeRead } from "@/lib/runtime/contract-read";
 
 /** Live turn state from `bridge.status` events, per conversation. */
 export type LiveTurn = { status: "thinking" | "tool" | "idle"; tool: string | null; at: number };

@@ -2,6 +2,8 @@
 // .scratch/cockpit/handoff-backend-portfolio.md (binding): amounts in account currency, percentages as
 // fractions (0.12 = 12%), timestamps ISO UTC. Do not rename or add variants here: the backend uses these names.
 
+import type { Trade } from "@/lib/runtime/types";
+
 export type { Sourced } from "@/features/office/types";
 
 /** 1. `GET /v1/read/portfolio_summary` */
@@ -89,17 +91,7 @@ export type Attribution = {
 };
 
 /** 6. One row of `GET /v1/read/trades`, with the fields the backend adds for the Portfolio. */
-export type PortfolioTrade = {
-  id: number;
-  ticker: string;
-  entry_order_id: number;
-  exit_order_id: number | null;
-  entry_price: number;
-  exit_price: number | null;
-  qty: number;
-  exit_reason: string | null;
-  opened_ts: string;
-  closed_ts: string | null;
+export type PortfolioTrade = Trade & {
   r_multiple: number | null;
   duration_s: number | null;
   pnl: number | null;

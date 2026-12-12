@@ -3,7 +3,8 @@ import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
 import type { Bar, EquityPoint } from "@/lib/runtime/types";
 import type { Attribution, EquityPointDD, Insufficient, Performance, Period, Sourced } from "./types";
 import { normTrade } from "./api";
-import { type Row, str, num, list, exposed, type Base, base, periodStart } from "./read-support";
+import { exposed } from "@/lib/runtime/contract-read";
+import { type Row, str, num, list, type Base, base, periodStart } from "./read-support";
 
 // Portfolio performance reads: equity with drawdown, benchmark bars, performance and attribution.
 

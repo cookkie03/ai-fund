@@ -10,7 +10,8 @@ import type {
   PortfolioTrade,
   Sourced,
 } from "./types";
-import { type Row, str, num, list, exposed, unavailable, type Base, base, DAY, tradingDay } from "./read-support";
+import { exposed } from "@/lib/runtime/contract-read";
+import { type Row, str, num, list, unavailable, type Base, base, DAY, tradingDay } from "./read-support";
 
 // Adapters for the Portfolio reads. Each one asks the contract endpoint first; a 404 "Read endpoint not found"
 // means the backend has not landed yet, and the adapter either rebuilds the value from real reads (`derived`,

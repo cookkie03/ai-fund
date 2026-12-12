@@ -83,4 +83,4 @@ export type NewsFilters = {
 };
 
 /** A read the Runtime may not expose yet: `unavailable` names the endpoint it waits for. */
-export type Read<T> = { state: "ok"; data: T } | { state: "unavailable"; endpoint: string } | { state: "missing" };
+export type { ContractRead as Read } from "@/lib/runtime/contract-read";

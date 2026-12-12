@@ -77,11 +77,4 @@ export type ToolCall = {
 /** One row of `GET /v1/read/usage?agent=&from=&to=`. */
 export type UsageRow = UsageTotals & { agent: string };
 
-/**
- * Where a read came from. `runtime`: the endpoint answered. `derived`: the endpoint is missing and the value
- * was rebuilt from other real reads (`note` says how). `unavailable`: nothing honest to show.
- */
-export type Sourced<T> =
-  | { source: "runtime"; data: T }
-  | { source: "derived"; data: T; note: string }
-  | { source: "unavailable"; note: string };
+export type { Sourced } from "@/lib/runtime/contract-read";

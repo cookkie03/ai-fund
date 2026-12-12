@@ -1,4 +1,4 @@
-import { isNotExposed } from "@/features/office/api";
+import { isNotExposed } from "@/lib/runtime/contract-read";
 import { isCommandMissing } from "@/features/portfolio/risk-api";
 import { toNum } from "@/lib/format";
 import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";

@@ -1,4 +1,3 @@
-import { isNotExposed } from "@/features/office/api";
 import { toNum } from "@/lib/format";
 import type { RuntimeClient } from "@/lib/runtime/client";
 import type { EquityPoint, Order, PortfolioSnapshot, Trade } from "@/lib/runtime/types";
@@ -15,15 +14,6 @@ export const list = (v: unknown, key: string): Row[] => {
   if (v && typeof v === "object" && Array.isArray((v as Row)[key])) return (v as Row)[key] as Row[];
   return [];
 };
-
-export async function exposed<T>(read: () => Promise<T>, fallback: () => Promise<Sourced<T>>): Promise<Sourced<T>> {
-  try {
-    return { source: "runtime", data: await read() };
-  } catch (err) {
-    if (isNotExposed(err)) return fallback();
-    throw err;
-  }
-}
 
 export const unavailable = (endpoint: string, what: string) => async (): Promise<Sourced<never>> => ({
   source: "unavailable",

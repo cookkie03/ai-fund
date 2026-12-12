@@ -1,5 +1,5 @@
-import { isNotExposed } from "@/features/office/api";
-import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
+import { type Row, arr, guarded, num, obj, str, strs } from "@/lib/runtime/contract-read";
+import type { RuntimeClient } from "@/lib/runtime/client";
 import type {
   DeskFact,
   Dossier,
@@ -16,16 +16,6 @@ import type {
 // (.scratch/ticker-agents/handoff-backend.md) and only coerce types: no aliases, no guessed names.
 // A 404 "Read endpoint 'x' not found" means the Runtime predates the contract: `unavailable` + endpoint.
 
-type Row = Record<string, unknown>;
-
-const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
-const arr = (v: unknown): Row[] => (Array.isArray(v) ? (v.filter((x) => obj(x)) as Row[]) : []);
-const str = (v: unknown): string | null => (typeof v === "string" && v.length ? v : typeof v === "number" ? String(v) : null);
-const num = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : []);
 const factStatus = (v: unknown): FactStatus => (v === "stale" || v === "superseded" ? v : "active");
 
 function desk(r: Row): DeskFact {
@@ -143,17 +133,6 @@ function normalizeProposal(r: Row): Proposal {
 }
 
 /** A 404 that is not "endpoint not found" (or a null body) means: no dossier for this ticker yet. */
-async function guarded<T>(endpoint: string, read: () => Promise<T | null>): Promise<Read<T>> {
-  try {
-    const data = await read();
-    return data === null ? { state: "missing" } : { state: "ok", data };
-  } catch (err) {
-    if (isNotExposed(err)) return { state: "unavailable", endpoint };
-    if (err instanceof RuntimeError && err.status === 404) return { state: "missing" };
-    throw err;
-  }
-}
-
 const ENDPOINT = {
   dossier: "GET /v1/read/dossier",
   history: "GET /v1/read/dossier_history",

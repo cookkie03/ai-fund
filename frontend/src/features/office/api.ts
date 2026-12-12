@@ -1,6 +1,7 @@
+import { exposed, type Row, num, str } from "@/lib/runtime/contract-read";
 import { AGENT_IDS } from "@/lib/authors";
 import { isSymbol, parseTs } from "@/lib/format";
-import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
+import type { RuntimeClient } from "@/lib/runtime/client";
 import type { Cycle, Message, WatchlistItem } from "@/lib/runtime/types";
 import type { AgentStatus, ChatTopic, OfficeAgent, Sourced, ToolCall, ToolStatus, UsageRow, UsageTotals } from "./types";
 
@@ -8,17 +9,6 @@ import type { AgentStatus, ChatTopic, OfficeAgent, Sourced, ToolCall, ToolStatus
 export const COCKPIT_TOPIC = "cockpit";
 
 /** The Runtime answers 404 "Read endpoint 'x' not found" for reads it does not have yet. */
-export function isNotExposed(err: unknown): boolean {
-  return err instanceof RuntimeError && err.status === 404 && /read endpoint/i.test(err.message);
-}
-
-type Row = Record<string, unknown>;
-
-const str = (v: unknown): string | null => (typeof v === "string" && v.length ? v : typeof v === "number" ? String(v) : null);
-const num = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
 const rows = (v: unknown, key: string): Row[] => {
   if (Array.isArray(v)) return v as Row[];
   if (v && typeof v === "object" && Array.isArray((v as Row)[key])) return (v as Row)[key] as Row[];
@@ -123,16 +113,6 @@ function normalizeTool(r: Row): ToolCall {
       at: c ? str(c.at) : str(r.compacted_at),
     },
   };
-}
-
-/** Wraps a read that may not exist yet: 404 becomes `unavailable` or a derived fallback; anything else throws. */
-async function exposed<T>(read: () => Promise<T>, fallback: () => Promise<Sourced<T>>): Promise<Sourced<T>> {
-  try {
-    return { source: "runtime", data: await read() };
-  } catch (err) {
-    if (isNotExposed(err)) return fallback();
-    throw err;
-  }
 }
 
 /** Recent cycles with their messages: the real trace the derived views are rebuilt from. */
