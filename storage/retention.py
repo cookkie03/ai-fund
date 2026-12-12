@@ -1,4 +1,4 @@
-"""Pure retention and downsampling functions (spec 'Conservazione', US 96-98).
+"""Pure retention and downsampling functions (retention spec, US 96-98).
 
 Implements pure transformations on immutable dataclasses:
 - downsample_daily_bars: Keep daily OHLCV for 5 years; 5 to 10 years aggregate to weekly

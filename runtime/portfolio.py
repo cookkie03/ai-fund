@@ -1,4 +1,4 @@
-"""Portfolio read model: positions, allocation, performance, attribution, limits usage.
+"""Portfolio read model: positions, prices, P&L, summary, allocation and limits usage.
 
 Functions that read from a SQLite connection (even read-only) and return the dicts of
 the contract in `docs/dashboard.md`. Amounts in account currency, percentages as fractions,
