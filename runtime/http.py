@@ -45,7 +45,7 @@ def _runtime_not_available(account_id: str | None = None) -> HTTPException:
 # ---------------------------------------------------------------------------
 
 # Custom key names must be a valid identifier and must not collide with the
-# account-scoped env prefixes (ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*).
+# account-scoped env prefixes (ALPACA_*, LLM_*, AI_FUND_* and the legacy TRADING_AGENT_*, OPENBB_*).
 def create_app(
     runtime: Runtime | None = None,
     supervisor: Supervisor | None = None,
@@ -60,7 +60,7 @@ def create_app(
     cookie or the internal Bearer token.  ``/healthz`` is unauthenticated for
     the Docker healthcheck.  The internal token is generated at first start and
     stored at ``<data_dir>/internal-token`` (0600); the CLI reads it when
-    ``TRADING_AGENT_API_TOKEN`` is not set.
+    ``AI_FUND_API_TOKEN`` is not set.
 
     When a ``supervisor`` is provided, the legacy ``/v1/...`` runtime routes
     point to ``supervisor.first_running()`` (503 if none) and each account's

@@ -47,6 +47,8 @@ ACCOUNT_ENV_KEYS = {
     "LLM_MODEL",
     env_names.DB,
     env_names.ACCOUNT_LABEL,
+    env_names.LEGACY_ENV_PREFIX + "DB",
+    env_names.LEGACY_ENV_PREFIX + "ACCOUNT_LABEL",
 }
 
 ACCOUNT_ENV_PREFIXES = ("OPENBB_",)

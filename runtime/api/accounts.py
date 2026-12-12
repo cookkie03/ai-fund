@@ -49,7 +49,7 @@ class CustomKeyUpsert(BaseModel):
     value: str
 
 
-RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", env_names.ENV_PREFIX, "OPENBB_")
+RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", env_names.ENV_PREFIX, env_names.LEGACY_ENV_PREFIX, "OPENBB_")
 
 
 _CUSTOM_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")

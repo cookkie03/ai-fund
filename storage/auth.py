@@ -225,7 +225,7 @@ def ensure_internal_token(env: Mapping[str, str] | None = None) -> str:
     """Generate (first start) or read the internal CLI bearer token.
 
     Stored with 0600 permissions at ``<data_dir>/internal-token``.  Never shown
-    to the user; the CLI reads it when ``TRADING_AGENT_API_TOKEN`` is not set.
+    to the user; the CLI reads it when ``AI_FUND_API_TOKEN`` is not set.
     """
     path = internal_token_path(env)
     path.parent.mkdir(parents=True, exist_ok=True)

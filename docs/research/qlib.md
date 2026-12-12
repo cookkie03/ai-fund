@@ -15,7 +15,7 @@ updated: 2026-11-02
 
 Qlib is a Microsoft open-source framework for AI-driven quantitative research and the transition from research to production. It covers data, feature engineering, datasets, models, workflows, backtests, portfolio analysis and serving. The repository declares the MIT license and the last official GitHub release consulted is **v0.9.8**, non-prerelease, published on October 8, 2026. [Repository README](https://github.com/microsoft/qlib#readme-ov-file), [LICENSE](https://github.com/microsoft/qlib/blob/main/LICENSE), [release v0.9.8](https://github.com/microsoft/qlib/releases/tag/v0.9.8)
 
-**Recommendation:** do not adopt Qlib as data layer or application contract of the trading-agent. Evaluate it as an **optional engine behind our own quantitative research module**, reusing patterns and, only after an integration trial, the parts needed for feature/dataset/model/backtest. The provider seam, `PriceBar`, SQLite provenance and state contracts must remain ours.
+**Recommendation:** do not adopt Qlib as data layer or application contract of AI Fund. Evaluate it as an **optional engine behind our own quantitative research module**, reusing patterns and, only after an integration trial, the parts needed for feature/dataset/model/backtest. The provider seam, `PriceBar`, SQLite provenance and state contracts must remain ours.
 
 ## 2. What upstream offers
 
@@ -45,7 +45,7 @@ Qlib includes benchmark implementations for LightGBM, XGBoost, CatBoost, MLP, LS
 
 ## 3. Comparison with local contracts
 
-| trading-agent contract | Qlib | Assessment |
+| AI Fund contract | Qlib | Assessment |
 |---|---|---|
 | `MarketDataProvider` / provider seam | Loader, provider URI, data server and conversion to Qlib storage | **Compatible only as adapter:** Qlib must not become the seam. An adapter must translate the result into the local contract. [Local interface](/home/luca/trading-agent/data/interface.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |
 | Normalized `PriceBar`, UTC, `Decimal`, `source`, `collected_at`, `raw_payload` | Tabular/pandas features and `.bin` storage; data are typically numeric and model-oriented | **Not equivalent:** Qlib does not replace the local observation and provenance model. Conversion must be explicit and must not lose source, timestamp, payload or required precision. [Local model](/home/luca/trading-agent/data/models.py), [Qlib data docs](https://qlib.readthedocs.io/en/latest/component/data.html) |

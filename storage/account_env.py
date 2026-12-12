@@ -33,7 +33,7 @@ def account_env_mapping(
     Starts from os.environ minus every account-scoped key (so a leftover .env
     never leaks into accounts), then overlays the account's own ALPACA_*,
     LLM_* (default endpoint), OPENBB_<FIELD> vendor credentials,
-    TRADING_AGENT_DB=db_path and TRADING_AGENT_ACCOUNT_LABEL=name.
+    AI_FUND_DB=db_path and AI_FUND_ACCOUNT_LABEL=name.
     """
     env_map = dict(os.environ if os_env is None else os_env)
 
@@ -86,7 +86,7 @@ def account_env_mapping(
 
     # Custom keys are exposed to the account runtime env under their own name
     # (never prefixed, never logged). Name validation at the API level guarantees
-    # they cannot collide with the ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*
+    # they cannot collide with the ALPACA_*, LLM_*, AI_FUND_* (and legacy TRADING_AGENT_*), OPENBB_*
     # account-scoped keys set above.
     for r in vendor_rows:
         if r["kind"] == SECRET_KIND_CUSTOM and r["set"]:

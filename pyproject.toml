@@ -23,6 +23,8 @@ dependencies = [
 ]
 
 [project.scripts]
+ai-fund = "interface.cli:main"
+# Pre-rename alias, still used by the image command (ADR 0009).
 trading-agent = "interface.cli:main"
 
 [tool.setuptools]

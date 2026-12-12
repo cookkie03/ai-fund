@@ -35,7 +35,7 @@ if [ ! -f ".env" ]; then
 fi
 
 # Ports to check
-ENGINE_PORT="${TRADING_AGENT_API_PORT:-8765}"
+ENGINE_PORT="${AI_FUND_API_PORT:-${TRADING_AGENT_API_PORT:-8765}}"
 FRONTEND_PORT="${COCKPIT_PORT:-5174}"
 
 # Conflict detection

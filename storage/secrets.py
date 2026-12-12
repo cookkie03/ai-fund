@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from config import env as env_names
+from config.env import env_value
 
 logger = logging.getLogger(__name__)
 
@@ -18,13 +19,13 @@ logger = logging.getLogger(__name__)
 def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
     """Secrets live next to the database, so they share its volume and survive rebuilds.
 
-    ``TRADING_AGENT_SECRETS_PATH`` overrides the location explicitly.
+    ``AI_FUND_SECRETS_PATH`` overrides the location explicitly.
     """
     env_map = os.environ if env is None else env
-    explicit = (env_map.get(env_names.SECRETS_PATH) or "").strip()
+    explicit = (env_value(env_names.SECRETS_PATH, env_map) or "").strip()
     if explicit:
         return Path(explicit)
-    db_path = (env_map.get(env_names.DB) or "").strip()
+    db_path = (env_value(env_names.DB, env_map) or "").strip()
     if db_path and db_path != ":memory:":
         return Path(db_path).resolve().parent / "secrets.env"
     from config.paths import data_dir

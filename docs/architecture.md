@@ -30,7 +30,7 @@ Rules:
 - Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
 - `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
 - No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
-- Environment variables are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
+- Environment variables (`AI_FUND_*`, old `TRADING_AGENT_*` names as a deprecated fallback, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
 - `bootstrap.py` is where implementations are chosen; modules receive their dependencies.
 
 ## Main flows

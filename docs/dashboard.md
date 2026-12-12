@@ -5,8 +5,8 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
 ## 1. Architecture
 
 - **Single Writer Process**: One persistent Python process manages the SQLite database (`data/trading-agent.db`) exclusively under an OS-level flock lock (`<db>.lock`).
-- **Transport**: FastAPI application serving on `127.0.0.1:8765` by default (`TRADING_AGENT_API_HOST`, `TRADING_AGENT_API_PORT`).
-- **Authentication**: When `TRADING_AGENT_API_TOKEN` is configured (or when binding outside loopback), all endpoints require an `Authorization: Bearer <token>` header.
+- **Transport**: FastAPI application serving on `127.0.0.1:8765` by default (`AI_FUND_API_HOST`, `AI_FUND_API_PORT`).
+- **Authentication**: When `AI_FUND_API_TOKEN` is configured (or when binding outside loopback), all endpoints require an `Authorization: Bearer <token>` header.
 - **Event Bus & Stream**: Internal events (`order.*`, `trade.*`, `cycle.*`, `task.*`, `halt.*`) are recorded transactionally to the append-only `events` SQLite table and broadcast over SSE.
 
 ## 2. Endpoints
@@ -14,7 +14,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
 ### 2.1 Health & Diagnostics
 - `GET /v1/health`
   - Returns `account_label`, `runtime_version`, `halted`, `broker_configured`, `broker_stream_connected`, `next_scheduler_due_ts`, `db_size_bytes` and `last_event_id`.
-  - `account_label` comes from `TRADING_AGENT_ACCOUNT_LABEL` (default `default`). There is one Runtime per broker account, each with its own DB and port, so the label tells a client which account it is talking to. Paper or live is never exposed: it depends only on the account credentials.
+  - `account_label` comes from `AI_FUND_ACCOUNT_LABEL` (default `default`). There is one Runtime per broker account, each with its own DB and port, so the label tells a client which account it is talking to. Paper or live is never exposed: it depends only on the account credentials.
   - Used by the Docker healthcheck and by the UI status indicator.
 
 ### 2.2 Commands (Mutations)
@@ -207,7 +207,7 @@ The Cockpit frontend connects to:
 ### 3.1 Browser constraints (current state)
 
 - The Runtime has **no CORS middleware**. A browser app served from another origin (for example the Vite dev server) reaches the API through a same-origin proxy or needs CORS added to the Runtime.
-- The browser `EventSource` cannot send an `Authorization` header. On loopback without `TRADING_AGENT_API_TOKEN` this is not needed; with a token, the event stream needs another mechanism (for example a proxy that adds the header).
+- The browser `EventSource` cannot send an `Authorization` header. On loopback without `AI_FUND_API_TOKEN` this is not needed; with a token, the event stream needs another mechanism (for example a proxy that adds the header).
 - Multiple accounts: each Runtime has its own URL, and the UI selects an account by selecting the Runtime URL. There is no registry of Runtimes in the backend.
 - Development without a broker or LLM: run `uv run python scripts/dev_cockpit_server.py --port 8766 --db data/dev-cockpit.db` (options: `--approval-mode manual|auto`). It recreates the database on every start and seeds a realistic scenario from `scripts/dev_cockpit_scenario.py`: deterministic NYSE 15m bars for a fixed set of tickers (unknown symbols return no bars), a watchlist with mixed authors, signed annotations, orders in every state, open and closed trades, equity history, agent analyses and inbox items. For the Portfolio page it also seeds 6 open positions on 4 sectors (Technology near its sector limit) with stop and target, ~26 closed trades over a year (all exit reasons, different proposing agents), ~1 year of daily equity correlated with daily SPY bars, one risk-limits change in the history, and a fake broker that executes `close_position` / `modify_exit` (`tests/fakes/bracket_broker.py`, never production). It uses `build_test_office` and `Runtime`. Development only: never point a production cockpit at it.
 - Frontend: `cd frontend && npm install && npm run dev`. Vite serves on `COCKPIT_PORT` (default 5174) and proxies `/v1` to `COCKPIT_RUNTIME_URL` (default `http://127.0.0.1:8766`), because the Runtime has no CORS. Extra accounts come from `VITE_COCKPIT_RUNTIMES` (JSON list of `{id, label, url}`). The visual system is in `DESIGN.md`.

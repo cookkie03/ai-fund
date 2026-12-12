@@ -41,7 +41,7 @@ from storage.auth import read_internal_token
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="trading-agent",
+        prog="ai-fund",
         description="Autonomous Agent Office CLI",
     )
     parser.add_argument(

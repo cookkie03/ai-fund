@@ -84,7 +84,7 @@ class RuntimeClient:
             return CommandResult.model_validate(res_dict)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except httpx.HTTPStatusError as exc:
             return CommandResult(ok=False, reasons=[f"HTTP {exc.response.status_code}: {exc.response.text}"])
@@ -102,7 +102,7 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(
@@ -117,7 +117,7 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(

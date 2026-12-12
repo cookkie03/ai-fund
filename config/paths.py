@@ -7,14 +7,15 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from config import env as env_names
+from config.env import env_value
 
 
 def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
     """Return the data directory.
 
-    Image default is ``/data`` (set via ``TRADING_AGENT_DATA_DIR`` in the
+    Image default is ``/data`` (set via ``AI_FUND_DATA_DIR`` in the
     Dockerfile); local development falls back to ``./data`` relative to the
-    working directory.  ``TRADING_AGENT_DB`` may still override the database
+    working directory.  ``AI_FUND_DB`` may still override the database
     *file* path (used by ``resolve_db_path`` for tests); it does not change the
     data directory itself.
 
@@ -24,7 +25,7 @@ def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
     if isinstance(env, Path):
         return env
     env_map = os.environ if env is None else env
-    explicit = (env_map.get(env_names.DATA_DIR) or "").strip()
+    explicit = (env_value(env_names.DATA_DIR, env_map) or "").strip()
     if explicit:
         return Path(explicit)
     return Path("./data")
@@ -45,12 +46,12 @@ def resolve_db_path(env: Mapping[str, str] | None = None) -> Path:
     """Single unified resolver for the OfficeDB database file path.
 
     Defaults to ``<data_dir>/trading-agent.db`` where the data directory is
-    ``/data`` in the image (``TRADING_AGENT_DATA_DIR``) and ``./data`` in local
-    dev.  ``TRADING_AGENT_DB`` may still override the database file path (used
+    ``/data`` in the image (``AI_FUND_DATA_DIR``) and ``./data`` in local
+    dev.  ``AI_FUND_DB`` may still override the database file path (used
     by tests with ``:memory:`` or tmp paths).
     """
     env_map = os.environ if env is None else env
-    path_str = env_map.get(env_names.DB)
+    path_str = env_value(env_names.DB, env_map)
     if path_str:
         if path_str == ":memory:":
             return Path(":memory:")
