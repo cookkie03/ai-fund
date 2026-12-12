@@ -28,26 +28,39 @@ logger = logging.getLogger(__name__)
 class CycleDecisionsMixin:
     """The PM decision of a cycle: clearing the previous one, scheduling the next check and handing accepted drafts to the order flow."""
 
-    def _clear_previous_decision(self) -> None:
-        """A decision belongs to its cycle: a new cycle must not inherit the previous one."""
-        row = self.db.get_ticker_state(self.ticker)
+    def _ticker_state(self, ticker: str) -> dict[str, Any] | None:
+        """The ticker's state document, or None when absent or unreadable.
+
+        An unreadable document is logged and reported to the operator once per cycle: the cycle
+        then treats it as empty (no decision, no thesis) instead of failing silently.
+        """
+        row = self.db.get_ticker_state(ticker)
         if not row or not row.get("state_json"):
-            return
+            return None
         try:
             state = parse_state_json(row)
-        except Exception:
-            return
-        if isinstance(state, dict) and state.pop("decision", None) is not None:
+        except ValueError as exc:
+            reported: set[str] = self.__dict__.setdefault("_corrupt_states_reported", set())
+            if ticker not in reported:
+                reported.add(ticker)
+                logger.error("State of %s is unreadable: %s", ticker, exc)
+                self.db.add_inbox(
+                    "ticker_state_corrupt",
+                    f"The saved state of {ticker} is unreadable ({exc}); this cycle treats it as empty.",
+                    ts=self.get_now_iso(),
+                )
+            return None
+        return state if isinstance(state, dict) else None
+
+    def _clear_previous_decision(self) -> None:
+        """A decision belongs to its cycle: a new cycle must not inherit the previous one."""
+        state = self._ticker_state(self.ticker)
+        if state is not None and state.pop("decision", None) is not None:
             self.db.set_ticker_state(self.ticker, state, updated_ts=self.get_now_iso())
 
     def _pm_has_decided(self) -> bool:
-        row = self.db.get_ticker_state(self.ticker)
-        if not row or not row.get("state_json"):
-            return False
-        try:
-            decision = parse_state_json(row).get("decision")
-        except Exception:
-            return False
+        state = self._ticker_state(self.ticker)
+        decision = state.get("decision") if state is not None else None
         return isinstance(decision, dict) and decision.get("status") in ("accepted", "deferred")
 
     def _ensure_future_scheduled_task(self) -> None:
@@ -55,15 +68,10 @@ class CycleDecisionsMixin:
         sym = self.ticker.upper().strip()
         # Prefer the investment state's next_check_date (Dynamic Temporal Checkpoint).
         next_check_iso = None
-        try:
-            state = self.db.get_ticker_state(sym)
-            if state and state.get("state_json"):
-                doc = parse_state_json(state)
-                thesis = doc.get("thesis") if isinstance(doc, dict) else None
-                if isinstance(thesis, dict):
-                    next_check_iso = thesis.get("next_check_date")
-        except Exception:
-            next_check_iso = None
+        doc = self._ticker_state(sym)
+        thesis = doc.get("thesis") if doc is not None else None
+        if isinstance(thesis, dict):
+            next_check_iso = thesis.get("next_check_date")
 
         if next_check_iso:
             # Clamp to the configured min/max trading days and use the Office dedupe seam.
@@ -71,7 +79,8 @@ class CycleDecisionsMixin:
                 requested = datetime.fromisoformat(str(next_check_iso).replace("Z", "+00:00"))
                 if requested.tzinfo is None:
                     requested = requested.replace(tzinfo=UTC)
-            except Exception:
+            except ValueError:
+                logger.warning("Next check date %r of %s is not a date: checking from now", next_check_iso, sym)
                 requested = self.get_now()
             clamped = clamp_schedule_date(
                 requested=requested,
