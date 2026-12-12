@@ -19,7 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from storage.auth import resolve_data_dir
+from config import env as env_names
+from config.paths import resolve_data_dir
 from storage.control_secrets import (
     SECRET_KIND_BROKER,
     SECRET_KIND_CUSTOM,
@@ -44,8 +45,8 @@ ACCOUNT_ENV_KEYS = {
     "LLM_BASE_URL",
     "LLM_API_KEY",
     "LLM_MODEL",
-    "TRADING_AGENT_DB",
-    "TRADING_AGENT_ACCOUNT_LABEL",
+    env_names.DB,
+    env_names.ACCOUNT_LABEL,
 }
 
 ACCOUNT_ENV_PREFIXES = ("OPENBB_",)

@@ -10,6 +10,8 @@ from typing import TYPE_CHECKING, Any
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from config import env as env_names
+
 if TYPE_CHECKING:
     pass
 
@@ -47,7 +49,7 @@ class CustomKeyUpsert(BaseModel):
     value: str
 
 
-RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", "TRADING_AGENT_", "OPENBB_")
+RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", env_names.ENV_PREFIX, "OPENBB_")
 
 
 _CUSTOM_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")

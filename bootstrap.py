@@ -22,6 +22,7 @@ from config.office_settings import (
     load_office_settings,
     resolve_agent_llm,
 )
+from config.paths import resolve_db_path
 from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
 from execution.broker_adapters import AlpacaBracketAdapter, SafeBrokerReader
 from execution.order_flow import OrderFlow
@@ -34,25 +35,6 @@ from tools.environment import AgentEnvironment, BrokerReader, MarketData
 from workflows.office import Office
 
 logger = logging.getLogger(__name__)
-
-def resolve_db_path(env: Mapping[str, str] | None = None) -> Path:
-    """Single unified resolver for the OfficeDB database file path.
-
-    Defaults to ``<data_dir>/trading-agent.db`` where the data directory is
-    ``/data`` in the image (``TRADING_AGENT_DATA_DIR``) and ``./data`` in local
-    dev.  ``TRADING_AGENT_DB`` may still override the database file path (used
-    by tests with ``:memory:`` or tmp paths).
-    """
-    from storage.auth import data_dir as _data_dir
-
-    env_map = os.environ if env is None else env
-    path_str = env_map.get("TRADING_AGENT_DB")
-    if path_str:
-        if path_str == ":memory:":
-            return Path(":memory:")
-        return Path(path_str).resolve()
-    return _data_dir(env_map) / "trading-agent.db"
-
 
 def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettings:
     """Settings saved from the cockpit (settings_versions) win over the defaults at every start.

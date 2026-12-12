@@ -11,6 +11,7 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any
 
+from config import env as env_names
 from storage.account_env import account_env_mapping, migrate_legacy_store
 from storage.control import ControlStore
 from storage.control_secrets import SECRET_KIND_BROKER
@@ -135,7 +136,7 @@ class Supervisor:
         from runtime.core import Runtime
 
         env = account_env_mapping(account, self.store)
-        env["TRADING_AGENT_DB"] = account.db_path
+        env[env_names.DB] = account.db_path
         return Runtime.from_settings(env=env, account_label=account.name)
 
     # ------------------------------------------------------------------ restart

@@ -69,7 +69,7 @@ def create_app(
     to it directly.
     """
 
-    from storage.auth import data_dir as _data_dir
+    from config.paths import data_dir as _data_dir
 
     dd = Path(data_dir) if data_dir else _data_dir()
 

@@ -8,6 +8,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
+from config.defaults import DEFAULT_DATA_VENDORS
 from config.office_settings import (
     OfficeSettings,
     load_office_settings,
@@ -144,7 +145,8 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
     providers: dict[str, Callable[..., Any]] = {}
     env_map = os.environ if env is None else env
 
-    # Vendor per data type from office settings.
+    # Vendor per data type from office settings; built-in defaults when a key is unset or unreadable.
+    vendors = dict(DEFAULT_DATA_VENDORS)
     try:
         from config.settings_store import SettingsStore
 
@@ -152,31 +154,23 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         defaults = load_office_settings(toml_path) if toml_path.is_file() else OfficeSettings()
         # Choices made in the cockpit (settings_versions in the DB) prevail over the defaults.
         active = SettingsStore(db, defaults).active_dict()
-        vendor_prices = str(get_nested(active, "data.vendor.prices") or "yfinance")
-        vendor_fundamentals = str(get_nested(active, "data.vendor.fundamentals") or "yfinance")
-        vendor_news = str(get_nested(active, "data.vendor.news") or "alpaca")
-        vendor_macro = str(get_nested(active, "data.vendor.macro_calendar") or "nasdaq")
-        vendor_earnings = str(get_nested(active, "data.vendor.earnings_calendar") or "nasdaq")
-        vendor_macro_series = str(get_nested(active, "data.vendor.macro_series") or "fred")
-        vendor_fx = str(get_nested(active, "data.vendor.fx") or "yfinance")
-        vendor_insider = str(get_nested(active, "data.vendor.insider") or "sec")
-        vendor_ratios = str(get_nested(active, "data.vendor.ratios") or "yfinance")
-        vendor_ratings = str(get_nested(active, "data.vendor.ratings") or "yfinance")
-        vendor_securities = str(get_nested(active, "data.vendor.securities") or "yfinance")
-        vendor_sector_perf = str(get_nested(active, "data.vendor.sector_performance") or "yfinance")
+        vendors.update(
+            {kind: str(get_nested(active, f"data.vendor.{kind}") or default) for kind, default in DEFAULT_DATA_VENDORS.items()}
+        )
     except Exception:
-        vendor_prices = "yfinance"
-        vendor_fundamentals = "yfinance"
-        vendor_news = "alpaca"
-        vendor_macro = "nasdaq"
-        vendor_earnings = "nasdaq"
-        vendor_macro_series = "fred"
-        vendor_fx = "yfinance"
-        vendor_insider = "sec"
-        vendor_ratios = "yfinance"
-        vendor_ratings = "yfinance"
-        vendor_securities = "yfinance"
-        vendor_sector_perf = "yfinance"
+        vendors = dict(DEFAULT_DATA_VENDORS)
+    vendor_prices = vendors["prices"]
+    vendor_fundamentals = vendors["fundamentals"]
+    vendor_news = vendors["news"]
+    vendor_macro = vendors["macro_calendar"]
+    vendor_earnings = vendors["earnings_calendar"]
+    vendor_macro_series = vendors["macro_series"]
+    vendor_fx = vendors["fx"]
+    vendor_insider = vendors["insider"]
+    vendor_ratios = vendors["ratios"]
+    vendor_ratings = vendors["ratings"]
+    vendor_securities = vendors["securities"]
+    vendor_sector_perf = vendors["sector_performance"]
 
     # Shared objects for this account, built before the OpenBB try block so
     # they are available to the news branch even when OpenBB is unavailable.

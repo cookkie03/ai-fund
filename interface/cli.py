@@ -9,6 +9,9 @@ import sys
 from collections.abc import Callable, Sequence
 from typing import Any, TextIO
 
+from config import env as env_names
+from config.defaults import DEFAULT_RUNTIME_URL
+from config.env import env_value
 from config.office_settings import check_config
 from interface.cli_commands import (
     cmd_chat_show,
@@ -45,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--runtime",
         dest="runtime_url",
         default=None,
-        help="Runtime base URL (default: http://127.0.0.1:8765 or TRADING_AGENT_RUNTIME_URL)",
+        help=f"Runtime base URL (default: {DEFAULT_RUNTIME_URL} or {env_names.RUNTIME_URL})",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -256,10 +259,10 @@ def main(
     # All other commands use RuntimeClient
     base_url = (
         getattr(args, "runtime_url", None)
-        or os.environ.get("TRADING_AGENT_RUNTIME_URL")
-        or "http://127.0.0.1:8765"
+        or env_value(env_names.RUNTIME_URL)
+        or DEFAULT_RUNTIME_URL
     )
-    token = os.environ.get("TRADING_AGENT_API_TOKEN") or read_internal_token()
+    token = env_value(env_names.API_TOKEN) or read_internal_token()
 
     client = (
         client_factory()

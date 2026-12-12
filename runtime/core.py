@@ -10,6 +10,8 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from config import env as env_names
+from config.env import env_value
 from runtime.alert_jobs import PriceAlertJob
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.command_dispatch import HANDLER_MAP, RuntimeContext
@@ -112,14 +114,13 @@ class Runtime:
         account_label: str | None = None,
         env: Mapping[str, str] | None = None,
     ) -> None:
-        import os
 
         self.office = office
         self.broker_stream = broker_stream
         # One Runtime per broker account: the label tells clients which account this is.
         self.account_label = (
             account_label
-            or os.environ.get("TRADING_AGENT_ACCOUNT_LABEL", "").strip()
+            or (env_value(env_names.ACCOUNT_LABEL) or "").strip()
             or "default"
         )
         # Account-scoped environment (threaded from the supervisor so per-account

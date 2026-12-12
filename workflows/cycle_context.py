@@ -11,6 +11,7 @@ from agents.backend import (
     ChatMessage,
     StepResult,
 )
+from config.defaults import DEFAULT_LLM_EFFORT, DEFAULT_LLM_ENDPOINT, DEFAULT_LLM_MODEL
 from storage.registry import LlmCallRecord
 from workflows.cycle_rules import (
     ANALYST_AGENTS,
@@ -104,9 +105,9 @@ class CycleContextMixin:
                     pass
         except KeyError:
             prompt_hash = ""
-            model = "my-combo"
-            endpoint = "http://localhost:20128/v1"
-            effort = "medium"
+            model = DEFAULT_LLM_MODEL
+            endpoint = DEFAULT_LLM_ENDPOINT
+            effort = DEFAULT_LLM_EFFORT
             prompt = ""
 
         role = agent_name

@@ -9,6 +9,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from config import env as env_names
+
 
 def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
     """Secrets live next to the database, so they share its volume and survive rebuilds.
@@ -16,13 +18,13 @@ def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
     ``TRADING_AGENT_SECRETS_PATH`` overrides the location explicitly.
     """
     env_map = os.environ if env is None else env
-    explicit = (env_map.get("TRADING_AGENT_SECRETS_PATH") or "").strip()
+    explicit = (env_map.get(env_names.SECRETS_PATH) or "").strip()
     if explicit:
         return Path(explicit)
-    db_path = (env_map.get("TRADING_AGENT_DB") or "").strip()
+    db_path = (env_map.get(env_names.DB) or "").strip()
     if db_path and db_path != ":memory:":
         return Path(db_path).resolve().parent / "secrets.env"
-    from storage.auth import data_dir
+    from config.paths import data_dir
 
     return data_dir(env_map).resolve() / "secrets.env"
 

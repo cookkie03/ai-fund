@@ -9,7 +9,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from storage.auth import resolve_data_dir
+from config import env as env_names
+from config.paths import resolve_data_dir
 from storage.control import ACCOUNT_ENV_KEYS, ACCOUNT_ENV_PREFIXES, AccountRow, ControlStore
 from storage.control_secrets import (
     SECRET_KIND_BROKER,
@@ -93,8 +94,8 @@ def account_env_mapping(
             if value:
                 env_map[r["name"]] = value
 
-    env_map["TRADING_AGENT_DB"] = account.db_path
-    env_map["TRADING_AGENT_ACCOUNT_LABEL"] = account.name
+    env_map[env_names.DB] = account.db_path
+    env_map[env_names.ACCOUNT_LABEL] = account.name
     return env_map
 
 

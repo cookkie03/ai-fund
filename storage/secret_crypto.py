@@ -8,7 +8,7 @@ from pathlib import Path
 
 from cryptography.fernet import Fernet
 
-from storage.auth import resolve_data_dir
+from config.paths import resolve_data_dir
 
 
 def master_key_path(data_dir: Path | str | None = None) -> Path:

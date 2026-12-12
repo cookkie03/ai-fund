@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
+from config.defaults import DEFAULT_RUNTIME_URL
 from runtime.commands import CommandResult
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ class RuntimeClient:
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:8765",
+        base_url: str = DEFAULT_RUNTIME_URL,
         token: str | None = None,
         client: httpx.Client | None = None,
         timeout: float = 30.0,

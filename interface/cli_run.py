@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
-import os
 from collections.abc import Callable
 from typing import Any, TextIO
 
+from config import env as env_names
+from config.defaults import DEFAULT_API_HOST, DEFAULT_API_PORT
+from config.env import env_value
 from storage.auth import read_internal_token
 
 
@@ -17,12 +19,12 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
 
     import uvicorn
 
-    from bootstrap import resolve_db_path
+    from config.paths import resolve_db_path
     from runtime.http import create_app
 
-    host = getattr(args, "host", None) or os.environ.get("TRADING_AGENT_API_HOST", "0.0.0.0")
-    port = int(getattr(args, "port", None) or os.environ.get("TRADING_AGENT_API_PORT", "8765"))
-    token = getattr(args, "token", None) or os.environ.get("TRADING_AGENT_API_TOKEN") or read_internal_token()
+    host = getattr(args, "host", None) or env_value(env_names.API_HOST, default=DEFAULT_API_HOST)
+    port = int(getattr(args, "port", None) or env_value(env_names.API_PORT, default=str(DEFAULT_API_PORT)))
+    token = getattr(args, "token", None) or env_value(env_names.API_TOKEN) or read_internal_token()
 
     # Backwards-compatible single-runtime path (used by the CLI test hook).
     if runtime_factory is not None:
@@ -87,8 +89,8 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         return 0
 
     # Multi-account path: build the supervisor and start every configured account.
+    from config.paths import data_dir
     from runtime.supervisor import Supervisor
-    from storage.auth import data_dir
     from storage.control import ControlStore
 
     dd = Path(data_dir())

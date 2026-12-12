@@ -23,6 +23,7 @@ from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from config.paths import control_db_path, data_dir
 from storage.sqlite import connect
 
 SESSION_COOKIE_NAME = "ta_session"
@@ -38,40 +39,8 @@ _login_failures: dict[str, list[float]] = {}
 
 
 # ---------------------------------------------------------------------------
-# Data directory
+# Internal API token
 # ---------------------------------------------------------------------------
-
-def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
-    """Return the data directory.
-
-    Image default is ``/data`` (set via ``TRADING_AGENT_DATA_DIR`` in the
-    Dockerfile); local development falls back to ``./data`` relative to the
-    working directory.  ``TRADING_AGENT_DB`` may still override the database
-    *file* path (used by ``resolve_db_path`` for tests); it does not change the
-    data directory itself.
-
-    If ``env`` is a ``Path`` it is returned directly (used by tests and by
-    ``create_app`` which already resolved the directory).
-    """
-    if isinstance(env, Path):
-        return env
-    env_map = os.environ if env is None else env
-    explicit = (env_map.get("TRADING_AGENT_DATA_DIR") or "").strip()
-    if explicit:
-        return Path(explicit)
-    return Path("./data")
-
-
-def resolve_data_dir(path: Path | str | None = None) -> Path:
-    """An explicit data directory as a Path, or the default one from :func:`data_dir`."""
-    if isinstance(path, (Path, str)):
-        return Path(path)
-    return data_dir()
-
-
-def control_db_path(env: Mapping[str, str] | None | Path = None) -> Path:
-    return data_dir(env) / "control.db"
-
 
 def internal_token_path(env: Mapping[str, str] | None | Path = None) -> Path:
     return data_dir(env) / "internal-token"
