@@ -1,1 +1,1 @@
-"""Trading Agent: modular order execution application."""
+"""AI Fund: modular order execution application."""

@@ -48,7 +48,7 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
 
         rt: Runtime = runtime_factory()
         out.write(
-            f"Starting Trading Agent Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
+            f"Starting AI Fund Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
         )
         out.flush()
         app = create_app(rt, token=token, host=host)
@@ -107,7 +107,7 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         return 1
 
     out.write(
-        f"Starting Trading Agent Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
+        f"Starting AI Fund Runtime on {host}:{port}... Press Ctrl+C to stop.\n"
     )
     out.flush()
 

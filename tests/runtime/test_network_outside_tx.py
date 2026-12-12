@@ -1,4 +1,4 @@
-"""Test R2: Broker network calls occur outside DB transactions; 2-phase order approval; async RefreshData."""
+"""Broker network calls occur outside DB transactions; 2-phase order approval; async RefreshData."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from runtime.core import Runtime
 from storage.office_db import OfficeDB
 
 
-def test_r2_approve_order_broker_call_outside_tx_and_persists_submitting(tmp_path):
+def test_approve_order_broker_call_outside_tx_and_persists_submitting(tmp_path):
     """When ApproveOrder is executed, broker.submit_bracket runs with tx_depth == 0.
 
     If the broker call fails, the order is NOT rolled back from DB: it retains
@@ -97,7 +97,7 @@ def test_r2_approve_order_broker_call_outside_tx_and_persists_submitting(tmp_pat
     assert saved["status"] in ("submitting", "rejected")
 
 
-def test_r2_refresh_data_is_asynchronous(tmp_path):
+def test_refresh_data_is_asynchronous(tmp_path):
     """RefreshData must return immediately (non-blocking) and produce data.refreshed event asynchronously."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -130,7 +130,7 @@ def test_r2_refresh_data_is_asynchronous(tmp_path):
     assert "data.refreshed" in types
 
 
-def test_r2_halt_broker_call_outside_tx(tmp_path):
+def test_halt_broker_call_outside_tx(tmp_path):
     """Halt broker cancel calls must run outside DB transaction (depth == 0)."""
     db = OfficeDB(tmp_path / "test.db")
     tx_depths_during_cancel = []

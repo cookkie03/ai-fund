@@ -1,4 +1,4 @@
-# Trading Agent
+# AI Fund
 
 ## Language: English only
 

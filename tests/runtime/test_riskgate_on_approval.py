@@ -1,4 +1,4 @@
-"""Test R7: Fresh RiskGateContext evaluation upon order approval."""
+"""Fresh RiskGateContext evaluation upon order approval."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _make_pos(symbol: str) -> Position:
     )
 
 
-def test_r7_approve_order_reruns_risk_gate_and_blocks_if_portfolio_limits_violated(tmp_path):
+def test_approve_order_reruns_risk_gate_and_blocks_if_portfolio_limits_violated(tmp_path):
     """If portfolio conditions worsen before approval (e.g. cash depleted), approval must be rejected by Risk Gate."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()

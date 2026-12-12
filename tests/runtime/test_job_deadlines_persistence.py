@@ -1,4 +1,4 @@
-"""Test R5: Jobs calculate exact deadlines (not fixed periodic intervals) and persist run history."""
+"""Jobs calculate exact deadlines (not fixed periodic intervals) and persist run history."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
 
-def test_r5_job_run_persistence_across_runtime_restart(tmp_path):
+def test_job_run_persistence_across_runtime_restart(tmp_path):
     """Job run timestamps are persisted via event log and survive Runtime restart."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -51,7 +51,7 @@ def test_r5_job_run_persistence_across_runtime_restart(tmp_path):
     assert retention_job2.next_run(now_plus_5d) == now + timedelta(days=7)
 
 
-def test_r5_expire_pending_job_deadlines(tmp_path):
+def test_expire_pending_job_deadlines(tmp_path):
     """ExpirePendingOrdersJob returns None if no pending orders, or earliest expiration."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -79,7 +79,7 @@ def test_r5_expire_pending_job_deadlines(tmp_path):
     assert next_due == datetime(2026, 6, 1, 20, 0, 0, tzinfo=UTC)
 
 
-def test_r5_release_queued_orders_job_deadlines(tmp_path):
+def test_release_queued_orders_job_deadlines(tmp_path):
     """ReleaseQueuedOrdersJob returns None if no queued orders, or runs now
     (never based on next_open) when queued orders exist."""
     db = OfficeDB(tmp_path / "test.db")

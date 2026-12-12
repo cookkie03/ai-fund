@@ -1,4 +1,4 @@
-"""Test N2: Distinction between network timeout (submitting) and explicit broker rejection (rejected)."""
+"""Distinction between network timeout (submitting) and explicit broker rejection (rejected)."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def _make_draft() -> OrderDraft:
     )
 
 
-def test_n2_network_timeout_found_immediately_by_client_id(tmp_path):
+def test_network_timeout_found_immediately_by_client_id(tmp_path):
     """If submit_bracket times out but find_by_client_id finds it immediately, order is submitted."""
     db = OfficeDB(tmp_path / "n2_found.db")
     fake_broker = FakeBracketBroker()
@@ -67,7 +67,7 @@ def test_n2_network_timeout_found_immediately_by_client_id(tmp_path):
     assert saved["broker_order_id"] == fake_broker.client_map["cid_n2_immediate"]
 
 
-def test_n2_network_timeout_broker_unreachable_stays_submitting_then_reconciled(tmp_path):
+def test_network_timeout_broker_unreachable_stays_submitting_then_reconciled(tmp_path):
     """If submit_bracket times out and broker is unreachable, order stays submitting until sync."""
     db = OfficeDB(tmp_path / "n2_unreachable.db")
     fake_broker = FakeBracketBroker()
@@ -113,7 +113,7 @@ def test_n2_network_timeout_broker_unreachable_stays_submitting_then_reconciled(
     assert saved_after["broker_order_id"] == "b_n2_reconcile"
 
 
-def test_n2_explicit_broker_rejection_marks_rejected(tmp_path):
+def test_explicit_broker_rejection_marks_rejected(tmp_path):
     """If broker explicitly rejects order (4xx / BrokerError), order is marked rejected."""
     db = OfficeDB(tmp_path / "n2_rejection.db")
     fake_broker = FakeBracketBroker()

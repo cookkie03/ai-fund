@@ -1,4 +1,4 @@
-"""Test N1: Reconciliation must not close open trades when position is present via SafeBrokerReader."""
+"""Reconciliation must not close open trades when position is present via SafeBrokerReader."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
 
-def test_n1_safe_broker_reader_positions_do_not_close_open_trade(tmp_path):
+def test_safe_broker_reader_positions_do_not_close_open_trade(tmp_path):
     """SafeBrokerReader returns dicts with 'qty'.
 
     OrderFlow.sync_broker_orders must recognize them and keep the open Trade open!
@@ -90,7 +90,7 @@ def test_n1_safe_broker_reader_positions_do_not_close_open_trade(tmp_path):
     assert trade["closed_ts"] is None
 
 
-def test_n1_reader_failure_does_not_touch_open_trades(tmp_path):
+def test_reader_failure_does_not_touch_open_trades(tmp_path):
     """If broker reader fails (e.g. network/auth error), trades must NOT be closed."""
     db = OfficeDB(tmp_path / "n1_err.db")
     event_log = EventLog(db)
@@ -131,7 +131,7 @@ def test_n1_reader_failure_does_not_touch_open_trades(tmp_path):
     assert trade["closed_ts"] is None
 
 
-def test_n1_closed_position_reconstructs_real_exit_fill_from_legs(tmp_path):
+def test_closed_position_reconstructs_real_exit_fill_from_legs(tmp_path):
     """When position is closed at broker, reconciliation reconstructs exit fill from filled leg."""
     db = OfficeDB(tmp_path / "n1_legs.db")
     event_log = EventLog(db)
@@ -187,7 +187,7 @@ def test_n1_closed_position_reconstructs_real_exit_fill_from_legs(tmp_path):
     assert trade["exit_price"] == 175.0
 
 
-def test_n1_closed_position_without_fill_uses_reconciled_unknown_and_inbox(tmp_path):
+def test_closed_position_without_fill_uses_reconciled_unknown_and_inbox(tmp_path):
     """When position closed but no fill is reconstructable, use reconciled_unknown and add inbox message."""
     db = OfficeDB(tmp_path / "n1_unknown.db")
     event_log = EventLog(db)

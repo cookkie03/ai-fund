@@ -1,4 +1,4 @@
-"""Test R9: Scheduler avoids busy-loop when overdue tasks cannot be delivered."""
+"""Scheduler avoids busy-loop when overdue tasks cannot be delivered."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from storage.office_db import OfficeDB
 from tests.runtime.test_scheduler import FakeWaiter
 
 
-def test_r9_scheduler_does_not_busy_loop_when_no_free_slot(tmp_path):
+def test_scheduler_does_not_busy_loop_when_no_free_slot(tmp_path):
     """When a task is due but all slots are busy (cycles running), scheduler does NOT
     sleep with timeout=0 (busy loop). It applies the safe 1s backoff instead."""
     db = OfficeDB(tmp_path / "test.db")

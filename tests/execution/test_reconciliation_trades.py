@@ -1,4 +1,4 @@
-"""Test R4: Broker reconciliation creates and closes Trades for offline fills."""
+"""Broker reconciliation creates and closes Trades for offline fills."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def _make_position(symbol: str, qty: Decimal, price: Decimal) -> Position:
     )
 
 
-def test_r4_reconciliation_creates_trade_for_offline_entry_fill(tmp_path):
+def test_reconciliation_creates_trade_for_offline_entry_fill(tmp_path):
     """When a submitted order fills while offline, reconciliation creates the Trade and emits events."""
     db = OfficeDB(tmp_path / "test.db")
     event_log = EventLog(db)
@@ -109,7 +109,7 @@ def test_r4_reconciliation_creates_trade_for_offline_entry_fill(tmp_path):
     assert "trade.opened" in event_types
 
 
-def test_r4_reconciliation_closes_trade_for_offline_exit_fill(tmp_path):
+def test_reconciliation_closes_trade_for_offline_exit_fill(tmp_path):
     """When an open trade position is closed at the broker while offline, reconciliation closes the Trade."""
     db = OfficeDB(tmp_path / "test.db")
     event_log = EventLog(db)
@@ -172,7 +172,7 @@ def test_r4_reconciliation_closes_trade_for_offline_exit_fill(tmp_path):
     assert "trade.closed" in event_types
 
 
-def test_r4_reconciliation_is_idempotent(tmp_path):
+def test_reconciliation_is_idempotent(tmp_path):
     """Calling sync_broker_orders multiple times does not produce duplicate trades or events."""
     db = OfficeDB(tmp_path / "test.db")
     event_log = EventLog(db)

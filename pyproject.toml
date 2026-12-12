@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "trading-agent"
+name = "ai-fund"
 version = "0.1.0"
 description = "Modular paper-trading application"
 readme = "README.md"

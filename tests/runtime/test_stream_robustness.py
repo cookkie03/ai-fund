@@ -1,4 +1,4 @@
-"""Test R3: Broker stream reconnect loop with backoff and reconciliation, real connected state, paper derivation."""
+"""Broker stream reconnect loop with backoff and reconciliation, real connected state, paper derivation."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from runtime.core import Runtime
 from storage.office_db import OfficeDB
 
 
-def test_r3_stream_implements_protocol():
+def test_stream_implements_protocol():
     """AlpacaTradeUpdateStream must implement BrokerUpdateStream protocol."""
     stream = AlpacaTradeUpdateStream(
         api_key="key",
@@ -22,7 +22,7 @@ def test_r3_stream_implements_protocol():
     assert stream.connected is False
 
 
-def test_r3_reconnection_loop_calls_reconcile_on_each_connect():
+def test_reconnection_loop_calls_reconcile_on_each_connect():
     """Stream reconnects after error and triggers reconciliation callback each time."""
     reconcile_calls = []
 
@@ -68,7 +68,7 @@ def test_r3_reconnection_loop_calls_reconcile_on_each_connect():
     assert len(reconcile_calls) >= 2
 
 
-def test_r3_health_reports_real_connection_state_changes(tmp_path):
+def test_health_reports_real_connection_state_changes(tmp_path):
     """Health reports connected=True only when stream is truly active, and False when stopped."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)

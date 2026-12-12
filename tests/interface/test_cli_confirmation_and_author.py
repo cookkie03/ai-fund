@@ -1,4 +1,4 @@
-"""Test R11: CLI confirmations, author=user for Say, HMAC token comparison."""
+"""CLI confirmations, author=user for Say, HMAC token comparison."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
 
-def test_r11_say_records_author_user_and_actor_in_event(tmp_path):
+def test_say_records_author_user_and_actor_in_event(tmp_path):
     """Say command must store author as 'user', while event records the actor."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -45,7 +45,7 @@ def test_r11_say_records_author_user_and_actor_in_event(tmp_path):
     assert event.actor == "cli"
 
 
-def test_r11_halt_and_resume_require_confirmation_or_yes_flag(tmp_path):
+def test_halt_and_resume_require_confirmation_or_yes_flag(tmp_path):
     """Halt and resume must cancel when unconfirmed, and succeed when confirmed with -y / --yes."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()
@@ -79,7 +79,7 @@ def test_r11_halt_and_resume_require_confirmation_or_yes_flag(tmp_path):
     assert office.halt.is_halted() is False
 
 
-def test_r11_orders_approve_requires_confirmation_or_yes_flag(tmp_path):
+def test_orders_approve_requires_confirmation_or_yes_flag(tmp_path):
     """Orders approve must require confirmation or --yes."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()

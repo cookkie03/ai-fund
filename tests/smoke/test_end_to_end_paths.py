@@ -1,4 +1,4 @@
-"""Final verification smoke test for review R1-R12 requirements."""
+"""Smoke test of the end-to-end paths: broker config, reconciliation, risk gate on approval, events and CLI."""
 
 from __future__ import annotations
 

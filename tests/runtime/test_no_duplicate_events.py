@@ -1,4 +1,4 @@
-"""Test R6: Commands produce exactly one domain event (no duplicate emissions between handler and domain)."""
+"""Commands produce exactly one domain event (no duplicate emissions between handler and domain)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.fakes.bracket_broker import FakeBracketBroker
 from tests.fakes.broker import EmptyBroker
 
 
-def test_r6_halt_and_resume_emit_exactly_one_event_each(tmp_path):
+def test_halt_and_resume_emit_exactly_one_event_each(tmp_path):
     """Halt and Resume commands must emit exactly one halt.changed event each."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()
@@ -37,7 +37,7 @@ def test_r6_halt_and_resume_emit_exactly_one_event_each(tmp_path):
     assert halt_events_after[1].payload.get("halted") is False
 
 
-def test_r6_approve_order_emits_exactly_one_order_approved_event(tmp_path):
+def test_approve_order_emits_exactly_one_order_approved_event(tmp_path):
     """ApproveOrder command must emit exactly one order.approved event."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()
@@ -92,7 +92,7 @@ def test_r6_approve_order_emits_exactly_one_order_approved_event(tmp_path):
     assert approved_events[0].payload.get("order_id") == outcome.order_id
 
 
-def test_r6_reject_order_emits_exactly_one_order_rejected_event(tmp_path):
+def test_reject_order_emits_exactly_one_order_rejected_event(tmp_path):
     """RejectOrder command must emit exactly one order.rejected event."""
     db = OfficeDB(tmp_path / "test.db")
     fake_broker = FakeBracketBroker()

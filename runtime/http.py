@@ -86,7 +86,7 @@ def create_app(
     if token is None:
         token = ensure_internal_token(dd)
 
-    app = FastAPI(title="Trading Agent Runtime API", version="0.1.0")
+    app = FastAPI(title="AI Fund Runtime API", version="0.1.0")
 
     def _resolve_runtime(request: Request, account_id: str | None = None) -> Runtime:
         """Returns the Runtime to use for the request, or raises 503.

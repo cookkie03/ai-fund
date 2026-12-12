@@ -1,4 +1,4 @@
-"""Test R8: SSE subscribe-before-replay, slow client disconnect on full queue, async bridge."""
+"""SSE subscribe-before-replay, slow client disconnect on full queue, async bridge."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from runtime.http import create_app
 from storage.office_db import OfficeDB
 
 
-def test_r8_sse_subscribe_before_replay_no_holes_or_duplicates(tmp_path):
+def test_sse_subscribe_before_replay_no_holes_or_duplicates(tmp_path):
     """Events committed while replay is processing must be received without holes or duplicates."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -44,7 +44,7 @@ def test_r8_sse_subscribe_before_replay_no_holes_or_duplicates(tmp_path):
     assert ids == [1, 2, 3]
 
 
-def test_r8_sse_slow_client_disconnects_on_queue_overflow(tmp_path):
+def test_sse_slow_client_disconnects_on_queue_overflow(tmp_path):
     """When a client does not consume fast enough and the queue fills, SSE stream disconnects."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)

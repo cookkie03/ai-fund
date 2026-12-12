@@ -1,6 +1,6 @@
 # Runtime API (Cockpit & Dashboard Backend)
 
-The Trading Agent single-writer Runtime process exposes an HTTP and Server-Sent Events (SSE) API designed to feed the frontend cockpit and external thin clients (CLI, Telegram).
+The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events (SSE) API designed to feed the frontend cockpit and external thin clients (CLI, Telegram).
 
 ## 1. Architecture
 

@@ -1,4 +1,4 @@
-"""Test N3: Local command handlers run in a single atomic transaction with command.accepted.
+"""Local command handlers run in a single atomic transaction with command.accepted.
 
 Network command handlers (ApproveOrder, Halt) maintain the split to avoid holding DB lock.
 """
@@ -14,7 +14,7 @@ from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
 
-def test_n3_local_command_say_is_atomic_with_command_accepted(tmp_path):
+def test_local_command_say_is_atomic_with_command_accepted(tmp_path):
     """Say handler runs in the same transaction as command.accepted."""
     db = OfficeDB(tmp_path / "n3_say.db")
     office = build_test_office(db=db)
@@ -43,7 +43,7 @@ def test_n3_local_command_say_is_atomic_with_command_accepted(tmp_path):
     assert len(messages) == 0, "Message was committed despite command.accepted failure!"
 
 
-def test_n3_local_command_enqueue_task_is_atomic(tmp_path):
+def test_local_command_enqueue_task_is_atomic(tmp_path):
     """EnqueueTask is atomic with command.accepted."""
     db = OfficeDB(tmp_path / "n3_task.db")
     office = build_test_office(db=db)
@@ -69,7 +69,7 @@ def test_n3_local_command_enqueue_task_is_atomic(tmp_path):
     assert len(tasks) == 0, "Scheduled task was committed despite command.accepted failure!"
 
 
-def test_n3_network_commands_keep_tx_depth_zero_during_network(tmp_path):
+def test_network_commands_keep_tx_depth_zero_during_network(tmp_path):
     """Network commands (ApproveOrder, Halt) do NOT hold DB transaction during network call."""
     db = OfficeDB(tmp_path / "n3_net.db")
     fake_broker = FakeBracketBroker()

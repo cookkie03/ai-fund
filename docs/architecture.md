@@ -66,7 +66,7 @@ Proposal: modular monolith, explicit composition in one place. Reevaluate dynami
 It is a growth map, not a list of directories to create immediately.
 
 ```text
-trading-agent/
+ai-fund/
 ├── .agents/skills/                 # Matt Pocock skills and other relevant ones
 ├── AGENTS.md
 ├── README.md

@@ -1,4 +1,4 @@
-"""Test R1: Broker stream configuration, startup reconciliation without stream, and health reporting."""
+"""Broker stream configuration, startup reconciliation without stream, and health reporting."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from runtime.core import Runtime
 from storage.office_db import OfficeDB
 
 
-def test_r1_from_settings_reads_alpaca_api_key_and_secret(tmp_path):
+def test_from_settings_reads_alpaca_api_key_and_secret(tmp_path):
     """Runtime.from_settings must read ALPACA_API_KEY and ALPACA_SECRET_KEY, not APCA_*."""
     env = {
         "ALPACA_API_KEY": "test_alpaca_key",
@@ -29,7 +29,7 @@ def test_r1_from_settings_reads_alpaca_api_key_and_secret(tmp_path):
         assert call_kwargs.get("trading_url") == "https://paper-api.alpaca.markets/v2"
 
 
-def test_r1_startup_reconciles_even_without_stream(tmp_path):
+def test_startup_reconciles_even_without_stream(tmp_path):
     """Runtime.start() must run broker reconciliation even when broker_stream is None."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)
@@ -45,7 +45,7 @@ def test_r1_startup_reconciles_even_without_stream(tmp_path):
         rt.stop()
 
 
-def test_r1_health_reports_broker_state_when_stream_fails(tmp_path):
+def test_health_reports_broker_state_when_stream_fails(tmp_path):
     """If broker credentials exist but stream fails to connect, health() must report it."""
     db = OfficeDB(tmp_path / "test.db")
     office = build_test_office(db=db)

@@ -1,4 +1,4 @@
-"""Command Line Interface for the Trading Agent Office (Thin Client)."""
+"""Command line interface of the AI Fund office (thin client over the Runtime)."""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # 1. run
-    p_run = subparsers.add_parser("run", help="Run the Trading Agent Runtime process")
+    p_run = subparsers.add_parser("run", help="Run the AI Fund Runtime process")
     p_run.add_argument("--poll-interval", type=float, default=None, help=argparse.SUPPRESS)
     p_run.add_argument("--host", default=None, help="Host to bind API")
     p_run.add_argument("--port", type=int, default=None, help="Port to bind API")

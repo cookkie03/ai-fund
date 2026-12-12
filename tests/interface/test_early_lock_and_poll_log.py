@@ -1,4 +1,4 @@
-"""Test R10: Early process lock before building office/migrating DB, clean error message on collision, removal of poll interval log."""
+"""Early process lock before building office/migrating DB, clean error message on collision, removal of poll interval log."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 from interface.cli import main
 
 
-def test_r10_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path, monkeypatch):
+def test_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path, monkeypatch):
     """When a lock is held, `run` exits with code != 0 and clean error, without building office."""
     db_path = tmp_path / "colliding.db"
     lock_path = db_path.with_suffix(".db.lock")
@@ -45,7 +45,7 @@ def test_r10_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path,
         lock_file.close()
 
 
-def test_r10_startup_output_does_not_contain_poll_interval(tmp_path, monkeypatch):
+def test_startup_output_does_not_contain_poll_interval(tmp_path, monkeypatch):
     """CLI run output must not mention poll interval."""
     db_path = tmp_path / "clean_start.db"
     monkeypatch.setenv("TRADING_AGENT_DB", str(db_path))
