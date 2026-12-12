@@ -41,7 +41,7 @@ class NewsProtocol(Protocol):
     def get_news(self, symbol: str, start: datetime, end: datetime) -> Any: ...
 
 
-def adapt_market_data_provider(provider: Any) -> Callable[..., Any]:
+def adapt_market_data_provider(provider: MarketDataProtocol) -> Callable[..., Any]:
     """Wrap a MarketDataProtocol instance into a DataCache fetcher callable."""
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
@@ -67,7 +67,7 @@ def adapt_market_data_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
-def adapt_fundamentals_provider(provider: Any) -> Callable[..., Any]:
+def adapt_fundamentals_provider(provider: FundamentalsProtocol) -> Callable[..., Any]:
     """Wrap a FundamentalsProtocol instance into a DataCache fetcher callable."""
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
@@ -80,7 +80,7 @@ def adapt_fundamentals_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
-def adapt_news_provider(provider: Any, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
+def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
     """Wrap a NewsProtocol instance into a DataCache fetcher callable.
 
     When ``siblings`` is given, issuer-level news is fetched for the canonical

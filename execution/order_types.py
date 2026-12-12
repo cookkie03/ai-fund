@@ -90,10 +90,6 @@ class Outcome:
     def is_queued(self) -> bool:
         return self.status == "queued"
 
-    @property
-    def is_superseded(self) -> bool:
-        return self.status == "superseded"
-
 
 def draft_to_dict(draft: OrderDraft) -> dict[str, Any]:
     return {
