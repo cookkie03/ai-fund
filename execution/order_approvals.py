@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import logging
-from decimal import Decimal
 
 from execution.order_draft import OrderDraft, parse_draft_json
 from execution.order_types import (
     Outcome,
     draft_from_dict,
+    gate_order_for,
 )
 from execution.risk_gate import (
-    GateOrder,
     RiskGateContext,
     run_risk_gate,
 )
@@ -69,28 +68,7 @@ class OrderApprovalsMixin:
             # Re-run Risk Gate if fresh context provided
             if ctx is not None:
                 sector = ctx.sector_map.get(order["ticker"], "")
-                if draft.side == "buy":
-                    gate_order = GateOrder(
-                        symbol=draft.symbol,
-                        side="buy",
-                        quantity=draft.quantity,
-                        entry=draft.entry,
-                        stop=draft.stop if draft.stop is not None else Decimal("1"),
-                        take_profit=draft.take_profit
-                        if draft.take_profit is not None
-                        else Decimal("1"),
-                        sector=sector,
-                    )
-                else:
-                    gate_order = GateOrder(
-                        symbol=draft.symbol,
-                        side="sell",
-                        quantity=draft.quantity,
-                        entry=draft.entry,
-                        stop=draft.entry,
-                        take_profit=draft.entry,
-                        sector=sector,
-                    )
+                gate_order = gate_order_for(draft, sector)
 
                 gate_res = run_risk_gate(gate_order, ctx)
                 if not gate_res.allowed:

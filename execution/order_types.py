@@ -7,6 +7,7 @@ from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 
 from execution.order_draft import OrderDraft
+from execution.risk_gate import GateOrder
 
 
 @runtime_checkable
@@ -116,4 +117,31 @@ def draft_from_dict(d: dict[str, Any]) -> OrderDraft:
         risk_reward=Decimal(str(d["risk_reward"])) if d.get("risk_reward") is not None else None,
         risk_amount=Decimal(str(d["risk_amount"])) if d.get("risk_amount") is not None else None,
         notional=Decimal(str(d["notional"])),
+    )
+
+
+def gate_order_for(draft: OrderDraft, sector: str) -> GateOrder:
+    """The Risk Gate view of a draft.
+
+    A buy without stop or target uses 1 as placeholder; a sell closes an open position, so
+    stop and target (which GateOrder requires positive) are set to the entry price.
+    """
+    if draft.side == "buy":
+        return GateOrder(
+            symbol=draft.symbol,
+            side="buy",
+            quantity=draft.quantity,
+            entry=draft.entry,
+            stop=draft.stop if draft.stop is not None else Decimal("1"),
+            take_profit=draft.take_profit if draft.take_profit is not None else Decimal("1"),
+            sector=sector,
+        )
+    return GateOrder(
+        symbol=draft.symbol,
+        side="sell",
+        quantity=draft.quantity,
+        entry=draft.entry,
+        stop=draft.entry,
+        take_profit=draft.entry,
+        sector=sector,
     )

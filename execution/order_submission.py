@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import logging
 import uuid
-from decimal import Decimal
 
 from execution.order_draft import OrderDraft
 from execution.order_types import (
     Outcome,
     draft_to_dict,
+    gate_order_for,
     is_explicit_rejection,
 )
 from execution.risk_gate import (
-    GateOrder,
     RiskGateContext,
     RiskGateResult,
     run_risk_gate,
@@ -48,30 +47,7 @@ class OrderSubmissionMixin:
 
             # 2. Build GateOrder for Risk Gate evaluation
             sector = ctx.sector_map.get(ticker.upper(), "")
-            if draft.side == "buy":
-                gate_order = GateOrder(
-                    symbol=draft.symbol,
-                    side="buy",
-                    quantity=draft.quantity,
-                    entry=draft.entry,
-                    stop=draft.stop if draft.stop is not None else Decimal("1"),
-                    take_profit=draft.take_profit
-                    if draft.take_profit is not None
-                    else Decimal("1"),
-                    sector=sector,
-                )
-            else:
-                # Sell on open position
-                # stop and take_profit must be positive in GateOrder.__post_init__
-                gate_order = GateOrder(
-                    symbol=draft.symbol,
-                    side="sell",
-                    quantity=draft.quantity,
-                    entry=draft.entry,
-                    stop=draft.entry,
-                    take_profit=draft.entry,
-                    sector=sector,
-                )
+            gate_order = gate_order_for(draft, sector)
 
             # 3. Evaluate Risk Gate
             gate_res: RiskGateResult = run_risk_gate(gate_order, ctx)
