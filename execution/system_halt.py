@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from execution.order_types import BracketBroker
 from storage.office_db import OfficeDB, utc_now_iso
+
+logger = logging.getLogger(__name__)
 
 
 class SystemHalt:
@@ -83,8 +86,19 @@ class SystemHalt:
                 if b_id:
                     try:
                         self._broker.cancel(b_id)
-                    except Exception:
-                        pass
+                    except Exception as exc:
+                        # The order may still be live at the broker: keep its status so the broker
+                        # sync reconciles it, and tell the operator.
+                        logger.warning("Halt could not cancel order %s at the broker: %s", b_id, exc)
+                        self._db.insert_order_event(
+                            order_id, "cancel_failed", {"reason": "System halt", "error": str(exc)}, ts=ts
+                        )
+                        self._db.add_inbox(
+                            "cancel_failed",
+                            f"Halt could not cancel order {row['client_order_id']} at the broker: {exc}",
+                            ts=ts,
+                        )
+                        continue
                 self._db.update_order_status(order_id, status="cancelled")
                 self._db.insert_order_event(
                     order_id,
