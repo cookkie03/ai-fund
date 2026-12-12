@@ -204,7 +204,8 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     rt = Runtime(office=office)
     conv_id = db.create_bridge_conversation(title="Test Stocks")
 
-    from runtime.bridge_tools import CAPITAL_COMMAND_MODELS, build_bridge_tools
+    from runtime.bridge_capital_tools import CAPITAL_COMMAND_MODELS
+    from runtime.bridge_tools import build_bridge_tools
 
     # 1. Negative test: Capital commands are NOT in the Bridge tools catalog directly
     tools = build_bridge_tools(rt, conversation_id=conv_id)

@@ -189,7 +189,7 @@ def handle_bridge_action_decide(
         return CommandResult(ok=True, data={"action_id": cmd.action_id, "status": "dismissed"})
 
     # decision == "confirm"
-    from runtime.bridge_tools import CAPITAL_COMMAND_MODELS
+    from runtime.bridge_capital_tools import CAPITAL_COMMAND_MODELS
 
     cmd_name = action["command"]
     cmd_cls = CAPITAL_COMMAND_MODELS.get(cmd_name)
