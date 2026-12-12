@@ -24,7 +24,7 @@ def missing_for_account(store, account) -> list[str]:
     missing: list[str] = []
     if not account.broker_url:
         missing.append("broker_url")
-    from storage.control import SECRET_KIND_BROKER
+    from storage.control_secrets import SECRET_KIND_BROKER
     if not store.get_secret(account.id, SECRET_KIND_BROKER, "api_key"):
         missing.append("broker_key")
     if not store.get_secret(account.id, SECRET_KIND_BROKER, "secret_key"):
@@ -48,7 +48,7 @@ def run_account_test(
     import httpx
 
     if target == "broker":
-        from storage.control import SECRET_KIND_BROKER
+        from storage.control_secrets import SECRET_KIND_BROKER
         api_key = store.get_secret(account_id, SECRET_KIND_BROKER, "api_key")
         secret_key = store.get_secret(account_id, SECRET_KIND_BROKER, "secret_key")
         account = store.get_account(account_id)
@@ -66,7 +66,7 @@ def run_account_test(
 
     if target.startswith("llm:"):
         endpoint_name = target[len("llm:"):]
-        from storage.control import SECRET_KIND_LLM
+        from storage.control_secrets import SECRET_KIND_LLM
 
         endpoints = store.list_llm_endpoints(account_id)
         endpoint = next((e for e in endpoints if e["name"] == endpoint_name), None)
@@ -87,7 +87,7 @@ def run_account_test(
 
     if target.startswith("vendor:"):
         vendor = target[len("vendor:"):]
-        from storage.control import SECRET_KIND_VENDOR
+        from storage.control_secrets import SECRET_KIND_VENDOR
 
         creds = [
             r for r in store.list_secret_last4(account_id)

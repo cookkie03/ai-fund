@@ -68,14 +68,13 @@ def register_account_routes(
     app: FastAPI, dd: Any, store: Any, supervisor: Any, verify_auth: Any
 ) -> None:
     """Account management: accounts, their LLM endpoints, vendor credentials, custom keys, restart and connection tests."""
-    from storage.control import (
-        ACCOUNT_ID_PREFIX,
+    from storage.account_env import account_env_mapping
+    from storage.control import ACCOUNT_ID_PREFIX, account_db_path
+    from storage.control_secrets import (
         SECRET_KIND_BROKER,
         SECRET_KIND_CUSTOM,
         SECRET_KIND_LLM,
         SECRET_KIND_VENDOR,
-        account_db_path,
-        account_env_mapping,
     )
 
     def _account_status(account_id: str) -> dict[str, Any] | None:

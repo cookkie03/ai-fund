@@ -9,15 +9,13 @@ from unittest.mock import patch
 import pytest
 
 from runtime.supervisor import Supervisor
-from storage.control import (
-    ACCOUNT_ID_PREFIX,
+from storage.account_env import account_env_mapping
+from storage.control import ACCOUNT_ID_PREFIX, ControlStore, account_db_path
+from storage.control_secrets import (
     SECRET_KIND_BROKER,
     SECRET_KIND_CUSTOM,
     SECRET_KIND_LLM,
     SECRET_KIND_VENDOR,
-    ControlStore,
-    account_db_path,
-    account_env_mapping,
 )
 
 # ---------------------------------------------------------------------------
@@ -133,7 +131,7 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "openrouter/free")
 
     store = ControlStore(data_dir)
-    from storage.control import migrate_legacy_store
+    from storage.account_env import migrate_legacy_store
     account = migrate_legacy_store(store, data_dir)
     assert account is not None
     assert account.name == "Main"

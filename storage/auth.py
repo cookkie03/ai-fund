@@ -62,6 +62,13 @@ def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
     return Path("./data")
 
 
+def resolve_data_dir(path: Path | str | None = None) -> Path:
+    """An explicit data directory as a Path, or the default one from :func:`data_dir`."""
+    if isinstance(path, (Path, str)):
+        return Path(path)
+    return data_dir()
+
+
 def control_db_path(env: Mapping[str, str] | None | Path = None) -> Path:
     return data_dir(env) / "control.db"
 

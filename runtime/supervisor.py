@@ -11,12 +11,9 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any
 
-from storage.control import (
-    SECRET_KIND_BROKER,
-    ControlStore,
-    account_env_mapping,
-    migrate_legacy_store,
-)
+from storage.account_env import account_env_mapping, migrate_legacy_store
+from storage.control import ControlStore
+from storage.control_secrets import SECRET_KIND_BROKER
 from storage.office_db import utc_now_iso
 
 if TYPE_CHECKING:
