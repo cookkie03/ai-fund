@@ -12,6 +12,7 @@ from execution.order_types import (
 )
 from execution.risk_gate import (
     RiskGateContext,
+    RiskGateResult,
     run_risk_gate,
 )
 from storage.office_db import utc_now_iso
@@ -68,9 +69,10 @@ class OrderApprovalsMixin:
             # Re-run Risk Gate if fresh context provided
             if ctx is not None:
                 sector = ctx.sector_map.get(order["ticker"], "")
-                gate_order = gate_order_for(draft, sector)
-
-                gate_res = run_risk_gate(gate_order, ctx)
+                try:
+                    gate_res = run_risk_gate(gate_order_for(draft, sector), ctx)
+                except ValueError as exc:
+                    gate_res = RiskGateResult(allowed=False, reasons=(str(exc),))
                 if not gate_res.allowed:
                     self.db.update_order_status(
                         order_id, status="deferred", approval_status="rejected"

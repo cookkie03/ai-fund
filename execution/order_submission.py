@@ -47,7 +47,10 @@ class OrderSubmissionMixin:
 
             # 2. Build GateOrder for Risk Gate evaluation
             sector = ctx.sector_map.get(ticker.upper(), "")
-            gate_order = gate_order_for(draft, sector)
+            try:
+                gate_order = gate_order_for(draft, sector)
+            except ValueError as exc:
+                return Outcome(status="deferred", reasons=(str(exc),), action=action)
 
             # 3. Evaluate Risk Gate
             gate_res: RiskGateResult = run_risk_gate(gate_order, ctx)

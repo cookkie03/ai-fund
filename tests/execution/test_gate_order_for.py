@@ -2,6 +2,8 @@
 
 from decimal import Decimal
 
+import pytest
+
 from execution.order_draft import OrderDraft
 from execution.order_types import gate_order_for
 
@@ -26,9 +28,11 @@ def test_buy_keeps_stop_and_target_and_sector() -> None:
     assert (gate.quantity, gate.entry) == (Decimal("5"), Decimal("100"))
 
 
-def test_buy_without_levels_uses_placeholder_one() -> None:
-    gate = gate_order_for(_draft("buy", None, None), "")
-    assert (gate.stop, gate.take_profit) == (Decimal("1"), Decimal("1"))
+def test_buy_without_levels_is_refused_not_given_placeholders() -> None:
+    with pytest.raises(ValueError, match="stop and a take profit"):
+        gate_order_for(_draft("buy", None, Decimal("110")), "")
+    with pytest.raises(ValueError, match="stop and a take profit"):
+        gate_order_for(_draft("buy", Decimal("95"), None), "")
 
 
 def test_sell_sets_levels_to_entry() -> None:

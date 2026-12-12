@@ -123,17 +123,20 @@ def draft_from_dict(d: dict[str, Any]) -> OrderDraft:
 def gate_order_for(draft: OrderDraft, sector: str) -> GateOrder:
     """The Risk Gate view of a draft.
 
-    A buy without stop or target uses 1 as placeholder; a sell closes an open position, so
-    stop and target (which GateOrder requires positive) are set to the entry price.
+    A buy needs a real stop and take profit: without them it raises ValueError, never a
+    placeholder. A sell closes an open position, so stop and target (which GateOrder
+    requires positive) are set to the entry price.
     """
     if draft.side == "buy":
+        if draft.stop is None or draft.take_profit is None:
+            raise ValueError(f"A buy of {draft.symbol} needs a stop and a take profit")
         return GateOrder(
             symbol=draft.symbol,
             side="buy",
             quantity=draft.quantity,
             entry=draft.entry,
-            stop=draft.stop if draft.stop is not None else Decimal("1"),
-            take_profit=draft.take_profit if draft.take_profit is not None else Decimal("1"),
+            stop=draft.stop,
+            take_profit=draft.take_profit,
             sector=sector,
         )
     return GateOrder(

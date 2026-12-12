@@ -686,3 +686,16 @@ def test_sell_is_deferred_with_the_real_reason_when_open_orders_cannot_be_read(d
 
     assert outcome.status == "deferred"
     assert any("broker unreachable" in r for r in outcome.reasons)
+
+
+def test_buy_without_stop_is_deferred_and_never_reaches_the_broker(db, broker, valid_buy_draft, valid_gate_ctx):
+    import dataclasses
+
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+    draft = dataclasses.replace(valid_buy_draft, stop=None)
+
+    outcome = flow.process_accepted_order(ticker="AAPL", action="accept", draft=draft, ctx=valid_gate_ctx)
+
+    assert outcome.status == "deferred"
+    assert any("stop and a take profit" in r for r in outcome.reasons)
+    assert broker.orders == {}
