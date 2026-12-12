@@ -37,7 +37,13 @@ nohup.out
 *.db-wal
 *.db.lock
 frontend/tsconfig.tsbuildinfo
-data/
+# Local runtime data that lives next to the data package until it moves to ./var
+/data/*.db
+/data/*.db-*
+/data/*.db.lock
+/data/backups/
+/data/accounts/
+/data/dev_secrets.*
 !frontend/src/app/data/
 secrets.env
 secrets.meta.json

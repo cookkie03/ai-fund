@@ -5,10 +5,9 @@ from decimal import Decimal
 
 import pytest
 
-from data.models import FundamentalObservation, PriceBar
+from data.models import FundamentalObservation
 from data.openbb_gateway import OpenBBGatewayError
 from data.providers.openbb import OpenBBProvider
-from data.openbb_gateway import OpenBBGatewayError
 
 
 class _FakeResponse:
