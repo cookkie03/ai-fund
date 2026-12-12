@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bootstrap import AlpacaBracketAdapter
+from execution.broker_adapters import AlpacaBracketAdapter
 
 
 class _Client:

@@ -5,8 +5,9 @@ from __future__ import annotations
 from decimal import Decimal
 from unittest.mock import MagicMock
 
-from bootstrap import SafeBrokerReader, build_test_office
+from bootstrap import build_test_office
 from brokers.models import Account, Position
+from execution.broker_adapters import SafeBrokerReader
 from execution.trade_manager import TradeManager
 from runtime.events import EventLog
 from storage.office_db import OfficeDB

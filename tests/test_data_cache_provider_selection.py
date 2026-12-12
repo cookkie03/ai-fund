@@ -1,11 +1,11 @@
-"""Test for _lazy_init_data_cache wiring: all OpenBB, no Yahoo."""
+"""Test for build_data_cache wiring: all OpenBB, no Yahoo."""
 
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from bootstrap import _lazy_init_data_cache
+from data.market_data_setup import build_data_cache
 from storage.office_db import OfficeDB
 
 
@@ -97,8 +97,8 @@ def _patch_openbb(monkeypatch: pytest.MonkeyPatch, vendors: dict[str, str]) -> N
             return None
 
     monkeypatch.setattr("storage.secrets.SecretsManager", _FakeSecrets)
-    monkeypatch.setattr("bootstrap.load_office_settings", lambda path=None: _FakeSettings(vendors))
-    monkeypatch.setattr("bootstrap.OfficeSettings", lambda: _FakeSettings(vendors))
+    monkeypatch.setattr("data.market_data_setup.load_office_settings", lambda path=None: _FakeSettings(vendors))
+    monkeypatch.setattr("data.market_data_setup.OfficeSettings", lambda: _FakeSettings(vendors))
 
 
 def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -113,7 +113,7 @@ def test_default_vendors_are_openbb(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     )
     db = OfficeDB(tmp_path / "x.db")
     try:
-        cache = _lazy_init_data_cache(db, {})
+        cache = build_data_cache(db, {})
         # Prices, fundamentals and calendars are registered and backed by OpenBB.
         for kind in ("prices_ohlcv", "fundamentals", "econ_calendar", "earnings"):
             assert kind in cache.providers, f"kind missing: {kind}"
@@ -140,7 +140,7 @@ def test_vendor_override_from_settings(monkeypatch: pytest.MonkeyPatch, tmp_path
     )
     db = OfficeDB(tmp_path / "x.db")
     try:
-        cache = _lazy_init_data_cache(db, {})
+        cache = build_data_cache(db, {})
         assert "prices_ohlcv" in cache.providers
         assert "fundamentals" in cache.providers
         assert "econ_calendar" in cache.providers
@@ -161,7 +161,7 @@ def test_openbb_fetcher_uses_configured_vendor(monkeypatch: pytest.MonkeyPatch, 
     )
     db = OfficeDB(tmp_path / "x.db")
     try:
-        cache = _lazy_init_data_cache(db, {})
+        cache = build_data_cache(db, {})
         # The price fetcher calls the provider with the configured vendor (fmp).
         result = cache.providers["prices_ohlcv"]("AAPL")
         assert result == [{"provider": "fmp", "symbol": "AAPL"}]
@@ -179,7 +179,7 @@ def test_no_data_prices_provider_env_switch(monkeypatch: pytest.MonkeyPatch, tmp
     monkeypatch.setenv("DATA_PRICES_PROVIDER", "openbb")
     db = OfficeDB(tmp_path / "x.db")
     try:
-        _lazy_init_data_cache(db, {})
+        build_data_cache(db, {})
         assert _FakeProvider.constructed[:4] == ["yfinance", "yfinance", "nasdaq", "nasdaq"]
     finally:
         db.close()
@@ -209,8 +209,8 @@ def test_vendor_choice_saved_from_cockpit_wins_over_defaults(monkeypatch, tmp_pa
 
     monkeypatch.setattr("config.settings_store.SettingsStore", FakeStore)
     monkeypatch.setattr("data.providers.openbb.OpenBBProvider", FakeProvider)
-    monkeypatch.setattr(bootstrap, "_openbb_credentials", lambda env=None: {})
+    monkeypatch.setattr("data.market_data_setup.openbb_credentials", lambda env=None: {})
 
-    bootstrap._lazy_init_data_cache(db=OfficeDB(tmp_path / "t.db"), env={})
+    bootstrap.build_data_cache(db=OfficeDB(tmp_path / "t.db"), env={})
 
     assert seen[0] == "polygon"
