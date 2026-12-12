@@ -5,11 +5,9 @@ from decimal import Decimal
 
 import pytest
 
-from data.interface import MarketDataProvider
-from data.models import FundamentalObservation, PriceBar
+from data.models import FundamentalObservation
 from data.openbb_gateway import OpenBBGatewayError
 from data.providers.openbb import OpenBBProvider
-from data.openbb_gateway import OpenBBGatewayError
 
 
 class _FakeResponse:
@@ -146,7 +144,7 @@ def _provider(client=None, provider="yfinance"):
 
 
 def test_openbb_history_is_normalized_without_exposing_openbb_types():
-    provider: MarketDataProvider = _provider()
+    provider = _provider()
 
     bars = provider.get_ohlcv_history(
         "AAPL",

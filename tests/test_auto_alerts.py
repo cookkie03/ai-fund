@@ -9,10 +9,11 @@ from datetime import UTC, date, datetime, timedelta
 
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
+from runtime.alert_jobs import PriceAlertJob
+from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.core import Runtime
-from runtime.jobs import EarningsAlertJob, MacroAlertJob, PriceAlertJob
+from scheduling.tasks import TaskSource
 from storage.office_db import OfficeDB
-from workflows.scheduling import TaskSource
 
 
 class FakeMarketData:
@@ -439,7 +440,7 @@ def test_settings_schema_has_alert_keys():
 
 def test_market_hours_use_exchange_timezone():
     from config.office_settings import OfficeSettings
-    from runtime.jobs import _market_hours_open
+    from runtime.alert_jobs import _market_hours_open
 
     settings = OfficeSettings()
     # 10:30 UTC = 05:30 New York: closed. 15:30 UTC = 10:30 New York: open.

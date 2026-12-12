@@ -1,4 +1,4 @@
-"""Pure retention and downsampling functions (spec 'Conservazione', US 96-98).
+"""Pure retention and downsampling functions (retention spec, US 96-98).
 
 Implements pure transformations on immutable dataclasses:
 - downsample_daily_bars: Keep daily OHLCV for 5 years; 5 to 10 years aggregate to weekly
@@ -394,8 +394,8 @@ def run_retention_job(
     # 5. Incremental vacuum
     try:
         db.connection.execute("PRAGMA incremental_vacuum")
-    except Exception:
-        pass
+    except Exception as err:
+        logger.warning("Incremental vacuum failed: %s", err)
 
     # 6. WAL checkpoint so the -wal file does not stay at its high-water mark.
     try:

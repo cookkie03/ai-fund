@@ -70,8 +70,8 @@ class RSSNewsProvider:
                         if dt.tzinfo is None:
                             dt = dt.replace(tzinfo=UTC)
                         pub_at = dt.astimezone(UTC)
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError) as err:
+                        logger.debug("RSS item date unparseable: %s", err)
 
                 if title and link:
                     items.append(
@@ -102,8 +102,8 @@ class RSSNewsProvider:
                         if dt.tzinfo is None:
                             dt = dt.replace(tzinfo=UTC)
                         pub_at = dt.astimezone(UTC)
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError) as err:
+                        logger.debug("RSS entry date unparseable: %s", err)
 
                 if title and link:
                     items.append(

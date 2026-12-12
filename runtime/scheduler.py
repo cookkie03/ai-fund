@@ -115,8 +115,8 @@ class Scheduler:
             try:
                 dt = datetime.fromisoformat(next_due_iso.replace("Z", "+00:00"))
                 earliest_due_dt = dt
-            except Exception:
-                pass
+            except (ValueError, TypeError) as err:
+                logger.warning("Next due date unparseable: %s", err)
 
         now_after = self.clock()
         if now_after.tzinfo is None:

@@ -442,3 +442,25 @@ def test_checkpoint_wal_invalid_mode_raises_value_error(db: OfficeDB) -> None:
 def test_journal_size_limit_pragma_reads_back_64mib(db: OfficeDB) -> None:
     limit = db.connection.execute("PRAGMA journal_size_limit").fetchone()[0]
     assert limit == 67108864
+
+
+def test_open_trade_tickers_lists_upper_case_tickers_of_open_trades_only(db: OfficeDB) -> None:
+    order_id = db.insert_order(
+        ticker="AAPL", side="buy", draft={}, draft_hash="h", approval_status="auto",
+        client_order_id="o-1", status="filled",
+    )
+    db.insert_trade(ticker="aapl", entry_order_id=order_id, entry_price=100.0, qty=1.0)
+    db.insert_trade(ticker="MSFT", entry_order_id=order_id, entry_price=100.0, qty=1.0)
+    closed = db.insert_trade(ticker="NVDA", entry_order_id=order_id, entry_price=100.0, qty=1.0)
+    db.close_trade(closed, exit_price=101.0, exit_reason="tp")
+
+    assert db.open_trade_tickers() == {"AAPL", "MSFT"}
+
+
+def test_ensure_system_state_table_creates_it_and_tolerates_no_connection(db: OfficeDB) -> None:
+    from data.symbols import ensure_system_state_table
+
+    ensure_system_state_table(None)
+    db.connection.execute("DROP TABLE IF EXISTS system_state")
+    ensure_system_state_table(db.connection)
+    assert db.connection.execute("SELECT name FROM sqlite_master WHERE name = 'system_state'").fetchone()

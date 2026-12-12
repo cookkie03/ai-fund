@@ -43,14 +43,6 @@ export const STATUS_LABEL: Record<string, string> = {
   expired: "Expired",
 };
 
-export const EXIT_LABEL: Record<string, string> = {
-  tp: "Take profit",
-  sl: "Stop loss",
-  pm_sell: "Sold by the PM",
-  expired: "Expired",
-  reconciled_unknown: "Reconciled",
-};
-
 /** Risk Gate limits (PRODUCT.md): shown wherever an order can be approved. */
 export const RISK_LIMITS = {
   minRR: 1.5,

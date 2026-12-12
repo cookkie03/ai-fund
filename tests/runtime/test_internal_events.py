@@ -6,13 +6,14 @@ import pytest
 from agents.fake_backend import ScriptedBackend
 from bootstrap import build_test_office
 from execution.order_draft import OrderDraftInputs, build_order_draft
-from execution.order_flow import OrderFlow, SystemHalt
+from execution.order_flow import OrderFlow
 from execution.risk_gate import RiskGateContext
+from execution.system_halt import SystemHalt
 from execution.trade_manager import TradeManager
 from runtime.events import EventBus, EventLog
+from scheduling.tasks import ScheduledTask, TaskSource
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
-from workflows.scheduling import ScheduledTask, TaskSource
 
 
 @pytest.fixture
@@ -117,7 +118,6 @@ def test_trade_manager_events(db, event_log):
         exit_price=Decimal("320.0"),
         exit_reason="tp",
         closed_ts="2026-11-20T11:00:00Z",
-        exit_order_id=order_id + 1,
     )
 
     events2 = event_log.since(0)

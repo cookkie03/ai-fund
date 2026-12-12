@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from config.office_settings import OfficeSettings, load_office_settings
+
+logger = logging.getLogger(__name__)
 
 SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "max_parallel": {"type": "int", "min": 1, "max": 32, "apply": "live", "section": "market", "label": "Maximum concurrency", "description": "Maximum number of analysis cycles executed in parallel."},
@@ -105,8 +108,8 @@ class SettingsStore:
                     if k.startswith("agents.") and k.endswith(".daily_budget_usd"):
                         k = k.removesuffix("_usd")  # rows saved before the key was mapped
                     set_nested(base, k, v)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Settings overrides unreadable, using the defaults: %s", err)
         return base
 
     def active_settings(self) -> OfficeSettings:
@@ -268,18 +271,19 @@ class SettingsStore:
             )
         return {"version": new_version}
 
-    def history(self, limit: int = 50) -> list[dict[str, Any]]:
-        rows = self.db.list_settings_versions(limit=limit)
-        out = []
-        for r in rows:
-            before = json.loads(r["before_json"])
-            after = json.loads(r["after_json"])
-            changes = [{"key": k, "old": before.get(k), "new": after.get(k)} for k in before.keys() | after.keys()]
-            out.append({
-                "version": int(r["version"]),
-                "ts": r["ts"],
-                "actor": r["actor"],
-                "reason": r["reason"],
-                "changes": changes,
-            })
-        return out
+
+def settings_history(db: Any, limit: int = 50) -> list[dict[str, Any]]:
+    """Settings versions, newest first, each with the per-key changes it made."""
+    out = []
+    for r in db.list_settings_versions(limit=limit):
+        before = json.loads(r["before_json"])
+        after = json.loads(r["after_json"])
+        changes = [{"key": k, "old": before.get(k), "new": after.get(k)} for k in before.keys() | after.keys()]
+        out.append({
+            "version": int(r["version"]),
+            "ts": r["ts"],
+            "actor": r["actor"],
+            "reason": r["reason"],
+            "changes": changes,
+        })
+    return out

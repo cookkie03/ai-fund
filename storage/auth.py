@@ -18,10 +18,13 @@ import secrets
 import sqlite3
 import stat
 import time
-from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Mapping
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+
+from config.paths import control_db_path, data_dir
+from storage.sqlite import connect
 
 SESSION_COOKIE_NAME = "ta_session"
 SESSION_TTL_DAYS = 30
@@ -36,33 +39,8 @@ _login_failures: dict[str, list[float]] = {}
 
 
 # ---------------------------------------------------------------------------
-# Data directory
+# Internal API token
 # ---------------------------------------------------------------------------
-
-def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
-    """Return the data directory.
-
-    Image default is ``/data`` (set via ``TRADING_AGENT_DATA_DIR`` in the
-    Dockerfile); local development falls back to ``./data`` relative to the
-    working directory.  ``TRADING_AGENT_DB`` may still override the database
-    *file* path (used by ``resolve_db_path`` for tests); it does not change the
-    data directory itself.
-
-    If ``env`` is a ``Path`` it is returned directly (used by tests and by
-    ``create_app`` which already resolved the directory).
-    """
-    if isinstance(env, Path):
-        return env
-    env_map = os.environ if env is None else env
-    explicit = (env_map.get("TRADING_AGENT_DATA_DIR") or "").strip()
-    if explicit:
-        return Path(explicit)
-    return Path("./data")
-
-
-def control_db_path(env: Mapping[str, str] | None | Path = None) -> Path:
-    return data_dir(env) / "control.db"
-
 
 def internal_token_path(env: Mapping[str, str] | None | Path = None) -> Path:
     return data_dir(env) / "internal-token"
@@ -120,15 +98,8 @@ class AuthStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        conn = sqlite3.connect(str(self.db_path))
-        conn.row_factory = sqlite3.Row
-        try:
-            with conn:
-                yield conn
-        finally:
-            conn.close()
+    def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        return connect(self.db_path)
 
     def _init_db(self) -> None:
         with self._connect() as conn:
@@ -254,7 +225,7 @@ def ensure_internal_token(env: Mapping[str, str] | None = None) -> str:
     """Generate (first start) or read the internal CLI bearer token.
 
     Stored with 0600 permissions at ``<data_dir>/internal-token``.  Never shown
-    to the user; the CLI reads it when ``TRADING_AGENT_API_TOKEN`` is not set.
+    to the user; the CLI reads it when ``AI_FUND_API_TOKEN`` is not set.
     """
     path = internal_token_path(env)
     path.parent.mkdir(parents=True, exist_ok=True)

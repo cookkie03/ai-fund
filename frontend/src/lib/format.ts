@@ -3,7 +3,6 @@ const nf = (min: number, max = min) =>
 
 const price2 = nf(2);
 const int0 = nf(0);
-const pct2 = nf(2);
 
 export function toNum(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
@@ -28,13 +27,6 @@ export const fmtMoney = (v: unknown, opts: { sign?: boolean; decimals?: number }
   const s = nf(d).format(Math.abs(n));
   const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
   return `${sign}$${s}`;
-};
-
-export const fmtPct = (v: unknown, opts: { sign?: boolean } = { sign: true }) => {
-  const n = toNum(v);
-  if (n === null) return "—";
-  const sign = n < 0 ? "−" : opts.sign && n > 0 ? "+" : "";
-  return `${sign}${pct2.format(Math.abs(n))}%`;
 };
 
 export const fmtSigned = (v: unknown) => {

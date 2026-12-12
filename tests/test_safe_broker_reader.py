@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from bootstrap import SafeBrokerReader
 from brokers.models import Position
+from execution.broker_adapters import SafeBrokerReader
 from runtime.portfolio import _snapshot_position
 
 

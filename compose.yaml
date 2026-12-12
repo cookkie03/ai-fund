@@ -9,11 +9,11 @@ services:
         required: false
     environment:
       # These values override any .env: data always in the volume, internal token.
-      TRADING_AGENT_DATA_DIR: /data
-      TRADING_AGENT_DB: /data/trading-agent.db
-      TRADING_AGENT_API_TOKEN: ""
-      TRADING_AGENT_API_HOST: 0.0.0.0
-      TRADING_AGENT_API_PORT: 8765
+      AI_FUND_DATA_DIR: /data
+      AI_FUND_DB: /data/trading-agent.db
+      AI_FUND_API_TOKEN: ""
+      AI_FUND_API_HOST: 0.0.0.0
+      AI_FUND_API_PORT: 8765
     ports:
       - "127.0.0.1:${COCKPIT_PUBLIC_PORT:-3000}:8765"
     healthcheck:
@@ -26,7 +26,7 @@ services:
       - trading-agent-data:/data
     networks:
       - default
-      # OmniRoute (gateway LLM locale) raggiungibile come http://omniroute:20128/v1.
+      # OmniRoute (local LLM gateway), reachable at http://omniroute:20128/v1.
       - omniroute
     restart: unless-stopped
 

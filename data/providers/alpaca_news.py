@@ -1,10 +1,13 @@
 """Normalize Alpaca news without inferring sentiment from headlines."""
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
 from alpaca.data.requests import NewsRequest
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -62,7 +65,8 @@ class AlpacaNewsProvider:
 
             try:
                 response = self._client.get_news(req)
-            except Exception:
+            except Exception as err:
+                logger.warning("Alpaca news request failed: %s", err)
                 break
 
             news_batch = (

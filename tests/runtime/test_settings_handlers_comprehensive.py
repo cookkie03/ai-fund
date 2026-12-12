@@ -13,9 +13,9 @@ from agents.fake_backend import ScriptedBackend
 from bootstrap import build_test_office
 from config.settings_store import SettingsStore
 from runtime.core import Runtime
+from scheduling.tasks import ScheduledTask, TaskSource
 from storage.backup import create_db_backup
 from storage.office_db import OfficeDB
-from workflows.scheduling import ScheduledTask, TaskSource
 
 
 @pytest.fixture

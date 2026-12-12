@@ -1,5 +1,5 @@
 # ==============================================================================
-# Trading Agent Office Configuration
+# AI Fund office configuration
 # Spec: .scratch/agent-mvp/spec.md
 #
 # SECURITY RULES:
@@ -64,7 +64,7 @@ full_news_days = 90                         # Full news text 90 days, then only 
 llm_logs_days = 180                         # Full prompts and responses 180 days, then only metadata
 
 # ------------------------------------------------------------------------------
-# Trading Agent Office agent configuration
+# AI Fund office agent configuration
 # Default effort:
 # - Portfolio Manager: high
 # - Specialist Analysts (Market, Sentiment, Technical, Fundamental, Risk): medium

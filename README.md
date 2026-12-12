@@ -4,7 +4,7 @@ A multi-agent research and decision-support system for US equities. Six peer age
 
 **Live demo:** https://cookkie03.github.io/ai-fund/ — synthetic data only; it never connects to a broker or runtime. Not financial advice.
 
-Formerly "Trading Agent"; some package and service names (`trading_agent`, `trading-agent.db`) keep the old name.
+Formerly "Trading Agent". The CLI command is `ai-fund` and the variables are `AI_FUND_*`; the old `trading-agent` command and `TRADING_AGENT_*` names still work, with a deprecation warning ([ADR 0009](docs/adr/0009-ai-fund-names-with-legacy-fallback.md)). Compose and the image use the new names; the `trading-agent.db` file and the `trading-agent-data` volume keep the old name, so existing data stays where it is.
 
 Cycle flow on a ticker:
 Scheduled task → the PM writes to the four analysts → the analysts reply (and the Risk Analyst calibrates position sizing) → code computes the order draft → the PM accepts or defers it → the Risk Gate can only block → a bracket order (limit + take profit + stop loss) is placed on Alpaca, automatically or after manual approval. Every decision schedules a future check.
@@ -30,7 +30,7 @@ Then open `http://127.0.0.1:3000` (port `COCKPIT_PUBLIC_PORT`, default `3000`, b
 Healthcheck: `GET /healthz` (unauthenticated). Account-scoped APIs live under `/acct/{id}/v1/` (the legacy `/v1/` routes point to the first running account). To run CLI commands inside the container:
 
 ```bash
-docker compose exec -T engine uv run --no-sync trading-agent <command>
+docker compose exec -T engine uv run --no-sync ai-fund <command>
 ```
 
 Forgotten password: create an empty `reset-password` file in the data volume and restart:
@@ -46,15 +46,15 @@ Configuration lives in the database and is entered from the cockpit (Settings �
 At first boot, `.env` (or environment variables) is read only once, to adopt an existing `trading-agent.db` as the first account ("Main"); after that migration the environment is no longer read for those values. Non-secret defaults live in `config/office.toml` (`approval_mode`, `max_parallel`, `[budgets]`, `[schedule]`, `[retention]`, `[limits]`, `[agents.*]`). Verify configuration with:
 
 ```bash
-uv run trading-agent config check
+uv run ai-fund config check
 ```
 
 ## Development
 
 ```bash
 uv sync
-uv run trading-agent config check
-uv run trading-agent run
+uv run ai-fund config check
+uv run ai-fund run
 ```
 
 For a single-command launch of the backend engine and the frontend cockpit with coordinated logs and clean shutdown on `Ctrl+C`:
@@ -108,23 +108,7 @@ The `.github/workflows/pages.yml` workflow publishes the static build to GitHub 
 
 ## Repository layout
 
-| Folder | Content |
-|---|---|
-| `workflows/` | Office engine, cycle runner, scheduling, market calendar |
-| `agents/` | LLM backend (OpenAI-compatible) and fake backend for tests |
-| `tools/` | Agent environment: role-specific tools and Pydantic schemas |
-| `execution/` | Order draft, Risk Gate, order flow, trade manager, trailing stops |
-| `storage/` | SQLite databases (WAL), LLM/tool registry, retention, encrypted secrets |
-| `data/` | OpenBB data layer, cache, symbol resolver, providers |
-| `analysis/` | Technical indicators (SMA, EMA, RSI, MACD, ATR, pivots) |
-| `interface/` | CLI `trading-agent` |
-| `config/` | Non-secret defaults (`office.toml`, `office_settings.py`) |
-| `prompts/` | Agent system prompts |
-| `runtime/` | FastAPI HTTP/SSE API, supervisor, account-scoped runtimes |
-| `frontend/` | Cockpit SPA (Home, Portfolio, Decisions, Agents, Markets, News, Assistant, Settings) |
-| `openbb-ui/` and `telegram-claude/` | Separate apps, not connected to the engine |
-| `docs/` | Architecture, git workflow, documentation maintenance and research |
-| `wiki/` | Italian design wiki (requirements, decisions, board, log, hot-cache) |
+Python packages (`agents`, `analysis`, `brokers`, `config`, `data`, `execution`, `interface`, `prompts`, `runtime`, `scheduling`, `storage`, `tools`, `workflows`) plus `frontend/` (the cockpit), `docs/` and `wiki/` (Italian design wiki). The module map, dependency direction and main flows are in [`docs/architecture.md`](docs/architecture.md). `telegram-claude/` and `ops/` are separate tools not connected to the engine.
 
 ## Links
 

@@ -2,24 +2,17 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { RuntimeError } from "@/lib/runtime/client";
 import { useRuntime } from "@/lib/runtime/provider";
+import { fetchAllocation, fetchBrokerOrders, fetchPositions, fetchSummary, fetchTrades } from "./api";
+import { fetchAttribution, fetchBenchmarkBars, fetchEquity, fetchPerformance } from "./performance-api";
 import {
   closePosition,
-  fetchAllocation,
-  fetchAttribution,
-  fetchBenchmarkBars,
-  fetchBrokerOrders,
-  fetchEquity,
-  fetchPerformance,
-  fetchPositions,
   fetchRiskHistory,
   fetchRiskLimits,
-  fetchSummary,
-  fetchTrades,
   isCommandMissing,
   modifyExit,
   updateRiskLimits,
   type CommandOutcome,
-} from "./api";
+} from "./risk-api";
 import type { ClosePositionPayload, ModifyExitPayload, Period, UpdateRiskLimitsPayload } from "./types";
 
 // Query keys start with ["pf", kind] so the SSE invalidation map (lib/runtime/provider.tsx) can target them.
@@ -81,7 +74,7 @@ export function useRiskHistory() {
 }
 
 /** Why a capital command failed in a way the dialog should say in words. */
-export function commandErrorText(err: unknown, name: string): string {
+function commandErrorText(err: unknown, name: string): string {
   if (isCommandMissing(err)) return `The Runtime does not expose ${name} yet.`;
   if (err instanceof RuntimeError && err.unreachable) return "Runtime unreachable: the command was not sent.";
   return err instanceof Error ? err.message : String(err);

@@ -3,11 +3,11 @@
 // Fractions are 0..1, timestamps ISO UTC. They land with the `ticker-agents-backend` branch;
 // until then the adapters in ./api.ts answer `unavailable` and name the endpoint they wait for.
 
-export type DossierStatus = "idle" | "analyzing" | "proposed" | "approved" | "declined" | "monitoring";
+type DossierStatus = "idle" | "analyzing" | "proposed" | "approved" | "declined" | "monitoring";
 export type FactStatus = "active" | "stale" | "superseded";
-export type ProposalStatus = "pending" | "accepted" | "deferred" | "rejected" | "asked";
+type ProposalStatus = "pending" | "accepted" | "deferred" | "rejected" | "asked";
 
-export type DossierIdentity = {
+type DossierIdentity = {
   name: string | null;
   sector: string | null;
   industry: string | null;
@@ -17,7 +17,7 @@ export type DossierIdentity = {
   as_of: string | null;
 };
 
-export type DossierPortfolio = {
+type DossierPortfolio = {
   invested: boolean;
   qty: number | null;
   position_weight: number | null;
@@ -38,7 +38,7 @@ export type DeskFact = {
   status: FactStatus;
 };
 
-export type Catalyst = { text: string; date: string | null };
+type Catalyst = { text: string; date: string | null };
 
 export type Thesis = {
   direction: string;
@@ -66,15 +66,15 @@ export type DossierProposal = {
   submitted_ts: string | null;
 };
 
-export type Guardrail = { rule: string; ok: boolean; detail: string | null };
+type Guardrail = { rule: string; ok: boolean; detail: string | null };
 
 export type RiskVerdict = { verdict: string; rationale: string | null; guardrails: Guardrail[] };
 
-export type Decision = { ts: string; actor: string; action: string; reason: string | null; cycle_id: number | null };
+type Decision = { ts: string; actor: string; action: string; reason: string | null; cycle_id: number | null };
 
-export type Lesson = { ts: string; text: string; exit_reason: string | null };
+type Lesson = { ts: string; text: string; exit_reason: string | null };
 
-export type DossierNote = { id: number | string; author: string; text: string; ts: string };
+type DossierNote = { id: number | string; author: string; text: string; ts: string };
 
 /** `GET /v1/read/dossier?ticker=` */
 export type Dossier = {
@@ -115,22 +115,5 @@ export type Proposal = {
   cycle_id: number | null;
 };
 
-/** `GET /v1/read/dossiers?limit=`: one summary row per ticker, for the Office desk and lists. */
-export type DossierSummary = {
-  ticker: string;
-  status: DossierStatus | string;
-  direction: string | null;
-  conviction: number | null;
-  proposal_status: ProposalStatus | string | null;
-  updated_ts: string | null;
-  stale_count: number;
-  invested: boolean;
-};
-
 /** What a read returned: the Runtime answered, the endpoint is not exposed yet, or there is no dossier for the ticker. */
-export type Read<T> =
-  | { state: "ok"; data: T }
-  | { state: "unavailable"; endpoint: string }
-  | { state: "missing" };
-
-export type DecideAction = "accept" | "defer" | "reject" | "ask";
+export type { ContractRead as Read } from "@/lib/runtime/contract-read";

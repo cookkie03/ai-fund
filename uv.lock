@@ -26,6 +26,62 @@ resolution-markers = [
 ]
 
 [[package]]
+name = "ai-fund"
+version = "0.1.0"
+source = { editable = "." }
+dependencies = [
+    { name = "alpaca-py" },
+    { name = "cryptography" },
+    { name = "fastapi" },
+    { name = "httpx" },
+    { name = "langgraph" },
+    { name = "mempalace" },
+    { name = "openbb" },
+    { name = "openbb-nasdaq" },
+    { name = "pydantic-settings" },
+    { name = "uvicorn" },
+    { name = "yfinance" },
+]
+
+[package.optional-dependencies]
+telegram = [
+    { name = "python-telegram-bot" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "mypy" },
+    { name = "pytest" },
+    { name = "responses" },
+    { name = "ruff" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "alpaca-py", specifier = ">=0.44,<0.45" },
+    { name = "cryptography", specifier = ">=42" },
+    { name = "fastapi", specifier = ">=0.136.3" },
+    { name = "httpx", specifier = ">=0.28.1" },
+    { name = "langgraph", specifier = ">=0.2,<1" },
+    { name = "mempalace", specifier = ">=3.11,<4" },
+    { name = "openbb", specifier = ">=4,<5" },
+    { name = "openbb-nasdaq", specifier = ">=1,<2" },
+    { name = "pydantic-settings", specifier = ">=2,<3" },
+    { name = "python-telegram-bot", marker = "extra == 'telegram'", specifier = ">=22,<23" },
+    { name = "uvicorn", specifier = ">=0.40.0" },
+    { name = "yfinance", specifier = ">=0.2.63,<0.3" },
+]
+provides-extras = ["telegram"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "mypy", specifier = ">=1.15,<2" },
+    { name = "pytest", specifier = ">=8,<10" },
+    { name = "responses", specifier = ">=0.25,<1" },
+    { name = "ruff", specifier = ">=0.12,<1" },
+]
+
+[[package]]
 name = "aiohappyeyeballs"
 version = "2.7.1"
 source = { registry = "https://pypi.org/simple" }
@@ -4595,62 +4651,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/0d/ea/b2a5bd54b28a324dae8211928b2d730b6547500342c7e6c6dea08bd0a485/tqdm-4.70.1.tar.gz", hash = "sha256:cefd0eca11b2a37a3aee776544d4f4ae913f02688135b5556b8788dfa474afc4", size = 171846, upload-time = "2026-09-11T07:25:16.601Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl", hash = "sha256:c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73", size = 80199, upload-time = "2026-09-11T07:25:14.599Z" },
-]
-
-[[package]]
-name = "trading-agent"
-version = "0.1.0"
-source = { editable = "." }
-dependencies = [
-    { name = "alpaca-py" },
-    { name = "cryptography" },
-    { name = "fastapi" },
-    { name = "httpx" },
-    { name = "langgraph" },
-    { name = "mempalace" },
-    { name = "openbb" },
-    { name = "openbb-nasdaq" },
-    { name = "pydantic-settings" },
-    { name = "uvicorn" },
-    { name = "yfinance" },
-]
-
-[package.optional-dependencies]
-telegram = [
-    { name = "python-telegram-bot" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "mypy" },
-    { name = "pytest" },
-    { name = "responses" },
-    { name = "ruff" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "alpaca-py", specifier = ">=0.44,<0.45" },
-    { name = "cryptography", specifier = ">=42" },
-    { name = "fastapi", specifier = ">=0.136.3" },
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "langgraph", specifier = ">=0.2,<1" },
-    { name = "mempalace", specifier = ">=3.11,<4" },
-    { name = "openbb", specifier = ">=4,<5" },
-    { name = "openbb-nasdaq", specifier = ">=1,<2" },
-    { name = "pydantic-settings", specifier = ">=2,<3" },
-    { name = "python-telegram-bot", marker = "extra == 'telegram'", specifier = ">=22,<23" },
-    { name = "uvicorn", specifier = ">=0.40.0" },
-    { name = "yfinance", specifier = ">=0.2.63,<0.3" },
-]
-provides-extras = ["telegram"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "mypy", specifier = ">=1.15,<2" },
-    { name = "pytest", specifier = ">=8,<10" },
-    { name = "responses", specifier = ">=0.25,<1" },
-    { name = "ruff", specifier = ">=0.12,<1" },
 ]
 
 [[package]]

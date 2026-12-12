@@ -1,3 +1,5 @@
+"""Technical indicators over price series: moving averages, RSI, MACD, ATR and pivot points (pure functions)."""
+
 from __future__ import annotations
 
 from collections.abc import Sequence

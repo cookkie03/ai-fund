@@ -1,8 +1,5 @@
 // Agent identities the Runtime uses. Display names and avatars live in the design system (ds/identity/agent-avatar).
 
-/** A ticker agent's identity is `ticker:<SYM>` (ADR 0004). */
-export const tickerAgentId = (symbol: string) => `ticker:${symbol.toUpperCase()}`;
-
 export function tickerOf(actor: string | null | undefined): string | null {
   const m = /^ticker:(.+)$/i.exec((actor ?? "").trim());
   return m ? m[1].toUpperCase() : null;

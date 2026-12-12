@@ -12,7 +12,6 @@ import { AccountsClient } from "./api";
 import type {
   Account,
   CreateAccount,
-  CustomKey,
   PatchAccount,
   TestResult,
   UpsertLLMEndpoint,
@@ -264,4 +263,4 @@ function commandFailure(err: unknown, _name?: string): string {
   return String(err);
 }
 
-export type { Account, CustomKey, TestResult, Vendor };
+export type { Account,  TestResult, Vendor };

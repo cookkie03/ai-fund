@@ -10,7 +10,7 @@ from bootstrap import build_test_office
 from data.providers.openbb import OpenBBProvider
 from data.providers.rss_news import RSSItem, RSSNewsProvider
 from runtime.core import Runtime
-from runtime.jobs import NewsIngestionJob
+from runtime.news_job import NewsIngestionJob
 from scripts.dev_cockpit_server import create_dev_app
 from storage.office_db import OfficeDB
 
@@ -410,7 +410,7 @@ class _FakeAlpacaNewsProvider:
 
 def test_news_ingestion_job_inserts_deduplicated_with_tickers(tmp_path):
     """NewsIngestionJob.run inserts news items with tickers and dedupes by URL."""
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
 
     db_path = tmp_path / "ingest_run.db"
     db = OfficeDB(db_path)
@@ -457,7 +457,7 @@ def test_news_ingestion_job_inserts_deduplicated_with_tickers(tmp_path):
 
 def test_news_ingestion_job_deduplicates_by_url(tmp_path):
     """Running the job twice with the same URL does not duplicate rows."""
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
 
     db_path = tmp_path / "ingest_dedup.db"
     db = OfficeDB(db_path)
@@ -481,7 +481,7 @@ def test_news_ingestion_job_deduplicates_by_url(tmp_path):
 
 def test_news_ingestion_job_marks_failing_source_unavailable_without_raising(tmp_path):
     """A failing news source is marked unavailable; the scheduler keeps running."""
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
 
     db_path = tmp_path / "ingest_fail.db"
     db = OfficeDB(db_path)
@@ -505,7 +505,7 @@ def test_news_ingestion_job_marks_failing_source_unavailable_without_raising(tmp
 
 def test_news_ingestion_job_is_registered(tmp_path):
     """NewsIngestionJob is registered in the runtime scheduler."""
-    from runtime.jobs import NewsIngestionJob
+    from runtime.news_job import NewsIngestionJob
 
     db_path = tmp_path / "ingest_reg.db"
     db = OfficeDB(db_path)

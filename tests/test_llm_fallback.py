@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 from agents.backend import AgentSpec, NonTransientBackendError, StepResult, TransientBackendError
-from bootstrap import FallbackBackend, _llm_fallbacks
+from agents.fallback import FallbackBackend, _llm_fallbacks
 
 
 class _Backend:

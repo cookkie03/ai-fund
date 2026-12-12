@@ -1,4 +1,4 @@
-# Glossary — Trading Agent
+# Glossary — AI Fund
 
 Domain language of the project. Extended requirements and decisions live in the repository wiki (`wiki/`).
 

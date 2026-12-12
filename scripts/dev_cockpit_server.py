@@ -19,6 +19,7 @@ if __package__ in (None, ""):
 
 from agents.fake_backend import ScriptedBridgeBackend  # noqa: E402
 from bootstrap import build_test_office  # noqa: E402
+from config.defaults import DEFAULT_API_PORT  # noqa: E402
 from runtime.core import Runtime  # noqa: E402
 from runtime.http import create_app  # noqa: E402
 from scripts.dev_cockpit_scenario import ScenarioMarketData, seed_scenario  # noqa: E402
@@ -90,7 +91,7 @@ def create_dev_app(db_path: str = "data/dev-cockpit.db", approval_mode: str = "m
 def main() -> None:
     parser = argparse.ArgumentParser(description="Start the dev server with fake data")
     parser.add_argument("--host", choices=("127.0.0.1", "localhost", "::1"), default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=DEFAULT_API_PORT)
     parser.add_argument("--db", default="data/dev-cockpit.db")
     parser.add_argument("--approval-mode", choices=("manual", "auto"), default="manual")
     args = parser.parse_args()

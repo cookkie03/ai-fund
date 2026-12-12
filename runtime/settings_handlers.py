@@ -89,7 +89,8 @@ def handle_update_prompt(ctx: Any, cmd: UpdatePrompt, actor: str) -> CommandResu
     from prompts.loader import load_prompt
     try:
         old_text, _, _, _ = load_prompt(canonical, db=None)
-    except Exception:
+    except Exception as err:
+        logger.warning("Previous prompt unreadable, diffing against empty text: %s", err)
         old_text = ""
 
     if cmd.dry_run:
@@ -211,7 +212,8 @@ def handle_test_connection(ctx: Any, cmd: TestConnection, actor: str) -> Command
                         detail = "LLM endpoint reached"
                     else:
                         detail = f"LLM endpoint HTTP {resp.status_code}"
-                except Exception:  # network may be unavailable; key presence is the gate
+                except Exception as err:  # network may be unavailable; key presence is the gate
+                    logger.info("LLM endpoint unreachable: %s", err)
                     detail = "LLM key configured, endpoint unreachable"
     elif target == "alpaca":
         k1 = manager.get("ALPACA_API_KEY", env=env)

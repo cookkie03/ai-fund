@@ -1,3 +1,5 @@
+"""Telegram-to-Claude Code bridge: config, command parsing, session store and CLI runner."""
+
 from __future__ import annotations
 
 import os

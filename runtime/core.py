@@ -1,4 +1,4 @@
-"""Core Runtime orchestrating single-writer execution, event log, read model, and lifecycle."""
+"""Runtime: single-writer command execution under the account lock, event log, read model and lifecycle."""
 
 from __future__ import annotations
 
@@ -7,165 +7,45 @@ import json
 import logging
 import threading
 from collections.abc import Iterator, Mapping
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from config import env as env_names
+from config.env import env_value
+from runtime.alert_jobs import PriceAlertJob
+from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
+from runtime.command_dispatch import HANDLER_MAP, RuntimeContext
 from runtime.commands import (
-    AddDossierNote,
-    AddNewsSource,
-    AddWatchlist,
     ApproveOrder,
-    BackupDB,
     BridgeActionDecide,
-    BridgeArchiveConversation,
-    BridgeRenameConversation,
-    BridgeSay,
-    BridgeStop,
-    ClearSecret,
     ClosePosition,
     CommandResult,
     DecideProposal,
-    EnqueueTask,
-    ForwardNews,
     Halt,
-    IngestAlert,
-    MarkBriefingSeen,
-    MarkInboxRead,
     ModifyExit,
     ReconcileBroker,
     RefreshData,
-    RefreshNews,
-    RejectOrder,
-    RemoveNewsSource,
-    RemoveWatchlist,
-    RestorePrompt,
-    RestoreSettings,
-    Resume,
-    Say,
-    SetNewsSourceEnabled,
-    SetSecret,
-    StrikeAnnotation,
-    TestConnection,
-    UpdatePrompt,
-    UpdateRiskLimits,
-    UpdateSettings,
-    UpsertAnnotation,
 )
 from runtime.events import Event, EventBus, EventLog
-from runtime.handlers import (
-    handle_add_dossier_note,
-    handle_add_news_source,
-    handle_add_watchlist,
-    handle_approve_order,
-    handle_bridge_action_decide,
-    handle_bridge_archive_conversation,
-    handle_bridge_rename_conversation,
-    handle_bridge_say,
-    handle_bridge_stop,
-    handle_close_position,
-    handle_decide_proposal,
-    handle_enqueue_task,
-    handle_forward_news,
-    handle_halt,
-    handle_ingest_alert,
-    handle_mark_briefing_seen,
-    handle_mark_inbox_read,
-    handle_modify_exit,
-    handle_reconcile_broker,
-    handle_refresh_data,
-    handle_refresh_news,
-    handle_reject_order,
-    handle_remove_news_source,
-    handle_remove_watchlist,
-    handle_resume,
-    handle_say,
-    handle_set_news_source_enabled,
-    handle_strike_annotation,
-    handle_update_risk_limits,
-    handle_upsert_annotation,
-    sync_portfolio,
-)
 from runtime.jobs import (
     DataRefreshJob,
-    EarningsAlertJob,
     ExpirePendingOrdersJob,
-    MacroAlertJob,
     MarketAnalystFixedJob,
-    NewsIngestionJob,
     PortfolioSyncJob,
-    PriceAlertJob,
     ReleaseQueuedOrdersJob,
     RetentionJob,
 )
+from runtime.news_job import NewsIngestionJob
+from runtime.portfolio_handlers import (
+    sync_portfolio,
+)
 from runtime.queries import ReadModel
 from runtime.scheduler import Scheduler
-from runtime.settings_handlers import (
-    handle_backup_db,
-    handle_clear_secret,
-    handle_restore_prompt,
-    handle_restore_settings,
-    handle_set_secret,
-    handle_test_connection,
-    handle_update_prompt,
-    handle_update_settings,
-)
 
 if TYPE_CHECKING:
     from workflows.office import Office
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass
-class RuntimeContext:
-    office: Office
-    event_log: EventLog
-    event_bus: EventBus
-    runtime: Runtime
-    env: Mapping[str, str] = field(default_factory=dict)
-
-
-_HANDLER_MAP = {
-    EnqueueTask: handle_enqueue_task,
-    Say: handle_say,
-    UpsertAnnotation: handle_upsert_annotation,
-    StrikeAnnotation: handle_strike_annotation,
-    AddDossierNote: handle_add_dossier_note,
-    AddWatchlist: handle_add_watchlist,
-    DecideProposal: handle_decide_proposal,
-    RemoveWatchlist: handle_remove_watchlist,
-    ApproveOrder: handle_approve_order,
-    UpdateRiskLimits: handle_update_risk_limits,
-    ClosePosition: handle_close_position,
-    ModifyExit: handle_modify_exit,
-    RejectOrder: handle_reject_order,
-    Halt: handle_halt,
-    Resume: handle_resume,
-    ReconcileBroker: handle_reconcile_broker,
-    RefreshData: handle_refresh_data,
-    MarkInboxRead: handle_mark_inbox_read,
-    IngestAlert: handle_ingest_alert,
-    UpdateSettings: handle_update_settings,
-    RestoreSettings: handle_restore_settings,
-    UpdatePrompt: handle_update_prompt,
-    RestorePrompt: handle_restore_prompt,
-    SetSecret: handle_set_secret,
-    ClearSecret: handle_clear_secret,
-    TestConnection: handle_test_connection,
-    BackupDB: handle_backup_db,
-    ForwardNews: handle_forward_news,
-    AddNewsSource: handle_add_news_source,
-    SetNewsSourceEnabled: handle_set_news_source_enabled,
-    RemoveNewsSource: handle_remove_news_source,
-    RefreshNews: handle_refresh_news,
-    BridgeSay: handle_bridge_say,
-    BridgeRenameConversation: handle_bridge_rename_conversation,
-    BridgeArchiveConversation: handle_bridge_archive_conversation,
-    BridgeStop: handle_bridge_stop,
-    BridgeActionDecide: handle_bridge_action_decide,
-    MarkBriefingSeen: handle_mark_briefing_seen,
-}
 
 
 class Runtime:
@@ -198,8 +78,8 @@ class Runtime:
                     office.order_flow.sync_broker_orders()
                 try:
                     office.refresh_data(force=False, kinds=["portfolio"])
-                except Exception:
-                    pass
+                except Exception as read_err:
+                    logger.warning("Portfolio refresh after broker sync failed: %s", read_err)
 
             def _on_trade_update(data: Any) -> None:
                 """Handle a broker trade update: apply it, then sync portfolio immediately."""
@@ -234,14 +114,13 @@ class Runtime:
         account_label: str | None = None,
         env: Mapping[str, str] | None = None,
     ) -> None:
-        import os
 
         self.office = office
         self.broker_stream = broker_stream
         # One Runtime per broker account: the label tells clients which account this is.
         self.account_label = (
             account_label
-            or os.environ.get("TRADING_AGENT_ACCOUNT_LABEL", "").strip()
+            or (env_value(env_names.ACCOUNT_LABEL) or "").strip()
             or "default"
         )
         # Account-scoped environment (threaded from the supervisor so per-account
@@ -313,7 +192,7 @@ class Runtime:
         The persisted flag survives a later empty watchlist, so a user who clears
         the starter names on purpose is respected.
         """
-        from runtime.watchlist import add_to_watchlist
+        from tools.watchlist import add_to_watchlist
 
         flag_key = "watchlist.seeded"
         if self.office.db.get_flag(flag_key):
@@ -393,8 +272,8 @@ class Runtime:
         if self.broker_stream is not None:
             try:
                 self.broker_stream.stop()
-            except Exception:
-                pass
+            except Exception as read_err:
+                logger.warning("Stopping the broker stream failed: %s", read_err)
             self.broker_stream_connected = False
 
         try:
@@ -409,8 +288,8 @@ class Runtime:
                 payload={},
                 actor="runtime",
             )
-        except Exception:
-            pass
+        except Exception as read_err:
+            logger.warning("Recording runtime.stopped failed: %s", read_err)
 
         self._running = False
 
@@ -418,12 +297,12 @@ class Runtime:
             try:
                 fcntl.flock(self._lock_file.fileno(), fcntl.LOCK_UN)
                 self._lock_file.close()
-            except Exception:
-                pass
+            except OSError as read_err:
+                logger.debug("Releasing the runtime lock failed: %s", read_err)
             self._lock_file = None
 
     def execute(self, cmd: Any, actor: str, command_id: str | None = None) -> CommandResult:
-        handler = _HANDLER_MAP.get(cmd.__class__)
+        handler = HANDLER_MAP.get(cmd.__class__)
         if not handler:
             return CommandResult(
                 ok=False, reasons=[f"Unknown command type: {cmd.__class__.__name__}"]
@@ -529,8 +408,8 @@ class Runtime:
                             actor=actor,
                             command_id=command_id,
                         )
-                except Exception:
-                    pass
+                except Exception as read_err:
+                    logger.warning("Recording the failed command failed: %s", read_err)
                 return CommandResult(ok=False, reasons=[str(exc)])
 
     def _find_saved_command_result(self, command_id: str) -> CommandResult | None:

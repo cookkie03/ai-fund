@@ -1,3 +1,5 @@
+"""Telegram application: handlers that relay chat messages to Claude Code sessions."""
+
 from __future__ import annotations
 
 import asyncio

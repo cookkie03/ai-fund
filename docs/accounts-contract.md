@@ -50,7 +50,7 @@ account's existing runtime API lives: e.g. `GET /acct/acc_1/v1/health`,
 | GET | `/v1/accounts/vendors` | – | `[{vendor, fields: [{name, required: bool}], commands: int}]` — ALL OpenBB credential fields grouped by vendor (from the OpenBB catalog at runtime), plus a group `vendor: "other"` for fields not mapped to any vendor |
 
 Errors: 404 unknown account/endpoint, 409 duplicate account name or custom-key name reserved
-(ALPACA_*, LLM_*, TRADING_AGENT_*, OPENBB_*), 422 validation (`detail` string).
+(ALPACA_*, LLM_*, AI_FUND_*, legacy TRADING_AGENT_*, OPENBB_*), 422 validation (`detail` string).
 Account names: 1-60 chars, unique. Custom key names: `^[A-Za-z][A-Za-z0-9_]{0,63}$`.
 
 Legacy: the old un-prefixed runtime routes (`/v1/health`, `/v1/read/...`, `/v1/events`,

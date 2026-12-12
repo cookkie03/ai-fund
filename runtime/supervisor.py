@@ -11,12 +11,10 @@ import logging
 import threading
 from typing import TYPE_CHECKING, Any
 
-from storage.control import (
-    SECRET_KIND_BROKER,
-    ControlStore,
-    account_env_mapping,
-    migrate_legacy_store,
-)
+from config import env as env_names
+from storage.account_env import account_env_mapping, migrate_legacy_store
+from storage.control import ControlStore
+from storage.control_secrets import SECRET_KIND_BROKER
 from storage.office_db import utc_now_iso
 
 if TYPE_CHECKING:
@@ -138,7 +136,7 @@ class Supervisor:
         from runtime.core import Runtime
 
         env = account_env_mapping(account, self.store)
-        env["TRADING_AGENT_DB"] = account.db_path
+        env[env_names.DB] = account.db_path
         return Runtime.from_settings(env=env, account_label=account.name)
 
     # ------------------------------------------------------------------ restart
@@ -211,8 +209,8 @@ class Supervisor:
                 )
             try:
                 ar.scheduler_thread.join(timeout=5.0)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Joining the scheduler thread failed: %s", err)
         if ar.runtime is not None:
             try:
                 ar.runtime.stop()
@@ -251,21 +249,6 @@ class Supervisor:
                 if ar.status == "running" and ar.runtime is not None:
                     return ar.runtime
         return None
-
-    def running_accounts(self) -> list[str]:
-        with self._lock:
-            return [aid for aid, ar in self._runtimes.items() if ar.status == "running"]
-
-    def is_running(self, account_id: str) -> bool:
-        ar = self.get(account_id)
-        return ar is not None and ar.status == "running" and ar.runtime is not None
-
-    def account_env(self, account_id: str) -> dict[str, str] | None:
-        """Returns the account's env mapping (for isolation tests)."""
-        account = self.store.get_account(account_id)
-        if account is None:
-            return None
-        return account_env_mapping(account, self.store)
 
     def pending_restart_for(self, account_id: str) -> bool:
         """True if the configuration changed after the account started."""

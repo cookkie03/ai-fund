@@ -1,7 +1,7 @@
 // Wire types of the Bridge agent and the Assistant's reads. Field names are exactly the binding contract
 // in .scratch/assistant/handoff-backend.md. Fractions stay fractions, timestamps ISO UTC.
 
-export type RefType = "ticker" | "order" | "position" | "proposal" | "cycle" | "agent" | "trade";
+type RefType = "ticker" | "order" | "position" | "proposal" | "cycle" | "agent" | "trade";
 
 export type MessageRef = { type: RefType | string; id: string; label: string | null };
 
@@ -42,7 +42,7 @@ export type BridgeMessage = {
   action: BridgeAction | null;
 };
 
-export type TurnStatus = "idle" | "thinking";
+type TurnStatus = "idle" | "thinking";
 
 export type ConversationSummary = {
   id: number;
@@ -66,7 +66,7 @@ export type Conversation = {
   messages: BridgeMessage[];
 };
 
-export type BriefingItemType =
+type BriefingItemType =
   | "trade"
   | "order_pending"
   | "proposal_pending"
@@ -102,7 +102,7 @@ export type Briefing = {
 };
 
 /** A Bridge read: the data, or the endpoint the Runtime does not expose yet. */
-export type BridgeRead<T> = { state: "ok"; data: T } | { state: "unavailable"; endpoint: string } | { state: "missing" };
+export type { ContractRead as BridgeRead } from "@/lib/runtime/contract-read";
 
 /** Live turn state from `bridge.status` events, per conversation. */
 export type LiveTurn = { status: "thinking" | "tool" | "idle"; tool: string | null; at: number };
