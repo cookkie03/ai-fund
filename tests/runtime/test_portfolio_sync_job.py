@@ -9,8 +9,8 @@ from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from runtime.core import Runtime
 from runtime.events import EventBus, EventLog
-from runtime.handlers import sync_portfolio
 from runtime.jobs import PortfolioSyncJob
+from runtime.portfolio_handlers import sync_portfolio
 from storage.office_db import OfficeDB
 
 

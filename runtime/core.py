@@ -12,6 +12,14 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from runtime.alert_jobs import PriceAlertJob
+from runtime.bridge_handlers import (
+    handle_bridge_action_decide,
+    handle_bridge_archive_conversation,
+    handle_bridge_rename_conversation,
+    handle_bridge_say,
+    handle_bridge_stop,
+    handle_mark_briefing_seen,
+)
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.commands import (
     AddDossierNote,
@@ -57,36 +65,16 @@ from runtime.commands import (
 from runtime.events import Event, EventBus, EventLog
 from runtime.handlers import (
     handle_add_dossier_note,
-    handle_add_news_source,
     handle_add_watchlist,
-    handle_approve_order,
-    handle_bridge_action_decide,
-    handle_bridge_archive_conversation,
-    handle_bridge_rename_conversation,
-    handle_bridge_say,
-    handle_bridge_stop,
-    handle_close_position,
     handle_decide_proposal,
     handle_enqueue_task,
-    handle_forward_news,
-    handle_halt,
     handle_ingest_alert,
-    handle_mark_briefing_seen,
     handle_mark_inbox_read,
-    handle_modify_exit,
-    handle_reconcile_broker,
     handle_refresh_data,
-    handle_refresh_news,
-    handle_reject_order,
-    handle_remove_news_source,
     handle_remove_watchlist,
-    handle_resume,
     handle_say,
-    handle_set_news_source_enabled,
     handle_strike_annotation,
-    handle_update_risk_limits,
     handle_upsert_annotation,
-    sync_portfolio,
 )
 from runtime.jobs import (
     DataRefreshJob,
@@ -96,7 +84,25 @@ from runtime.jobs import (
     ReleaseQueuedOrdersJob,
     RetentionJob,
 )
+from runtime.news_handlers import (
+    handle_add_news_source,
+    handle_forward_news,
+    handle_refresh_news,
+    handle_remove_news_source,
+    handle_set_news_source_enabled,
+)
 from runtime.news_job import NewsIngestionJob
+from runtime.portfolio_handlers import (
+    handle_approve_order,
+    handle_close_position,
+    handle_halt,
+    handle_modify_exit,
+    handle_reconcile_broker,
+    handle_reject_order,
+    handle_resume,
+    handle_update_risk_limits,
+    sync_portfolio,
+)
 from runtime.queries import ReadModel
 from runtime.scheduler import Scheduler
 from runtime.settings_handlers import (

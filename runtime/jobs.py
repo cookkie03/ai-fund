@@ -308,7 +308,7 @@ class PortfolioSyncJob(Job):
     def run(self, now: datetime) -> None:
         self._last_run = now if now.tzinfo else now.replace(tzinfo=UTC)
         try:
-            from runtime.handlers import sync_portfolio
+            from runtime.portfolio_handlers import sync_portfolio
 
             sync_portfolio(self.runtime.office, self.runtime.event_log, "system:portfolio_sync")
         except Exception:
