@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 from decimal import Decimal
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 def _opt_float(value: Any) -> float | None:
@@ -175,8 +178,8 @@ class AlpacaBracketAdapter:
             for kind in ("stop", "tp"):
                 try:
                     self._client.cancel_order_by_id(self._leg_id(bracket_order_id, kind))
-                except Exception:  # leg already cancelled by the OCO sibling
-                    pass
+                except Exception as exc:  # usually the leg was already cancelled by the OCO sibling
+                    logger.info("Cancel of %s leg of %s skipped: %s", kind, bracket_order_id, exc)
         if order_type == "limit":
             req: Any = LimitOrderRequest(
                 symbol=symbol, qty=str(qty), side=OrderSide.SELL,
@@ -204,18 +207,24 @@ class AlpacaBracketAdapter:
                            residual_order_id=residual_id)
 
     def find_by_client_id(self, client_order_id: str) -> Any | None:
+        """The broker order with this client id; None only when the broker answers "not found"."""
         try:
             return self._client.get_order_by_client_id(client_order_id)
-        except Exception:
-            return None
+        except Exception as exc:
+            if _is_not_found(exc):
+                return None
+            raise
 
     def get_order(self, broker_order_id: str) -> Any | None:
+        """The broker order with its legs; None only when the broker answers "not found"."""
         from alpaca.trading.requests import GetOrderByIdRequest
 
         try:
             return self._client.get_order_by_id(broker_order_id, filter=GetOrderByIdRequest(nested=True))
-        except Exception:
-            return None
+        except Exception as exc:
+            if _is_not_found(exc):
+                return None
+            raise
 
     def get_open_orders(self, symbol: str | None = None) -> list[Any]:
         from alpaca.trading.enums import QueryOrderStatus
@@ -225,14 +234,23 @@ class AlpacaBracketAdapter:
             status=QueryOrderStatus.OPEN,
             symbols=[symbol] if symbol else None,
         )
-        try:
-            return list(self._client.get_orders(req))
-        except Exception:
-            return []
+        # Errors propagate: an empty list would read as "no open bracket" and let a sell
+        # go out as a second order next to the live bracket.
+        return list(self._client.get_orders(req))
 
     def is_market_open(self) -> bool:
         try:
             clock = self._client.get_clock()
             return bool(clock.is_open)
-        except Exception:
+        except Exception as exc:
+            # Alpaca holds DAY orders until the session opens, so assuming open is safe.
+            logger.warning("Broker clock unreadable (%s): assuming the market is open", exc)
             return True
+
+
+def _is_not_found(exc: Exception) -> bool:
+    """True when the broker answered 404: the order does not exist."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status == 404

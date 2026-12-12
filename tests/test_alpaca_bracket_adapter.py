@@ -52,3 +52,42 @@ def test_missing_leg_raises():
     client.parent.legs = []
     with pytest.raises(RuntimeError):
         AlpacaBracketAdapter(client).modify_stop("parent", Decimal("1"))
+
+
+class _ApiError(Exception):
+    def __init__(self, status_code: int, message: str = "api error") -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class _FailingClient:
+    """Every read raises the configured error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def get_order_by_client_id(self, client_order_id):
+        raise self.error
+
+    def get_order_by_id(self, order_id, filter=None):
+        raise self.error
+
+    def get_orders(self, req):
+        raise self.error
+
+
+def test_order_lookups_return_none_only_when_the_broker_says_not_found():
+    adapter = AlpacaBracketAdapter(_FailingClient(_ApiError(404, "order not found")))
+    assert adapter.find_by_client_id("c-1") is None
+    assert adapter.get_order("b-1") is None
+
+
+@pytest.mark.parametrize("error", [ConnectionError("network down"), _ApiError(500, "server error")])
+def test_order_lookup_errors_are_raised_not_read_as_missing(error):
+    adapter = AlpacaBracketAdapter(_FailingClient(error))
+    with pytest.raises(type(error)):
+        adapter.find_by_client_id("c-1")
+    with pytest.raises(type(error)):
+        adapter.get_order("b-1")
+    with pytest.raises(type(error)):
+        adapter.get_open_orders("AAPL")

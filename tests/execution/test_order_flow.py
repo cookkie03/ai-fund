@@ -660,3 +660,29 @@ def test_sync_broker_orders_marks_cancelled_and_filled(db, broker, valid_buy_dra
     assert db.get_order(out.order_id)["status"] == "cancelled"
     assert "reconciled" in [e["event"] for e in db.list_order_events(out.order_id)]
     assert flow.sync_broker_orders() == []  # idempotent
+
+
+class _OpenOrdersDownBroker(FakeBracketBroker):
+    def get_open_orders(self, symbol=None):
+        raise ConnectionError("broker unreachable")
+
+
+def test_sell_is_deferred_with_the_real_reason_when_open_orders_cannot_be_read(db):
+    """An unreadable open-orders list defers the sell and says why; it never raises out of the flow."""
+    flow = OrderFlow(db=db, broker=_OpenOrdersDownBroker(), approval_mode="auto")
+    sell_draft = build_order_draft(
+        OrderDraftInputs(
+            symbol="AAPL", side="sell", current_price=Decimal("55.0"), atr=Decimal("3.0"),
+            equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"), k_entry=Decimal("0.5"),
+            position_quantity=Decimal("10"),
+        )
+    )
+    ctx = RiskGateContext(
+        equity=Decimal("100000.0"), cash=Decimal("50000.0"), positions={"AAPL": Decimal("550")},
+        position_quantities={"AAPL": Decimal("10")}, sector_map={"AAPL": "Technology"}, open_positions_count=1,
+    )
+
+    outcome = flow.process_accepted_order(ticker="AAPL", action="sell", draft=sell_draft, ctx=ctx)
+
+    assert outcome.status == "deferred"
+    assert any("broker unreachable" in r for r in outcome.reasons)

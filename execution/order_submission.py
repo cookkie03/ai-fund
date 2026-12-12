@@ -216,7 +216,21 @@ class OrderSubmissionMixin:
         # them until the next session, so orders are submitted to the broker
         # immediately regardless of market state. No local "queued" hold.
         if draft.side == "sell":
-            open_broker_order_id = self._find_open_bracket_order_id(ticker)
+            try:
+                open_broker_order_id = self._find_open_bracket_order_id(ticker)
+            except Exception as exc:
+                logger.warning("Open orders of %s unreadable; sell %s deferred: %s", ticker, client_order_id, exc)
+                reason = f"Open bracket order unknown, broker unreadable: {exc}"
+                with self.db.transaction():
+                    self.db.update_order_status(order_id, status="deferred")
+                    self.db.insert_order_event(order_id, "deferred", {"reason": reason})
+                return Outcome(
+                    status="deferred",
+                    order_id=order_id,
+                    client_order_id=client_order_id,
+                    reasons=(reason,),
+                    action=action,
+                )
             if open_broker_order_id:
                 self.broker.modify_take_profit(open_broker_order_id, draft.limit_price)
                 with self.db.transaction():
