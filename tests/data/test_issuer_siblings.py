@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+from data.issuer_siblings import IssuerSiblings
 from data.refresh import adapt_news_provider
-from data.symbols import IssuerSiblings
 from storage.office_db import OfficeDB
 
 _NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)

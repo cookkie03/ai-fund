@@ -14,8 +14,9 @@ from config.office_settings import (
 )
 from config.settings_store import get_nested
 from data.cache import DataCache
+from data.issuer_siblings import IssuerSiblings
 from data.openbb_gateway import openbb_credentials
-from data.symbols import IssuerSiblings, SymbolResolver
+from data.symbols import SymbolResolver
 from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)

@@ -25,7 +25,7 @@ from runtime.handlers import (
     handle_upsert_annotation,
 )
 from scheduling.tasks import TaskSource
-from tools import schemas
+from tools import bridge_schemas
 
 if TYPE_CHECKING:
     pass
@@ -92,7 +92,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "message_agent",
             "Send a message to an agent on behalf of Luca. Any reply will automatically relay into this conversation.",
-            schemas.MessageAgentInput,
+            bridge_schemas.MessageAgentInput,
             h_message_agent,
         )
     )
@@ -106,7 +106,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "add_watchlist",
             "Add a ticker to the active watchlist.",
-            schemas.AddWatchlistInput,
+            bridge_schemas.AddWatchlistInput,
             h_add_watchlist,
         )
     )
@@ -120,7 +120,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "remove_watchlist",
             "Remove a ticker from the active watchlist.",
-            schemas.RemoveWatchlistInput,
+            bridge_schemas.RemoveWatchlistInput,
             h_remove_watchlist,
         )
     )
@@ -135,7 +135,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "add_dossier_note",
             "Add an authoritative note to a ticker dossier signed 'Bridge for Luca'.",
-            schemas.AddDossierNoteInput,
+            bridge_schemas.AddDossierNoteInput,
             h_add_dossier_note,
         )
     )
@@ -151,7 +151,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "enqueue_task",
             "Enqueue a new Scheduled task for an agent.",
-            schemas.EnqueueTaskInput,
+            bridge_schemas.EnqueueTaskInput,
             h_enqueue_task,
         )
     )
@@ -165,7 +165,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "refresh_data",
             "Trigger background pre-fetch / refresh of market and portfolio data.",
-            schemas.RefreshDataInput,
+            bridge_schemas.RefreshDataInput,
             h_refresh_data,
         )
     )
@@ -187,7 +187,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "upsert_annotation",
             "Create or update a chart annotation or drawing.",
-            schemas.UpsertAnnotationInput,
+            bridge_schemas.UpsertAnnotationInput,
             h_upsert_annotation,
         )
     )
@@ -203,7 +203,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "strike_annotation",
             "Cross out / strike an existing chart annotation.",
-            schemas.StrikeAnnotationInput,
+            bridge_schemas.StrikeAnnotationInput,
             h_strike_annotation,
         )
     )
@@ -217,7 +217,7 @@ def add_bridge_action_tools(conversation_id: Any, db: Any, make_tool: Any, runti
         make_tool(
             "mark_inbox_read",
             "Mark an inbox item as read.",
-            schemas.MarkInboxReadInput,
+            bridge_schemas.MarkInboxReadInput,
             h_mark_inbox_read,
         )
     )

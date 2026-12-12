@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from tools import schemas
+from tools import bridge_schemas, schemas
 
 if TYPE_CHECKING:
     pass
@@ -55,7 +55,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_portfolio",
             "Read current portfolio equity, cash, unrealized/realized P&L, and open positions.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_portfolio,
         )
     )
@@ -80,7 +80,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_orders",
             "Read recent orders with status filter (e.g. pending_approval, open, filled, rejected).",
-            schemas.ReadOrdersInput,
+            bridge_schemas.ReadOrdersInput,
             h_read_orders,
         )
     )
@@ -109,7 +109,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_trades",
             "Read trade history and execution logs with optional status and ticker filter.",
-            schemas.ReadTradesInput,
+            bridge_schemas.ReadTradesInput,
             h_read_trades,
         )
     )
@@ -124,7 +124,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_performance",
             "Read portfolio performance summary and risk limit utilization.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_performance,
         )
     )
@@ -139,7 +139,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_risk_limits",
             "Read active risk limits and recent risk limit revision history.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_risk_limits,
         )
     )
@@ -179,7 +179,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_agents",
             "Read list of office agents, their status (working, waiting, idle), current tasks and daily costs.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_agents,
         )
     )
@@ -201,7 +201,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_agent_chat",
             "Read paginated message history from any specialist agent's chat topic.",
-            schemas.ReadAgentChatInput,
+            bridge_schemas.ReadAgentChatInput,
             h_read_agent_chat,
         )
     )
@@ -215,7 +215,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_tool_calls",
             "Read recent tool invocations and outcomes by agent or cycle.",
-            schemas.ReadToolCallsInput,
+            bridge_schemas.ReadToolCallsInput,
             h_read_tool_calls,
         )
     )
@@ -229,7 +229,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_usage",
             "Read LLM call token usage, costs and call counts per agent.",
-            schemas.ReadUsageInput,
+            bridge_schemas.ReadUsageInput,
             h_read_usage,
         )
     )
@@ -241,7 +241,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_watchlist",
             "Read the current active watchlist tickers, authors, notes and addition timestamps.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_watchlist,
         )
     )
@@ -253,7 +253,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_annotations",
             "Read chart annotations and drawings for a ticker.",
-            schemas.ReadAnnotationsInput,
+            bridge_schemas.ReadAnnotationsInput,
             h_read_annotations,
         )
     )
@@ -293,7 +293,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_inbox",
             "Read inbox alerts, notifications, and persistent system errors.",
-            schemas.EmptyBridgeInput,
+            bridge_schemas.EmptyBridgeInput,
             h_read_inbox,
         )
     )
@@ -316,7 +316,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_events",
             "Read recent SSE events log (audit trail) across the office.",
-            schemas.ReadEventsInput,
+            bridge_schemas.ReadEventsInput,
             h_read_events,
         )
     )
@@ -328,7 +328,7 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
         make_tool(
             "read_briefing",
             "Read the home briefing summary and key office updates since a timestamp.",
-            schemas.ReadBriefingInput,
+            bridge_schemas.ReadBriefingInput,
             h_read_briefing,
         )
     )

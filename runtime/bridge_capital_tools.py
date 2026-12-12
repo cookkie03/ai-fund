@@ -15,7 +15,7 @@ from runtime.commands import (
     Resume,
     UpdateRiskLimits,
 )
-from tools import schemas
+from tools import bridge_schemas
 
 if TYPE_CHECKING:
     pass
@@ -146,7 +146,7 @@ def add_bridge_capital_tools(conversation_id: Any, db: Any, make_tool: Any, on_a
         make_tool(
             "propose_action",
             "Propose a capital-affecting action (approve/reject order, close position, modify exit, decide proposal, halt, resume, update risk limits). Validates payload, prepares preview, and saves action as pending.",
-            schemas.ProposeActionInput,
+            bridge_schemas.ProposeActionInput,
             h_propose_action,
         )
     )

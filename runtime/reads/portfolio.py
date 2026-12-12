@@ -17,7 +17,7 @@ from execution.risk_limits import (
     defaults_from_settings,
     enabled_from,
 )
-from runtime import portfolio
+from runtime import performance, portfolio
 from runtime.reads.dtos import (
     OrderDTO,
     OrderEventDTO,
@@ -115,11 +115,11 @@ class PortfolioReads:
 
     def performance(self, period: str = "1M", benchmark: str | None = "SPY") -> dict[str, Any]:
         return self._with_conn(
-            lambda conn: portfolio.performance(conn, self._now(), period, benchmark)
+            lambda conn: performance.performance(conn, self._now(), period, benchmark)
         )
 
     def attribution(self, period: str = "1M") -> dict[str, Any]:
-        return self._with_conn(lambda conn: portfolio.attribution(conn, self._now(), period))
+        return self._with_conn(lambda conn: performance.attribution(conn, self._now(), period))
 
     def portfolio(self) -> PortfolioSnapshotDTO | None:
         conn = self._get_connection()
@@ -153,7 +153,7 @@ class PortfolioReads:
                 sql += " AND ts <= ?"
                 params.append(to_ts)
             sql += " ORDER BY ts ASC"
-            return portfolio.equity_history_with_drawdown(
+            return performance.equity_history_with_drawdown(
                 [dict(r) for r in conn.execute(sql, params).fetchall()]
             )
         finally:
