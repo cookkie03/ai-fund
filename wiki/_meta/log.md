@@ -1438,3 +1438,10 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Verifica**: 749 test offline verdi (smoke inclusi), ruff pulito, tsc e build frontend normale e demo ok.
 - **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · issue #61.
 
+
+## [2026-12-12] CODICE — Track B del refactoring (issue #61)
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: difetti B1–B14 corretti test-first (halt e cancel broker, timeout OpenBB, rischio in fail closed, stop placeholder segnalati, fallback loggati, zero `except` silenziosi, errori news e broker non più letti come "nessun dato", nomi `ai-fund`/`AI_FUND_*` con fallback, dati locali in `./var`, briefing scritto dall'LLM del Bridge); trailing stop collegato ai prezzi del broker; backup sul volume dati; DB e secrets esclusi dall'immagine. ADR 0009.
+- **Verifica**: 793 test offline verdi, ruff pulito, tsc e build frontend ok, build dell'immagine engine ok (nessun DB/secret in `/app/data`), smoke del cockpit demo nel browser ok. Non verificato su conto paper reale: il trailing stop modifica ordini veri e va osservato da Luca.
+- **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · issue #61.
