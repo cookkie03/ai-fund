@@ -6,8 +6,9 @@ import pytest
 from agents.fake_backend import ScriptedBackend
 from bootstrap import build_test_office
 from execution.order_draft import OrderDraftInputs, build_order_draft
-from execution.order_flow import OrderFlow, SystemHalt
+from execution.order_flow import OrderFlow
 from execution.risk_gate import RiskGateContext
+from execution.system_halt import SystemHalt
 from execution.trade_manager import TradeManager
 from runtime.events import EventBus, EventLog
 from scheduling.tasks import ScheduledTask, TaskSource

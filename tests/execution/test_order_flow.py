@@ -7,8 +7,10 @@ from decimal import Decimal
 import pytest
 
 from execution.order_draft import OrderDraft, OrderDraftInputs, build_order_draft
-from execution.order_flow import BracketBroker, OrderFlow, SystemHalt, _draft_to_dict
+from execution.order_flow import OrderFlow
+from execution.order_types import BracketBroker, draft_to_dict
 from execution.risk_gate import RiskGateContext, RiskGateLimits
+from execution.system_halt import SystemHalt
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
@@ -338,7 +340,7 @@ def test_release_queued_submits_regardless_of_market_state(
     legacy_id = db.insert_order(
         ticker="MSFT",
         side="buy",
-        draft=_draft_to_dict(valid_buy_draft),
+        draft=draft_to_dict(valid_buy_draft),
         draft_hash=valid_buy_draft.draft_hash,
         approval_status="auto",
         client_order_id="ord-legacy-msft-buy-legacy",
@@ -360,7 +362,7 @@ def test_release_queued_deduplicates_duplicates(db, broker, valid_buy_draft):
     broker.market_open = False
     flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
 
-    draft_dict = _draft_to_dict(valid_buy_draft)
+    draft_dict = draft_to_dict(valid_buy_draft)
     oid1 = db.insert_order(
         ticker="MSFT", side="buy", draft=draft_dict, draft_hash=valid_buy_draft.draft_hash,
         approval_status="auto", client_order_id="cid-msft-1", status="queued",

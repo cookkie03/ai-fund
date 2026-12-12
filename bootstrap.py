@@ -31,7 +31,8 @@ from config.settings_store import get_nested
 from data.cache import DataCache
 from data.openbb_gateway import openbb_credentials as _openbb_credentials
 from data.symbols import IssuerSiblings, SymbolResolver
-from execution.order_flow import BracketBroker, OrderFlow
+from execution.order_flow import OrderFlow
+from execution.order_types import BracketBroker
 from execution.trade_manager import TradeManager
 from prompts.loader import load_prompt
 from storage.office_db import OfficeDB

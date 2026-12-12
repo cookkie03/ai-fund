@@ -14,7 +14,8 @@ from typing import Any
 
 from agents.backend import AgentBackend, AgentSpec, ChatMessage, OutgoingMessage, StepResult
 from config.office_settings import OfficeSettings
-from execution.order_flow import OrderFlow, SystemHalt
+from execution.order_flow import OrderFlow
+from execution.system_halt import SystemHalt
 from scheduling.tasks import (
     ScheduledTask,
     TaskSource,

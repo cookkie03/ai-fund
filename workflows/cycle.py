@@ -18,7 +18,8 @@ from agents.backend import (
 )
 from config.office_settings import OfficeSettings
 from execution.order_draft import OrderDraft
-from execution.order_flow import OrderFlow, Outcome
+from execution.order_flow import OrderFlow
+from execution.order_types import Outcome
 from execution.risk_gate import RiskGateContext
 from execution.risk_limits import active_gate_enabled, active_gate_limits
 from scheduling.tasks import (
