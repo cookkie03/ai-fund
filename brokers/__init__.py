@@ -1,4 +1,4 @@
-"""Contratto pubblico di lettura: adapter Alpaca in brokers.alpaca."""
+"""Broker read contract and its Alpaca adapter in brokers.alpaca."""
 
 from .interface import Broker
 from .models import Account, BrokerError, Order, OrderQuery, Position

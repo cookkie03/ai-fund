@@ -39,15 +39,6 @@ export function useInbox() {
   return useQuery({ queryKey: ["inbox", target.id], queryFn: () => client.inbox(false, 50), refetchInterval: 60_000 });
 }
 
-export function useTickerState(ticker: string | null) {
-  const { client, target } = useRuntime();
-  return useQuery({
-    queryKey: ["ticker_state", target.id, ticker],
-    queryFn: () => client.tickerState(ticker!),
-    enabled: !!ticker,
-  });
-}
-
 export function useCycles(ticker: string | null) {
   const { client, target } = useRuntime();
   return useQuery({
@@ -55,11 +46,6 @@ export function useCycles(ticker: string | null) {
     queryFn: () => client.cycles({ ticker: ticker!, limit: 10 }),
     enabled: !!ticker,
   });
-}
-
-export function useCycle(id: number | null) {
-  const { client, target } = useRuntime();
-  return useQuery({ queryKey: ["cycles", target.id, "detail", id], queryFn: () => client.cycle(id!), enabled: id !== null });
 }
 
 export function useBars(ticker: string | null, timeframe: string | null, limit = 600) {

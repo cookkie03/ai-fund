@@ -9,6 +9,7 @@ from typing import Any
 import httpx
 from pydantic import BaseModel
 
+from config.defaults import DEFAULT_RUNTIME_URL
 from runtime.commands import CommandResult
 
 logger = logging.getLogger(__name__)
@@ -23,7 +24,7 @@ class RuntimeClient:
 
     def __init__(
         self,
-        base_url: str = "http://127.0.0.1:8765",
+        base_url: str = DEFAULT_RUNTIME_URL,
         token: str | None = None,
         client: httpx.Client | None = None,
         timeout: float = 30.0,
@@ -83,7 +84,7 @@ class RuntimeClient:
             return CommandResult.model_validate(res_dict)
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except httpx.HTTPStatusError as exc:
             return CommandResult(ok=False, reasons=[f"HTTP {exc.response.status_code}: {exc.response.text}"])
@@ -101,7 +102,7 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(
@@ -116,7 +117,7 @@ class RuntimeClient:
             return resp.json()
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             raise RuntimeUnavailable(
-                f"Runtime not running on {self.base_url}: start it with 'trading-agent run' (or docker compose up)."
+                f"Runtime not running on {self.base_url}: start it with 'ai-fund run' (or docker compose up)."
             ) from exc
         except Exception as exc:
             raise RuntimeUnavailable(

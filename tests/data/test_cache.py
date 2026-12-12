@@ -216,7 +216,7 @@ def test_cache_macro_series_frequency_ttls(db: OfficeDB) -> None:
     assert cpi_calls == 2  # expired and refreshed
 
 
-def test_stale_fallback_when_provider_fails(db: OfficeDB) -> None:
+def test_stale_fallback_when_provider_fails(db: OfficeDB, caplog) -> None:
     should_fail = False
     simulated_now = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -243,8 +243,10 @@ def test_stale_fallback_when_provider_fails(db: OfficeDB) -> None:
     simulated_now += timedelta(days=10)
     should_fail = True
 
-    # Cache should NOT raise: returns cached data flagged stale=True
-    stale_res = cache.get("ratings", "NVDA")
+    # Cache should NOT raise: returns cached data flagged stale=True, and logs the failure
+    with caplog.at_level("WARNING", logger="data.cache"):
+        stale_res = cache.get("ratings", "NVDA")
+    assert any("NVDA" in r.getMessage() and "Upstream API is unreachable" in r.getMessage() for r in caplog.records)
     assert stale_res.stale is True
     assert stale_res["stale"] is True
     assert stale_res[0]["stale"] == 1

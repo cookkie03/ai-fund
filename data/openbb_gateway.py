@@ -3,14 +3,18 @@
 The gateway applies its account's credentials immediately before every
 call, under a module lock, and executes the call within the same lock,
 so that two accounts in the same process never see each other's keys.
+Waiting for the lock and for the call are both bounded: a hung vendor
+call fails its caller after the timeout instead of blocking every account.
 """
 
 from __future__ import annotations
 
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, time
 from typing import Any
+
+from config.defaults import DEFAULT_OPENBB_CALL_TIMEOUT_S
 
 
 class OpenBBGatewayError(RuntimeError):
@@ -29,10 +33,17 @@ class OpenBBGateway:
     every call sees only its own keys.
     """
 
-    _credential_lock = threading.RLock()
+    # A plain Lock (not RLock): a timed-out call releases it from its worker thread when it really ends.
+    _credential_lock = threading.Lock()
 
-    def __init__(self, obb: Any, credentials: Mapping[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        obb: Any,
+        credentials: Mapping[str, str] | None = None,
+        call_timeout_s: float = DEFAULT_OPENBB_CALL_TIMEOUT_S,
+    ) -> None:
         self._obb = obb
+        self._call_timeout_s = call_timeout_s
         # Credentials of the account that owns this gateway. If set, before
         # every call they replace ALL of obb.user.credentials (missing fields
         # fall back to None), so an account never sees another account's keys
@@ -48,14 +59,18 @@ class OpenBBGateway:
         executed under the module lock so as not to overlap credentials of
         different accounts in the same process.
         """
+        self._acquire()
+        try:
+            self._apply_unlocked(mapping)
+        finally:
+            self._credential_lock.release()
+
+    def _apply_unlocked(self, mapping: Mapping[str, str]) -> None:
         credentials = self._obb.user.credentials
-        with self._credential_lock:
-            for field, value in mapping.items():
-                if not hasattr(credentials, field):
-                    raise OpenBBGatewayError(
-                        f"Unknown OpenBB credential field: {field!r}"
-                    )
-                setattr(credentials, field, value)
+        for field, value in mapping.items():
+            if not hasattr(credentials, field):
+                raise OpenBBGatewayError(f"Unknown OpenBB credential field: {field!r}")
+            setattr(credentials, field, value)
 
     def run_with_credentials(
         self,
@@ -70,9 +85,11 @@ class OpenBBGateway:
         happens within the same lock, so no other account can overwrite
         ``obb.user.credentials`` in the meantime.
         """
-        with self._credential_lock:
+        def call() -> list[dict[str, Any]]:
             self._replace_all_credentials(credentials)
             return self._run_unlocked(route, provider, **params)
+
+        return self._locked_call(call, route)
 
     def run(
         self,
@@ -84,10 +101,48 @@ class OpenBBGateway:
 
         Kept for compatibility; per-account calls use ``run_with_credentials``.
         """
-        with self._credential_lock:
+        def call() -> list[dict[str, Any]]:
             if self._credentials is not None:
                 self._replace_all_credentials(self._credentials)
             return self._run_unlocked(route, provider, **params)
+
+        return self._locked_call(call, route)
+
+    def _acquire(self) -> None:
+        if not self._credential_lock.acquire(timeout=self._call_timeout_s):
+            raise OpenBBGatewayError(
+                f"OpenBB is busy: another call has held it for over {self._call_timeout_s:g}s"
+            )
+
+    def _locked_call(self, call: Callable[[], list[dict[str, Any]]], route: str) -> list[dict[str, Any]]:
+        """Runs ``call`` under the lock in a worker thread and waits at most the call timeout.
+
+        The worker keeps the lock until the call really ends, so a timed-out call can never
+        run with another account's credentials; its caller gets an explicit error meanwhile.
+        """
+        self._acquire()
+        outcome: dict[str, Any] = {}
+
+        def worker() -> None:
+            try:
+                outcome["records"] = call()
+            except BaseException as exc:  # noqa: BLE001 - re-raised in the caller below
+                outcome["error"] = exc
+            finally:
+                self._credential_lock.release()
+
+        thread = threading.Thread(target=worker, name=f"openbb:{route}", daemon=True)
+        try:
+            thread.start()
+        except BaseException:
+            self._credential_lock.release()
+            raise
+        thread.join(self._call_timeout_s)
+        if thread.is_alive():
+            raise OpenBBGatewayError(f"OpenBB call {route!r} timed out after {self._call_timeout_s:g}s")
+        if "error" in outcome:
+            raise outcome["error"]
+        return outcome["records"]
 
     def _replace_all_credentials(self, mapping: Mapping[str, str]) -> None:
         """Sets ``mapping`` and zeroes out every other credential field (under lock)."""
@@ -99,7 +154,7 @@ class OpenBBGateway:
         for name in names:
             if name not in mapping:
                 setattr(credentials, name, None)
-        self.apply_credentials(mapping)
+        self._apply_unlocked(mapping)
 
     # --- command execution ----------------------------------------------
 
@@ -193,3 +248,45 @@ def _as_utc_optional(value: Any) -> Any:
         else:
             value = value.astimezone(UTC)
     return value
+
+
+def openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """OpenBB account credentials: ``OPENBB_<UPPER_FIELD>`` from the account env.
+
+    Considers all fields of ``obb.user.credentials``. With an explicit ``env``
+    (the account) it reads only that one, never the global secrets store.
+    Never exposes the values.
+    """
+    from openbb import obb
+
+    from storage.secrets import SecretsManager
+
+    credentials = obb.user.credentials
+    fields = getattr(type(credentials), "model_fields", None)
+    names = list(fields) if isinstance(fields, dict) else [
+        n for n in vars(credentials) if not n.startswith("_")
+    ]
+    manager = SecretsManager()
+    mapping: dict[str, str] = {}
+    for field in names:
+        value = manager.get("OPENBB_" + field.upper(), env=env)
+        if value:
+            mapping[field] = value
+    return mapping
+
+
+def openbb_credential_configured(
+    field: str, env: Mapping[str, str] | None = None
+) -> bool:
+    """Returns True if the OpenBB credential ``field`` is set.
+
+    Looks up the secret ``OPENBB_<UPPER_FIELD>`` (e.g. ``OPENBB_FMP_API_KEY``)
+    in the secrets store. This is the only function that performs the
+    lookup, so it can be replaced later with per-account credentials.
+    Returns only a boolean, never the value.
+    """
+    from storage.secrets import SecretsManager
+
+    manager = SecretsManager()
+    value = manager.get("OPENBB_" + field.upper(), env=env)
+    return bool(value)

@@ -1,0 +1,253 @@
+"""Automatic alert jobs: price levels, upcoming earnings and macro events turned into scheduled tasks."""
+
+from __future__ import annotations
+
+import logging
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from typing import TYPE_CHECKING, Any
+from zoneinfo import ZoneInfo
+
+from analysis.indicators import average_true_range
+from config.office_settings import OfficeSettings
+from runtime.jobs import Job, get_last_run, record_job_run
+from scheduling.tasks import TaskSource
+
+if TYPE_CHECKING:
+    from runtime.core import Runtime
+
+logger = logging.getLogger(__name__)
+
+_WEEKEND = (5, 6)
+
+_BAR_INTERVALS: dict[str, timedelta] = {
+    "1m": timedelta(minutes=1),
+    "5m": timedelta(minutes=5),
+    "15m": timedelta(minutes=15),
+    "1h": timedelta(hours=1),
+    "1d": timedelta(days=1),
+}
+
+
+
+class PriceAlertJob(Job):
+    """Price alerts evaluated at each bar close of ``market.bar_timeframe`` (issue #21 / slice S9).
+
+    Runs only during market hours, for held positions and watchlist tickers. Up to four conditions
+    are evaluated on the closing bar; when any fires, a single alert lists every satisfied condition.
+    Per-ticker cooldown suppresses repeated alerts.
+    """
+
+    name = "alert_price"
+
+    def __init__(self, runtime: Runtime) -> None:
+        self.runtime = runtime
+
+    def next_run(self, now: datetime) -> datetime | None:
+        now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
+        last = get_last_run(self.runtime, self.name)
+        interval = _bar_interval(self.runtime.office.settings.market.bar_timeframe)
+        if last is None:
+            return now_dt
+        target = last + interval
+        return target if target > now_dt else now_dt
+
+    def run(self, now: datetime) -> None:
+        record_job_run(self.runtime, self.name, now)
+        try:
+            self._run(now)
+        except Exception:
+            logger.exception("Error executing PriceAlertJob")
+
+    def _run(self, now: datetime) -> None:
+        office = self.runtime.office
+        settings = office.settings.alerts.price
+        if not settings.enabled:
+            return
+        if not _market_hours_open(now, office.settings):
+            return
+
+        env = office.get_env()
+        market_data = env.market_data
+        db = office.db
+
+        tickers = self._position_and_watchlist_tickers(env, db)
+        interval = self.runtime.office.settings.market.bar_timeframe
+
+        for ticker in sorted(tickers):
+            try:
+                self._evaluate_ticker(db, market_data, ticker, now, settings, interval)
+            except Exception:
+                logger.exception("Price alert failed for %s", ticker)
+
+    def _position_and_watchlist_tickers(self, env: Any, db: Any) -> set[str]:
+        tickers: set[str] = set()
+        try:
+            positions = env.broker_reader.get_positions() if hasattr(env, "broker_reader") else []
+            for p in positions or []:
+                sym = p.get("symbol") if isinstance(p, dict) else getattr(p, "symbol", None)
+                if sym:
+                    tickers.add(str(sym).upper().strip())
+        except Exception:
+            logger.warning("Could not read broker positions for price alerts", exc_info=True)
+        try:
+            for w in db.list_watchlist() or []:
+                t = w.get("ticker") if isinstance(w, dict) else str(w)
+                if t:
+                    tickers.add(str(t).upper().strip())
+        except Exception:
+            logger.warning("Could not read watchlist for price alerts", exc_info=True)
+        # Held positions from open trades (authoritative when the broker reader is empty).
+        try:
+            tickers.update(db.open_trade_tickers())
+        except Exception as err:
+            logger.warning("Open trades unreadable for price alerts: %s", err)
+        return tickers
+
+    def _evaluate_ticker(
+        self,
+        db: Any,
+        market_data: Any,
+        ticker: str,
+        now: datetime,
+        settings: Any,
+        interval: str,
+    ) -> None:
+        bars = list(market_data.ohlcv(ticker, interval=interval, limit=300) or [])
+        if len(bars) < 2:
+            return
+        prev, cur = bars[-2], bars[-1]
+        prev_close = _to_dec(prev.get("c"))
+        close = _to_dec(cur.get("c"))
+        if close <= 0:
+            return
+        open_px = _to_dec(cur.get("o"))
+        volume = _to_dec(cur.get("v"))
+
+        highs = [_to_dec(b.get("h")) for b in bars]
+        lows = [_to_dec(b.get("l")) for b in bars]
+        closes = [_to_dec(b.get("c")) for b in bars]
+        atr_values = average_true_range(highs, lows, closes, window=14)
+        if not atr_values:
+            return
+        atr = atr_values[-1]
+        if atr <= 0:
+            return
+
+        fired: list[str] = []
+        atr_k = Decimal(str(settings.atr_k))
+        vol_mult = Decimal(str(settings.volume_multiplier))
+        level_d = Decimal(str(settings.level_distance_d))
+        gap_g = Decimal(str(settings.gap_g))
+
+        # Condition 1: move since previous close >= k·ATR(14).
+        move = abs(close - prev_close)
+        if move >= atr_k * atr:
+            fired.append(f"move {move:.2f} >= {settings.atr_k}·ATR")
+
+        # Condition 2: volume >= m × average volume of same time-of-day bar over last N sessions.
+        cur_time = _bar_time(cur)
+        same_time_vols = [
+            _to_dec(b.get("v"))
+            for b in bars[:-1]
+            if _bar_time(b) == cur_time
+        ][-settings.volume_sessions:]
+        if same_time_vols and volume >= vol_mult * (sum(same_time_vols) / len(same_time_vols)):
+            fired.append(f"volume {volume:.0f} >= {settings.volume_multiplier}×avg")
+
+        # Condition 3: price within d·ATR of stop loss, take profit or thesis (entry) level.
+        levels = self._levels_for(db, ticker)
+        if levels and any(abs(close - lvl) <= level_d * atr for lvl in levels):
+            fired.append(f"price {close:.2f} within {settings.level_distance_d}·ATR of a thesis level")
+
+        # Condition 4: opening gap >= g·ATR.
+        gap = abs(open_px - prev_close)
+        if gap >= gap_g * atr:
+            fired.append(f"gap {gap:.2f} >= {settings.gap_g}·ATR")
+
+        if not fired:
+            return
+
+        # Per-ticker cooldown.
+        if _existing_alert_within(db, ticker, TaskSource.ALERT_PRICE.value, now, timedelta(hours=settings.cooldown_hours)):
+            return
+
+        reason = "Price alert on " + ticker + ": " + "; ".join(fired)
+        office = self.runtime.office
+        task_id = office.db.enqueue_scheduled_task(
+            agent="portfolio_manager",
+            chat=ticker,
+            when_ts=now.isoformat().replace("+00:00", "Z"),
+            source=TaskSource.ALERT_PRICE.value,
+            reason=reason,
+            data={"ticker": ticker, "conditions": fired, "price": float(close), "atr": float(atr)},
+        )
+        if office.event_log is not None:
+            office.event_log.append(
+                type="task.enqueued",
+                subject=f"task:{task_id}",
+                payload={"task_id": task_id, "ticker": ticker, "source": TaskSource.ALERT_PRICE.value, "reason": reason},
+                actor="scheduler",
+            )
+
+    def _levels_for(self, db: Any, ticker: str) -> list[Decimal]:
+        """Stop loss, take profit and entry (thesis) levels from the open trade."""
+        row = db.connection.execute(
+            "SELECT entry_price, stop_price, target_price FROM trades WHERE UPPER(ticker) = UPPER(?) AND closed_ts IS NULL ORDER BY id DESC LIMIT 1",
+            (ticker,),
+        ).fetchone()
+        if not row:
+            return []
+        levels: list[Decimal] = []
+        for val in row:
+            if val is not None:
+                levels.append(_to_dec(val))
+        return levels
+
+
+def _existing_alert_within(
+    db: Any, ticker: str, source: str, now: datetime, within: timedelta
+) -> bool:
+    """True if a pending/delivered alert of `source` for `ticker` exists within `within` before now."""
+    since = (now - within).isoformat().replace("+00:00", "Z")
+    now_iso = now.isoformat().replace("+00:00", "Z")
+    row = db.connection.execute(
+        """
+        SELECT id FROM scheduled_tasks
+        WHERE UPPER(chat) = UPPER(?)
+          AND source = ?
+          AND when_ts >= ?
+          AND when_ts <= ?
+        LIMIT 1
+        """,
+        (ticker, source, since, now_iso),
+    ).fetchone()
+    return row is not None
+
+
+def _market_hours_open(now: datetime, settings: OfficeSettings) -> bool:
+    """True when `now` falls inside the configured market session on a trading day."""
+    if now.utcoffset() is None:
+        now = now.replace(tzinfo=UTC)
+    # Session hours are local to the exchange (schedule.timezone, default America/New_York).
+    now = now.astimezone(ZoneInfo(getattr(settings.schedule, "timezone", "America/New_York")))
+    if now.weekday() in _WEEKEND:
+        return False
+    open_h, open_m = (int(x) for x in settings.schedule.market_open.split(":"))
+    close_h, close_m = (int(x) for x in settings.schedule.market_close.split(":"))
+    session_open = now.replace(hour=open_h, minute=open_m, second=0, microsecond=0)
+    session_close = now.replace(hour=close_h, minute=close_m, second=0, microsecond=0)
+    return session_open <= now <= session_close
+
+
+def _bar_interval(bar_timeframe: str) -> timedelta:
+    return _BAR_INTERVALS.get(bar_timeframe, timedelta(hours=1))
+
+
+def _bar_time(bar: dict[str, Any]) -> str:
+    ts = str(bar.get("ts", ""))
+    return ts[11:16]  # HH:MM
+
+
+def _to_dec(value: Any) -> Decimal:
+    return Decimal(str(value)) if value is not None else Decimal("0")

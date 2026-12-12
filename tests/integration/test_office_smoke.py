@@ -13,15 +13,12 @@ from datetime import UTC, datetime
 import pytest
 
 from agents.backend import OpenAICompatibleBackend
-from bootstrap import (
-    CacheMarketDataAdapter,
-    RoutingBackend,
-    _lazy_init_data_cache,
-    build_test_office,
-)
+from agents.fallback import RoutingBackend
+from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
+from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
+from scheduling.tasks import ScheduledTask, TaskSource
 from storage.office_db import OfficeDB
-from workflows.scheduling import ScheduledTask, TaskSource
 
 
 @pytest.mark.integration
@@ -45,7 +42,7 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
     now = datetime.now(UTC)
     market_data = None
     if os.environ.get("OFFICE_SMOKE_LIVE_DATA") == "1":
-        market_data = CacheMarketDataAdapter(_lazy_init_data_cache(db))
+        market_data = CacheMarketDataAdapter(build_data_cache(db))
     office = build_test_office(
         db=db,
         market_data=market_data,

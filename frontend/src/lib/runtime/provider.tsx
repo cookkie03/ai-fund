@@ -30,7 +30,7 @@ function readTargets(): RuntimeTarget[] {
 
 const STORAGE_KEY = "cockpit.runtime";
 
-export type Connection = {
+type Connection = {
   /** Runtime answered the last health check. */
   reachable: boolean;
   /** Health has never loaded yet. */
@@ -155,28 +155,35 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
   return <RuntimeCtx.Provider value={value}>{children}</RuntimeCtx.Provider>;
 }
 
+/** The account the operator last selected, when it is still listed; otherwise the first one. */
+function savedTargetId(targets: RuntimeTarget[]): string {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved && targets.some((t) => t.id === saved)) return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  return targets[0].id;
+}
+
+function rememberTargetId(id: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, id);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 export function RuntimeProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
   // --- Demo: synthetic targets, no network, no backend. ---
   if (DEMO) {
     const targets = useMemo(() => demoTargets(), []);
-    const [targetId, setTargetId] = useState(() => {
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved && targets.some((t) => t.id === saved)) return saved;
-      } catch {
-        /* storage unavailable */
-      }
-      return targets[0].id;
-    });
+    const [targetId, setTargetId] = useState(() => savedTargetId(targets));
     const target = targets.find((t) => t.id === targetId) ?? targets[0];
 
     const selectTarget = useCallback((id: string) => {
       setTargetId(id);
-      try {
-        localStorage.setItem(STORAGE_KEY, id);
-      } catch {
-        /* storage unavailable */
-      }
+      rememberTargetId(id);
       queryClient.clear();
     }, []);
 
@@ -195,15 +202,7 @@ export function RuntimeProvider({ children, onUnauthorized }: { children: ReactN
   const [targets, setTargets] = useState<RuntimeTarget[]>(() => readTargets());
   /** Last-known status per account id, used to never drive data views from a non-running account. */
   const [statusById, setStatusById] = useState<Record<string, AccountStatus>>({});
-  const [targetId, setTargetId] = useState(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved && targets.some((t) => t.id === saved)) return saved;
-    } catch {
-      /* storage unavailable */
-    }
-    return targets[0].id;
-  });
+  const [targetId, setTargetId] = useState(() => savedTargetId(targets));
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -259,11 +258,7 @@ export function RuntimeProvider({ children, onUnauthorized }: { children: ReactN
 
   const selectTarget = useCallback((id: string) => {
     setTargetId(id);
-    try {
-      localStorage.setItem(STORAGE_KEY, id);
-    } catch {
-      /* storage unavailable */
-    }
+    rememberTargetId(id);
     queryClient.clear();
   }, []);
 

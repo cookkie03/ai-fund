@@ -30,7 +30,7 @@ export class RuntimeError extends Error {
 }
 
 /** The cockpit is a client like the CLI and Telegram: it identifies itself on every write. */
-export const ACTOR = "cockpit";
+const ACTOR = "cockpit";
 
 type Query = Record<string, string | number | boolean | null | undefined>;
 

@@ -150,7 +150,7 @@ def test_data_refresh_job_sleeps_until_earliest_due(monkeypatch) -> None:
     from runtime import jobs
 
     last = OPEN
-    monkeypatch.setattr(jobs, "_get_last_run", lambda runtime, name: last)
+    monkeypatch.setattr(jobs, "get_last_run", lambda runtime, name: last)
     job = jobs.DataRefreshJob(runtime=object())
     monkeypatch.setattr(job, "_compute_next", lambda now: None)
 

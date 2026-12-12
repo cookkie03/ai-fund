@@ -1,7 +1,7 @@
 import { parseTs } from "@/lib/format";
 import type { Importance, SourceStatus, UsageKind } from "./types";
 
-export const PROVIDER_LABEL: Record<string, string> = { alpaca: "Alpaca", rss: "RSS", openbb: "OpenBB" };
+const PROVIDER_LABEL: Record<string, string> = { alpaca: "Alpaca", rss: "RSS", openbb: "OpenBB" };
 export const providerLabel = (p: string) => PROVIDER_LABEL[p] ?? p;
 
 export const SCOPE_LABEL = { all: "All", portfolio: "Portfolio", watchlist: "Watchlist" } as const;
@@ -11,7 +11,6 @@ export const USAGE_VERB: Record<UsageKind, string> = { read: "read it", cited: "
 export const SOURCE_STATUS_LABEL: Record<SourceStatus, string> = { ok: "Active", error: "Error", unavailable: "Unavailable" };
 
 export const IMPORTANCE_LABEL: Record<Importance, string> = { low: "Low", medium: "Medium", high: "High" };
-export const IMPORTANCE_LEVEL: Record<Importance, number> = { low: 1, medium: 2, high: 3 };
 
 const dayFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", day: "numeric", month: "long" });
 const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

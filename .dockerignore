@@ -14,3 +14,11 @@ dist
 .pytest_cache
 .mypy_cache
 .ruff_cache
+# Local runtime data (config/paths.py): the image ships the data package only
+data/*.db
+data/*.db-*
+data/*.db.lock
+data/backups
+data/accounts
+data/dev_secrets.*
+var

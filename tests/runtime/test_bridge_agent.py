@@ -163,7 +163,7 @@ def test_message_agent_and_agent_relay_and_pm_task(tmp_path):
     _wait_for_turn(rt, res_pm.data["conversation_id"])
 
     # Directly verify tool message_agent to PM creates scheduled task
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conv_id)
     msg_tool = next(t for t in tools if t.name == "message_agent")
@@ -178,7 +178,7 @@ def test_action_without_capital_executed_immediately_with_actor_bridge(tmp_path)
     office = build_test_office(db=db)
     rt = Runtime(office=office)
 
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conversation_id=1)
     add_w_tool = next(t for t in tools if t.name == "add_watchlist")
@@ -204,7 +204,8 @@ def test_capital_action_only_proposed_pending_and_confirmation_flow(tmp_path):
     rt = Runtime(office=office)
     conv_id = db.create_bridge_conversation(title="Test Stocks")
 
-    from tools.bridge_tools import CAPITAL_COMMAND_MODELS, build_bridge_tools
+    from runtime.bridge_capital_tools import CAPITAL_COMMAND_MODELS
+    from runtime.bridge_tools import build_bridge_tools
 
     # 1. Negative test: Capital commands are NOT in the Bridge tools catalog directly
     tools = build_bridge_tools(rt, conversation_id=conv_id)
@@ -654,7 +655,7 @@ def test_bridge_sse_event_shapes_conform_to_handoff_contract(tmp_path):
     assert ev_brf.payload["since"] == seen_ts
 
     # 5. tool.started and tool.finished emission for bridge tools
-    from tools.bridge_tools import build_bridge_tools
+    from runtime.bridge_tools import build_bridge_tools
 
     tools = build_bridge_tools(rt, conversation_id=cid)
     port_tool = next(t for t in tools if t.name == "read_portfolio")
@@ -809,3 +810,74 @@ def test_bridge_actions_filter_by_multiple_comma_separated_statuses(tmp_path):
 
 
 
+
+
+def _briefing_runtime(tmp_path, step):
+    db = OfficeDB(tmp_path / "bridge.db")
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+    backend = ScriptedBackend(step)
+    rt.bridge_runner.set_backend(backend)
+    db.add_inbox("alert", "Alert price NVDA above resistance", ts=datetime.now(UTC).isoformat())
+    return db, rt, backend
+
+
+def test_briefing_summary_is_written_by_the_bridge_llm_with_real_usage(tmp_path):
+    from agents.backend import Usage
+
+    def step(agent, ctx, tools):
+        return StepResult(
+            content="NVDA broke resistance; nothing else needs you.", done=True,
+            usage=Usage(prompt_tokens=321, completion_tokens=12, cost=0.0007),
+        )
+
+    db, rt, backend = _briefing_runtime(tmp_path, step)
+    since = (datetime.now(UTC) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    b = rt.read.briefing(since=since)
+
+    assert b["summary_text"] == "NVDA broke resistance; nothing else needs you."
+    # The LLM saw the facts of the briefing, and no tools.
+    call = backend.calls[-1]
+    assert call.agent.name == "bridge"
+    assert "1 alerts recorded" in call.chat_context[-1].content
+    row = db.connection.execute(
+        "SELECT tokens_in, tokens_out, cost FROM llm_calls WHERE agent = 'bridge' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert (row["tokens_in"], row["tokens_out"], row["cost"]) == (321, 12, 0.0007)
+
+
+def test_briefing_summary_falls_back_to_the_facts_when_the_llm_fails(tmp_path):
+    def step(agent, ctx, tools):
+        raise ConnectionError("LLM endpoint down")
+
+    db, rt, _ = _briefing_runtime(tmp_path, step)
+    since = (datetime.now(UTC) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    b = rt.read.briefing(since=since)
+
+    assert b["summary_text"] == "1 alerts recorded."
+    calls = db.connection.execute("SELECT COUNT(*) FROM llm_calls WHERE agent = 'bridge'").fetchone()[0]
+    assert calls == 0
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [(None, (0, 0, 0.01)), ("free", (40, 5, 0.0))],
+)
+def test_bridge_turn_logs_the_usage_the_backend_reports(tmp_path, usage, expected):
+    from agents.backend import Usage
+
+    reported = Usage(prompt_tokens=40, completion_tokens=5, cost=0.0) if usage == "free" else None
+
+    def step(agent, ctx, tools):
+        return StepResult(content="Done.", done=True, usage=reported)
+
+    db = OfficeDB(tmp_path / "bridge.db")
+    rt = Runtime(office=build_test_office(db=db))
+    rt.bridge_runner.set_backend(ScriptedBackend(step))
+    conv_id = rt.execute(BridgeSay(conversation_id=None, text="Hi"), actor="luca").data["conversation_id"]
+    _wait_for_turn(rt, conv_id)
+
+    row = db.connection.execute(
+        "SELECT tokens_in, tokens_out, cost FROM llm_calls WHERE agent = 'bridge' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert (row["tokens_in"], row["tokens_out"], row["cost"]) == expected

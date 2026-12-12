@@ -24,12 +24,8 @@ from bootstrap import build_test_office
 from config.office_settings import OfficeSettings, load_office_settings, resolve_agent_llm
 from config.settings_store import SettingsStore
 from runtime.core import Runtime
-from storage.control import (
-    SECRET_KIND_LLM,
-    SECRET_KIND_VENDOR,
-    ControlStore,
-    account_db_path,
-)
+from storage.control import ControlStore, account_db_path
+from storage.control_secrets import SECRET_KIND_LLM, SECRET_KIND_VENDOR
 from storage.office_db import OfficeDB
 
 # ---------------------------------------------------------------------------

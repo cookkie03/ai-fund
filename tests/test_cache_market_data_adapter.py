@@ -2,7 +2,7 @@
 
 import pytest
 
-from bootstrap import CacheMarketDataAdapter
+from data.market_data_setup import CacheMarketDataAdapter
 
 
 class _Bars(list):

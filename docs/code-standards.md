@@ -227,7 +227,7 @@ a second source of truth.
 `status = 'pending' AND when_ts <= now AND next_attempt_ts <= now`. On top of that
 query, `Office` keeps an in-memory cursor (`workflows/office.py:120`) that filters
 out every task with `when <= last_delivered_when`
-(`workflows/scheduling.py:264`) and advances after delivery
+(`scheduling/tasks.py`) and advances after delivery
 (`workflows/office.py:735`). Consequences:
 
 - with `max_parallel = 1` and two tasks with the same `when`, the first is
@@ -479,7 +479,7 @@ starts" happens with no log.
 disappear in the function that validates it. Today it appears in internal
 signatures: `Office.deliver(self, scheduled_task: Any)`
 (`workflows/office.py:450`), `event_log: Any` (`workflows/cycle.py:74`),
-`db: Any` in `ensure_next_check_task` (`workflows/scheduling.py:299`).
+`db: Any` in `ensure_next_check_task` (`scheduling/tasks.py`).
 
 ---
 

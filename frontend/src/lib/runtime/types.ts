@@ -11,7 +11,7 @@ export type Health = {
   last_event_id: number;
 };
 
-export type Position = {
+type Position = {
   symbol?: string;
   ticker?: string;
   qty?: number | string;
@@ -30,7 +30,7 @@ export type PortfolioSnapshot = {
 
 export type EquityPoint = { ts: string; equity: number; cash: number };
 
-export type OrderDraft = {
+type OrderDraft = {
   symbol?: string;
   side?: string;
   entry?: string | number;
@@ -42,7 +42,7 @@ export type OrderDraft = {
   notional?: string | number;
 };
 
-export type OrderEvent = {
+type OrderEvent = {
   id: number;
   order_id: number;
   ts: string;
@@ -132,7 +132,7 @@ export type IndicatorsResponse = {
   indicators: Record<string, (number | null)[]>;
 };
 
-export type AnnotationPoint = { time: number; price: number };
+type AnnotationPoint = { time: number; price: number };
 
 export type RuntimeDrawing = {
   type: string;
@@ -155,7 +155,7 @@ export type Annotation = {
   drawing: RuntimeDrawing;
 };
 
-export type Suggestion = { direction: "buy" | "sell" | "hold" | string; conviction: number };
+type Suggestion = { direction: "buy" | "sell" | "hold" | string; conviction: number };
 
 export type TickerState = {
   ticker?: string;

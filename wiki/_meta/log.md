@@ -1422,3 +1422,26 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Verifica**: 560 test offline, ruff con i soli 2 errori noti, build frontend normale e demo; in Docker: setup, login, sessione dopo riavvio, SSE con cookie, reset password, CLI con token interno, catalogo OpenBB e barre reali.
 - **Pagine**: [[_meta/hot-cache]] · `docs/adr/0007-zero-config-multi-account.md`.
 
+
+## [2026-12-11] DECISIONE — Refactoring e hardening del repo
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: intervista chiusa (perimetro, vivo/morto, layout, intoccabili, doc, dati locali), diagnosi e piano approvati. Track A senza cambi di comportamento, poi Track B sui difetti B1–B13. Nome `trading-agent` → `ai-fund` con fallback delle env; dati locali in `./var`.
+- **Verifica**: baseline 738 test offline verdi, ruff pulito, tsc e build frontend ok.
+- **Pagine**: [[system/foundation/decision-log]] · [[artifacts/project-board]] · issue #61.
+
+
+## [2026-12-12] CODICE — Track A del refactoring (issue #61)
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: divisione dei file > 400 righe per dominio, zero cicli tra package, config in `config/`, rinomina interna `ai-fund`, docstring di una riga per modulo, `docs/architecture.md`/`docs/storage.md` riscritti, ADR 0008. Trovato difetto B14 (chiamata LLM finta nel briefing).
+- **Verifica**: 749 test offline verdi (smoke inclusi), ruff pulito, tsc e build frontend normale e demo ok.
+- **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · issue #61.
+
+
+## [2026-12-12] CODICE — Track B del refactoring (issue #61)
+
+- **Owner**: 🛠 Luca (software)
+- **Contenuto**: difetti B1–B14 corretti test-first (halt e cancel broker, timeout OpenBB, rischio in fail closed, stop placeholder segnalati, fallback loggati, zero `except` silenziosi, errori news e broker non più letti come "nessun dato", nomi `ai-fund`/`AI_FUND_*` con fallback, dati locali in `./var`, briefing scritto dall'LLM del Bridge); trailing stop collegato ai prezzi del broker; backup sul volume dati; DB e secrets esclusi dall'immagine. ADR 0009.
+- **Verifica**: 793 test offline verdi, ruff pulito, tsc e build frontend ok, build dell'immagine engine ok (nessun DB/secret in `/app/data`), smoke del cockpit demo nel browser ok. Non verificato su conto paper reale: il trailing stop modifica ordini veri e va osservato da Luca.
+- **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · issue #61.

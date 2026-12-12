@@ -1,4 +1,4 @@
-# Trading Agent
+# AI Fund
 
 ## Language: English only
 
@@ -20,6 +20,8 @@ The Python code lives in this repository; documentation, decisions and shared ba
 ## Code standards
 
 Before writing or reviewing code (Python or frontend), read `docs/code-standards.md`: every open state has a single owner and is closed even after a crash or restart, the DB is the single source of truth, no silent `except Exception`, everything outside `wiki/` is in English; the checklist at the end applies to every PR.
+
+Place code by `docs/architecture.md`: flat domain packages, imports in one direction, no `utils`/`helpers`/`common` modules, a one-line docstring per module, files under about 400 lines (exceptions listed there). Environment names and defaults go in `config/` ([ADR 0008](docs/adr/0008-module-layout-and-direction.md)).
 
 ## Matt Pocock skills
 

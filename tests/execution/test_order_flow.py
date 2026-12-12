@@ -7,8 +7,10 @@ from decimal import Decimal
 import pytest
 
 from execution.order_draft import OrderDraft, OrderDraftInputs, build_order_draft
-from execution.order_flow import BracketBroker, OrderFlow, SystemHalt, _draft_to_dict
+from execution.order_flow import OrderFlow
+from execution.order_types import BracketBroker, draft_to_dict
 from execution.risk_gate import RiskGateContext, RiskGateLimits
+from execution.system_halt import SystemHalt
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
 
@@ -338,7 +340,7 @@ def test_release_queued_submits_regardless_of_market_state(
     legacy_id = db.insert_order(
         ticker="MSFT",
         side="buy",
-        draft=_draft_to_dict(valid_buy_draft),
+        draft=draft_to_dict(valid_buy_draft),
         draft_hash=valid_buy_draft.draft_hash,
         approval_status="auto",
         client_order_id="ord-legacy-msft-buy-legacy",
@@ -360,7 +362,7 @@ def test_release_queued_deduplicates_duplicates(db, broker, valid_buy_draft):
     broker.market_open = False
     flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
 
-    draft_dict = _draft_to_dict(valid_buy_draft)
+    draft_dict = draft_to_dict(valid_buy_draft)
     oid1 = db.insert_order(
         ticker="MSFT", side="buy", draft=draft_dict, draft_hash=valid_buy_draft.draft_hash,
         approval_status="auto", client_order_id="cid-msft-1", status="queued",
@@ -658,3 +660,29 @@ def test_sync_broker_orders_marks_cancelled_and_filled(db, broker, valid_buy_dra
     assert db.get_order(out.order_id)["status"] == "cancelled"
     assert "reconciled" in [e["event"] for e in db.list_order_events(out.order_id)]
     assert flow.sync_broker_orders() == []  # idempotent
+
+
+class _OpenOrdersDownBroker(FakeBracketBroker):
+    def get_open_orders(self, symbol=None):
+        raise ConnectionError("broker unreachable")
+
+
+def test_sell_is_deferred_with_the_real_reason_when_open_orders_cannot_be_read(db):
+    """An unreadable open-orders list defers the sell and says why; it never raises out of the flow."""
+    flow = OrderFlow(db=db, broker=_OpenOrdersDownBroker(), approval_mode="auto")
+    sell_draft = build_order_draft(
+        OrderDraftInputs(
+            symbol="AAPL", side="sell", current_price=Decimal("55.0"), atr=Decimal("3.0"),
+            equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"), k_entry=Decimal("0.5"),
+            position_quantity=Decimal("10"),
+        )
+    )
+    ctx = RiskGateContext(
+        equity=Decimal("100000.0"), cash=Decimal("50000.0"), positions={"AAPL": Decimal("550")},
+        position_quantities={"AAPL": Decimal("10")}, sector_map={"AAPL": "Technology"}, open_positions_count=1,
+    )
+
+    outcome = flow.process_accepted_order(ticker="AAPL", action="sell", draft=sell_draft, ctx=ctx)
+
+    assert outcome.status == "deferred"
+    assert any("broker unreachable" in r for r in outcome.reasons)

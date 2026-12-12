@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from bootstrap import AlpacaBracketAdapter
+from execution.broker_adapters import AlpacaBracketAdapter
 
 
 class _Client:
@@ -52,3 +52,88 @@ def test_missing_leg_raises():
     client.parent.legs = []
     with pytest.raises(RuntimeError):
         AlpacaBracketAdapter(client).modify_stop("parent", Decimal("1"))
+
+
+class _ApiError(Exception):
+    def __init__(self, status_code: int, message: str = "api error") -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+class _FailingClient:
+    """Every read raises the configured error."""
+
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def get_order_by_client_id(self, client_order_id):
+        raise self.error
+
+    def get_order_by_id(self, order_id, filter=None):
+        raise self.error
+
+    def get_orders(self, req):
+        raise self.error
+
+
+def test_order_lookups_return_none_only_when_the_broker_says_not_found():
+    adapter = AlpacaBracketAdapter(_FailingClient(_ApiError(404, "order not found")))
+    assert adapter.find_by_client_id("c-1") is None
+    assert adapter.get_order("b-1") is None
+
+
+@pytest.mark.parametrize("error", [ConnectionError("network down"), _ApiError(500, "server error")])
+def test_order_lookup_errors_are_raised_not_read_as_missing(error):
+    adapter = AlpacaBracketAdapter(_FailingClient(error))
+    with pytest.raises(type(error)):
+        adapter.find_by_client_id("c-1")
+    with pytest.raises(type(error)):
+        adapter.get_order("b-1")
+    with pytest.raises(type(error)):
+        adapter.get_open_orders("AAPL")
+
+
+class _ExitClient(_Client):
+    """Leg cancels fail with the configured error; records submitted exit orders."""
+
+    def __init__(self, cancel_error: Exception) -> None:
+        super().__init__()
+        self.cancel_error = cancel_error
+        self.submitted: list[object] = []
+
+    def cancel_order_by_id(self, order_id):
+        raise self.cancel_error
+
+    def submit_order(self, req):
+        self.submitted.append(req)
+        return SimpleNamespace(id="exit-1")
+
+
+def _close(adapter):
+    return adapter.close_position(
+        client_order_id="c-exit", symbol="AAPL", qty=Decimal("10"), order_type="market",
+        limit_price=None, bracket_order_id="parent", residual_qty=Decimal("0"),
+        residual_stop=None, residual_target=None,
+    )
+
+
+def test_exit_goes_out_when_the_legs_are_already_gone():
+    client = _ExitClient(_ApiError(422, "order is not cancelable"))
+    assert _close(AlpacaBracketAdapter(client)).broker_order_id == "exit-1"
+    assert len(client.submitted) == 1
+
+
+def test_exit_is_not_sent_while_a_leg_may_still_be_live():
+    client = _ExitClient(ConnectionError("network down"))
+    with pytest.raises(ConnectionError):
+        _close(AlpacaBracketAdapter(client))
+    assert client.submitted == []
+
+
+def test_market_clock_error_fails_closed():
+    class _ClockDown:
+        def get_clock(self):
+            raise ConnectionError("network down")
+
+    with pytest.raises(ConnectionError):
+        AlpacaBracketAdapter(_ClockDown()).is_market_open()

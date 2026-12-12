@@ -72,5 +72,3 @@ export type UpsertLLMEndpoint = {
 };
 
 export type UpsertVendorCredential = { value: string };
-
-export type TestTarget = "broker" | `llm:${string}` | `vendor:${string}`;

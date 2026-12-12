@@ -81,6 +81,8 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟡 In corso
 
+- [ ] 🛠 **Refactoring e hardening del repo** — Track A e Track B (B1–B14 e trailing stop) completate su `refactor/61-repo-cleanup`; PR aperta verso `main`, in attesa di review e merge di Luca. Issue #61. → [[system/foundation/decision-log]]
+
 - [ ] 🛠 **Demo pubblica del cockpit su GitHub Pages** — build demo con toy data, `HashRouter`, base `/ai-fund/` e `DemoRuntimeClient` isolato dal Runtime; workflow di deploy da `main` e build demo in CI. In attesa di merge e prima pubblicazione; l'abilitazione di Pages con source «GitHub Actions» è manuale. → [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]] · [[system/foundation/decision-log]]
 
 - [x] 🛠 **Attivare il flusso GitHub per il codice** — CI e release manuale su `main` (2026-11-23); branch per pagina del cockpit. → [[system/foundation/git-workflow]]
@@ -95,6 +97,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 💡 Idee / Post-MVP
 
+- [ ] 💡 **Prompt degli agenti visibili e modificabili dalla UI** — Luca vuole poter rivedere e modificare dal cockpit i prompt di ogni agente (oggi in `prompts/*.md`). Emerso nell'intervista del refactoring 2026-12-11; feature separata.
 - [ ] 💡 **Sezione Evaluation del cockpit** — da progettare anche a livello di idea: performance del portafoglio e degli agenti, costo per token, evaluation degli agenti specialisti → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
 - [ ] 💡 **Repository unica «AI Fund», GitHub-friendly** — fondere `trading-agent` e `trading-agent-wiki` in un solo repo (cartelle `raw/`, `wiki/` e quelle del codice), sul modello di repo di servizi noti (es. OmniRoute): README, struttura, contributi, release. Posizionamento: piattaforma a 360° per gestire un portafoglio in autonomia, aumentata dall'apporto umano.
 - [ ] 💡 **Toolset del Technical sul grafico TradingView** — il grafico TradingView integrato è l'ambiente condiviso da Luca (cockpit) e dal Technical Analyst; nelle prossime versioni un toolset estremamente efficiente in token che dà all'agente pieno controllo del grafico (indicatori, timeframe, titoli, disegni), con la cura di ottimizzazione di [antirez/ds4](https://github.com/antirez/ds4). Non un progetto MCP a sé → [[system/agents/agent-tools#Grafico TradingView come ambiente principale (visione, 2026-11-20)]]

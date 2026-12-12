@@ -13,13 +13,14 @@ import pytest
 from agents.backend import ChatMessage, OutgoingMessage, StepResult, ToolCall
 from agents.fake_backend import ScriptedBackend
 from config.office_settings import BudgetsConfig, OfficeSettings
-from execution.order_flow import OrderFlow, SystemHalt
+from execution.order_flow import OrderFlow
+from execution.system_halt import SystemHalt
+from scheduling.tasks import ScheduledTask, TaskSource
 from storage.office_db import OfficeDB
 from storage.registry import RegistryWriter
 from tests.fakes.bracket_broker import FakeBracketBroker
 from tools.environment import AgentEnvironment
 from workflows.office import Office
-from workflows.scheduling import ScheduledTask, TaskSource
 
 
 class FakeMarketData:
@@ -1273,10 +1274,10 @@ def test_analyst_reply_is_relayed_to_pm_when_not_addressed(db, broker, env, orde
 def test_stored_legacy_draft_prices_are_rounded_to_cents():
     from decimal import Decimal
 
-    from workflows.cycle import _cents
+    from workflows.cycle_rules import round_to_cents
 
-    assert _cents(350.03732650705064) == Decimal("350.04")
-    assert _cents("338.505") == Decimal("338.51")
+    assert round_to_cents(350.03732650705064) == Decimal("350.04")
+    assert round_to_cents("338.505") == Decimal("338.51")
 
 
 def test_office_db_size_alert_inbox(db, broker, env, order_flow, fixed_now):

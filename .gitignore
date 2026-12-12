@@ -37,7 +37,14 @@ nohup.out
 *.db-wal
 *.db.lock
 frontend/tsconfig.tsbuildinfo
-data/
+# Local runtime data: ./var for new installs, ./data for installs from before the move (config/paths.py)
+/var/
+/data/*.db
+/data/*.db-*
+/data/*.db.lock
+/data/backups/
+/data/accounts/
+/data/dev_secrets.*
 !frontend/src/app/data/
 secrets.env
 secrets.meta.json
@@ -48,3 +55,4 @@ secrets.meta.json
 # Daily log review bundles (ops/log-review)
 .log-review/
 .playwright-mcp/
+.scratch/

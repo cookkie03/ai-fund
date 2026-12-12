@@ -147,3 +147,50 @@ def test_gateway_execution_failure_is_not_silent():
     gw._obb.equity.price.historical = failing  # noqa: SLF001
     with pytest.raises(OpenBBGatewayError, match="OpenBB execution failed"):
         gw.run("equity.price.historical", "yfinance", symbol="AAPL")
+
+
+def test_a_hung_call_times_out_and_does_not_block_other_callers_forever():
+    import threading
+    import time
+
+    release = threading.Event()
+    obb = _FakeObb()
+    original = obb.equity.price.historical
+
+    def hanging_historical(**kwargs):
+        if kwargs.get("symbol") == "HANG":
+            release.wait(5)
+        return original(**kwargs)
+
+    obb.equity.price.historical = hanging_historical
+    gw = OpenBBGateway(obb, call_timeout_s=0.2)
+    outcomes: dict[str, object] = {}
+
+    def call(symbol: str) -> None:
+        try:
+            outcomes[symbol] = gw.run("equity.price.historical", "yfinance", symbol=symbol)
+        except OpenBBGatewayError as exc:
+            outcomes[symbol] = exc
+
+    hung = threading.Thread(target=call, args=("HANG",), daemon=True)
+    hung.start()
+    time.sleep(0.05)
+    waiting = threading.Thread(target=call, args=("AAPL",), daemon=True)
+    waiting.start()
+    hung.join(2)
+    waiting.join(2)
+    try:
+        assert not hung.is_alive() and not waiting.is_alive(), "a caller is still blocked on the OpenBB lock"
+        assert isinstance(outcomes["HANG"], OpenBBGatewayError)
+        assert isinstance(outcomes["AAPL"], OpenBBGatewayError)
+    finally:
+        release.set()
+    # Once the hung call ends, the gateway works again.
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            assert gw.run("equity.price.historical", "yfinance", symbol="AAPL")[0]["symbol"] == "AAPL"
+            break
+        except OpenBBGatewayError:
+            assert time.monotonic() < deadline
+            time.sleep(0.05)

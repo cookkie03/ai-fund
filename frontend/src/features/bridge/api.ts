@@ -1,5 +1,5 @@
-import { isNotExposed } from "@/features/office/api";
-import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
+import { type Row, arr, guarded, num, obj, str, strs } from "@/lib/runtime/contract-read";
+import type { RuntimeClient } from "@/lib/runtime/client";
 import type {
   ActionPreview,
   ActionStatus,
@@ -20,18 +20,8 @@ import type {
 // (.scratch/assistant/handoff-backend.md) and only coerce types: no aliases, no guessed names.
 // A 404 "Read endpoint 'x' not found" means the Runtime predates the Bridge: `unavailable` + endpoint.
 
-type Row = Record<string, unknown>;
 
-const obj = (v: unknown): Row | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Row) : null);
-const arr = (v: unknown): Row[] => (Array.isArray(v) ? (v.filter((x) => obj(x)) as Row[]) : []);
-const str = (v: unknown): string | null => (typeof v === "string" && v.length ? v : typeof v === "number" ? String(v) : null);
-const num = (v: unknown): number | null => {
-  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
-const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map(str).filter((s): s is string => !!s) : []);
-
-export const ENDPOINT = {
+const ENDPOINT = {
   conversations: "GET /v1/read/bridge_conversations",
   conversation: "GET /v1/read/bridge_conversation",
   actions: "GET /v1/read/bridge_actions",
@@ -62,7 +52,7 @@ function preview(v: unknown): ActionPreview | null {
   return { ok: r.ok === true, reasons: strs(r.reasons), detail: obj(r.detail) };
 }
 
-export function normalizeAction(r: Row): BridgeAction {
+function normalizeAction(r: Row): BridgeAction {
   const status = str(r.status) as ActionStatus | null;
   return {
     id: num(r.id) ?? 0,
@@ -79,7 +69,7 @@ export function normalizeAction(r: Row): BridgeAction {
   };
 }
 
-export function normalizeMessage(r: Row): BridgeMessage {
+function normalizeMessage(r: Row): BridgeMessage {
   const kind = str(r.kind) as MessageKind | null;
   const action = obj(r.action);
   return {
@@ -101,7 +91,7 @@ export function normalizeMessage(r: Row): BridgeMessage {
   };
 }
 
-export function normalizeSummary(r: Row): ConversationSummary {
+function normalizeSummary(r: Row): ConversationSummary {
   const last = obj(r.last_message);
   return {
     id: num(r.id) ?? 0,
@@ -165,17 +155,6 @@ function briefing(v: unknown): Briefing | null {
     },
     items: arr(r.items).map(briefingItem),
   };
-}
-
-async function guarded<T>(endpoint: string, read: () => Promise<T | null>): Promise<BridgeRead<T>> {
-  try {
-    const data = await read();
-    return data === null ? { state: "missing" } : { state: "ok", data };
-  } catch (err) {
-    if (isNotExposed(err)) return { state: "unavailable", endpoint };
-    if (err instanceof RuntimeError && err.status === 404) return { state: "missing" };
-    throw err;
-  }
 }
 
 export function fetchConversations(client: RuntimeClient, params: { q?: string; archived?: boolean; limit?: number }): Promise<BridgeRead<ConversationSummary[]>> {

@@ -54,7 +54,7 @@ export type ChartState = {
   hiddenAuthors: string[];
 };
 
-export const DEFAULT_INDICATORS: IndicatorId[] = ["ema20", "sma50", "rsi14"];
+const DEFAULT_INDICATORS: IndicatorId[] = ["ema20", "sma50", "rsi14"];
 
 const KIND_ALIASES: Record<string, DrawingKind> = {
   trendline: "trend-line",
@@ -93,7 +93,7 @@ export const KIND_LABEL: Partial<Record<DrawingKind, string>> = {
   text: "Text",
 };
 
-export function normalizeKind(type: string): DrawingKind {
+function normalizeKind(type: string): DrawingKind {
   const t = type.trim().toLowerCase();
   return (KIND_ALIASES[t] ?? t) as DrawingKind;
 }

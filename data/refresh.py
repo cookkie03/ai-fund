@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .adaptive import AdaptiveScheduler
 from .cache import DataCache
+
+logger = logging.getLogger(__name__)
 
 
 class MarketDataProtocol(Protocol):
@@ -41,7 +44,7 @@ class NewsProtocol(Protocol):
     def get_news(self, symbol: str, start: datetime, end: datetime) -> Any: ...
 
 
-def adapt_market_data_provider(provider: Any) -> Callable[..., Any]:
+def adapt_market_data_provider(provider: MarketDataProtocol) -> Callable[..., Any]:
     """Wrap a MarketDataProtocol instance into a DataCache fetcher callable."""
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
@@ -67,7 +70,7 @@ def adapt_market_data_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
-def adapt_fundamentals_provider(provider: Any) -> Callable[..., Any]:
+def adapt_fundamentals_provider(provider: FundamentalsProtocol) -> Callable[..., Any]:
     """Wrap a FundamentalsProtocol instance into a DataCache fetcher callable."""
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
@@ -80,7 +83,7 @@ def adapt_fundamentals_provider(provider: Any) -> Callable[..., Any]:
     return fetcher
 
 
-def adapt_news_provider(provider: Any, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
+def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
     """Wrap a NewsProtocol instance into a DataCache fetcher callable.
 
     When ``siblings`` is given, issuer-level news is fetched for the canonical
@@ -293,8 +296,8 @@ def discover_tickers(cache: DataCache) -> list[str]:
                     sym = p.get("ticker") or p.get("symbol")
                     if sym:
                         db_tickers.add(str(sym).strip().upper())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Positions unreadable while listing tickers to refresh: %s", err)
     return sorted(db_tickers)
 
 

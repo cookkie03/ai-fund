@@ -525,7 +525,7 @@ def test_http_data_catalog_endpoint(runtime_setup, monkeypatch: pytest.MonkeyPat
         return _FakeCatalog()
 
     monkeypatch.setattr("data.openbb_catalog.load_openbb_catalog", fake_catalog)
-    monkeypatch.setattr("runtime.queries.openbb_credential_configured", lambda field: field == "fmp_api_key")
+    monkeypatch.setattr("runtime.reads.settings.openbb_credential_configured", lambda field: field == "fmp_api_key")
 
     resp = client.get("/v1/read/data_catalog")
     assert resp.status_code == 200
@@ -556,7 +556,7 @@ def test_http_data_catalog_credentials_set_boolean_only(runtime_setup, monkeypat
     monkeypatch.setattr("data.openbb_catalog.load_openbb_catalog", lambda obb: _FakeCatalog())
     # Solo fmp ha la credenziale impostata.
     monkeypatch.setattr(
-        "runtime.queries.openbb_credential_configured", lambda field: field == "fmp_api_key"
+        "runtime.reads.settings.openbb_credential_configured", lambda field: field == "fmp_api_key"
     )
 
     resp = client.get("/v1/read/data_catalog")

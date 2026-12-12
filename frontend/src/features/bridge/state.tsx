@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { matchPath, useLocation, useNavigate } from "react-router-dom";
+import { matchPath, useLocation } from "react-router-dom";
 import { tickerOf } from "@/lib/authors";
 import { resolveActor } from "@/ds/identity/agent-avatar";
 import { RuntimeError } from "@/lib/runtime/client";
@@ -53,7 +53,7 @@ function loadCurrent(): number | null {
 
 const PAGE_LABEL: Record<string, string> = { markets: "Markets", instrument: "Instrument", portfolio: "Portfolio", decisions: "Decisions", agents: "Agents", news: "News", settings: "Settings", home: "Home", assistant: "Assistant" };
 
-export function contextLabel(c: BridgeContext | null): string | null {
+function contextLabel(c: BridgeContext | null): string | null {
   if (!c) return null;
   const page = PAGE_LABEL[c.page] ?? c.page;
   if (c.ref?.type === "agent") return `${page} · ${resolveActor(c.ref.id).name}`;
@@ -211,25 +211,3 @@ export function useBridge(): BridgeState {
   if (!ctx) throw new Error("useBridge outside BridgeProvider");
   return ctx;
 }
-
-/** Declares the page's selection (e.g. the open position) as the side Bridge's context while mounted. */
-export function usePageRef(ref: { type: string; id: string; ticker?: string | null } | null) {
-  const { setPageRef } = useBridge();
-  const key = ref ? `${ref.type}:${ref.id}` : "";
-  useEffect(() => {
-    setPageRef(ref);
-    return () => setPageRef(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, setPageRef]);
-}
-
-/** Open the Assistant page on a conversation. */
-export function useOpenInAssistant() {
-  const navigate = useNavigate();
-  const { select } = useBridge();
-  return (id: number | null) => {
-    select(id);
-    navigate("/assistant");
-  };
-}
-

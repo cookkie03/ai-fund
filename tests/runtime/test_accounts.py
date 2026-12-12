@@ -9,15 +9,13 @@ from unittest.mock import patch
 import pytest
 
 from runtime.supervisor import Supervisor
-from storage.control import (
-    ACCOUNT_ID_PREFIX,
+from storage.account_env import account_env_mapping
+from storage.control import ACCOUNT_ID_PREFIX, ControlStore, account_db_path
+from storage.control_secrets import (
     SECRET_KIND_BROKER,
     SECRET_KIND_CUSTOM,
     SECRET_KIND_LLM,
     SECRET_KIND_VENDOR,
-    ControlStore,
-    account_db_path,
-    account_env_mapping,
 )
 
 # ---------------------------------------------------------------------------
@@ -106,15 +104,17 @@ def test_env_mapping_isolation(tmp_path, monkeypatch):
     monkeypatch.setenv("ALPACA_SECRET_KEY", "PROCESS-LEAK-SECRET")
     monkeypatch.setenv("LLM_BASE_URL", "https://process-leak.example/v1")
     monkeypatch.setenv("OPENBB_FMP_API_KEY", "PROCESS-VENDOR-LEAK")
+    monkeypatch.setenv("TRADING_AGENT_DB", "/process/leak.db")  # legacy name, as set by compose
 
     env = account_env_mapping(acc, store)
+    assert "TRADING_AGENT_DB" not in env
     assert env["ALPACA_API_KEY"] == "AK-ACC-KEY"
     assert env["ALPACA_SECRET_KEY"] == "ACC-SECRET-KEY"
     assert env["ALPACA_TRADING_URL"] == "https://paper-api.alpaca.markets"
     assert env["LLM_BASE_URL"] == "https://openrouter.ai/api/v1"
     assert env["LLM_API_KEY"] == "LLM-ACC-KEY"
     assert env["OPENBB_FMP_API_KEY"] == "VENDOR-ACC-KEY"
-    assert env["TRADING_AGENT_ACCOUNT_LABEL"] == "Iso"
+    assert env["AI_FUND_ACCOUNT_LABEL"] == "Iso"
     # Process values must not be present.
     assert "PROCESS-LEAK-KEY" not in env.values()
     assert "PROCESS-VENDOR-LEAK" not in env.values()
@@ -133,7 +133,7 @@ def test_migration_adopts_legacy_db_once(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "openrouter/free")
 
     store = ControlStore(data_dir)
-    from storage.control import migrate_legacy_store
+    from storage.account_env import migrate_legacy_store
     account = migrate_legacy_store(store, data_dir)
     assert account is not None
     assert account.name == "Main"
@@ -479,7 +479,7 @@ def test_custom_key_name_validation(tmp_path):
     assert resp.status_code == 422
 
     # Reserved account-key prefixes -> 409.
-    for reserved in ("ALPACA_FOO", "llm_bar", "OpenBb_baz", "TRADING_AGENT_X"):
+    for reserved in ("ALPACA_FOO", "llm_bar", "OpenBb_baz", "TRADING_AGENT_X", "ai_fund_y"):
         resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/{reserved}", json={"value": "x"})
         assert resp.status_code == 409, f"{reserved}: {resp.status_code} {resp.text}"
 
@@ -569,26 +569,21 @@ def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
     gateway._resolve_command = lambda route: captor  # type: ignore[method-assign]
 
     # Account A: fmp key (fred null).
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP", "fred_api_key": None})
-        gateway._run_unlocked("economy.calendar", "fmp")
+    gateway.run_with_credentials({"fmp_api_key": "KEY-A-FMP", "fred_api_key": None}, "economy.calendar", "fmp")
     seen_a = captor.seen[-1]
     assert seen_a["fmp_api_key"] == "KEY-A-FMP"
     assert seen_a["fred_api_key"] is None
 
     # Account B: fred key (fmp null), must not see A's key.
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": None, "fred_api_key": "KEY-B-FRED"})
-        gateway._run_unlocked("economy.calendar", "fred")
+    gateway.run_with_credentials({"fmp_api_key": None, "fred_api_key": "KEY-B-FRED"}, "economy.calendar", "fred")
     seen_b = captor.seen[-1]
     assert seen_b["fred_api_key"] == "KEY-B-FRED"
     assert seen_b["fmp_api_key"] is None
 
-    # run_with_credentials applies and runs inside the same lock (implied isolation).
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None})
-        res_c = gateway.run_with_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None},
-                                             "economy.calendar", "fmp")
+    # Back to A: credentials are applied and the call runs inside the same lock.
+    res_c = gateway.run_with_credentials(
+        {"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None}, "economy.calendar", "fmp"
+    )
     assert captor.seen[-1]["fmp_api_key"] == "KEY-A-FMP-2"
     assert captor.seen[-1]["fred_api_key"] is None
     assert res_c == [{"provider": "fmp", "ok": True}]

@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "trading-agent"
+name = "ai-fund"
 version = "0.1.0"
 description = "Modular paper-trading application"
 readme = "README.md"
@@ -23,6 +23,8 @@ dependencies = [
 ]
 
 [project.scripts]
+ai-fund = "interface.cli:main"
+# Pre-rename alias, still used by the image command (ADR 0009).
 trading-agent = "interface.cli:main"
 
 [tool.setuptools]
@@ -30,7 +32,7 @@ py-modules = ["bootstrap"]
 
 [tool.setuptools.packages.find]
 where = ["."]
-include = ["agents*", "analysis*", "brokers*", "config*", "data*", "execution*", "interface*", "prompts*", "runtime*", "storage*", "telegram_claude*", "tools*", "workflows*"]
+include = ["agents*", "analysis*", "brokers*", "config*", "data*", "execution*", "interface*", "prompts*", "runtime*", "scheduling*", "storage*", "telegram_claude*", "tools*", "workflows*"]
 
 [project.optional-dependencies]
 telegram = [
@@ -49,7 +51,6 @@ markers = ["integration: explicit read-only checks against Alpaca paper"]
 [tool.ruff]
 target-version = "py311"
 line-length = 100
-extend-exclude = ["openbb-ui"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

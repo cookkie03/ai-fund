@@ -42,9 +42,3 @@ export function useBriefing() {
     refetchInterval: 120_000,
   });
 }
-
-/** The Runtime stopped answering (not merely still booting): reads will not arrive, so say so instead of a skeleton. */
-export function useRuntimeDown(): boolean {
-  const { connection } = useRuntime();
-  return !connection.reachable && !connection.booting;
-}
