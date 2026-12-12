@@ -236,3 +236,20 @@ def test_unreadable_vendor_settings_are_logged(monkeypatch, tmp_path, caplog):
         assert _FakeProvider.constructed[0] == "yfinance"
     finally:
         db.close()
+
+
+def test_news_adapter_separates_no_vendor_from_vendor_failure(tmp_path):
+    from data.cache import DataCache
+    from data.market_data_setup import CacheMarketDataAdapter
+
+    db = OfficeDB(tmp_path / "x.db")
+    try:
+        assert CacheMarketDataAdapter(DataCache(db=db, providers={})).news(symbol="AAPL") == []
+
+        def down(*args, **kwargs):
+            raise ConnectionError("news vendor down")
+
+        with pytest.raises(ConnectionError):
+            CacheMarketDataAdapter(DataCache(db=db, providers={"news": down})).news(symbol="AAPL")
+    finally:
+        db.close()

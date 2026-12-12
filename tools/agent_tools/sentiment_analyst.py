@@ -27,10 +27,8 @@ def add_sentiment_analyst_tools(
     def handle_news_by_ticker_db(ticker: str, limit: int = 10) -> Any:
         items = env.db.query_news(ticker=ticker, limit=limit)
         if not items and env.market_data:
-            try:
-                return serialize(env.market_data.news(symbol=ticker.upper().strip(), limit=limit))
-            except Exception:
-                return []
+            # A provider error reaches the agent as a tool error: an empty list would read as "no news".
+            return serialize(env.market_data.news(symbol=ticker.upper().strip(), limit=limit))
         for it in items:
             try:
                 env.db.log_news_usage(news_id=it["id"], agent=agent_name, kind="read", cycle_id=cycle_id, chat_id=chat_id)

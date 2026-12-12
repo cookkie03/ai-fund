@@ -58,10 +58,11 @@ class CacheMarketDataAdapter:
         key = symbol.upper() if symbol else (theme or "macro")
         try:
             items = self.cache.get("news", key=key)
-            return list(items)[:limit]
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
+        except KeyError:
+            # No news vendor configured and nothing cached: there is no news to give.
             return []
+        # Any other error (vendor down, timeout) propagates: callers must not read it as "no news".
+        return list(items)[:limit]
 
     def ratings(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         try:

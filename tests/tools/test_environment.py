@@ -908,3 +908,18 @@ def test_portfolio_risk_lists_positions_whose_stop_cannot_be_read(test_setup):
     risk = tools["portfolio_risk"].execute(ToolCall(id="1", name="portfolio_risk", args={}))
 
     assert risk["open_risk_unknown"] == ["AAPL"]
+
+
+def test_news_provider_error_reaches_the_agent_instead_of_an_empty_list(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+
+    def broken_news(**kwargs):
+        raise ConnectionError("news vendor down")
+
+    test_setup["market_data"].news = broken_news
+    tools = _get_tool_map(env.tools_for("sentiment_analyst", chat_id=1))
+    with pytest.raises(ConnectionError, match="news vendor down"):
+        tools["news_by_ticker"].execute(ToolCall(id="1", name="news_by_ticker", args={"ticker": "ZZZZ"}))
+    tools = _get_tool_map(env.tools_for("market_analyst", chat_id=1))
+    with pytest.raises(ConnectionError, match="news vendor down"):
+        tools["news_by_theme"].execute(ToolCall(id="2", name="news_by_theme", args={"theme": "nothing-cached"}))
