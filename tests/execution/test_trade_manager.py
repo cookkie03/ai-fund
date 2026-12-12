@@ -267,3 +267,22 @@ def test_trade_query_helpers(db, broker, submitted_buy_order_id):
     assert tm.get_open_trade("MSFT") is None
     assert len(tm.list_trades(open_only=True)) == 0
     assert len(tm.list_trades(open_only=False)) == 1
+
+
+def test_entry_fill_with_unreadable_draft_flags_the_fallback_stop(db, broker, submitted_buy_order_id):
+    """A malformed draft must not silently become a made-up stop: it is flagged and reported."""
+    db.connection.execute("UPDATE orders SET draft_json = '{broken' WHERE id = ?", (submitted_buy_order_id,))
+    tm = TradeManager(db=db, broker=broker)
+
+    trade_id = tm.record_entry_fill(order_id=submitted_buy_order_id, fill_price=Decimal("48.5"), qty=Decimal("10"))
+
+    trade = db.get_trade(trade_id)
+    events = json.loads(trade["events_json"])
+    assert events[0]["stop_source"] == "fallback"
+    assert any(i["kind"] == "trade_levels_unknown" and "MSFT" in i["text"] for i in db.list_inbox())
+
+
+def test_entry_fill_records_where_the_stop_came_from(db, broker, submitted_buy_order_id):
+    tm = TradeManager(db=db, broker=broker)
+    from_draft = tm.record_entry_fill(order_id=submitted_buy_order_id, fill_price=Decimal("48.5"), qty=Decimal("10"))
+    assert json.loads(db.get_trade(from_draft)["events_json"])[0]["stop_source"] == "draft"

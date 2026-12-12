@@ -4,6 +4,7 @@ stop."""
 from __future__ import annotations
 
 import json
+import logging
 from decimal import Decimal
 from typing import Any
 
@@ -16,6 +17,8 @@ from execution.trailing import (
     TrailingState,
 )
 from storage.office_db import OfficeDB, parse_state_json, utc_now_iso
+
+logger = logging.getLogger(__name__)
 
 
 def resolve_proposed_by(state: dict[str, Any] | None) -> str | None:
@@ -84,8 +87,8 @@ class TradeManager(TradeExitsMixin):
                         stop = Decimal(str(d["stop"]))
                     if d.get("atr"):
                         atr = Decimal(str(d["atr"]))
-                except Exception:
-                    pass
+                except (ValueError, TypeError, ArithmeticError) as exc:
+                    logger.warning("Draft of order %s unreadable restoring trade %s: %s", order_id, trade_id, exc)
 
             events = json.loads(row["events_json"]) if row["events_json"] else []
             highest = entry_price
@@ -184,6 +187,7 @@ class TradeManager(TradeExitsMixin):
         # Extract draft defaults if not supplied
         atr_dec = Decimal(str(atr)) if atr is not None else None
         stop_dec = Decimal(str(stop_loss)) if stop_loss is not None else None
+        stop_source = "fill" if stop_dec is not None else None
         target_dec: Decimal | None = None
         if order.get("draft_json"):
             try:
@@ -192,15 +196,24 @@ class TradeManager(TradeExitsMixin):
                     atr_dec = Decimal(str(draft_dict["atr"]))
                 if stop_dec is None and draft_dict.get("stop"):
                     stop_dec = Decimal(str(draft_dict["stop"]))
+                    stop_source = "draft"
                 if draft_dict.get("take_profit"):
                     target_dec = Decimal(str(draft_dict["take_profit"]))
-            except Exception:
-                pass
+            except (ValueError, TypeError, ArithmeticError) as exc:
+                logger.warning("Draft of order %s unreadable at entry fill: %s", oid, exc)
 
         if atr_dec is None:
             atr_dec = Decimal("1.0")
         if stop_dec is None:
+            # No real stop known: record a placeholder and say so, never pass it off as the bracket's stop.
             stop_dec = price_dec - (Decimal("2.0") * atr_dec)
+            stop_source = "fallback"
+            self.db.add_inbox(
+                "trade_levels_unknown",
+                f"Trade on {resolved_ticker} opened without a readable stop from order {oid}: "
+                f"showing a placeholder stop {stop_dec}; check the bracket at the broker.",
+                ts=now_ts,
+            )
 
         k_act_dec = Decimal(str(k_trail_act)) if k_trail_act is not None else DEFAULT_K_TRAIL_ACT
         k_t_dec = Decimal(str(k_trail)) if k_trail is not None else DEFAULT_K_TRAIL
@@ -215,6 +228,7 @@ class TradeManager(TradeExitsMixin):
                 "k_trail_act": float(k_act_dec),
                 "k_trail": float(k_t_dec),
                 "stop": float(stop_dec),
+                "stop_source": stop_source,
             }
         ]
 
