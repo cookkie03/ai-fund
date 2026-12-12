@@ -1,5 +1,5 @@
 import { isNotExposed } from "@/features/office/api";
-import { isCommandMissing } from "@/features/portfolio/api";
+import { isCommandMissing } from "@/features/portfolio/risk-api";
 import { toNum } from "@/lib/format";
 import { RuntimeError, type RuntimeClient } from "@/lib/runtime/client";
 import type { CommandResult } from "@/lib/runtime/types";
