@@ -93,17 +93,21 @@ class CycleContextMixin:
                 try:
                     with open(cfg.system_prompt_path, encoding="utf-8") as f:
                         prompt = f.read()
-                except OSError:
-                    pass
+                except OSError as exc:
+                    logger.warning(
+                        "System prompt %s of %s unreadable (%s): using the stored prompt",
+                        cfg.system_prompt_path, agent_name, exc,
+                    )
             prompt_hash = ""
             if not prompt:
                 try:
                     from prompts.loader import load_prompt
 
                     prompt, prompt_hash = load_prompt(agent_name, db=self.db)
-                except (FileNotFoundError, KeyError, ValueError):
-                    pass
+                except (FileNotFoundError, KeyError, ValueError) as exc:
+                    logger.error("No system prompt for %s (%s): the agent runs without one", agent_name, exc)
         except KeyError:
+            logger.warning("Agent %s is not configured: using the default LLM settings", agent_name)
             prompt_hash = ""
             model = DEFAULT_LLM_MODEL
             endpoint = DEFAULT_LLM_ENDPOINT
