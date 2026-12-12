@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from config import env as env_names
-from config.paths import resolve_data_dir
+from config.paths import LEGACY_DB_FILE, resolve_data_dir
 from storage.control import ACCOUNT_ENV_KEYS, ACCOUNT_ENV_PREFIXES, AccountRow, ControlStore
 from storage.control_secrets import (
     SECRET_KIND_BROKER,
@@ -109,7 +109,7 @@ def migrate_legacy_store(store: ControlStore, data_dir: Path | str | None = None
     is no longer read for those values.
     """
     dd = resolve_data_dir(data_dir)
-    legacy_db = dd / "trading-agent.db"
+    legacy_db = dd / LEGACY_DB_FILE
     if not legacy_db.is_file():
         return None
     if store.list_accounts():

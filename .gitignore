@@ -37,7 +37,8 @@ nohup.out
 *.db-wal
 *.db.lock
 frontend/tsconfig.tsbuildinfo
-# Local runtime data that lives next to the data package until it moves to ./var
+# Local runtime data: ./var for new installs, ./data for installs from before the move (config/paths.py)
+/var/
 /data/*.db
 /data/*.db-*
 /data/*.db.lock

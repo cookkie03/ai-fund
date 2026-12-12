@@ -1,6 +1,6 @@
 # Storage
 
-Everything the product persists is SQLite in the data directory (`/data` in the image, `./data` in local development; resolved by `config/paths.py`). There is no database server. The DB is the single source of truth ([code-standards.md](code-standards.md)).
+Everything the product persists is SQLite in the data directory (`/data` in the image; `./var` in local development, or `./data` for a local install that already has its databases there; resolved by `config/paths.py`). There is no database server. The DB is the single source of truth ([code-standards.md](code-standards.md)).
 
 ## Files
 

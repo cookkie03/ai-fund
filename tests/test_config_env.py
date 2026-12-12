@@ -43,3 +43,27 @@ def test_paths_honour_the_old_names(tmp_path: Path):
     env = {"TRADING_AGENT_DATA_DIR": str(tmp_path), "TRADING_AGENT_DB": str(tmp_path / "office.db")}
     assert data_dir(env) == tmp_path
     assert resolve_db_path(env) == (tmp_path / "office.db").resolve()
+
+
+def test_fresh_local_install_keeps_data_in_var(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert data_dir({}) == Path("./var")
+    assert resolve_db_path({}).resolve() == (tmp_path / "var" / "ai-fund.db").resolve()
+
+
+def test_existing_local_data_in_data_keeps_being_used(tmp_path: Path, monkeypatch, caplog):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr("config.paths._warned", False)
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "trading-agent.db").write_bytes(b"")
+    with caplog.at_level(logging.WARNING, logger="config.paths"):
+        assert data_dir({}) == Path("./data")
+    assert resolve_db_path({}).resolve() == (tmp_path / "data" / "trading-agent.db").resolve()
+    assert any("./var" in r.getMessage() for r in caplog.records)
+
+
+def test_existing_control_db_in_data_keeps_being_used(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "control.db").write_bytes(b"")
+    assert data_dir({}) == Path("./data")
