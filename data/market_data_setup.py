@@ -111,7 +111,8 @@ class CacheMarketDataAdapter:
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
         try:
             return list(self.cache.get("sector_performance"))
-        except Exception:
+        except Exception as exc:
+            logger.warning("data unavailable: %s", exc)
             return []
 
 
@@ -158,6 +159,7 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
             {kind: str(get_nested(active, f"data.vendor.{kind}") or default) for kind, default in DEFAULT_DATA_VENDORS.items()}
         )
     except Exception:
+        logger.exception("Vendor settings unreadable: using the default vendors %s", DEFAULT_DATA_VENDORS)
         vendors = dict(DEFAULT_DATA_VENDORS)
     vendor_prices = vendors["prices"]
     vendor_fundamentals = vendors["fundamentals"]

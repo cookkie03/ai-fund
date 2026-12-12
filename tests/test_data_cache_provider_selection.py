@@ -214,3 +214,25 @@ def test_vendor_choice_saved_from_cockpit_wins_over_defaults(monkeypatch, tmp_pa
     bootstrap.build_data_cache(db=OfficeDB(tmp_path / "t.db"), env={})
 
     assert seen[0] == "polygon"
+
+
+def test_unreadable_vendor_settings_are_logged(monkeypatch, tmp_path, caplog):
+    """Falling back to the default vendors because the settings cannot be read is logged, not silent."""
+    _patch_openbb(monkeypatch, {"prices": "fmp"})
+
+    class BrokenStore:
+        def __init__(self, db, defaults=None):
+            pass
+
+        def active_dict(self):
+            raise RuntimeError("settings_versions unreadable")
+
+    monkeypatch.setattr("config.settings_store.SettingsStore", BrokenStore)
+    db = OfficeDB(tmp_path / "x.db")
+    try:
+        with caplog.at_level("ERROR", logger="data.market_data_setup"):
+            build_data_cache(db, {})
+        assert any("settings_versions unreadable" in r.getMessage() or (r.exc_info and "unreadable" in str(r.exc_info[1])) for r in caplog.records)
+        assert _FakeProvider.constructed[0] == "yfinance"
+    finally:
+        db.close()
