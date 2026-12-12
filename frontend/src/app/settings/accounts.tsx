@@ -270,11 +270,11 @@ function AccountSheet({
 
   // Custom key name validation (matches the server contract).
   const CUSTOM_KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/
-  const RESERVED_KEY_PREFIXES = ["ALPACA_", "LLM_", "TRADING_AGENT_", "OPENBB_"]
+  const RESERVED_KEY_PREFIXES = ["ALPACA_", "LLM_", "AI_FUND_", "TRADING_AGENT_", "OPENBB_"]
   const validateCustomKeyName = (name: string): string | null => {
     const n = (name || "").trim()
     if (!CUSTOM_KEY_RE.test(n)) return "Invalid name: start with a letter, then letters, digits or underscores (max 64 chars)."
-    if (RESERVED_KEY_PREFIXES.some((p) => n.toUpperCase().startsWith(p))) return "Reserved name: must not start with ALPACA_, LLM_, TRADING_AGENT_ or OPENBB_."
+    if (RESERVED_KEY_PREFIXES.some((p) => n.toUpperCase().startsWith(p))) return "Reserved name: must not start with ALPACA_, LLM_, AI_FUND_, TRADING_AGENT_ or OPENBB_."
     return null
   }
 
@@ -540,7 +540,7 @@ function AccountSheet({
             Free-name secret keys exposed to the account runtime under their own name (never logged). Names:
             <code className="font-mono text-xs">[A-Za-z][A-Za-z0-9_]{'{'}0,63{'}'}</code>, cannot start with
             <code className="font-mono text-xs">ALPACA_</code>, <code className="font-mono text-xs">LLM_</code>,
-            <code className="font-mono text-xs">TRADING_AGENT_</code> or <code className="font-mono text-xs">OPENBB_</code>.
+            <code className="font-mono text-xs">AI_FUND_</code>, <code className="font-mono text-xs">TRADING_AGENT_</code> or <code className="font-mono text-xs">OPENBB_</code>.
           </p>
           <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto] items-end">
             <Field>

@@ -4,7 +4,7 @@ Status: accepted by Luca on 2026-12-12 (repository cleanup, issue #61).
 
 ## Context
 
-The product is AI Fund, but the CLI command was `trading-agent` and the environment variables were `TRADING_AGENT_*`. Luca asked for the old name to disappear. Existing installations, the compose files and the image command (`Dockerfile.engine`) still use the old names, and those files are out of scope for the cleanup.
+The product is AI Fund, but the CLI command was `trading-agent` and the environment variables were `TRADING_AGENT_*`. Luca asked for the old name to disappear. Existing installations and their `.env` files use the old names.
 
 ## Decision
 
@@ -14,6 +14,6 @@ The product is AI Fund, but the CLI command was `trading-agent` and the environm
 
 ## Consequences
 
-- No manual migration: compose, the image and old `.env` files keep working, and a warning names each variable to rename.
-- Removing the fallback and the alias is a breaking change for a later major release, after compose and the image command use the new names.
-- Out of scope here: the `trading-agent.db` file name and the `trading-agent-data` volume (ADR on local data, B13), `config/settings.py` aliases (kept by decision), and the frontend list of reserved prefixes (UI change pending approval).
+- Compose and the image command use the new names (approved by Luca); old `.env` files keep working, and a warning names each variable to rename.
+- Removing the fallback and the alias is a breaking change for a later major release.
+- Out of scope here: the `trading-agent.db` file name and the `trading-agent-data` volume (ADR on local data, B13), and `config/settings.py` aliases (kept by decision). The cockpit's Accounts page reserves both prefixes too (approved by Luca).

@@ -4,7 +4,7 @@ A multi-agent research and decision-support system for US equities. Six peer age
 
 **Live demo:** https://cookkie03.github.io/ai-fund/ — synthetic data only; it never connects to a broker or runtime. Not financial advice.
 
-Formerly "Trading Agent". The CLI command is `ai-fund` and the variables are `AI_FUND_*`; the old `trading-agent` command and `TRADING_AGENT_*` names still work, with a deprecation warning ([ADR 0009](docs/adr/0009-ai-fund-names-with-legacy-fallback.md)). The compose files, the `trading-agent.db` file and the data volume keep the old name.
+Formerly "Trading Agent". The CLI command is `ai-fund` and the variables are `AI_FUND_*`; the old `trading-agent` command and `TRADING_AGENT_*` names still work, with a deprecation warning ([ADR 0009](docs/adr/0009-ai-fund-names-with-legacy-fallback.md)). Compose and the image use the new names; the `trading-agent.db` file and the `trading-agent-data` volume keep the old name, so existing data stays where it is.
 
 Cycle flow on a ticker:
 Scheduled task → the PM writes to the four analysts → the analysts reply (and the Risk Analyst calibrates position sizing) → code computes the order draft → the PM accepts or defers it → the Risk Gate can only block → a bracket order (limit + take profit + stop loss) is placed on Alpaca, automatically or after manual approval. Every decision schedules a future check.
