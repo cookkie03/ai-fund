@@ -6,13 +6,22 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from config.paths import data_dir
+
 if TYPE_CHECKING:
     from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)
 
 
-def create_db_backup(db: OfficeDB, backup_dir: Path | str = "data/backups", max_backups: int = 10) -> dict[str, Any]:
+def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_backups: int = 10) -> dict[str, Any]:
+    """Back up ``db`` online and keep the newest ``max_backups`` copies.
+
+    The default directory is ``backups/`` next to the database file, so backups live on
+    the same volume as the data (``data_dir()/backups`` for an in-memory database).
+    """
+    if backup_dir is None:
+        backup_dir = (data_dir() if db.path == Path(":memory:") else db.path.parent) / "backups"
     bdir = Path(backup_dir)
     bdir.mkdir(parents=True, exist_ok=True)
 
