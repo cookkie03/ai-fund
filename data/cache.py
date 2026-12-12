@@ -7,6 +7,7 @@ upserting without duplicates, and graceful stale fallback on provider failure.
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
@@ -15,6 +16,8 @@ from zoneinfo import ZoneInfo
 
 from data.cache_writes import CacheWritesMixin
 from storage.office_db import OfficeDB
+
+logger = logging.getLogger(__name__)
 
 ET = ZoneInfo("America/New_York")
 
@@ -223,8 +226,9 @@ class DataCache(CacheWritesMixin):
             self._upsert(kind, key, raw_data, **kwargs)
             fresh_rows = self._read_db(kind, key, **kwargs)
             return self._format_result(kind, key, fresh_rows, stale=False)
-        except Exception:
+        except Exception as exc:
             if cached_rows:
+                logger.warning("Refreshing %s %s failed (%s): serving cached data marked stale", kind, key, exc)
                 self._mark_stale(kind, key)
                 stale_rows = self._read_db(kind, key, **kwargs)
                 return self._format_result(kind, key, stale_rows, stale=True)
@@ -267,13 +271,13 @@ class DataCache(CacheWritesMixin):
             if "data_json" in d and d["data_json"]:
                 try:
                     d["data"] = json.loads(d["data_json"])
-                except Exception:
-                    pass
+                except json.JSONDecodeError as exc:
+                    logger.warning("Cached %s %s has an unreadable data_json: %s", kind, key, exc)
             if "perf_json" in d and d["perf_json"]:
                 try:
                     d["perf"] = json.loads(d["perf_json"])
-                except Exception:
-                    pass
+                except json.JSONDecodeError as exc:
+                    logger.warning("Cached %s %s has an unreadable perf_json: %s", kind, key, exc)
             result.append(d)
         return result
 
