@@ -31,7 +31,6 @@ class TradeExitsMixin:
         ts: str | None = None,
         ticker: str | None = None,
         closed_ts: str | None = None,
-        exit_order_id: int | None = None,
     ) -> None:
         """Record exit fill for an open Trade, closing it with specified exit reason."""
         if exit_reason not in ("tp", "sl", "pm_sell", "expired", "reconciled_unknown"):

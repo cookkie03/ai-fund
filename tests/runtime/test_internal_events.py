@@ -118,7 +118,6 @@ def test_trade_manager_events(db, event_log):
         exit_price=Decimal("320.0"),
         exit_reason="tp",
         closed_ts="2026-11-20T11:00:00Z",
-        exit_order_id=order_id + 1,
     )
 
     events2 = event_log.since(0)
