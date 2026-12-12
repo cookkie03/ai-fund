@@ -12,16 +12,21 @@ No OpenBB type or namespace crosses this module outside the gateway.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime, time, timedelta
+from collections.abc import Callable, Mapping
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from data.providers.openbb_macro import OpenBBMacroMixin
+from data.providers.openbb_records import (
+    as_utc,
+    require_aware_utc,
+    wide_record,
+)
 
 from ..models import FundamentalObservation, PriceBar
 from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
 from ..symbols import SymbolResolver
-from data.providers.openbb_records import as_utc, require_aware_utc, split_vendors, to_float, wide_record
-from data.providers.openbb_macro import OpenBBMacroMixin
 
 logger = logging.getLogger(__name__)
 

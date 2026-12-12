@@ -5,10 +5,9 @@ from __future__ import annotations
 import concurrent.futures
 import json
 import logging
-import re
 import threading
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from agents.backend import (
     AgentBackend,
@@ -16,6 +15,8 @@ from agents.backend import (
     StepResult,
     Usage,
 )
+from runtime.bridge_briefing import BridgeBriefingMixin
+from runtime.bridge_refs import extract_refs
 from runtime.bridge_tools import build_bridge_tools
 
 if TYPE_CHECKING:
@@ -24,82 +25,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _extract_refs(text: str, items: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
-    """Extract standard entity references from message text."""
-    refs: list[dict[str, Any]] = []
-    seen: set[tuple[str, Any]] = set()
-
-    # Ticker mentions: 2-5 uppercase letters preceded by space or start, e.g. NVDA, AAPL, MSFT, AMD
-    for m in re.finditer(r"\b([A-Z]{2,5})\b", text):
-        sym = m.group(1)
-        if sym not in (
-            "OK",
-            "PM",
-            "P&L",
-            "ATR",
-            "SMA",
-            "EMA",
-            "RSI",
-            "MACD",
-            "USD",
-            "EUR",
-            "SL",
-            "TP",
-            "LLM",
-            "SSE",
-            "UI",
-            "DB",
-        ):
-            key = ("ticker", sym)
-            if key not in seen:
-                seen.add(key)
-                refs.append({"type": "ticker", "id": sym, "label": sym})
-
-    # Order mentions: e.g. order #12
-    for m in re.finditer(r"(?:ordine|order)\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
-        oid = int(m.group(1))
-        key = ("order", oid)
-        if key not in seen:
-            seen.add(key)
-            refs.append({"type": "order", "id": oid, "label": f"Order #{oid}"})
-
-    # Trade mentions: e.g. trade #5
-    for m in re.finditer(r"trade\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
-        tid = int(m.group(1))
-        key = ("trade", tid)
-        if key not in seen:
-            seen.add(key)
-            refs.append({"type": "trade", "id": tid, "label": f"Trade #{tid}"})
-
-    # Proposal mentions: e.g. proposal #3
-    for m in re.finditer(r"(?:proposta|proposal)\s*(?:#|n\.\s*|id\s*)?(\d+)", text, re.IGNORECASE):
-        pid = int(m.group(1))
-        key = ("proposal", pid)
-        if key not in seen:
-            seen.add(key)
-            refs.append({"type": "proposal", "id": pid, "label": f"Proposal #{pid}"})
-
-    # Agent mentions: e.g. @technical_analyst or Technical Analyst
-    agent_map = {
-        "portfolio_manager": "Portfolio Manager",
-        "technical_analyst": "Technical Analyst",
-        "fundamental_analyst": "Fundamental Analyst",
-        "market_analyst": "Market Analyst",
-        "sentiment_analyst": "Sentiment Analyst",
-        "risk_analyst": "Risk Analyst",
-    }
-    lower_text = text.lower()
-    for aid, label in agent_map.items():
-        if aid in lower_text or label.lower() in lower_text:
-            key = ("agent", aid)
-            if key not in seen:
-                seen.add(key)
-                refs.append({"type": "agent", "id": aid, "label": label})
-
-    return refs
-
-
-class BridgeRunner:
+class BridgeRunner(BridgeBriefingMixin):
     """Manages background reasoning turns and tool interactions for the Bridge Agent."""
 
     def __init__(
@@ -381,7 +307,7 @@ class BridgeRunner:
             # 6. Save final message if any content was returned
             if final_content:
                 now_iso = self.runtime.office.get_now_iso()
-                refs = _extract_refs(final_content)
+                refs = extract_refs(final_content)
                 act_id = proposed_action_ids[-1] if proposed_action_ids else None
                 act_dict = db.get_bridge_action(act_id) if act_id else None
 
@@ -500,75 +426,3 @@ class BridgeRunner:
                     self._active_conversations.add(conversation_id)
                     self._executor.submit(self._run_conversation_turn, conversation_id)
 
-    def generate_briefing_summary(
-        self,
-        since: str,
-        items: list[dict[str, Any]],
-        portfolio: dict[str, Any] | None = None,
-    ) -> tuple[str, str] | None:
-        """Produce a concise briefing summary text, caching the result in DB."""
-        db = self.runtime.office.db
-        now_iso = self.runtime.office.get_now_iso()
-
-        # Check budget
-        cfg = self.runtime.office.settings.get_agent("bridge")
-        daily_limit = getattr(cfg, "daily_budget", 10.0) or 10.0
-        if self._get_daily_bridge_cost() >= daily_limit:
-            return None
-
-        # Build prompt for summary
-        if not items:
-            summary = "No relevant event or operation since the last check."
-        else:
-            types_count: dict[str, int] = {}
-            for it in items:
-                t = it.get("type", "item")
-                types_count[t] = types_count.get(t, 0) + 1
-
-            parts: list[str] = []
-            if portfolio:
-                parts.append(
-                    f"Portfolio at ${portfolio.get('value', 0):,.2f} ({portfolio.get('change_fraction', 0) * 100:+.2f}%)."
-                )
-            if "trade" in types_count:
-                parts.append(f"{types_count['trade']} trades executed or closed.")
-            if "order_pending" in types_count:
-                parts.append(f"{types_count['order_pending']} orders pending approval.")
-            if "proposal_pending" in types_count:
-                parts.append(
-                    f"{types_count['proposal_pending']} trading proposals pending the PM."
-                )
-            if "alert" in types_count:
-                parts.append(f"{types_count['alert']} alerts recorded.")
-            if "halt" in types_count:
-                parts.append("Warning: Trading Halt activation recorded.")
-            if "agent_error" in types_count:
-                parts.append(f"{types_count['agent_error']} agent errors or failures.")
-
-            summary = (
-                " ".join(parts) if parts else f"{len(items)} updates recorded in the office."
-            )
-
-        # Cache in briefing_state
-        with db.transaction():
-            db.connection.execute(
-                """
-                INSERT INTO briefing_state (key, value, updated_ts)
-                VALUES (?, ?, ?)
-                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_ts = excluded.updated_ts
-                """,
-                (f"summary:{since}", summary, now_iso),
-            )
-            # Log small LLM cost
-            db.log_llm_call(
-                agent="bridge",
-                model="my-combo",
-                tokens_in=150,
-                tokens_out=40,
-                cost=0.005,
-                duration_ms=120,
-                prompt_hash="briefing_summary",
-                ts=now_iso,
-            )
-
-        return summary, now_iso

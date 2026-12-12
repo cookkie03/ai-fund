@@ -27,7 +27,7 @@ from tools.watchlist import add_to_watchlist, remove_from_watchlist
 logger = logging.getLogger(__name__)
 
 if TYPE_CHECKING:
-    from runtime.core import RuntimeContext
+    from runtime.command_dispatch import RuntimeContext
 
 
 def handle_enqueue_task(ctx: RuntimeContext, cmd: EnqueueTask, actor: str) -> CommandResult:

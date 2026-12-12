@@ -16,7 +16,7 @@ from runtime.commands import (
 )
 
 if TYPE_CHECKING:
-    from runtime.core import RuntimeContext
+    from runtime.command_dispatch import RuntimeContext
 
 
 def handle_bridge_say(ctx: RuntimeContext, cmd: BridgeSay, actor: str) -> CommandResult:

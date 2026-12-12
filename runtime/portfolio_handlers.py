@@ -18,7 +18,7 @@ from runtime.commands import (
 )
 
 if TYPE_CHECKING:
-    from runtime.core import RuntimeContext
+    from runtime.command_dispatch import RuntimeContext
 
 
 def handle_approve_order(ctx: RuntimeContext, cmd: ApproveOrder, actor: str) -> CommandResult:

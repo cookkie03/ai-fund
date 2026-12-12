@@ -3,14 +3,16 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
-from datetime import UTC, date, datetime, time, timedelta
-from decimal import Decimal, InvalidOperation
+from datetime import datetime, timedelta
 from typing import Any
-from ..models import FundamentalObservation, PriceBar
-from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
-from ..symbols import SymbolResolver
-from data.providers.openbb_records import as_utc, require_aware_utc, split_vendors, to_float, wide_record
+
+from data.providers.openbb_records import (
+    as_utc,
+    split_vendors,
+    to_float,
+)
+
+from ..openbb_gateway import OpenBBGatewayError
 
 logger = logging.getLogger(__name__)
 
