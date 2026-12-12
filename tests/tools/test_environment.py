@@ -867,3 +867,44 @@ def test_send_message_canonicalizes_pm_and_rejects_unknown_recipient(test_setup)
                 args={"to_agent": "banana_agent", "ticker_or_theme": "AAPL", "text": "x"},
             )
         )
+
+
+# -----------------------------------------------------------------------------
+# Risk on read errors: an unreadable input never turns into "no limit" or "no risk"
+# -----------------------------------------------------------------------------
+
+
+def test_buy_room_is_zero_when_the_position_limit_cannot_be_read(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+
+    def broken_limit():
+        raise RuntimeError("limits table locked")
+
+    env.max_position_fraction = broken_limit
+    assert env._max_buy_notional("AAPL", Decimal("100000")) == Decimal("0")
+
+
+def test_buy_room_is_zero_when_positions_cannot_be_read(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+    env.max_position_fraction = lambda: Decimal("0.1")
+
+    def broken_positions():
+        raise RuntimeError("broker unreachable")
+
+    test_setup["broker"].get_positions = broken_positions
+    assert env._max_buy_notional("AAPL", Decimal("100000")) == Decimal("0")
+
+
+def test_portfolio_risk_lists_positions_whose_stop_cannot_be_read(test_setup):
+    env: AgentEnvironment = test_setup["env"]
+    db: OfficeDB = test_setup["db"]
+    order_id = db.insert_order(
+        ticker="AAPL", side="buy", draft={}, draft_hash="h", approval_status="auto",
+        client_order_id="c-1", status="submitted",
+    )
+    db.connection.execute("UPDATE orders SET draft_json = '{not json' WHERE id = ?", (order_id,))
+    tools = _get_tool_map(env.tools_for("risk_analyst", chat_id=1))
+
+    risk = tools["portfolio_risk"].execute(ToolCall(id="1", name="portfolio_risk", args={}))
+
+    assert risk["open_risk_unknown"] == ["AAPL"]

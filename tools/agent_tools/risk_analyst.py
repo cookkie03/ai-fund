@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
@@ -13,6 +14,8 @@ from tools import schemas
 
 if TYPE_CHECKING:
     from tools.environment import AgentEnvironment
+
+logger = logging.getLogger(__name__)
 
 
 def add_risk_analyst_tools(
@@ -72,6 +75,8 @@ def add_risk_analyst_tools(
         # US 85: Open risk & portfolio correlation
         symbols = [p["symbol"] for p in pos_summaries if p.get("symbol")]
         open_risk = 0.0
+        # Positions whose stop could not be read: their risk is unknown, not zero.
+        open_risk_unknown: list[str] = []
         for pos in positions:
             psym = (
                 getattr(pos, "symbol", "")
@@ -96,8 +101,9 @@ def add_risk_analyst_tools(
                         spx = float(dj["stop"])
                         if pentry > spx:
                             open_risk += (pentry - spx) * pqty
-                except Exception:
-                    pass
+                except (ValueError, TypeError, KeyError) as exc:
+                    logger.warning("Stop of the open %s order unreadable: %s", psym, exc)
+                    open_risk_unknown.append(str(psym))
 
         # Compute pairwise correlation between returns of open position symbols
         corrs: dict[str, dict[str, float]] = {s: {} for s in symbols}
@@ -114,7 +120,7 @@ def add_risk_analyst_tools(
                     ]
                     returns_by_sym[s] = rets
             except Exception:
-                pass
+                logger.warning("No daily bars for %s: left out of the correlations", s, exc_info=True)
 
         for s1 in symbols:
             for s2 in symbols:
@@ -149,6 +155,7 @@ def add_risk_analyst_tools(
             "total_exposure": total_market_val,
             "open_positions_count": len(positions),
             "open_risk": round(open_risk, 2),
+            "open_risk_unknown": open_risk_unknown,
             "positions": pos_summaries,
             "sector_exposures": sector_exp,
             "correlations": corrs,

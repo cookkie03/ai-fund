@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
@@ -19,6 +20,8 @@ from execution.order_draft import (
     default_k_entry,
 )
 from scheduling.tasks import clamp_schedule_date
+
+logger = logging.getLogger(__name__)
 
 
 class DraftingMixin:
@@ -282,13 +285,18 @@ class DraftingMixin:
             pass
 
     def _max_buy_notional(self, ticker: str, equity: Decimal) -> Decimal | None:
-        """Room left under the Risk Gate's max position for ticker (None = no cap known)."""
+        """Room left under the Risk Gate's max position for ticker.
+
+        None when no limit is configured; zero when the limit or the positions cannot be read.
+        """
         if self.max_position_fraction is None:
             return None
         try:
             fraction = self.max_position_fraction()
         except Exception:
-            return None
+            # Fail closed: an unreadable limit must not read as "no cap".
+            logger.exception("Max position limit unreadable; no buy room for %s", ticker)
+            return Decimal("0")
         if fraction is None:
             return None
         held = Decimal("0")
@@ -304,7 +312,9 @@ class DraftingMixin:
                     mv = Decimal(str(qty or 0)) * Decimal(str(price or 0))
                 held += abs(Decimal(str(mv)))
         except Exception:
-            pass
+            # Fail closed: without the current holding the remaining room is unknown.
+            logger.exception("Positions unreadable; no buy room for %s", ticker)
+            return Decimal("0")
         return max(Decimal("0"), equity * Decimal(str(fraction)) - held)
 
     def _has_future_scheduled_task(self, ticker: str) -> bool:
