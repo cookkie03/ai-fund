@@ -84,6 +84,21 @@ def symbol_variants(symbol: str) -> list[str]:
     return variants
 
 
+def ensure_system_state_table(conn: sqlite3.Connection | None) -> None:
+    """Create ``system_state`` if missing; no-op without a connection or on a read-only one."""
+    if conn is None:
+        return
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS system_state ("
+            "key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)"
+        )
+        conn.commit()
+    except sqlite3.Error:
+        # Read-only connections (the cockpit read model) cannot create tables; the writer does.
+        pass
+
+
 class SymbolResolver:
     """Resolves canonical symbols to vendor-specific spellings.
 
@@ -106,17 +121,7 @@ class SymbolResolver:
         self._load()
 
     def _ensure_table(self) -> None:
-        """Create ``system_state`` if missing (read-only connections skip)."""
-        if self._conn is None:
-            return
-        try:
-            self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS system_state ("
-                "key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)"
-            )
-            self._conn.commit()
-        except sqlite3.Error:
-            pass
+        ensure_system_state_table(self._conn)
 
     def _load(self) -> None:
         """Load persisted map from system_state."""

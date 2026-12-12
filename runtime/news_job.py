@@ -324,12 +324,7 @@ class NewsIngestionJob(Job):
 
         # Position tickers from trades table
         try:
-            rows = db.connection.execute(
-                "SELECT DISTINCT UPPER(ticker) FROM trades WHERE closed_ts IS NULL"
-            ).fetchall()
-            for r in rows:
-                if r[0]:
-                    tickers.add(str(r[0]))
+            tickers.update(db.open_trade_tickers())
         except Exception:
             pass
 

@@ -99,12 +99,7 @@ class PriceAlertJob(Job):
             logger.debug("Could not read watchlist for price alerts", exc_info=True)
         # Held positions from open trades (authoritative when the broker reader is empty).
         try:
-            rows = db.connection.execute(
-                "SELECT DISTINCT UPPER(ticker) FROM trades WHERE closed_ts IS NULL"
-            ).fetchall()
-            for r in rows:
-                if r[0]:
-                    tickers.add(str(r[0]))
+            tickers.update(db.open_trade_tickers())
         except Exception:
             pass
         return tickers

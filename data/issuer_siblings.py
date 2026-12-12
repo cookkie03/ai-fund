@@ -9,7 +9,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from data.symbols import CLASS_SEPARATORS, symbol_variants
+from data.symbols import CLASS_SEPARATORS, ensure_system_state_table, symbol_variants
 
 logger = logging.getLogger(__name__)
 
@@ -76,17 +76,7 @@ class IssuerSiblings:
     # --- persistence -----------------------------------------------------
 
     def _ensure_table(self) -> None:
-        """Create ``system_state`` if missing (read-only connections skip)."""
-        if self._conn is None:
-            return
-        try:
-            self._conn.execute(
-                "CREATE TABLE IF NOT EXISTS system_state ("
-                "key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)"
-            )
-            self._conn.commit()
-        except sqlite3.Error:
-            pass
+        ensure_system_state_table(self._conn)
 
     def _load(self) -> None:
         """Load the persisted sibling map and loader backoff from system_state."""

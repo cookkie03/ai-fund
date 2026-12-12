@@ -190,6 +190,13 @@ class OrdersMixin:
             (qty, pnl, events_json, trade_id),
         )
 
+    def open_trade_tickers(self) -> set[str]:
+        """Upper-case tickers with at least one open trade."""
+        rows = self.connection.execute(
+            "SELECT DISTINCT UPPER(ticker) FROM trades WHERE closed_ts IS NULL"
+        ).fetchall()
+        return {str(r[0]) for r in rows if r[0]}
+
     def get_trade(self, trade_id: int) -> dict | None:
         row = self._connection.execute("SELECT * FROM trades WHERE id = ?", (trade_id,)).fetchone()
         return dict(row) if row else None
