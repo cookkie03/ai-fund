@@ -15,7 +15,7 @@ from agents.backend import (
     StepResult,
     Usage,
 )
-from runtime.bridge_briefing import BridgeBriefingMixin
+from runtime.bridge_briefing import UNREPORTED_CALL_COST, BridgeBriefingMixin
 from runtime.bridge_refs import extract_refs
 from runtime.bridge_tools import build_bridge_tools
 
@@ -239,15 +239,14 @@ class BridgeRunner(BridgeBriefingMixin):
 
                 # Log LLM Call
                 dur_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
-                usage = step_result.usage or Usage(
-                    prompt_tokens=250, completion_tokens=100, cost=0.01
-                )
+                # Tokens as reported (none -> 0); an unreported cost is booked so the budget counts it.
+                usage = step_result.usage or Usage()
                 db.log_llm_call(
                     agent="bridge",
                     model=spec.model,
                     tokens_in=usage.prompt_tokens,
                     tokens_out=usage.completion_tokens,
-                    cost=usage.cost or 0.01,
+                    cost=usage.cost if usage.cost is not None else UNREPORTED_CALL_COST,
                     duration_ms=dur_ms,
                     prompt_hash=spec.prompt_hash,
                     ts=self.runtime.office.get_now_iso(),

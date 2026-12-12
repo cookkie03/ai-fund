@@ -194,7 +194,7 @@ Action  = {id, command, payload, summary, capital: true, status: "pending"|"conf
 - `GET /v1/read/bridge_conversations?limit=&q=&archived=`: List conversations ordered by `updated_ts` DESC; `q` filters across conversation title and message text; `archived` filters archived/active conversations.
 - `GET /v1/read/bridge_conversation?id=&limit=&before=`: Chronological message stream for a conversation (default limit 100); `before` paginates backward returning messages strictly prior to message ID.
 - `GET /v1/read/bridge_actions?status=`: Actions proposed by Bridge with conversation ID and preview details (`pending`, `confirmed`, `dismissed`, `executed`, `failed`).
-- `GET /v1/read/briefing?since=`: Home briefing update with portfolio change, key counts (`trades`, `orders_pending`, `proposals_pending`, `proposals_decided`, `alerts`, `agent_errors`), items list of all 10 types (`trade`, `order_pending`, `proposal_pending`, `proposal_decided`, `alert`, `halt`, `resume`, `dossier`, `agent_error`, `risk_limits`), and cached Bridge `summary_text`.
+- `GET /v1/read/briefing?since=`: Home briefing update with portfolio change, key counts (`trades`, `orders_pending`, `proposals_pending`, `proposals_decided`, `alerts`, `agent_errors`), items list of all 10 types (`trade`, `order_pending`, `proposal_pending`, `proposal_decided`, `alert`, `halt`, `resume`, `dossier`, `agent_error`, `risk_limits`), and the Bridge `summary_text`: written by the Bridge LLM from those facts (plain facts when the call fails), cached per `since`, with the real token usage logged.
 
 
 ## 3. Frontend Integration

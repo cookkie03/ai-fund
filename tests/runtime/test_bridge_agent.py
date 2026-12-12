@@ -810,3 +810,74 @@ def test_bridge_actions_filter_by_multiple_comma_separated_statuses(tmp_path):
 
 
 
+
+
+def _briefing_runtime(tmp_path, step):
+    db = OfficeDB(tmp_path / "bridge.db")
+    office = build_test_office(db=db)
+    rt = Runtime(office=office)
+    backend = ScriptedBackend(step)
+    rt.bridge_runner.set_backend(backend)
+    db.add_inbox("alert", "Alert price NVDA above resistance", ts=datetime.now(UTC).isoformat())
+    return db, rt, backend
+
+
+def test_briefing_summary_is_written_by_the_bridge_llm_with_real_usage(tmp_path):
+    from agents.backend import Usage
+
+    def step(agent, ctx, tools):
+        return StepResult(
+            content="NVDA broke resistance; nothing else needs you.", done=True,
+            usage=Usage(prompt_tokens=321, completion_tokens=12, cost=0.0007),
+        )
+
+    db, rt, backend = _briefing_runtime(tmp_path, step)
+    since = (datetime.now(UTC) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    b = rt.read.briefing(since=since)
+
+    assert b["summary_text"] == "NVDA broke resistance; nothing else needs you."
+    # The LLM saw the facts of the briefing, and no tools.
+    call = backend.calls[-1]
+    assert call.agent.name == "bridge"
+    assert "1 alerts recorded" in call.chat_context[-1].content
+    row = db.connection.execute(
+        "SELECT tokens_in, tokens_out, cost FROM llm_calls WHERE agent = 'bridge' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert (row["tokens_in"], row["tokens_out"], row["cost"]) == (321, 12, 0.0007)
+
+
+def test_briefing_summary_falls_back_to_the_facts_when_the_llm_fails(tmp_path):
+    def step(agent, ctx, tools):
+        raise ConnectionError("LLM endpoint down")
+
+    db, rt, _ = _briefing_runtime(tmp_path, step)
+    since = (datetime.now(UTC) - timedelta(hours=1)).isoformat().replace("+00:00", "Z")
+    b = rt.read.briefing(since=since)
+
+    assert b["summary_text"] == "1 alerts recorded."
+    calls = db.connection.execute("SELECT COUNT(*) FROM llm_calls WHERE agent = 'bridge'").fetchone()[0]
+    assert calls == 0
+
+
+@pytest.mark.parametrize(
+    ("usage", "expected"),
+    [(None, (0, 0, 0.01)), ("free", (40, 5, 0.0))],
+)
+def test_bridge_turn_logs_the_usage_the_backend_reports(tmp_path, usage, expected):
+    from agents.backend import Usage
+
+    reported = Usage(prompt_tokens=40, completion_tokens=5, cost=0.0) if usage == "free" else None
+
+    def step(agent, ctx, tools):
+        return StepResult(content="Done.", done=True, usage=reported)
+
+    db = OfficeDB(tmp_path / "bridge.db")
+    rt = Runtime(office=build_test_office(db=db))
+    rt.bridge_runner.set_backend(ScriptedBackend(step))
+    conv_id = rt.execute(BridgeSay(conversation_id=None, text="Hi"), actor="luca").data["conversation_id"]
+    _wait_for_turn(rt, conv_id)
+
+    row = db.connection.execute(
+        "SELECT tokens_in, tokens_out, cost FROM llm_calls WHERE agent = 'bridge' ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    assert (row["tokens_in"], row["tokens_out"], row["cost"]) == expected
