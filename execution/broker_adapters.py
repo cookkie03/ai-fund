@@ -178,8 +178,10 @@ class AlpacaBracketAdapter:
             for kind in ("stop", "tp"):
                 try:
                     self._client.cancel_order_by_id(self._leg_id(bracket_order_id, kind))
-                except Exception as exc:  # usually the leg was already cancelled by the OCO sibling
-                    logger.info("Cancel of %s leg of %s skipped: %s", kind, bracket_order_id, exc)
+                except Exception as exc:
+                    # 404/422: the leg is gone or no longer cancelable (closed by its OCO sibling).
+                    if _status_code(exc) not in (404, 422):
+                        raise
         if order_type == "limit":
             req: Any = LimitOrderRequest(
                 symbol=symbol, qty=str(qty), side=OrderSide.SELL,
@@ -239,18 +241,18 @@ class AlpacaBracketAdapter:
         return list(self._client.get_orders(req))
 
     def is_market_open(self) -> bool:
-        try:
-            clock = self._client.get_clock()
-            return bool(clock.is_open)
-        except Exception as exc:
-            # Alpaca holds DAY orders until the session opens, so assuming open is safe.
-            logger.warning("Broker clock unreadable (%s): assuming the market is open", exc)
-            return True
+        """Whether the market is open now; an unreadable broker clock raises (fail closed)."""
+        return bool(self._client.get_clock().is_open)
+
+
+def _status_code(exc: Exception) -> int | None:
+    """HTTP status of a broker API error, if it carries one."""
+    status = getattr(exc, "status_code", None)
+    if status is None:
+        status = getattr(getattr(exc, "response", None), "status_code", None)
+    return status if isinstance(status, int) else None
 
 
 def _is_not_found(exc: Exception) -> bool:
     """True when the broker answered 404: the order does not exist."""
-    status = getattr(exc, "status_code", None)
-    if status is None:
-        status = getattr(getattr(exc, "response", None), "status_code", None)
-    return status == 404
+    return _status_code(exc) == 404
