@@ -41,3 +41,10 @@ def test_no_silent_broad_except() -> None:
             if isinstance(node, ast.ExceptHandler) and _is_broad(node) and _is_silent(node):
                 offenders.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert not offenders, "Silent broad except:\n" + "\n".join(offenders)
+
+
+def test_image_build_context_excludes_local_data_and_secrets() -> None:
+    """COPY data ./data must ship the data package, never local databases, backups or secrets."""
+    patterns = (ROOT / ".dockerignore").read_text(encoding="utf-8").split()
+    for required in ("data/*.db", "data/*.db-*", "data/backups", "data/accounts", "data/dev_secrets.*", "var"):
+        assert required in patterns, f".dockerignore misses {required}"
