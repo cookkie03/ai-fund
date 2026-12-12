@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import TYPE_CHECKING, Any
 
 from runtime.commands import (
@@ -19,6 +20,9 @@ from runtime.commands import (
 
 if TYPE_CHECKING:
     from runtime.command_dispatch import RuntimeContext
+
+
+logger = logging.getLogger(__name__)
 
 
 def handle_approve_order(ctx: RuntimeContext, cmd: ApproveOrder, actor: str) -> CommandResult:
@@ -55,6 +59,24 @@ def handle_resume(ctx: RuntimeContext, cmd: Resume, actor: str) -> CommandResult
     return CommandResult(ok=True, data={"halted": False})
 
 
+def _trail_stops(office: Any, positions: Any) -> None:
+    """Feed each held position's broker price to the trailing stop of its open trade."""
+    trade_manager = getattr(office, "trade_manager", None)
+    if trade_manager is None or not positions:
+        return
+    open_tickers = {t.upper() for t in office.db.open_trade_tickers()}
+    for pos in positions:
+        get = pos.get if isinstance(pos, dict) else lambda k, d=None, p=pos: getattr(p, k, d)
+        symbol, price = get("symbol"), get("current_price")
+        if not symbol or str(symbol).upper() not in open_tickers or price is None or float(price) <= 0:
+            continue
+        try:
+            trade_manager.on_price(str(symbol), price)
+        except Exception:
+            # One ticker's failure must not stop the others (code standards 3.4).
+            logger.exception("Trailing stop update failed for %s", symbol)
+
+
 def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
     """Sync broker orders and write a portfolio snapshot (equity, cash, positions).
 
@@ -67,6 +89,8 @@ def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
     reader = getattr(office, "broker_reader", None) or getattr(env, "broker_reader", None)
     acc = reader.get_account() if reader else {}
     positions = reader.get_positions() if reader else ()
+
+    _trail_stops(office, positions)
 
     equity = float(acc.get("equity", 0.0) if isinstance(acc, dict) else getattr(acc, "equity", 0.0))
     cash = float(acc.get("cash", 0.0) if isinstance(acc, dict) else getattr(acc, "cash", 0.0))

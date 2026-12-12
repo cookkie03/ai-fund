@@ -21,6 +21,18 @@ from storage.office_db import OfficeDB, parse_state_json, utc_now_iso
 logger = logging.getLogger(__name__)
 
 
+def _levels_known(events: list[dict[str, Any]], draft_atr_known: bool) -> bool:
+    """Whether a trade's stop and ATR are real, so its stop may trail at the broker.
+
+    Trades recorded since the sources were tracked say so in their entry event; for
+    older trades the ATR is real only when the order's draft carries it.
+    """
+    entry = next((e for e in events if e.get("event") == "entry_filled"), None)
+    if entry is not None and "stop_source" in entry and "atr_source" in entry:
+        return "fallback" not in (entry["stop_source"], entry["atr_source"])
+    return draft_atr_known
+
+
 def resolve_proposed_by(state: dict[str, Any] | None) -> str | None:
     """Agent that proposed the trade, from the ticker's shared state.
 
@@ -58,6 +70,8 @@ class TradeManager(TradeExitsMixin):
         self._trailing_states: dict[str, TrailingState] = {}
         self._trade_ids: dict[str, int] = {}
         self._trade_orders: dict[str, int] = {}
+        # Tickers whose stop or ATR is a placeholder: never trailed at the broker.
+        self._untrailed: set[str] = set()
         self._load_open_trades()
 
     def _load_open_trades(self) -> None:
@@ -80,6 +94,7 @@ class TradeManager(TradeExitsMixin):
             k_trail = DEFAULT_K_TRAIL
             stop = entry_price - Decimal("2.0") * atr
 
+            draft_atr_known = False
             if order and order.get("draft_json"):
                 try:
                     d = parse_draft_json(order["draft_json"])
@@ -87,10 +102,15 @@ class TradeManager(TradeExitsMixin):
                         stop = Decimal(str(d["stop"]))
                     if d.get("atr"):
                         atr = Decimal(str(d["atr"]))
+                        draft_atr_known = True
                 except (ValueError, TypeError, ArithmeticError) as exc:
                     logger.warning("Draft of order %s unreadable restoring trade %s: %s", order_id, trade_id, exc)
 
             events = json.loads(row["events_json"]) if row["events_json"] else []
+            if not _levels_known(events, draft_atr_known):
+                self._untrailed.add(ticker)
+            else:
+                self._untrailed.discard(ticker)
             highest = entry_price
             active = False
             for ev in events:
@@ -187,6 +207,7 @@ class TradeManager(TradeExitsMixin):
 
         # Extract draft defaults if not supplied
         atr_dec = Decimal(str(atr)) if atr is not None else None
+        atr_source = "fill" if atr_dec is not None else None
         stop_dec = Decimal(str(stop_loss)) if stop_loss is not None else None
         stop_source = "fill" if stop_dec is not None else None
         target_dec: Decimal | None = None
@@ -195,6 +216,7 @@ class TradeManager(TradeExitsMixin):
                 draft_dict = parse_draft_json(order["draft_json"])
                 if atr_dec is None and draft_dict.get("atr"):
                     atr_dec = Decimal(str(draft_dict["atr"]))
+                    atr_source = "draft"
                 if stop_dec is None and draft_dict.get("stop"):
                     stop_dec = Decimal(str(draft_dict["stop"]))
                     stop_source = "draft"
@@ -205,6 +227,7 @@ class TradeManager(TradeExitsMixin):
 
         if atr_dec is None:
             atr_dec = Decimal("1.0")
+            atr_source = "fallback"
         if stop_dec is None:
             # No real stop known: record a placeholder and say so, never pass it off as the bracket's stop.
             stop_dec = price_dec - (Decimal("2.0") * atr_dec)
@@ -230,6 +253,7 @@ class TradeManager(TradeExitsMixin):
                 "k_trail": float(k_t_dec),
                 "stop": float(stop_dec),
                 "stop_source": stop_source,
+                "atr_source": atr_source,
             }
         ]
 
@@ -257,6 +281,11 @@ class TradeManager(TradeExitsMixin):
         )
 
         self._trailing_states[resolved_ticker] = state
+        if "fallback" in (stop_source, atr_source):
+            self._untrailed.add(resolved_ticker)
+            logger.warning("Trade %s on %s has placeholder levels: no trailing stop", trade_id, resolved_ticker)
+        else:
+            self._untrailed.discard(resolved_ticker)
         self._trade_ids[resolved_ticker] = trade_id
         self._trade_orders[resolved_ticker] = oid
 

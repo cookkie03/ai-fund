@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -14,6 +15,9 @@ from execution.trailing import (
 from storage.office_db import utc_now_iso
 
 ExitReason = Literal["tp", "sl", "pm_sell", "expired", "reconciled_unknown"]
+
+
+logger = logging.getLogger(__name__)
 
 
 class TradeExitsMixin:
@@ -86,6 +90,7 @@ class TradeExitsMixin:
 
         ticker = trade["ticker"]
         self._trailing_states.pop(ticker, None)
+        self._untrailed.discard(ticker)
         self._trade_ids.pop(ticker, None)
         self._trade_orders.pop(ticker, None)
 
@@ -219,46 +224,56 @@ class TradeExitsMixin:
             if state is None:
                 return None
 
+        if sym in self._untrailed:
+            return None
+
         price_dec = Decimal(str(price))
         res = next_trailing_stop(state, price_dec, atr_at_entry=atr_at_entry)
+        if not res.stop_changed:
+            self._trailing_states[sym] = res.state
+            return res
+
+        trade_id = self._trade_ids.get(sym)
+        order_id = self._trade_orders.get(sym)
+        order = self.db.get_order(order_id) if order_id is not None else None
+        broker_order_id = order.get("broker_order_id") if order else None
+        if not broker_order_id:
+            logger.warning("No broker order for the trade on %s: stop not trailed", sym)
+            return None
+
+        # The broker first: the recorded stop changes only once the broker holds it.
+        try:
+            self.broker.modify_stop(broker_order_id, res.state.stop)
+        except Exception as exc:
+            logger.warning("Trailing stop of %s to %s failed at the broker: %s", sym, res.state.stop, exc)
+            self.db.insert_order_event(
+                order_id, "modify_stop_failed",
+                {"new_stop": str(res.state.stop), "price": str(price_dec), "error": str(exc)},
+            )
+            return None
+
         self._trailing_states[sym] = res.state
-
-        if res.stop_changed:
-            trade_id = self._trade_ids.get(sym)
-            order_id = self._trade_orders.get(sym)
-
-            # Modify stop on broker order
-            if order_id is not None:
-                order = self.db.get_order(order_id)
-                if order and order.get("broker_order_id"):
-                    self.broker.modify_stop(order["broker_order_id"], res.state.stop)
-
-                self.db.insert_order_event(
-                    order_id,
-                    "modify_stop",
-                    {"new_stop": str(res.state.stop), "price": str(price_dec)},
+        self.db.insert_order_event(
+            order_id, "modify_stop", {"new_stop": str(res.state.stop), "price": str(price_dec)}
+        )
+        if trade_id is not None:
+            trade = self.db.get_trade(trade_id)
+            if trade:
+                events = json.loads(trade["events_json"]) if trade["events_json"] else []
+                events.append(
+                    {
+                        "ts": utc_now_iso(),
+                        "event": "trailing_stop_updated",
+                        "price": float(price_dec),
+                        "new_stop": float(res.state.stop),
+                        "active": res.state.active,
+                    }
                 )
-
-            # Append event to trade in DB
-            if trade_id is not None:
-                trade = self.db.get_trade(trade_id)
-                if trade:
-                    events = json.loads(trade["events_json"]) if trade["events_json"] else []
-                    events.append(
-                        {
-                            "ts": utc_now_iso(),
-                            "event": "trailing_stop_updated",
-                            "price": float(price_dec),
-                            "new_stop": float(res.state.stop),
-                            "active": res.state.active,
-                        }
-                    )
-                    self.db.connection.execute(
-                        "UPDATE trades SET events_json = ?, stop_price = ? WHERE id = ?",
-                        (json.dumps(events), float(res.state.stop), trade_id),
-                    )
-                    self._emit_position_changed(sym, trade_id, "trailing_stop")
-
+                self.db.connection.execute(
+                    "UPDATE trades SET events_json = ?, stop_price = ? WHERE id = ?",
+                    (json.dumps(events), float(res.state.stop), trade_id),
+                )
+                self._emit_position_changed(sym, trade_id, "trailing_stop")
         return res
 
     def get_trailing_state(self, ticker: str) -> TrailingState | None:
