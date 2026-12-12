@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from tools.environment import AgentEnvironment
 
 
-def add_common_tools(
+def add_shared_read_tools(
     env: AgentEnvironment,
     tools: list[ToolSpec],
     make_tool: Callable[..., ToolSpec],

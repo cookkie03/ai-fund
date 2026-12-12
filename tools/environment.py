@@ -14,13 +14,13 @@ from agents.backend import ToolSpec
 from storage.office_db import OfficeDB, parse_state_json
 from tools import schemas
 from tools.agent_tools.analysts import add_analyst_tools
-from tools.agent_tools.common import add_common_tools
 from tools.agent_tools.fundamental_analyst import add_fundamental_analyst_tools
 from tools.agent_tools.market_analyst import add_market_analyst_tools
 from tools.agent_tools.messaging import add_messaging_tools
 from tools.agent_tools.portfolio_manager import add_portfolio_manager_tools
 from tools.agent_tools.risk_analyst import add_risk_analyst_tools
 from tools.agent_tools.sentiment_analyst import add_sentiment_analyst_tools
+from tools.agent_tools.shared_reads import add_shared_read_tools
 from tools.agent_tools.technical_analyst import add_technical_analyst_tools
 from tools.agent_tools.ticker_agent import add_ticker_agent_tools
 from tools.agent_tools.watchlist import add_watchlist_tools
@@ -273,7 +273,7 @@ class AgentEnvironment(DraftingMixin):
             "fundamental_analyst",
             "risk_analyst",
         )
-        add_common_tools(self, tools, make_tool, **context)
+        add_shared_read_tools(self, tools, make_tool, **context)
         if role != "subagent":
             add_watchlist_tools(self, tools, make_tool, **context)
             add_messaging_tools(self, tools, make_tool, **context)
