@@ -56,7 +56,8 @@ Rules:
 
 Kept on purpose:
 - `storage/migrations.py`: append-only list of applied schema migrations; editing or splitting applied entries is forbidden.
-- `workflows/cycle.py`, `runtime/bridge_runner.py`, `runtime/core.py`, `storage/retention.py`, `agents/backend.py`, `data/providers/openbb.py` (405–455 lines): each is dominated by one long method (the cycle loop, the Bridge turn, command execution, the retention job, the LLM step). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
+- `workflows/cycle.py`, `runtime/bridge_runner.py`, `runtime/core.py`, `storage/retention.py`, `agents/backend.py`, `data/providers/openbb.py` (405–456 lines): each is dominated by one long method (the cycle loop, the Bridge turn, command execution, the retention job, the LLM step). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
+- `data/refresh.py` (402 lines): at the threshold after the error logging of Track B; one refresh pipeline per data kind.
 - `scripts/dev_cockpit_scenario.py` and test modules over 400 lines: scenario data and test cases grouped by the behavior they cover.
 - Frontend: `src/lib/runtime/demo-data.ts` (demo fixtures), `src/ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages/components under redesign (`src/app/settings/accounts.tsx`, `src/app/pages/settings.tsx`, `src/features/chart/chart-view.tsx`), which are not restructured without Luca's approval.
 
