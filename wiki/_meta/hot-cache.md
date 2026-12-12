@@ -13,6 +13,9 @@ tags:
 
 - Branch `refactor/61-repo-cleanup`. Track A: eliminazione codice morto, rottura dei cicli tra package, parsing condiviso di bozze e stato ticker, divisione dei file > 400 righe, config centralizzata, rinomina `trading-agent` → `ai-fund` (env `AI_FUND_*` con fallback), doc aggiornate. Track B: difetti B1–B13 con test rosso prima del fix.
 - Decisioni di Luca: package piatti, doc non spostate ma deduplicate, dati locali in `./var`, UI toccata solo con approvazione, componenti `ds/ui` inutilizzati tenuti se potenzialmente utili (eliminati solo i duplicati). Idea nuova: prompt degli agenti modificabili dalla UI.
+- **Stato 2026-12-12**: Track A quasi chiusa. Zero cicli tra package; file grandi divisi in mixin (OfficeDB, ReadModel, OrderFlow, CycleRunner, Office, ControlStore, DataCache, TradeManager, OpenBBProvider, BridgeRunner, AgentEnvironment); `config/env.py`, `config/defaults.py`, `config/paths.py`; nomi interni `ai-fund`; test rinominati per comportamento; `docs/architecture.md` e `docs/storage.md` riscritti; ADR 0008. 749 test verdi, ruff pulito. Restano sopra 400 righe solo file giustificati in `docs/architecture.md` e 3 file UI in attesa di approvazione.
+- **Nuovo difetto B14**: il riepilogo del briefing Bridge è testo da template ma registra una chiamata LLM finta (`my-combo`, 150/40 token, $0,005) che falsa costi e uso mostrati in UI.
+- `.gitignore` ignorava tutta la cartella `data/` (package Python e dati locali insieme): ora ignora solo DB, backup, account e dev secrets; tracciate 5 pagine `wiki/system/data/*` che erano rimaste fuori.
 
 ## Sessione 2026-12-11 — Audit feature pianificate vs implementate
 
