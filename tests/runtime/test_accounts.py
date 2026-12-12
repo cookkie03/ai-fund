@@ -567,26 +567,21 @@ def test_openbb_gateway_credential_isolation_between_accounts(monkeypatch):
     gateway._resolve_command = lambda route: captor  # type: ignore[method-assign]
 
     # Account A: fmp key (fred null).
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP", "fred_api_key": None})
-        gateway._run_unlocked("economy.calendar", "fmp")
+    gateway.run_with_credentials({"fmp_api_key": "KEY-A-FMP", "fred_api_key": None}, "economy.calendar", "fmp")
     seen_a = captor.seen[-1]
     assert seen_a["fmp_api_key"] == "KEY-A-FMP"
     assert seen_a["fred_api_key"] is None
 
     # Account B: fred key (fmp null), must not see A's key.
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": None, "fred_api_key": "KEY-B-FRED"})
-        gateway._run_unlocked("economy.calendar", "fred")
+    gateway.run_with_credentials({"fmp_api_key": None, "fred_api_key": "KEY-B-FRED"}, "economy.calendar", "fred")
     seen_b = captor.seen[-1]
     assert seen_b["fred_api_key"] == "KEY-B-FRED"
     assert seen_b["fmp_api_key"] is None
 
-    # run_with_credentials applies and runs inside the same lock (implied isolation).
-    with gateway._credential_lock:
-        gateway.apply_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None})
-        res_c = gateway.run_with_credentials({"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None},
-                                             "economy.calendar", "fmp")
+    # Back to A: credentials are applied and the call runs inside the same lock.
+    res_c = gateway.run_with_credentials(
+        {"fmp_api_key": "KEY-A-FMP-2", "fred_api_key": None}, "economy.calendar", "fmp"
+    )
     assert captor.seen[-1]["fmp_api_key"] == "KEY-A-FMP-2"
     assert captor.seen[-1]["fred_api_key"] is None
     assert res_c == [{"provider": "fmp", "ok": True}]

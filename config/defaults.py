@@ -27,3 +27,6 @@ DEFAULT_DATA_VENDORS: dict[str, str] = {
     "securities": "yfinance",
     "sector_performance": "yfinance",
 }
+
+# Longest wait for one OpenBB call, and for the lock that serializes calls across accounts.
+DEFAULT_OPENBB_CALL_TIMEOUT_S = 60.0
