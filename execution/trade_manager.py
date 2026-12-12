@@ -148,7 +148,8 @@ class TradeManager(TradeExitsMixin):
             return None
         try:
             return resolve_proposed_by(parse_state_json(row))
-        except Exception:
+        except (ValueError, TypeError) as err:
+            logger.warning("Ticker state unreadable, proposer unknown: %s", err)
             return None
 
     def record_entry_fill(

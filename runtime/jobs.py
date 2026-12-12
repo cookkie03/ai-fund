@@ -186,7 +186,8 @@ class MarketAnalystFixedJob(Job):
 
             cal = getattr(self.runtime.office.get_env(), "calendar", None)
             return premarket_at(add_trading_days(today, 1, cal), premkt_str)
-        except Exception:
+        except Exception as err:
+            logger.warning("Next premarket time not computable, retrying in 30 minutes: %s", err)
             return (now if now.tzinfo else now.replace(tzinfo=UTC)) + timedelta(minutes=30)
 
     def run(self, now: datetime) -> None:
@@ -222,8 +223,8 @@ class ExpirePendingOrdersJob(Job):
                     exp_dt = exp_dt if exp_dt.tzinfo else exp_dt.replace(tzinfo=UTC)
                     if earliest is None or exp_dt < earliest:
                         earliest = exp_dt
-                except Exception:
-                    pass
+                except (ValueError, TypeError) as err:
+                    logger.warning("Order expiry unparseable: %s", err)
 
         if earliest is not None:
             return earliest

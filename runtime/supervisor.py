@@ -209,8 +209,8 @@ class Supervisor:
                 )
             try:
                 ar.scheduler_thread.join(timeout=5.0)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Joining the scheduler thread failed: %s", err)
         if ar.runtime is not None:
             try:
                 ar.runtime.stop()

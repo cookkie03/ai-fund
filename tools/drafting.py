@@ -93,7 +93,8 @@ class DraftingMixin:
         if row.get("budget_used_json"):
             try:
                 budget_used = json.loads(row["budget_used_json"])
-            except Exception:
+            except (ValueError, TypeError) as err:
+                logger.warning("Cycle budget usage unreadable: %s", err)
                 budget_used = {}
         budget_used[category] = budget_used.get(category, 0) + 1
         budget_used["total"] = budget_used.get("total", 0) + 1
@@ -127,8 +128,8 @@ class DraftingMixin:
                 direction = p_row["direction"]
                 try:
                     conviction = Decimal(str(p_row["conviction"]))
-                except Exception:
-                    pass
+                except (ArithmeticError, ValueError, TypeError) as err:
+                    logger.warning("Proposal conviction unreadable: %s", err)
         if not direction:
             suggestions = state.get("suggestions", {})
             for sug in suggestions.values():
@@ -137,8 +138,8 @@ class DraftingMixin:
                     if "conviction" in sug:
                         try:
                             conviction = Decimal(str(sug["conviction"]))
-                        except Exception:
-                            pass
+                        except (ArithmeticError, ValueError, TypeError) as err:
+                            logger.warning("Suggested conviction unreadable: %s", err)
                     break
 
         if not direction:
@@ -157,7 +158,8 @@ class DraftingMixin:
             current_price = Decimal(str(price_val))
             if current_price <= Decimal("0"):
                 return
-        except Exception:
+        except Exception as err:
+            logger.warning("Draft not computable, price unreadable: %s", err)
             return
 
         # 3. ATR
@@ -171,20 +173,20 @@ class DraftingMixin:
                 atr_vals = average_true_range(highs, lows, closes, window=14)
                 if atr_vals:
                     atr = atr_vals[-1]
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("ATR not computable from bars: %s", err)
 
         if atr is None:
             if "atr" in quote_data:
                 try:
                     atr = Decimal(str(quote_data["atr"]))
-                except Exception:
-                    pass
+                except (ArithmeticError, ValueError, TypeError) as err:
+                    logger.warning("Quote ATR unreadable: %s", err)
             elif "atr" in state.get("coefficients", {}):
                 try:
                     atr = Decimal(str(state["coefficients"]["atr"]))
-                except Exception:
-                    pass
+                except (ArithmeticError, ValueError, TypeError) as err:
+                    logger.warning("State ATR unreadable: %s", err)
 
         if atr is None or atr <= Decimal("0"):
             return
@@ -200,7 +202,8 @@ class DraftingMixin:
             equity = Decimal(str(eq_val))
             if equity <= Decimal("0"):
                 return
-        except Exception:
+        except Exception as err:
+            logger.warning("Draft not computable, equity unreadable: %s", err)
             return
 
         # 5. Position quantity for sell
@@ -226,7 +229,8 @@ class DraftingMixin:
                 position_quantity = Decimal(str(qty))
                 if position_quantity <= Decimal("0"):
                     return
-            except Exception:
+            except Exception as err:
+                logger.warning("Sell draft not computable, position unreadable: %s", err)
                 return
 
         # 6. Coefficients

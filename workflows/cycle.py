@@ -185,7 +185,8 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
                     if st_row and st_row.get("state_json"):
                         try:
                             state_data = parse_state_json(st_row)
-                        except Exception:
+                        except (ValueError, TypeError) as err:
+                            logger.warning("Ticker state unreadable: %s", err)
                             state_data = {}
                         decision = state_data.get("decision")
                         if decision and isinstance(decision, dict):

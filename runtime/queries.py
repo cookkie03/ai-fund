@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,6 +25,8 @@ from runtime.reads.tickers import TickerReads
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
+
+logger = logging.getLogger(__name__)
 
 
 class ReadModel(
@@ -63,7 +66,8 @@ class ReadModel(
         office = getattr(self._runtime, "office", None)
         try:
             return office.get_now().astimezone(UTC)
-        except Exception:
+        except Exception as err:
+            logger.debug("Office clock unavailable, using the system clock: %s", err)
             return datetime.now(UTC)
 
     def _limits_store(self, conn: sqlite3.Connection) -> RiskLimitsStore:

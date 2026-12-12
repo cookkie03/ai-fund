@@ -248,7 +248,8 @@ class AgentEnvironment(DraftingMixin):
             }
         try:
             return parse_state_json(row)
-        except Exception:
+        except (ValueError, TypeError) as err:
+            logger.warning("Ticker state unreadable: %s", err)
             return {
                 "ticker": ticker.upper(),
                 "analyses": {},

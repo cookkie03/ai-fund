@@ -150,8 +150,8 @@ class PmContextMixin:
             for r in rows:
                 if r["sector"]:
                     sector_map[r["symbol"].upper()] = r["sector"]
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Sector map unreadable: %s", err)
 
         # Active version read from the DB at every evaluation, never a fixed copy taken at startup.
         limits = active_gate_limits(self.db, self.settings.limits)

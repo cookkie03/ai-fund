@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import stat
 from collections.abc import Mapping
@@ -10,6 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from config import env as env_names
+
+logger = logging.getLogger(__name__)
 
 
 def default_secrets_path(env: Mapping[str, str] | None = None) -> Path:
@@ -52,8 +55,8 @@ class SecretsManager:
             if not self.secrets_path.exists():
                 self._atomic_write(self.secrets_path, "")
             os.chmod(self.secrets_path, stat.S_IRUSR | stat.S_IWUSR)  # 0600
-        except Exception:
-            pass
+        except OSError as err:
+            logger.warning("Securing the secrets file failed: %s", err)
 
     def _atomic_write(self, path: Path, text: str) -> None:
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -65,8 +68,8 @@ class SecretsManager:
         except Exception:
             try:
                 os.close(fd)
-            except Exception:
-                pass
+            except OSError as err:
+                logger.debug("Closing the temporary secrets file failed: %s", err)
             raise
         os.chmod(tmp, stat.S_IRUSR | stat.S_IWUSR)
         tmp.replace(path)
@@ -78,15 +81,15 @@ class SecretsManager:
         if self.meta_path.is_file():
             try:
                 return json.loads(self.meta_path.read_text(encoding="utf-8"))
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Secrets metadata unreadable: %s", err)
         return {}
 
     def save_meta(self, meta: dict[str, Any]) -> None:
         try:
             self._atomic_write(self.meta_path, json.dumps(meta, indent=2))
-        except Exception:
-            pass
+        except Exception as err:
+            logger.error("Saving the secrets metadata failed: %s", err)
 
     def get(self, name: str, env: Mapping[str, str] | None = None) -> str | None:
         """Value of a secret.
@@ -206,6 +209,6 @@ def _read_env_file(path: Path) -> dict[str, str]:
                 if "=" in line:
                     k, v = line.split("=", 1)
                     data[k.strip()] = v.strip().strip("'\"")
-        except Exception:
-            pass
+        except (OSError, ValueError) as err:
+            logger.warning("Secrets file unreadable: %s", err)
     return data

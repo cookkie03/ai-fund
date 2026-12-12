@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from storage.office_db import OfficeDB
+
+logger = logging.getLogger(__name__)
 
 
 def create_db_backup(db: OfficeDB, backup_dir: Path | str = "data/backups", max_backups: int = 10) -> dict[str, Any]:
@@ -42,8 +45,8 @@ def create_db_backup(db: OfficeDB, backup_dir: Path | str = "data/backups", max_
             old_file = bdir / rec["name"]
             try:
                 old_file.unlink(missing_ok=True)
-            except Exception:
-                pass
+            except OSError as err:
+                logger.warning("Removing an old backup failed: %s", err)
             # Also clean record or let it be / delete from db if desired
 
     return {"name": name, "size_bytes": size_bytes}

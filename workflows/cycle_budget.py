@@ -41,7 +41,8 @@ class CycleBudgetMixin:
             return {"messages": 0, "subagents": 0, "total": 0}
         try:
             return json.loads(row["budget_used_json"])
-        except Exception:
+        except (ValueError, TypeError) as err:
+            logger.warning("Cycle budget usage unreadable: %s", err)
             return {"messages": 0, "subagents": 0, "total": 0}
 
     def _increment_budget(self, category: str) -> None:

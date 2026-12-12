@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
@@ -20,6 +21,8 @@ from tools.serialize import serialize
 
 if TYPE_CHECKING:
     from tools.environment import AgentEnvironment
+
+logger = logging.getLogger(__name__)
 
 
 def add_technical_analyst_tools(
@@ -103,8 +106,8 @@ def add_technical_analyst_tools(
                     "signal": float(sig_line[-1]) if sig_line else None,
                     "hist": float(hist[-1]) if hist else None,
                 }
-            except Exception:
-                pass
+            except Exception as err:
+                logger.debug("MACD not computable: %s", err)
         if "ATR" in req and len(closes) > 14:
             atr14 = average_true_range(highs, lows, closes, window=14)
             results["atr14"] = float(atr14[-1]) if atr14 else None

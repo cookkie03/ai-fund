@@ -119,8 +119,8 @@ class AlpacaTradeUpdateStream:
                 if self._loop is not None and not self._loop.is_closed():
                     try:
                         self._loop.close()
-                    except Exception:
-                        pass
+                    except Exception as err:
+                        logger.debug("Closing the broker stream loop failed: %s", err)
 
     def stop(self) -> None:
         """Stop the stream and wait for background thread to exit."""
@@ -129,8 +129,8 @@ class AlpacaTradeUpdateStream:
         if self._stream is not None:
             try:
                 self._stream.stop()
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Stopping the broker stream failed: %s", err)
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=2.0)
 

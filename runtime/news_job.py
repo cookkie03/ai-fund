@@ -258,7 +258,8 @@ class NewsIngestionJob(Job):
 
         try:
             market_data = office.get_env().market_data
-        except Exception:
+        except Exception as err:
+            logger.warning("Market data unavailable for news: %s", err)
             market_data = None
         if market_data is not None:
             configured = getattr(market_data, "get_news", None)
@@ -319,14 +320,14 @@ class NewsIngestionJob(Job):
                 t = w.get("ticker") if isinstance(w, dict) else str(w)
                 if t:
                     tickers.add(str(t).upper().strip())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Watchlist unreadable for news: %s", err)
 
         # Position tickers from trades table
         try:
             tickers.update(db.open_trade_tickers())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Open trades unreadable for news: %s", err)
 
         # Also check broker positions if available
         try:
@@ -337,7 +338,7 @@ class NewsIngestionJob(Job):
                     sym = p.get("symbol") if isinstance(p, dict) else getattr(p, "symbol", None)
                     if sym:
                         tickers.add(str(sym).upper().strip())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Broker positions unreadable for news: %s", err)
 
         return sorted(tickers)

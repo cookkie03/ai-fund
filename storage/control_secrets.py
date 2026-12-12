@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from storage.secret_crypto import decrypt_secret, encrypt_secret, last4
 from storage.timestamps import utc_now_iso
+
+logger = logging.getLogger(__name__)
 
 SECRET_KIND_BROKER = "broker"
 SECRET_KIND_LLM = "llm"
@@ -96,7 +99,8 @@ class ControlSecretsMixin:
                     "last4": last4(value),
                     "updated_ts": r["updated_ts"],
                 })
-            except Exception:
+            except Exception as err:
+                logger.warning("Stored secret undecryptable: %s", err)
                 # Corrupt/undecryptable: report as set but undecryptable.
                 out.append({
                     "kind": r["kind"],

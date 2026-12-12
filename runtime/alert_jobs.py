@@ -89,19 +89,19 @@ class PriceAlertJob(Job):
                 if sym:
                     tickers.add(str(sym).upper().strip())
         except Exception:
-            logger.debug("Could not read broker positions for price alerts", exc_info=True)
+            logger.warning("Could not read broker positions for price alerts", exc_info=True)
         try:
             for w in db.list_watchlist() or []:
                 t = w.get("ticker") if isinstance(w, dict) else str(w)
                 if t:
                     tickers.add(str(t).upper().strip())
         except Exception:
-            logger.debug("Could not read watchlist for price alerts", exc_info=True)
+            logger.warning("Could not read watchlist for price alerts", exc_info=True)
         # Held positions from open trades (authoritative when the broker reader is empty).
         try:
             tickers.update(db.open_trade_tickers())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Open trades unreadable for price alerts: %s", err)
         return tickers
 
     def _evaluate_ticker(

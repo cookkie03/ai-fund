@@ -394,8 +394,8 @@ def run_retention_job(
     # 5. Incremental vacuum
     try:
         db.connection.execute("PRAGMA incremental_vacuum")
-    except Exception:
-        pass
+    except Exception as err:
+        logger.warning("Incremental vacuum failed: %s", err)
 
     # 6. WAL checkpoint so the -wal file does not stay at its high-water mark.
     try:

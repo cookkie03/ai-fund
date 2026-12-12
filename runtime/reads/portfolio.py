@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import sqlite3
 from typing import TYPE_CHECKING, Any
 
@@ -28,6 +29,8 @@ from runtime.reads.dtos import (
 
 if TYPE_CHECKING:
     pass
+
+logger = logging.getLogger(__name__)
 
 
 class PortfolioReads:
@@ -178,8 +181,8 @@ class PortfolioReads:
                 if r["draft_json"]:
                     try:
                         draft_data = parse_draft_json(r["draft_json"])
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError) as err:
+                        logger.warning("Order draft unreadable: %s", err)
                 orders.append(
                     OrderDTO(
                         id=int(r["id"]),
@@ -230,8 +233,8 @@ class PortfolioReads:
             if row["draft_json"]:
                 try:
                     draft_data = parse_draft_json(row["draft_json"])
-                except Exception:
-                    pass
+                except (ValueError, TypeError) as err:
+                    logger.warning("Order draft unreadable: %s", err)
 
             return OrderDTO(
                 id=int(row["id"]),

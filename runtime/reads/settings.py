@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,8 @@ from storage.secrets import SecretsManager
 
 if TYPE_CHECKING:
     pass
+
+logger = logging.getLogger(__name__)
 
 
 class SettingsReads:
@@ -31,8 +34,8 @@ class SettingsReads:
         if row and row.get("after_json"):
             try:
                 overridden_keys = set(json.loads(row["after_json"]).keys())
-            except Exception:
-                pass
+            except (ValueError, TypeError) as err:
+                logger.warning("Settings version after_json unreadable: %s", err)
 
         sections_map = {
             "market": {"id": "market", "title": "Market and hours", "items": []},
@@ -218,15 +221,15 @@ class SettingsReads:
                     ).fetchone()
                     if c_row and c_row[0]:
                         today_cost = float(c_row[0])
-                except Exception:
-                    pass
+                except Exception as err:
+                    logger.warning("Agent cost of today unreadable: %s", err)
                 try:
                     p_row = db.latest_prompt_version(agent_name)
                     if p_row:
                         prompt_version = int(p_row["version"])
                         prompt_updated_ts = p_row["ts"]
-                except Exception:
-                    pass
+                except Exception as err:
+                    logger.warning("Agent prompt version unreadable: %s", err)
 
             resolved_model, resolved_endpoint = resolve_agent_llm(settings, agent_name, env_map)
 

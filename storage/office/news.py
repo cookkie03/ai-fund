@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 from storage.timestamps import utc_now_iso
+
+logger = logging.getLogger(__name__)
 
 
 class NewsMixin:
@@ -132,8 +135,8 @@ class NewsMixin:
                         old = json.loads(existing["tickers_json"] or "[]")
                         new = json.loads(tickers_json or "[]")
                         merged_tickers = json.dumps(sorted({str(t) for t in [*old, *new] if t}))
-                    except Exception:
-                        pass
+                    except (ValueError, TypeError) as err:
+                        logger.warning("News tickers unreadable, keeping the existing ones: %s", err)
                     self._connection.execute(
                         "UPDATE news SET headline = ?, summary = COALESCE(?, summary), "
                         "full_text = COALESCE(?, full_text), has_full_text = MAX(?, has_full_text), "

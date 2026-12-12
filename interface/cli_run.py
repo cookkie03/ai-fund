@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import logging
 from collections.abc import Callable
 from typing import Any, TextIO
 
@@ -10,6 +11,8 @@ from config import env as env_names
 from config.defaults import DEFAULT_API_HOST, DEFAULT_API_PORT
 from config.env import env_value
 from storage.auth import read_internal_token
+
+logger = logging.getLogger(__name__)
 
 
 def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace, out: TextIO) -> int:
@@ -84,8 +87,8 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
                 try:
                     fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
                     lock_file.close()
-                except Exception:
-                    pass
+                except (OSError, ValueError) as err:
+                    logger.debug("Releasing the run lock failed: %s", err)
         return 0
 
     # Multi-account path: build the supervisor and start every configured account.
@@ -119,8 +122,8 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         try:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
             lock_file.close()
-        except Exception:
-            pass
+        except (OSError, ValueError) as err:
+            logger.debug("Releasing the run lock failed: %s", err)
         raise
 
     app = create_app(supervisor=supervisor, token=token, host=host, data_dir=dd)
@@ -141,7 +144,7 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         try:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
             lock_file.close()
-        except Exception:
-            pass
+        except (OSError, ValueError) as err:
+            logger.debug("Releasing the run lock failed: %s", err)
 
     return 0

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import subprocess
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +13,8 @@ from storage.office_db import utc_now_iso
 
 if TYPE_CHECKING:
     pass
+
+logger = logging.getLogger(__name__)
 
 
 class HealthReads:
@@ -64,7 +67,8 @@ class HealthReads:
         
         try:
             commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        except Exception:
+        except Exception as err:
+            logger.debug("Git commit unknown: %s", err)
             commit = "unknown"
 
         size_bytes = db.db_size_bytes() if hasattr(db, "db_size_bytes") else 0
@@ -88,8 +92,8 @@ class HealthReads:
             ).fetchall() if hasattr(db, "connection") else []
             for r in err_rows:
                 errors.append({"ts": r["ts"], "source": r["source"], "message": r["text"]})
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Recent errors unreadable for health: %s", err)
 
         broker_ok = True
         broker_detail = "Connesso"

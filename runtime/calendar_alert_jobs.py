@@ -190,7 +190,8 @@ class MacroAlertJob(Job):
             if isinstance(data_json, str):
                 try:
                     data_json = json.loads(data_json)
-                except Exception:
+                except (ValueError, TypeError) as err:
+                    logger.warning("Calendar item data unreadable: %s", err)
                     data_json = {}
             country = str(data_json.get("country", item.get("country", "")))
             importance = str(data_json.get("importance", item.get("impact", "medium"))).lower()

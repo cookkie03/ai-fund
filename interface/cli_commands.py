@@ -97,8 +97,8 @@ def cmd_cycles_show(client: RuntimeClient, args: argparse.Namespace, out: TextIO
     cycle_id = args.cycle_id
     try:
         cycle = client.read("cycle", {"cycle_id": cycle_id})
-    except Exception:
-        out.write(f"Cycle #{cycle_id} not found.\n")
+    except Exception as exc:
+        out.write(f"Cycle #{cycle_id} not found: {exc}\n")
         return 1
 
     if getattr(args, "json", False):

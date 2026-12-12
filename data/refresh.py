@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import logging
 from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
 from .adaptive import AdaptiveScheduler
 from .cache import DataCache
+
+logger = logging.getLogger(__name__)
 
 
 class MarketDataProtocol(Protocol):
@@ -293,8 +296,8 @@ def discover_tickers(cache: DataCache) -> list[str]:
                     sym = p.get("ticker") or p.get("symbol")
                     if sym:
                         db_tickers.add(str(sym).strip().upper())
-        except Exception:
-            pass
+        except Exception as err:
+            logger.warning("Positions unreadable while listing tickers to refresh: %s", err)
     return sorted(db_tickers)
 
 

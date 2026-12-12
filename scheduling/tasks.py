@@ -7,12 +7,15 @@ Requirements:
 - Type hints and ruff line length <= 100.
 """
 
+import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 class TaskSource(StrEnum):
@@ -270,7 +273,8 @@ def ensure_next_check_task(
             when_dt = datetime.fromisoformat(str(next_check_date).replace("Z", "+00:00"))
             if when_dt.tzinfo is None:
                 when_dt = when_dt.replace(tzinfo=UTC)
-        except Exception:
+        except (ValueError, TypeError) as err:
+            logger.warning("Next check date unparseable: %s", err)
             return None
     sym = ticker.upper().strip()
     when_iso = when_dt.isoformat().replace("+00:00", "Z")
@@ -312,6 +316,7 @@ def premarket_at(day: date, premarket_open: str) -> datetime:
     try:
         hour_str, min_str = premarket_open.split(":")
         hour, minute = int(hour_str), int(min_str)
-    except Exception:
+    except (ValueError, TypeError, AttributeError) as err:
+        logger.warning("Premarket open time unparseable, using 09:00: %s", err)
         hour, minute = 9, 0
     return datetime.combine(day, datetime.min.time(), tzinfo=UTC).replace(hour=hour, minute=minute)

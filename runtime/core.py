@@ -78,8 +78,8 @@ class Runtime:
                     office.order_flow.sync_broker_orders()
                 try:
                     office.refresh_data(force=False, kinds=["portfolio"])
-                except Exception:
-                    pass
+                except Exception as read_err:
+                    logger.warning("Portfolio refresh after broker sync failed: %s", read_err)
 
             def _on_trade_update(data: Any) -> None:
                 """Handle a broker trade update: apply it, then sync portfolio immediately."""
@@ -272,8 +272,8 @@ class Runtime:
         if self.broker_stream is not None:
             try:
                 self.broker_stream.stop()
-            except Exception:
-                pass
+            except Exception as read_err:
+                logger.warning("Stopping the broker stream failed: %s", read_err)
             self.broker_stream_connected = False
 
         try:
@@ -288,8 +288,8 @@ class Runtime:
                 payload={},
                 actor="runtime",
             )
-        except Exception:
-            pass
+        except Exception as read_err:
+            logger.warning("Recording runtime.stopped failed: %s", read_err)
 
         self._running = False
 
@@ -297,8 +297,8 @@ class Runtime:
             try:
                 fcntl.flock(self._lock_file.fileno(), fcntl.LOCK_UN)
                 self._lock_file.close()
-            except Exception:
-                pass
+            except OSError as read_err:
+                logger.debug("Releasing the runtime lock failed: %s", read_err)
             self._lock_file = None
 
     def execute(self, cmd: Any, actor: str, command_id: str | None = None) -> CommandResult:
@@ -408,8 +408,8 @@ class Runtime:
                             actor=actor,
                             command_id=command_id,
                         )
-                except Exception:
-                    pass
+                except Exception as read_err:
+                    logger.warning("Recording the failed command failed: %s", read_err)
                 return CommandResult(ok=False, reasons=[str(exc)])
 
     def _find_saved_command_result(self, command_id: str) -> CommandResult | None:

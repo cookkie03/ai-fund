@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     pass
+
+logger = logging.getLogger(__name__)
 
 
 class ExtractorReads:
@@ -64,8 +67,8 @@ class ExtractorReads:
             if paused is not None:
                 entry["paused_until"] = paused.isoformat().replace("+00:00", "Z")
                 entry["last_error"] = scheduler.backoff.last_error(kind)
-        except Exception:
-            pass
+        except Exception as err:
+            logger.debug("Extractor backoff state unreadable: %s", err)
 
     def _extractors_kind_entry(
         self, cache: Any, kind: str, now: datetime,
@@ -95,8 +98,8 @@ class ExtractorReads:
                     entry["vendor"] = f"openbb:{src}"
                 elif hasattr(provider, "__self__"):
                     entry["vendor"] = type(provider.__self__).__name__
-            except Exception:
-                pass
+            except Exception as err:
+                logger.debug("Extractor vendor unknown: %s", err)
         
         # Read last fetch / row counts from DB
         conn = self._get_connection()

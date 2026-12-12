@@ -50,7 +50,8 @@ def row_to_scheduled_task(raw: Any) -> ScheduledTask:
         if data is None and raw.get("data_json"):
             try:
                 data = json.loads(raw["data_json"])
-            except Exception:
+            except (ValueError, TypeError) as err:
+                logger.warning("Scheduled task data unreadable: %s", err)
                 data = {}
 
         return ScheduledTask(

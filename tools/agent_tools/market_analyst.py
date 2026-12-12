@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
@@ -13,6 +14,8 @@ from tools.serialize import serialize
 
 if TYPE_CHECKING:
     from tools.environment import AgentEnvironment
+
+logger = logging.getLogger(__name__)
 
 
 def add_market_analyst_tools(
@@ -34,8 +37,8 @@ def add_market_analyst_tools(
         for it in items:
             try:
                 env.db.log_news_usage(news_id=it["id"], agent=agent_name, kind="read", cycle_id=cycle_id, chat_id=chat_id)
-            except Exception:
-                pass
+            except Exception as err:
+                logger.warning("Recording news usage failed: %s", err)
         return serialize(items)
 
     def handle_macro(series_id: str) -> Any:
