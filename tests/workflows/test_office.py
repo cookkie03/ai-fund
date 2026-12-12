@@ -1274,10 +1274,10 @@ def test_analyst_reply_is_relayed_to_pm_when_not_addressed(db, broker, env, orde
 def test_stored_legacy_draft_prices_are_rounded_to_cents():
     from decimal import Decimal
 
-    from workflows.cycle import _cents
+    from workflows.cycle_rules import round_to_cents
 
-    assert _cents(350.03732650705064) == Decimal("350.04")
-    assert _cents("338.505") == Decimal("338.51")
+    assert round_to_cents(350.03732650705064) == Decimal("350.04")
+    assert round_to_cents("338.505") == Decimal("338.51")
 
 
 def test_office_db_size_alert_inbox(db, broker, env, order_flow, fixed_now):
