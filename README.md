@@ -4,7 +4,7 @@ A multi-agent research and decision-support system for US equities. Six peer age
 
 **Live demo:** https://cookkie03.github.io/ai-fund/ — synthetic data only; it never connects to a broker or runtime. Not financial advice.
 
-Formerly "Trading Agent"; some package and service names (`trading_agent`, `trading-agent.db`) keep the old name.
+Formerly "Trading Agent"; the `trading-agent` CLI command, the `TRADING_AGENT_*` variables, the `trading-agent.db` file and the data volume still carry the old name.
 
 Cycle flow on a ticker:
 Scheduled task → the PM writes to the four analysts → the analysts reply (and the Risk Analyst calibrates position sizing) → code computes the order draft → the PM accepts or defers it → the Risk Gate can only block → a bracket order (limit + take profit + stop loss) is placed on Alpaca, automatically or after manual approval. Every decision schedules a future check.
@@ -108,23 +108,7 @@ The `.github/workflows/pages.yml` workflow publishes the static build to GitHub 
 
 ## Repository layout
 
-| Folder | Content |
-|---|---|
-| `workflows/` | Office engine, cycle runner, scheduling, market calendar |
-| `agents/` | LLM backend (OpenAI-compatible) and fake backend for tests |
-| `tools/` | Agent environment: role-specific tools and Pydantic schemas |
-| `execution/` | Order draft, Risk Gate, order flow, trade manager, trailing stops |
-| `storage/` | SQLite databases (WAL), LLM/tool registry, retention, encrypted secrets |
-| `data/` | OpenBB data layer, cache, symbol resolver, providers |
-| `analysis/` | Technical indicators (SMA, EMA, RSI, MACD, ATR, pivots) |
-| `interface/` | CLI `trading-agent` |
-| `config/` | Non-secret defaults (`office.toml`, `office_settings.py`) |
-| `prompts/` | Agent system prompts |
-| `runtime/` | FastAPI HTTP/SSE API, supervisor, account-scoped runtimes |
-| `frontend/` | Cockpit SPA (Home, Portfolio, Decisions, Agents, Markets, News, Assistant, Settings) |
-| `telegram-claude/` | Separate app, not connected to the engine |
-| `docs/` | Architecture, git workflow, documentation maintenance and research |
-| `wiki/` | Italian design wiki (requirements, decisions, board, log, hot-cache) |
+Python packages (`agents`, `analysis`, `brokers`, `config`, `data`, `execution`, `interface`, `prompts`, `runtime`, `scheduling`, `storage`, `tools`, `workflows`) plus `frontend/` (the cockpit), `docs/` and `wiki/` (Italian design wiki). The module map, dependency direction and main flows are in [`docs/architecture.md`](docs/architecture.md). `telegram-claude/` and `ops/` are separate tools not connected to the engine.
 
 ## Links
 
