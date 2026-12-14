@@ -9,6 +9,12 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-14 — Rimozione dal tracking dei file ignorati (issue #71)
+
+- Luca ha approvato di rimuovere dalla versione GitHub corrente tutti i percorsi già tracciati che corrispondono al `.gitignore`, conservandoli sul disco locale; nessuna riscrittura della cronologia.
+- Sul branch `fix/71-untrack-ignored-files` sono stati rimossi dall'indice 138 percorsi, inclusi skill `.agents/` e relativi link. Le copie locali sono rimaste; `git ls-files -ci --exclude-standard` non restituisce percorsi.
+- La modifica preesistente di Luca a `.gitignore` è stata mantenuta. Commit, PR e verifica CI ancora da completare.
+
 ## Sessione 2026-12-11 — Refactoring e hardening (issue #61)
 
 - Branch `refactor/61-repo-cleanup`. Track A: eliminazione codice morto, rottura dei cicli tra package, parsing condiviso di bozze e stato ticker, divisione dei file > 400 righe, config centralizzata, rinomina `trading-agent` → `ai-fund` (env `AI_FUND_*` con fallback), doc aggiornate. Track B: difetti B1–B13 con test rosso prima del fix.

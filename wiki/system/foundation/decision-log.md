@@ -6,7 +6,7 @@ tags:
   - architecture
   - roadmap
 created: 2026-04-30T00:00:00.000Z
-updated: 2026-12-06T00:00:00.000Z
+updated: 2026-12-14T00:00:00.000Z
 status: active
 related:
   - '[[system/foundation/architecture]]'
@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-14 | **Rimuovere dal tracking i file coperti da `.gitignore` (issue #71)** | Togliere dalla versione GitHub corrente ogni percorso già tracciato e ignorato, mantenendo le copie locali; non riscrivere la cronologia Git. La verifica iniziale trova 138 percorsi, inclusi skill e link locali. → [[artifacts/project-board]] |
 | 2026-12-12 | **Nomi `ai-fund` e dati locali in `./var` (ADR 0009, issue #61)** | Comando CLI `ai-fund` (alias `trading-agent` mantenuto), env `AI_FUND_*` con lettura dei vecchi `TRADING_AGENT_*` e avviso una volta per nome. Senza `AI_FUND_DATA_DIR` un'installazione locale nuova usa `./var` e `ai-fund.db`; se `./data` contiene già `control.db` o `trading-agent.db` resta lì. Compose, immagine e pagina Accounts usano i nomi nuovi (approvato da Luca); volume e file `trading-agent.db` invariati. Rimozione del fallback = cambio major futuro. → `docs/adr/0009-ai-fund-names-with-legacy-fallback.md` |
 | 2026-12-12 | **Trailing stop collegato, briefing con LLM reale (issue #61)** | Il trailing stop (`TradeManager.on_price`, `execution/trailing.py`) va collegato davvero ai prezzi in Track B, non rimosso. Il riepilogo del briefing Bridge sarà generato dall'LLM del Bridge con uso e costo reali, al posto della chiamata finta (B14). I tre file UI sopra 400 righe restano per il redesign, giustificati in `docs/architecture.md`; export UI inutilizzati lasciati (nessuna decisione). |
 | 2026-12-12 | **Layout dei moduli e config centralizzata (ADR 0008)** | Aggregati grandi divisi in mixin che mantengono la classe pubblica; route e tool registrati per area (`register_<area>_routes`, `add_<group>_tools`); nuovo package `scheduling`; nomi env, default e path in `config/`. Il comando CLI `trading-agent`, le env `TRADING_AGENT_*`, il file DB e il volume sono contratti: cambiano in Track B con fallback. → `docs/adr/0008-module-layout-and-direction.md` |
