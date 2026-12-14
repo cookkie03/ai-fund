@@ -13,7 +13,7 @@ tags:
 
 - Luca ha approvato di rimuovere dalla versione GitHub corrente tutti i percorsi già tracciati che corrispondono al `.gitignore`, conservandoli sul disco locale; nessuna riscrittura della cronologia.
 - Sul branch `fix/71-untrack-ignored-files` sono stati rimossi dall'indice 138 percorsi, inclusi skill `.agents/` e relativi link. Le copie locali sono rimaste; `git ls-files -ci --exclude-standard` non restituisce percorsi.
-- La modifica preesistente di Luca a `.gitignore` è stata mantenuta. Commit, PR e verifica CI ancora da completare.
+- La modifica preesistente di Luca a `.gitignore` è stata mantenuta. Commit `8475464` e PR #72 pubblicati; test offline backend e build frontend superati. PR in attesa di merge.
 
 ## Sessione 2026-12-11 — Refactoring e hardening (issue #61)
 

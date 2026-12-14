@@ -1450,6 +1450,6 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 
 - **Owner**: 🛠 Luca (software)
 - **Decisione**: rimuovere dalla versione GitHub corrente tutti i percorsi già tracciati che corrispondono al `.gitignore`, conservarli localmente e non riscrivere la cronologia.
-- **Avanzamento**: 138 percorsi rimossi dall'indice su `fix/71-untrack-ignored-files`, incluse le copie tracciate degli skill `.agents/` e i relativi link; i file locali sono stati verificati presenti. Modifiche locali preesistenti a `.gitignore` mantenute.
-- **Verifica**: `git ls-files -ci --exclude-standard` vuoto. Commit, PR e CI non ancora completati.
+- **Avanzamento**: commit `8475464` sul branch `fix/71-untrack-ignored-files`; PR #72 aperta. 138 percorsi rimossi dal tracking, incluse copie GitHub degli skill `.agents/` e relativi link; i file locali sono stati verificati presenti. Modifiche locali preesistenti a `.gitignore` mantenute.
+- **Verifica**: `git ls-files -ci --exclude-standard` vuoto; test offline backend e build frontend superati su GitHub Actions. PR in attesa di merge; cronologia non riscritta.
 - **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · [[artifacts/project-board]].
