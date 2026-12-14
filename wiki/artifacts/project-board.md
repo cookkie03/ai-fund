@@ -7,7 +7,7 @@ tags:
   - execution
   - architecture
 created: 2026-04-30T00:00:00.000Z
-updated: 2026-12-11
+updated: 2026-12-14
 status: active
 related:
   - "[[system/foundation/decision-log]]"
@@ -60,7 +60,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🛠 **S9 Runtime: timeframe globale, trailing e Alert a chiusura barra** — deciso il 2026-11-20; *verificato nel codice 2026-12-11*: `PriceAlertJob` a chiusura barra su `market.bar_timeframe` con cooldown (`runtime/jobs.py`), trailing in `execution/trailing.py`. Resta aperto, prima di ordini reali: ritarare i coefficienti `k` sull'ATR orario → [[system/orchestration/trigger-engine]]
 - [x] 🛠 **Cockpit: sei pagine** — *verificato nel codice 2026-12-11: pagine in `frontend/src/app/pages`, annotazioni condivise, stream tool e Bridge agent presenti* — Assistente, Ufficio, Terminale, Notizie, Portafoglio, Configurazioni; collega jolly ovunque; prima i gap di backend per pagina (ambienti in lettura/scrittura per il frontend, annotazioni condivise, stream tool, equity, vincoli e config; Bridge agent dopo), poi shell e pagine con workflow Impeccable → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
 - [x] 🛠 **Collegamento browser → Runtime** — *verificato nel codice 2026-12-11: proxy same-origin in `frontend/vite.config.ts`* — proxy same-origin (Vite in sviluppo) o CORS, e autenticazione dello stream SSE (`EventSource` non invia `Authorization`); da fare insieme al cockpit → [[system/interface/frontend-module]]
-- [ ] 🛠 **Pulizia del repo `trading-agent`** — *(repo ora unificato in `ai-fund`: rivalutare cosa resta)* — eliminare i ~25 branch `worktree-*` obsoleti, PR/merge di `docs/agent-restart` su `main` (84 commit), `.gitignore` per `nohup.out` e `data/*.db*`, decidere se committare `.impeccable/config.json` → [[system/foundation/codebase-architecture]]
+- [ ] 🛠 **Pulizia del repo `trading-agent`** — *(repo ora unificato in `ai-fund`: rivalutare cosa resta)* — eliminare i ~25 branch `worktree-*` obsoleti, PR/merge di `docs/agent-restart` su `main` (84 commit), `.gitignore` per `nohup.out` e `data/*.db*`, decidere se committare `.impeccable/config.json`. Subtask issue #71: 138 percorsi ignorati rimossi dal tracking, copie locali mantenute e cronologia invariata; PR #72 aperta, test offline backend e build frontend superati, merge in attesa → [[system/foundation/codebase-architecture]]
 - [x] 🛠 **Completare e verificare il runtime Docker MVP** — Dockerfile, lock dipendenze, volume SQLite, healthcheck e smoke test verificati; il dev launcher resta locale e senza Docker → [[system/foundation/codebase-architecture#Alberatura approvata e requisito Docker — 2026-10-30]]
 
 - [x] 🛠 **Analizzare Alpaca come vendor dati oltre il broker** — catalogo iniziale completato; equities, crypto, options, news, corporate actions, feed, limiti e licensing documentati. Fundamentals non confermati come prodotto API dedicato; adapter diretto avviato con OHLCV storico equities → [[system/data/data-vendors]]

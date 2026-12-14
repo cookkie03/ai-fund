@@ -23,10 +23,10 @@ docs/claude-chats/
 telegram-claude/sessions.sqlite3
 telegram-claude/__pycache__/
 .agents/
-.claude
-.codex
-.qwen
-.hermes
+.claude/
+.codex/
+.qwen/
+.hermes/
 .impeccable
 .serena
 graphify_out

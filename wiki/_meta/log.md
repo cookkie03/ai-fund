@@ -1445,3 +1445,11 @@ Lavoro autonomo sui pezzi 🔴 (gap codice↔wiki) dopo la mappa di completezza:
 - **Contenuto**: difetti B1–B14 corretti test-first (halt e cancel broker, timeout OpenBB, rischio in fail closed, stop placeholder segnalati, fallback loggati, zero `except` silenziosi, errori news e broker non più letti come "nessun dato", nomi `ai-fund`/`AI_FUND_*` con fallback, dati locali in `./var`, briefing scritto dall'LLM del Bridge); trailing stop collegato ai prezzi del broker; backup sul volume dati; DB e secrets esclusi dall'immagine. ADR 0009.
 - **Verifica**: 793 test offline verdi, ruff pulito, tsc e build frontend ok, build dell'immagine engine ok (nessun DB/secret in `/app/data`), smoke del cockpit demo nel browser ok. Non verificato su conto paper reale: il trailing stop modifica ordini veri e va osservato da Luca.
 - **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · issue #61.
+
+## [2026-12-14] DECISIONE + CODICE — Rimozione dal tracking dei file ignorati (issue #71)
+
+- **Owner**: 🛠 Luca (software)
+- **Decisione**: rimuovere dalla versione GitHub corrente tutti i percorsi già tracciati che corrispondono al `.gitignore`, conservarli localmente e non riscrivere la cronologia.
+- **Avanzamento**: commit `8475464` sul branch `fix/71-untrack-ignored-files`; PR #72 aperta. 138 percorsi rimossi dal tracking, incluse copie GitHub degli skill `.agents/` e relativi link; i file locali sono stati verificati presenti. Modifiche locali preesistenti a `.gitignore` mantenute.
+- **Verifica**: `git ls-files -ci --exclude-standard` vuoto; test offline backend e build frontend superati su GitHub Actions. PR in attesa di merge; cronologia non riscritta.
+- **Pagine**: [[_meta/hot-cache]] · [[system/foundation/decision-log]] · [[artifacts/project-board]].
