@@ -56,3 +56,4 @@ secrets.meta.json
 .log-review/
 .playwright-mcp/
 .scratch/
+.ua/
