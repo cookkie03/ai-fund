@@ -52,7 +52,8 @@ def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettin
 
 
 def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, BrokerReader]:
-    """Lazily initialize Alpaca broker and bracket adapter."""
+    """Lazily initialize Alpaca broker and bracket adapter.""" 
+    # Perché lo si fa solo con Alpha? Perché invece non lo si fa con i broker in generale, considerando che Alpaca e Interactive Broker e altri potenziali broker possono essere aggiunti come potenziali utilizzabili?
     api_key = env.get("ALPACA_API_KEY", "")
     secret_key = env.get("ALPACA_SECRET_KEY", "")
     trading_url = env.get("ALPACA_TRADING_URL", "").strip()
@@ -241,7 +242,7 @@ def build_test_office(
         test_market_data: MarketData = FakeMarketData()
     else:
         test_market_data = market_data
-
+# Leggendo tutto questo file, che è il primo file che ho visto, mi sembra di capire che ci sono un botto di sovrastrutture che probabilmente non servono se il codice fosse scritto a regola d'arte. Però magari è la mia impressione, non lo so. 
     test_backend = backend or ScriptedBackend([])
     test_settings = settings or OfficeSettings(approval_mode=approval_mode)  # type: ignore[arg-type]
 

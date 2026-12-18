@@ -15,10 +15,10 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 logger = logging.getLogger(__name__)
 
-EffortLevel = Literal["low", "medium", "high"]
+EffortLevel = Literal["low", "medium", "high"] # Immagino che ciò significhi che il livello di effort che vedrò sull'applicazione sarà low, medium e high. Quando in realtà mi piacerebbe che i livelli di effort vengono estratti nel momento in cui l'utente li seleziona, oppure tipo quando il software ha bisogno di sapere quali siano e prende quello più simile al medium, high, quindi tipo il secondo o terzo livello. 
 
-
-def translate_effort(
+# Funzione inutile se si considera che per ora accettiamo esclusivamente OpenAI compatible. 
+def translate_effort( 
     effort: EffortLevel | str,
     provider: str = "openai-compatible",
 ) -> dict[str, Any]:
@@ -35,7 +35,7 @@ def translate_effort(
     p = provider.lower().strip()
     if p in ("openai", "openrouter", "azure", "openai-compatible"):
         return {"reasoning_effort": str(effort)}
-    return {}
+    return {} 
 
 
 class ToolCall(BaseModel):
@@ -56,7 +56,7 @@ class ToolSpec(BaseModel):
     input_model: type[BaseModel]
     fn: Callable[..., Any]
 
-    def execute(self, tool_call: ToolCall) -> Any:
+    def execute(self, tool_call: ToolCall) -> Any: # What is the purpose of this function? 
         """Validate input arguments against input_model and execute fn."""
         validated = self.input_model.model_validate(tool_call.args)
         if hasattr(validated, "model_dump"):
@@ -79,7 +79,7 @@ class AgentSpec(BaseModel):
     api_key_env: str = "LLM_API_KEY"
     system_prompt: str = ""
     prompt_hash: str = ""
-
+# Cazzo, ma quante volte effettivamente viene ripetuto questo schema: name, role, model, endpoint, effort, API key? Cioè, ma perché così tante volte? 
     def model_post_init(self, __context: Any) -> None:
         if not self.prompt_hash and self.system_prompt:
             self.prompt_hash = hashlib.sha256(self.system_prompt.encode("utf-8")).hexdigest()
@@ -135,7 +135,7 @@ class AgentBackend(Protocol):
         """Execute a single reasoning step for an agent."""
         ...
 
-
+# Mi sembra di percepire, leggendo questo backend.py, che stiamo costruendo degli agenti custom, quando in realtà ti avevo chiesto di usare l'Anggraph. o comunque altre librerie di agenti, se non vuoi usare Langraph utilizza pi agent o Open Code o quel cazzo che vuoi. ma non di costruire un framework custom di agenti non serve a un cazzo, usiamo le librerie già presenti. 
 class BackendError(Exception):
     """Base exception for backend communication errors."""
 
@@ -157,7 +157,7 @@ class OpenAICompatibleBackend:
         provider: str = "openai",
         http_client: httpx.Client | None = None,
         transport: httpx.BaseTransport | None = None,
-        max_retries: int = 2,
+        max_retries: int = 2, # questo significa che se il provider fallisce nella risposta per qualsiasi motivo, dopo 2 retry tutto il sistema si blocca? mi auguro di no
         initial_retry_wait: float = 0.5,
         backoff_factor: float = 2.0,
         sleep_fn: Callable[[float], None] = time.sleep,
