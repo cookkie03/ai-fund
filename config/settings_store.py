@@ -9,7 +9,7 @@ from typing import Any
 from config.office_settings import OfficeSettings, load_office_settings
 
 logger = logging.getLogger(__name__)
-
+# a cosa serve concretamente questo settings schema? in che scenari? in quali casi?
 SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "max_parallel": {"type": "int", "min": 1, "max": 32, "apply": "live", "section": "market", "label": "Maximum concurrency", "description": "Maximum number of analysis cycles executed in parallel."},
     "approval_mode": {"type": "enum", "options": ["auto", "manual"], "apply": "restart", "section": "market", "label": "Approval mode", "description": "Automatic submission to the broker or manual approval request.", "capital": True},
@@ -26,7 +26,7 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "retention.daily_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Daily bar retention", "description": "Days of retention for daily bars."},
     "retention.weekly_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Weekly bar retention", "description": "Days of retention for weekly bars."},
     "retention.hourly_bars_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Hourly bar retention", "description": "Days of retention for hourly bars."},
-    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."},
+    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."}, # che cosa definisce/dice questo schema riguardo tutte queste retention?
     "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "LLM log retention", "description": "Days of retention for LLM prompts and responses."},
     "data.vendor.prices": {"type": "string", "apply": "restart", "section": "data", "label": "OHLCV price vendor", "description": "OpenBB vendor for price history (default yfinance, keyless)."},
     "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "data", "label": "Fundamentals vendor", "description": "OpenBB vendor for fundamentals data (default yfinance, keyless)."},
@@ -56,7 +56,7 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Allowed keywords in the event name, comma-separated. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
     "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minutes before the event to schedule the alert. Default 30.", "unit": "minutes"},
     # --- News settings (section "data", apply "live") ---
-    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "data", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"},
+    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "data", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"}, # cio mi fa pensare che le news, cosi come le info sui prezzi, ecc.. vorrei che non siano estratte periodicamente ma letteralmente live, credo si chiami polling, quando l'architettura non è un check periodico ma letteralmente un tunnel con flusso continuo e se qualcosa arriva a un lato del tunnel, in automatico passa anche dall'altro lato, non so se mi sono spiegato; eventualmente apri una issue che si occupi di fare questo cambio su tutto il progetto, per tutti i dati (con studio degli strumenti e progettazione dell'implementazione con il developer preliminari)
 }
 
 
@@ -116,6 +116,7 @@ class SettingsStore:
         d = self.active_dict()
         return OfficeSettings.model_validate(d)
 
+    # partial qui cos'è? come si compone? da dove arriva? (con esempio). poi, a che serve questa funzione validate_partial?
     def validate_partial(self, partial: dict[str, Any]) -> dict[str, Any]:
         reasons: list[str] = []
         clean: dict[str, Any] = {}
@@ -169,6 +170,7 @@ class SettingsStore:
             raise SettingsValidationError(reasons)
         return clean
 
+    # e mettimelo un commento per dirmi a che serve sta funzione...
     def preview(self, partial: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
         clean = self.validate_partial(partial)
         current = self.active_dict()
@@ -191,6 +193,7 @@ class SettingsStore:
                     warnings.append("Caution: changing the timeframe requires care with the k coefficients.")
         return changes, warnings
 
+    # e mettimelo un commento per dirmi a che serve sta funzione...
     def update(self, partial: dict[str, Any], reason: str, actor: str) -> dict[str, Any]:
         clean = self.validate_partial(partial)
         if not reason or not reason.strip():
@@ -239,6 +242,7 @@ class SettingsStore:
             "keys": list(changed.keys()),
         }
 
+    # e mettimelo un commento per dirmi a che serve sta funzione...
     def restore(self, version: int, reason: str, actor: str) -> dict[str, Any]:
         if not reason or not reason.strip():
             raise SettingsValidationError(["The reason is required"])

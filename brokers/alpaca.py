@@ -33,6 +33,7 @@ def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, An
     It assumes nothing about the account type: the endpoint configured via
     ``ALPACA_TRADING_URL`` identifies the account to operate on.
     """
+    # Ma questa funzione non doveva prendere le chiavi dal database, nel senso che teoricamente questa codebase dovrebbe funzionare senza alcun file, senza alcun file di configurazione, dovrebbe essere semplicemente un one-command deploy per gli utenti finali che poi fanno tutto da UI browser. Quindi mi chiedo, è ancora utile questa funzione? Se sì, perché? Perché a me sembra che prenda l'env come file, però magari mi sbaglio perché lo prende come funzione qui, ma non so cosa poi sia env. all'interno di poi tutto il resto del codice. 
     env_map = os.environ if env is None else env
     api_key = env_map.get("ALPACA_API_KEY") or env_map.get("APCA_API_KEY_ID") or ""
     secret_key = env_map.get("ALPACA_SECRET_KEY") or env_map.get("APCA_API_SECRET_KEY") or ""
@@ -175,7 +176,7 @@ def _order(order: AlpacaOrder) -> Order:
         filled_at=_utc(order.filled_at),
         legs=tuple(_order(leg) for leg in order.legs or ()),
     )
-
+# Allora, leggendo queste funzioni non ho capito un cazzo, nel senso che fino a qui mi sembra quasi che il so come dire, il connettore Alpaca che si rifà al contratto standardizzato del programma nostro. In realtà non serve un cazzo, cioè quello che mi chiedo è, è questo un overhead? Mi piacerebbe poi che tu prendessi una di queste funzioni, la più rappresentativa, e me la spiegassi passo per passo. In tutte le sue istruzioni interessanti per capire per far capire anche a me a cosa serve. 
 
 T = TypeVar("T")
 

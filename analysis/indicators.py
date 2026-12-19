@@ -1,4 +1,5 @@
 """Technical indicators over price series: moving averages, RSI, MACD, ATR and pivot points (pure functions)."""
+# Yeah, these functions need to be shown in the UI so that a user can create their functions in a way to get more indicators. We should also add a feature that turns the indicators management, like adding them, editing them, and deleting them. Like adding new ones to the agents inside the repository two. And then use also these functions, like on the fly computation of indicators that shows like objects inside the database. Maybe we need to redesign the whole code for indicators. 
 
 from __future__ import annotations
 

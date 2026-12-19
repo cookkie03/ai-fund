@@ -15,6 +15,7 @@ logger = logging.getLogger(__name__)
 
 # Local data (outside the image). ./data is also the Python ``data`` package, so new
 # installs keep their files in ./var; an install that already has data in ./data keeps it there.
+# i local data vivono quindi sulla cartella utente del pc oppure sulla root di questo progetto? se vengono messi in locale sul pc e non in locale sul path della repository, usa i path della repo, se non si capisce abbastanza bene chiedimi validazione prima di agire
 LOCAL_DATA_DIR = Path("./var")
 LEGACY_LOCAL_DATA_DIR = Path("./data")
 DB_FILE = "ai-fund.db"

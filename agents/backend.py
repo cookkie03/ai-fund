@@ -1,4 +1,5 @@
 """Swappable agent-runtime interface and OpenAI-compatible backend."""
+# Allora, nell'ipotesi in cui effettivamente, secondo la issue di Pi Agent, il runtime dovrà essere sostituito con dei runtime che derivano da harness già costruiti, come appunto P Agent sul quale baseremo l'intero codice. Ho appena notato che Trading Agents di Tauric Research è diventata una CLI molto più utilizzabile. Mi piace molto il loro approccio agli agenti, quindi trarò ispirazione da loro. Diciamo che trasformare gli agenti nostri con un runtime P Agent fa sì che appunto noi dovremmo sviluppare poi tutta una serie di skill preimpostate di potenziali strumenti simili MCP, possibilmente più efficienti per fare questo. Cosa, dare dei workspace in cui possono scrivere dei file, ma mantenendo allo stesso modo l'autocompilazione di determinati per esempio dell'investment state in modo diciamo con dei guardrails che li guidano nel appunto creare questi file ma leggendo il sito di Tauric Research mi piace molto il loro approccio che ti descrivo qui e che è quello che vorrei tenere anch'io: Harness Data, tools, and checks around each model, so its work can be verified. Runtime and memory Specialized agents that keep their own context and coordinate on long tasks. Continual learning Agents that learn from realized market outcomes. Ho quasi pensato di comunque prendere da loro tutti i prompt, tutte le skill e tutti i tool, sicuramente, per poi fare una nostra versione, cioè implementare le loro soluzioni all'interno del nostro codice. quasi letteralmente prendendolo e mettendolo sul nostro codice perché per esempio ho visto che fanno anche il DCF e questa roba è fondamentale per noi, cioè fare il DCF. 
 
 from __future__ import annotations
 
@@ -136,6 +137,8 @@ class AgentBackend(Protocol):
         ...
 
 # Mi sembra di percepire, leggendo questo backend.py, che stiamo costruendo degli agenti custom, quando in realtà ti avevo chiesto di usare l'Anggraph. o comunque altre librerie di agenti, se non vuoi usare Langraph utilizza pi agent o Open Code o quel cazzo che vuoi. ma non di costruire un framework custom di agenti non serve a un cazzo, usiamo le librerie già presenti. 
+
+# Scusa, ma a che servono queste classi? Queste tre classi qui, che non hanno codice all'interno. 
 class BackendError(Exception):
     """Base exception for backend communication errors."""
 
@@ -406,3 +409,5 @@ def _float_or_none(value: Any) -> float | None:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
+# Definitivamente mi sembra un runtime custom e ti ripeto se riusciamo ad evitare di dover gestire anche questa cosa prendendo i runtime di PI AGENT e costruendo un'architettura modulare. Che permette di selezionare il runtime tenendo come base di default P Agent in modalità anche nascosta, come se fosse un white label top, stile runtime no label su paperclip. 

@@ -30,3 +30,4 @@ class Broker(Protocol):
         empty sequence.
         """
         ...
+# Perché qui ci sono solo delle istruzioni get e non delle istruzioni per mandare, per esempio gli ordini? Non so, magari mi sto prendendo il senso di questo file. 

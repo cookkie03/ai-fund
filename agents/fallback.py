@@ -1,4 +1,5 @@
 """Per-agent LLM backend routing and fallback to secondary endpoints when the primary fails transiently."""
+# Actually, I want to get rid of this feature too. Maybe we can turn it into an issue for a future implementation. So, yeah, like trying to get a code that is simplest as possible. Also, avoid this type of thing. 
 
 from __future__ import annotations
 
@@ -25,6 +26,7 @@ _FALLBACK_STATUSES = ("HTTP 401", "HTTP 402", "HTTP 403", "HTTP 404", "HTTP 429"
 
 class RoutingBackend(AgentBackend):
     """Routes step() calls to an agent-specific backend based on office settings."""
+    # I didn't get the purpose of that, can you explain?
 
     def __init__(
         self,
@@ -49,6 +51,7 @@ def _worth_falling_back(exc: Exception) -> bool:
 
     A 400 is a malformed request (our bug): another provider would not fix it.
     """
+
     if isinstance(exc, TransientBackendError):
         return True
     return isinstance(exc, NonTransientBackendError) and any(s in str(exc) for s in _FALLBACK_STATUSES)

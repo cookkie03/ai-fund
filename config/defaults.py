@@ -11,6 +11,7 @@ DEFAULT_RUNTIME_URL = f"http://127.0.0.1:{DEFAULT_API_PORT}"
 DEFAULT_LLM_MODEL = "my-combo"
 DEFAULT_LLM_ENDPOINT = "http://localhost:20128/v1"
 DEFAULT_LLM_EFFORT = "medium"
+# curiuosi questi, non penso si potranno tenere dei valori di default, non così
 
 # OpenBB vendor per data kind (settings key ``data.vendor.<kind>``) when the settings do not name one.
 DEFAULT_DATA_VENDORS: dict[str, str] = {

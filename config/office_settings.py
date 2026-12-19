@@ -19,7 +19,7 @@ class AgentConfig(BaseModel):
 
     endpoint: str = ""
     model: str = "default"
-    effort: EffortLevel = "medium"
+    effort: EffortLevel = "high"
     api_key_env: str | None = "LLM_API_KEY"
     system_prompt_path: str | None = None
     daily_budget: float | None = None
@@ -60,6 +60,7 @@ class RiskGateLimits(BaseModel):
     min_cash_reserve_fraction: float = 0.05  # >= 5% cash reserve
     min_risk_reward_ratio: float = 1.5  # R:R >= 1.5
     earnings_embargo_days: int = 2  # no new entry within 2 trading days of earnings
+    # questo embargo variable, va messa di default a 0, poi l'utente sceglie se attivarlo, cosi come tutti gli altri valori, che devono essere parametrizzabili dall'utente
 
 
 class ScheduleHours(BaseModel):
@@ -69,6 +70,7 @@ class ScheduleHours(BaseModel):
     market_close: str = "16:00"
     premarket_open: str = "09:00"
     timezone: str = "America/New_York"
+    # come dicevo da qualche altra parte, di questa cosa va creata una issue che dica di parametrizzare i valori e possibilmente anche fetcharli dall'esterno a seconda del provider come valori estratti dai resolver/parser (non so come si chiamano), permettendo anche la compresenza di piu mercati oltre a quello US, di cosneguenza la presenza di piu orari di apertura e chiusurea contemporaneamente
 
 
 class BudgetsConfig(BaseModel):
@@ -128,7 +130,7 @@ class DataConfig(BaseModel):
 
 
 class MarketConfig(BaseModel):
-    bar_timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "1h"
+    bar_timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "1h" # ne aggiungiamo di piu, mettiamo anche week, anni, ytd, ecc.. in vari tagli
 
 
 class PriceAlertConfig(BaseModel):
@@ -136,7 +138,7 @@ class PriceAlertConfig(BaseModel):
 
     enabled: bool = True
     atr_k: float = 2.0  # movement >= k·ATR(14) since previous close
-    volume_multiplier: float = 2.0  # volume >= m× average volume same time-of-day over N sessions
+    volume_multiplier: float = 2.0  # volume >= m × average volume same time-of-day over N sessions
     volume_sessions: int = 20
     level_distance_d: float = 0.5  # price within d·ATR of stop/tp/thesis level
     gap_g: float = 1.0  # opening gap >= g·ATR
@@ -177,6 +179,7 @@ class NewsConfig(BaseModel):
 _AGENT_ALIASES: dict[str, str] = {
     "pm": "portfolio_manager",
     "portfolio_manager": "portfolio_manager",
+    "portfolio": "portfolio_manager",
     "market": "market_analyst",
     "market_analyst": "market_analyst",
     "sentiment": "sentiment_analyst",

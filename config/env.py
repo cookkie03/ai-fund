@@ -29,8 +29,10 @@ def legacy_name(name: str) -> str | None:
     if name.startswith(ENV_PREFIX):
         return LEGACY_ENV_PREFIX + name.removeprefix(ENV_PREFIX)
     return None
+# siccome non ci sono altre istanze attive oltre a questa per ora, cercherei di rendere questa funzione legacy name obsoleta fino a rimuoverla
 
 
+# non si capisce questo "env: Mapping..." come sia fatto, come si utilizzi (vorrei anche un esempio)
 def env_value(name: str, env: Mapping[str, str] | None = None, default: str | None = None) -> str | None:
     """The variable ``name`` from ``env`` (the process environment when None), or ``default``.
 

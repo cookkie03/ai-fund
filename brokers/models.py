@@ -43,6 +43,7 @@ class OrderQuery:
     ``after`` and ``until`` are exclusive time bounds; the limit protects the
     contract from unintentionally unlimited requests.
     """
+    # a che serve questo? è il contratto per fare gli ordini? spiegami meglio, spiegami anche le motiviazioni per cui è qui, inche altri posizioni nel codice ha senso metterlo, pro e contro di ognuno
 
     status: Literal["open", "closed", "all"] = "open"
     symbols: tuple[str, ...] = ()

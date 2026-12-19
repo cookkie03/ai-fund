@@ -1,4 +1,6 @@
 # AI Fund
+commenti da me: 
+- aggiungiamo ponytaoil skill to implement the code (obbiettivo: vere qualcosa che ci dica di implementare le funzioni con massimizzazione della qualità in rapporto con le righe di codice modificate/aggiunte)
 
 ## Language: English only
 

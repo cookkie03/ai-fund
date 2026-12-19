@@ -3,7 +3,7 @@
 The formulas are documented in `docs/dashboard.md` (section Portfolio). A metric with insufficient
 data is `None` and is listed in `insufficient`: never a number calculated on 3 points.
 """
-
+# Same as indicators.py in everything (see the first # comment in the mentioned file)
 from __future__ import annotations
 
 import math
@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-TRADING_DAYS_PER_YEAR = 252
+TRADING_DAYS_PER_YEAR = 252 # Add a reminder that we want to turn this into a parameter editable through the front end of the system in different formats and also get an implementation that allows to manage different markets, other than the US stock market, and that comprehend, given that, also markets that are open in different days, maybe it's not affecting this global variable, but yeah, add this issue for the implementation. 
 
 # Minimum thresholds: observations (daily equity points) or closed trades, depending on the metric.
-MIN_OBSERVATIONS: dict[str, int] = {
+MIN_OBSERVATIONS: dict[str, int] = { 
     "volatility_annualized": 10,
     "sharpe": 20,
     "sortino": 20,
@@ -27,7 +27,7 @@ MIN_OBSERVATIONS: dict[str, int] = {
     "expectancy_r": 5,
 }
 
-PERIODS = ("1D", "1W", "1M", "3M", "YTD", "1Y", "ALL")
+PERIODS = ("1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y", "ALL")
 
 
 @dataclass(frozen=True)
@@ -62,6 +62,7 @@ def period_start(period: str, now: datetime) -> datetime | None:
 
 
 def _minus_months(now: datetime, months: int) -> datetime:
+    # add here a comment to explain this function
     idx = now.year * 12 + (now.month - 1) - months
     year, month = divmod(idx, 12)
     day = now.day

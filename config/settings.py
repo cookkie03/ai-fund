@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     """Runtime settings shared by command-line jobs and the dashboard."""
-
+    # te lo dico, non si capisce niente, è la millesima volta che vedo sto tipo di cose
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_path: str = Field("data/trading-agent.db", alias="TRADING_AGENT_DB")
