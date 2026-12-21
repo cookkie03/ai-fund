@@ -2,4 +2,6 @@ The repository is 100% English: code, identifiers, comments, docstrings, log and
 
 @AGENTS.md
 
-aggiungere qui su claude.md, di fare implementazione usando codex, nel senso che claude code orchestra e gestisce, mentre codex implementa
+## Division of work with Codex
+
+When the `codex` CLI is available, Claude Code plans, splits and reviews the work, and Codex writes the implementation. When it is not available (for example in cloud sessions), Claude Code implements directly.

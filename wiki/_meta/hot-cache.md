@@ -9,6 +9,12 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-21 — Chiusura delle issue aperte, divise per area
+
+- Luca ha chiesto di portare a termine tutte le issue aperte in sotto-sessioni e di aggiornare `main`. Una PR per gruppo; la sessione coordinatrice controlla, unisce e aggiorna la wiki.
+- Regola nuova: Python semplice, poco codice, stile Ponytail (→ `AGENTS.md`).
+- L'audit manuale di Luca (commenti fino a `data/refresh.py`) diventa lavoro: ogni commento trova risposta in codice più chiaro, in una issue o in una spiegazione nella wiki.
+
 ## Sessione 2026-12-14 — Rimozione dal tracking dei file ignorati (issue #71)
 
 - Luca ha approvato di rimuovere dalla versione GitHub corrente tutti i percorsi già tracciati che corrispondono al `.gitignore`, conservandoli sul disco locale; nessuna riscrittura della cronologia.
