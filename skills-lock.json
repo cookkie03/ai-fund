@@ -86,6 +86,12 @@
       "skillPath": "skills/migrate-radix-to-base/SKILL.md",
       "computedHash": "7644de21e9aa533904def58c30f809ae6574c3cabc6396ab8b03dee751e8ffbe"
     },
+    "ponytail": {
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "computedHash": ""
+    },
     "pr": {
       "source": "mattpocock/skills",
       "sourceType": "github",

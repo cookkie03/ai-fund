@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-21] REGOLE — Python semplice, Ponytail, Codex; avvio chiusura issue
+
+- **Type**: process
+- **Owner**: 🛠 Luca / Agent (Claude)
+- **Contenuto**: dall'audit manuale di Luca su `AGENTS.md` e `CLAUDE.md`. Fuori da `frontend/` il codice è Python leggibile da un principiante, con la modifica più piccola che risolve il problema (skill Ponytail aggiunta a `skills-lock.json`). Dove c'è la CLI `codex`, Claude Code orchestra e Codex implementa. Tolti i passi 3 e 4 di «Wiki first» e il divieto di lavorare su `main`. Le issue aperte vengono divise per area in sotto-sessioni, una PR per gruppo.
+- **Pagine**: [[_meta/hot-cache]], [[system/foundation/decision-log]].
+
 ## [2026-12-11] PULIZIA — Eliminate le copie radice di `wiki/system/`
 
 - **Type**: maintenance
