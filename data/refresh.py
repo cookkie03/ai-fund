@@ -42,14 +42,14 @@ class NewsProtocol(Protocol):
     """Protocol for news data providers."""
 
     def get_news(self, symbol: str, start: datetime, end: datetime) -> Any: ...
-
+# queste ultime 3 classi sembrano incomplete, mi sbaglio? spiegami meglio. servirebbero? per cosa? perché sono vuote?
 
 def adapt_market_data_provider(provider: MarketDataProtocol) -> Callable[..., Any]:
     """Wrap a MarketDataProtocol instance into a DataCache fetcher callable."""
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
         interval = kwargs.get("interval", "1d")
-        now = datetime.now(UTC)
+        now = datetime.now(UTC) # no hardcoding, si estrae per deduzione da altri fattori, andando per priorità (es: country del broker o mercato o coerenza con il db o con i vendor o non so)
         start = kwargs.get("start")
         end = kwargs.get("end")
         if end is None:
@@ -75,7 +75,7 @@ def adapt_fundamentals_provider(provider: FundamentalsProtocol) -> Callable[...,
 
     def fetcher(symbol: str, **kwargs: Any) -> Any:
         if hasattr(provider, "get_fundamentals"):
-            return provider.get_fundamentals(symbol)
+            return provider.get_fundamentals(symbol) # ok ora ho capito che questa get_fundamentals si presuppone che sia disponibile negli sdk del vendor/broker, è per questo che nel nostro refresh.py file sono vuote? se si, cosa succede se il provider/vendor non ha la funzione get_fundamentals? come capiamo se esiste ma si chiama in modo diverso? in caso esistesse, come prendiamo i dati? per quello io pensavo a dei contratti globali al progetto e poi degli adapter/parser per singoli broker, è già così? se si, dove lo vedo?
         if callable(provider):
             return provider(symbol, **kwargs)
         raise ValueError(f"Object {provider} cannot be adapted as a fundamentals provider")
@@ -84,7 +84,7 @@ def adapt_fundamentals_provider(provider: FundamentalsProtocol) -> Callable[...,
 
 
 def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
-    """Wrap a NewsProtocol instance into a DataCache fetcher callable.
+    """Wrap a NewsProtocol instance into a DataCache fetcher callable. # cos'è una data cache? a che ci serve?
 
     When ``siblings`` is given, issuer-level news is fetched for the canonical
     symbol together with its sibling share classes (same CIK) so news tagged

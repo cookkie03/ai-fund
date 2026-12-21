@@ -2,8 +2,11 @@
 
 The wiki canvas wants extractors that adapt: prices and news of a name that is
 held, or trading close to a level that matters (entry, stop, target), refresh
-at their base interval; names far from any level slow down to 4x; outside US
-market hours prices and news back off to 4x as well. A vendor that answers with
+at their base interval; names far from any level slow down to 4x; 
+
+outside US market hours prices and news back off to 4x as well.  #why??? we need to justify or change that, especially because I want to include different potential stock and assets (etf, commodities, bond, ...) from different countries, both taking info about them and trade them when possible
+
+A vendor that answers with
 a rate limit (HTTP 429/403, "rate limit") is paused with exponential backoff,
 persisted in ``system_state`` so a restart does not hammer it again.
 
@@ -34,7 +37,7 @@ BASE_INTERVALS: dict[str, timedelta] = {
     "macro_series": timedelta(hours=6),
     "econ_calendar": timedelta(hours=6),
     "sector_performance": timedelta(hours=1),
-}
+} # per esempio, questa cosa spero diventi inutile con i nuovi estrattori nell'ottica di avere polling a tunnel diretto (con handshake inziale e scambio continuo senza dover fare richeiste)
 URGENT_KINDS = frozenset({"prices_ohlcv", "news"})
 NEAR_ATR = 1.0
 FAR_ATR = 3.0
@@ -239,7 +242,7 @@ def _levels(conn: sqlite3.Connection, ticker: str) -> tuple[bool, list[float]]:
 
 def _held_in_snapshot(conn: sqlite3.Connection, ticker: str) -> bool:
     row = conn.execute(
-        "SELECT positions_json FROM portfolio_snapshots ORDER BY ts DESC LIMIT 1"
+        "SELECT positions_json FROM portfolio_snapshots ORDER BY ts DESC LIMIT 1" # ricordami che sono gli snapshot rispetto ai suoi simili
     ).fetchone()
     if not row or not row[0]:
         return False
@@ -309,11 +312,11 @@ class AdaptiveScheduler:
         return out
 
     def flush(self, now: datetime | None = None) -> None:
-        """Persist the attempts (once per refresh run, not per item)."""
+        """Persist the attempts (once per refresh run, not per item).""" # qui fa attempts per cosa? vedo insert sul db, ma non vedo estrazione diretta dei dati, me lo mostreresti?
         if not self._dirty:
             return
         now = _utc(now or self.clock())
-        horizon = now - timedelta(days=7)
+        horizon = now - timedelta(days=7) # perché qui days=7 è hardcodato?
         payload = {
             f"{kind}|{key or ''}": ts.isoformat()
             for (kind, key), ts in self._attempts.items()
@@ -347,7 +350,7 @@ class AdaptiveScheduler:
     def is_due(self, kind: str, key: str | None, now: datetime | None = None) -> bool:
         now = _utc(now or self.clock())
         return self.next_due(kind, key, now) <= now
-
+    # mi è venuto in mente, i dati che si estraggono con questi estrattori adattivi, tengono conto dei dati gia presenti? nel senso, se parliamo di un estrazione di barre olhcv, l'estrattore imposta l'intervallo temporale che va dal momento in cui sta estraendo (quindi le ultime osservazioni) al momento dell'ultima estrazione? se non lo fa: perché? quando riceve i dati, fa deduplicazione con confronti sul db dei dati gia presenti?
     def mark_attempt(self, kind: str, key: str | None, now: datetime | None = None) -> None:
         self._attempts[(kind, key)] = _utc(now or self.clock())
         self._dirty = True
