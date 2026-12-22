@@ -47,7 +47,6 @@ class RuntimeClient:
     """Sends reads and commands to the Runtime, for one account.
 
     Without ``account`` the Runtime answers for its first running account.
-    ``actor`` is the author the Runtime writes in its event log for every command.
     """
 
     def __init__(
@@ -57,12 +56,10 @@ class RuntimeClient:
         client: httpx.Client | None = None,
         timeout: float = DEFAULT_TIMEOUT_S,
         account: str | None = None,
-        actor: str = "cli",
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.token = token
         self.account = account
-        self.actor = actor
         self._custom_client = client
         self._timeout = timeout
 
@@ -70,7 +67,7 @@ class RuntimeClient:
         self,
         name: str,
         payload: dict[str, Any] | None = None,
-        actor: str | None = None,
+        actor: str = "cli",
         command_id: str | None = None,
     ) -> CommandResult:
         """Run a command that changes something, e.g. ``command("add_watchlist", {"ticker": "AAPL"})``.
@@ -79,7 +76,7 @@ class RuntimeClient:
         returns the saved result. A command the Runtime refuses raises ``command_refused``.
         """
         command_id = command_id or str(uuid.uuid4())
-        headers = {"Idempotency-Key": command_id, "X-Actor": actor or self.actor}
+        headers = {"Idempotency-Key": command_id, "X-Actor": actor}
         try:
             body = self._request(
                 "POST", f"{self._prefix()}/commands/{name}", json=payload or {}, headers=headers
@@ -166,7 +163,6 @@ class RuntimeClient:
 def connect(
     base_url: str | None = None,
     account: str | None = None,
-    actor: str = "cli",
     timeout: float = DEFAULT_TIMEOUT_S,
     read_only: bool = False,
 ) -> RuntimeClient:
@@ -179,4 +175,4 @@ def connect(
     if not token and urlsplit(url).hostname in _LOCAL_HOSTS:
         # The token files belong to the instance on this machine: never send them to another host.
         token = ensure_read_only_token() if read_only else read_internal_token()
-    return RuntimeClient(url, token, timeout=timeout, account=account, actor=actor)
+    return RuntimeClient(url, token, timeout=timeout, account=account)

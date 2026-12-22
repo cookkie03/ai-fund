@@ -94,7 +94,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--non-interactive",
         action="store_true",
-        help="For agents and scripts: JSON output, no prompts, changes need --account and --yes",
+        help="For external agents: read-only, JSON output, no prompts",
     )
     parser.add_argument("--timeout", type=float, default=DEFAULT_TIMEOUT_S, help="Seconds to wait for an answer")
     parser.add_argument(
@@ -118,10 +118,7 @@ def _add_process_commands(subparsers: Any) -> None:
     p_run.add_argument("--port", type=int, default=None, help="Port to bind API")
     p_run.add_argument("--token", default=None, help="Bearer token for API auth")
 
-    p_mcp = subparsers.add_parser("mcp", help="Serve AI Fund to an MCP client over stdio")
-    p_mcp.add_argument(
-        "--allow-changes", action="store_true", help="Also offer the tools that change something (needs --account)"
-    )
+    subparsers.add_parser("mcp", help="Serve AI Fund, read-only, to an MCP client over stdio")
 
     subparsers.add_parser("schema", help="Print exit codes and the JSON Schema of every output")
 

@@ -68,11 +68,8 @@ def _run_command(
         # Imported here: the MCP SDK is slow to load and no other command needs it.
         from interface.mcp_server import build_server
 
-        client = connect(
-            args.runtime_url, args.account, actor="mcp", timeout=args.timeout,
-            read_only=not args.allow_changes,
-        )
-        build_server(client, allow_changes=args.allow_changes).run()
+        client = connect(args.runtime_url, args.account, args.timeout, read_only=True)
+        build_server(client).run()
         return 0
 
     if args.changes_state or getattr(args, "mark_read", None) is not None:
@@ -82,24 +79,19 @@ def _run_command(
         client = client_factory()
         client.account = args.account
     else:
-        # The event log tells a person at the terminal ("cli") from an agent ("cli-agent").
-        actor = "cli-agent" if args.non_interactive else "cli"
-        client = connect(args.runtime_url, args.account, actor=actor, timeout=args.timeout)
+        client = connect(
+            args.runtime_url, args.account, args.timeout, read_only=args.non_interactive
+        )
     args.handler(client, args, out)
     return 0
 
 
 def _require_confirmation(args: argparse.Namespace) -> None:
-    """Stop a change nobody confirmed: agents pass ``--yes``, a person answers the question."""
-    if args.non_interactive and not args.account:
-        raise RuntimeCallError(
-            "account_required", "A change needs an explicit --account: list them with 'ai-fund accounts'."
-        )
-    if args.yes:
+    """Stop a change an agent asked for, or one a person did not confirm."""
+    if args.non_interactive:
+        raise RuntimeCallError("unauthorized", "--non-interactive is read-only: nothing was changed.")
+    if args.yes or args.question is None or _ask(args.question.format(**vars(args))):
         return
-    if not args.non_interactive:
-        if args.question is None or _ask(args.question.format(**vars(args))):
-            return
     raise RuntimeCallError(
         "confirmation_required", "Operation cancelled, nothing was changed: confirm it with --yes."
     )

@@ -24,7 +24,6 @@ EXIT_CODES = {
     "runtime_error": 1,
     "internal_error": 1,
     "invalid_input": 2,
-    "account_required": 2,
     "runtime_unavailable": 3,
     "unauthorized": 4,
     "not_found": 5,
