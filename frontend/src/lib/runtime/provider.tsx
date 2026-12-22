@@ -134,7 +134,11 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
     return subscribeEvents({
       url: (after) => client.eventsUrl(after),
       initialAfter: startAfter,
-      onStatus: setStream,
+      onStatus: (status) => {
+        setStream(status);
+        // Health counts the open streams: read it again once this one is open.
+        if (status === "open") qc.invalidateQueries({ queryKey: ["cfg", "health"] });
+      },
       onEvent: (event) => {
         setLastEventAt(Date.now());
         for (const key of keysFor(event.type)) qc.invalidateQueries({ queryKey: key });

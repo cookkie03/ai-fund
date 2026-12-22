@@ -25,7 +25,7 @@ def test_nothing_is_reported_before_it_happened(tmp_path):
     assert {job["last_status"] for job in health["jobs"]} == {None}
     assert health["sse_clients"] == 0
     assert health["errors"] == []
-    assert health["llm"] == {"ok": None, "detail": "Not checked: no agent has run yet"}
+    assert health["llm"] == {"ok": None, "detail": "No agent has run yet"}
 
 
 def test_start_time_and_last_job_run_come_from_the_events(tmp_path):

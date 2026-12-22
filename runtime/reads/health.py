@@ -153,7 +153,7 @@ def _check_broker(office: Any) -> dict[str, Any]:
 def _model_state(last_run: dict[str, Any] | None) -> dict[str, Any]:
     """Outcome of the last agent run: the model is not called just to fill this page."""
     if last_run is None:
-        return {"ok": None, "detail": "Not checked: no agent has run yet"}
+        return {"ok": None, "detail": "No agent has run yet"}
     if last_run["status"] == "ok":
         return {"ok": True, "detail": f"Last agent run succeeded, {last_run['ts']}"}
     return {"ok": False, "detail": f"Last agent run failed: {last_run['error'] or last_run['status']}"}
