@@ -55,3 +55,26 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run build:demo
+
+  image:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      # The commands of docs/deployment.md on a clean machine, without keys.
+      - run: docker compose up -d --build --wait
+      - run: curl -fsS http://127.0.0.1:3000/ | grep -q '<html'
+      - name: The password survives a new container
+        run: |
+          curl -fsS -H 'Content-Type: application/json' -d '{"password":"ci-only-password"}' http://127.0.0.1:3000/v1/auth/setup
+          docker compose up -d --force-recreate --wait
+          curl -fsS http://127.0.0.1:3000/v1/auth/status | grep -q '"setup_required":false'
+      - name: The engine stops cleanly
+        run: |
+          docker compose stop
+          test "$(docker inspect --format '{{.State.ExitCode}}' "$(docker compose ps -aq engine)")" = 0
+      - if: failure()
+        run: docker compose logs engine

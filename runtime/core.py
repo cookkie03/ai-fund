@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from config import env as env_names
 from config.env import env_value
-from runtime.alert_jobs import PriceAlertJob
+from runtime.alert_jobs import MarketShockJob, PriceAlertJob
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.command_dispatch import HANDLER_MAP, RuntimeContext
 from runtime.commands import (
@@ -163,6 +163,7 @@ class Runtime:
         self.scheduler.register_job(ExpirePendingOrdersJob(self))
         self.scheduler.register_job(ReleaseQueuedOrdersJob(self))
         self.scheduler.register_job(PriceAlertJob(self))
+        self.scheduler.register_job(MarketShockJob(self))
         self.scheduler.register_job(EarningsAlertJob(self))
         self.scheduler.register_job(MacroAlertJob(self))
         # News ingestion job
@@ -248,6 +249,7 @@ class Runtime:
                 logger.info("Reconciled %d open cycle(s) as interrupted on startup", len(recovered))
         except Exception:
             logger.exception("Failed to reconcile open cycles on startup")
+        self.office.queue_missing_trade_reviews()
         self.reconcile_broker()
         if self.broker_stream is not None:
             try:
