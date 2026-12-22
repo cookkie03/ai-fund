@@ -17,6 +17,7 @@ from runtime.commands import (
     MarkInboxRead,
     RefreshData,
     RemoveWatchlist,
+    ReviewTrade,
     Say,
     StrikeAnnotation,
     UpsertAnnotation,
@@ -130,6 +131,29 @@ def handle_add_dossier_note(ctx: RuntimeContext, cmd: AddDossierNote, actor: str
     note = {"id": str(uuid4()), "author": actor, "text": text, "ts": ts}
     version = ctx.office.db.write_dossier_section(ticker, "notes", note, actor, ts)
     return CommandResult(ok=True, data={"ticker": ticker, "version": version, "note": note})
+
+
+def handle_review_trade(ctx: RuntimeContext, cmd: ReviewTrade, actor: str) -> CommandResult:
+    """Store Luca's review of a closed trade next to the agent's, which it never changes or delays."""
+    if actor != "cockpit":
+        return CommandResult(ok=False, reasons=["This review is signed by Luca: only the cockpit can add it"])
+    db = ctx.office.db
+    with db.transaction():
+        trades = db.closed_trades(trade_id=cmd.trade_id)
+        if not trades:
+            return CommandResult(ok=False, reasons=[f"Trade #{cmd.trade_id} does not exist or is still open"])
+        lesson = (cmd.lesson or "").strip() or None
+        version = db.insert_trade_review(
+            cmd.trade_id, "luca", cmd.decision_quality, cmd.reasoning.strip(), lesson, {}, ctx.office.get_now_iso()
+        )
+        ctx.event_log.append(
+            type="trade.reviewed",
+            subject=f"trade:{cmd.trade_id}",
+            payload={"trade_id": cmd.trade_id, "ticker": trades[0]["ticker"], "decision_quality": cmd.decision_quality},
+            actor="luca",
+        )
+    return CommandResult(ok=True, data={"trade_id": cmd.trade_id, "version": version})
+
 
 def handle_decide_proposal(ctx: RuntimeContext, cmd: DecideProposal, actor: str) -> CommandResult:
     if not cmd.confirm:

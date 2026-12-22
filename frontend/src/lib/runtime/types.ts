@@ -186,6 +186,7 @@ export type CommandName =
   | "mark_inbox_read"
   | "add_dossier_note"
   | "decide_proposal"
+  | "review_trade"
   | "forward_news"
   | "add_news_source"
   | "set_news_source_enabled"
@@ -228,6 +229,8 @@ export type CommandPayloads = {
     /** defer only: when to look again (YYYY-MM-DD). */
     next_check_date?: string;
   };
+  /** Luca's own review of a closed trade. A second one is a new version: the first stays. */
+  review_trade: { trade_id: number; decision_quality: "good" | "mixed" | "poor"; reasoning: string; lesson: string | null };
   /** Luca forwards a news item with his note: a colleague's opinion in the recipient's chat (.scratch/news/handoff-backend.md). */
   forward_news: { news_id: number; to: { agent: string } | { ticker: string }; note: string };
   add_news_source: { provider: "rss"; name: string; url: string };

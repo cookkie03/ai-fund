@@ -210,6 +210,17 @@ def test_a_placeholder_stop_gives_no_multiple_of_risk(db):
     assert '"multiple_of_initial_risk": "unknown"' in office.backend.calls[1].chat_context[0].content
 
 
+def test_the_agent_never_sees_lucas_review_of_the_trade_it_judges(db):
+    office = make_office(db, verdict(), lesson())
+    close(office)
+    db.insert_trade_review(1, "luca", "poor", "SECRET reasoning", "SECRET lesson", {}, ENTRY)
+    run_due_reviews(office)
+    assert len(office.backend.calls) == 2
+    for call in office.backend.calls:
+        assert "SECRET" not in call.agent.system_prompt + "".join(m.content or "" for m in call.chat_context)
+        assert [tool.name for tool in call.tools] in (["judge_decision"], ["record_lesson"])
+
+
 def test_a_correction_is_a_new_version(db):
     for quality in ("good", "poor"):
         db.insert_trade_review(1, "luca", quality, "Why", "Lesson", {}, ENTRY)

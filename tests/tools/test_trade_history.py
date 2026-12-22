@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 
 import pytest
@@ -63,7 +64,19 @@ def test_only_the_latest_version_is_shown_and_lucas_review_keeps_his_name(office
     text = opening(office, "AAPL")
     assert "decision good: Lesson four, corrected" in text
     assert "decision mixed" not in text
-    assert "luca, decision poor: The size was too large" in text
+    assert re.search(r"Luca's opinion \(\d{4}-\d\d-\d\d\), decision poor: \"The size was too large\"", text)
+
+
+def test_lucas_lesson_is_signed_also_when_the_agent_has_not_reviewed_the_trade(office):
+    office.db.connection.execute("DELETE FROM trade_reviews WHERE trade_id = 4")
+    office.db.insert_trade_review(4, "luca", "good", "Why", "First idea", {}, "2026-06-05T10:00:00Z")
+    office.db.insert_trade_review(4, "luca", "poor", "Why", 'Halve the "size"', {}, "2026-06-06T10:00:00Z")
+    text = opening(office, "AAPL")
+    assert 'no lesson from the ticker agent\n  Luca\'s opinion (2026-06-06), decision poor: "Halve the \\"size\\""' in text
+    assert "First idea" not in text
+    detail = search(office, trade_id=4)["trades"][0]
+    assert (detail["lesson"], detail["reviews"]) == (None, [])
+    assert detail["luca_opinion"] == 'Luca\'s opinion (2026-06-06), decision poor: "Halve the \\"size\\""'
 
 
 @pytest.mark.parametrize(("filters", "expected"), [

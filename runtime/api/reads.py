@@ -203,6 +203,11 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
                 t.model_dump()
                 for t in rt.read.trades(status=status, ticker=ticker, limit=limit)
             ]
+        elif norm == "trade_reviews":
+            reviewed = rt.read.trade_reviews(int(q.get("trade_id", 0)))
+            if reviewed is None:
+                raise HTTPException(status_code=404, detail="Closed trade not found")
+            return reviewed
         elif norm == "cycles":
             ticker = q.get("ticker")
             status = q.get("status")

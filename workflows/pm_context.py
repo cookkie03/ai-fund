@@ -10,6 +10,7 @@ from scheduling.tasks import (
     ScheduledTask,
     translate_task,
 )
+from storage.office.reviews import luca_opinion
 from storage.office_db import parse_state_json
 
 logger = logging.getLogger(__name__)
@@ -114,23 +115,26 @@ class PmContextMixin:
         return base_prompt + "\n\n" + "\n".join(extras)
 
     def _past_lessons(self, ticker: str) -> list[str]:
-        """The last 3 lessons from closed trades on the ticker, with any review by Luca next to them."""
+        """The last 3 lessons from closed trades on the ticker, with Luca's opinion next to them. The agent's and his are never mixed."""
         lines: list[str] = []
         for trade in self.db.closed_trades(ticker=ticker):
             reviews = self.db.latest_trade_reviews(trade["id"])
-            if not reviews or not reviews[0]["lesson"]:
+            by_agent = next((review for review in reviews if review["author"].startswith("ticker:")), None)
+            opinion = luca_opinion(reviews)
+            if not (by_agent and by_agent["lesson"]) and not opinion:
                 continue
             if len(lines) == MAX_LESSONS:
                 break
             facts = trade_facts(trade)
             multiple = facts["multiple_of_initial_risk"]
             risk = f"{multiple:+.2f} times the initial risk" if multiple != "unknown" else "risk multiple unknown"
-            line = (
-                f"- {trade['closed_ts'][:10]}, exit {facts['exit_reason']}, {risk}, "
-                f"decision {reviews[0]['decision_quality']}: {reviews[0]['lesson']}"
-            )
-            for other in reviews[1:]:
-                line += f"\n  {other['author']}, decision {other['decision_quality']}: {other['lesson'] or other['reasoning']}"
+            line = f"- {trade['closed_ts'][:10]}, exit {facts['exit_reason']}, {risk}, "
+            if by_agent and by_agent["lesson"]:
+                line += f"decision {by_agent['decision_quality']}: {by_agent['lesson']}"
+            else:
+                line += "no lesson from the ticker agent"
+            if opinion:
+                line += f"\n  {opinion}"
             lines.append(line)
         if not lines:
             return []

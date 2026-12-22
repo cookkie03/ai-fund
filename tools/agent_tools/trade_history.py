@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from agents.backend import ToolSpec
 from analysis.trade_results import trade_facts
+from storage.office.reviews import luca_opinion
 from tools import schemas
 
 if TYPE_CHECKING:
@@ -41,7 +42,8 @@ def add_trade_history_tools(
             if trade_id is not None:
                 row["agent_reason"] = trade["agent_reason"] or "not recorded"
                 row["portfolio_manager_reason"] = trade["decision_reason"] or "not recorded"
-                row["reviews"] = reviews
+                row["reviews"] = [by_agent] if by_agent else []
+                row["luca_opinion"] = luca_opinion(reviews) or "none"
             found.append(row)
         return {"found": len(found), "trades": found[:MAX_ROWS]}
 

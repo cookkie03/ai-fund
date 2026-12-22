@@ -28,6 +28,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `add_watchlist` / `remove_watchlist`: Manage watchlist symbols. `added_by` is set from `X-Actor`.
     - `add_dossier_note`: Add a signed ticker note (`ticker`, `text`); requires non-empty `Idempotency-Key` and `X-Actor` headers.
     - `decide_proposal`: Decide a ticker proposal (`proposal_id`, `action`: `accept`|`defer`|`reject`|`ask`, `reason`, `when` optional, `confirm: true`); requires `Idempotency-Key` and `X-Actor`.
+    - `review_trade`: Add Luca's review of a closed trade (`trade_id`, `decision_quality`: `good`|`mixed`|`poor`, `reasoning`, `lesson` optional, at most 300 characters). Only the cockpit can send it; a second one is a new version.
     - `upsert_annotation` / `strike_annotation`: Manage chart annotations (shared environment). `strike` marks them as struck without physical deletion.
     - `approve_order`: Approve a pending bracket order (requires `confirm: true`).
     - `reject_order`: Reject a pending order with a reason.
@@ -58,6 +59,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `/v1/read/portfolio`: Latest portfolio snapshot (`ts`, `equity`, `cash`, `positions`).
     - `/v1/read/orders?status=&limit=`: List orders with optional filters. `proposal_id` is the proposal behind the order (null for orders made by hand or before migration 017).
     - `/v1/read/order?id=`: Detailed order with draft and lifecycle events.
+    - `/v1/read/trade_reviews?trade_id=`: One closed trade with its facts, the reasons of the agent and of the Portfolio Manager, and every version of its reviews. 404 when the trade is open or unknown.
     - `/v1/read/trades?ticker=&status=&limit=`: Trade records with entry/exit fills and PnL. Besides the stored fields each trade has `pnl` (realized; open: null), `r_multiple`, `duration_s`, `proposed_by`, `exit_reason`, `stop_price`, `target_price`, `qty_remaining` (see §2.5).
     - `/v1/read/cycles?ticker=&status=&limit=`: Analysis cycles.
     - `/v1/read/cycle?id=`: Specific analysis cycle with full message audit trail.
