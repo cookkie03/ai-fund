@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
@@ -29,3 +30,19 @@ def trade_days(trade: Mapping[str, Any]) -> float:
     """Days between entry and exit of a closed trade."""
     opened, closed = (datetime.fromisoformat(str(trade[key]).replace("Z", "+00:00")) for key in ("opened_ts", "closed_ts"))
     return (closed - opened).total_seconds() / 86400
+
+
+def trade_facts(trade: Mapping[str, Any]) -> dict[str, Any]:
+    """The result of a closed trade as shown to the agents; what is not known says "unknown"."""
+    pnl = trade_pnl(trade)
+    # A placeholder stop (the real one was unreadable at entry) says nothing about the risk taken.
+    real_stop = all(event.get("stop_source") != "fallback" for event in json.loads(trade["events_json"]))
+    multiple = trade_r_multiple(trade, pnl) if real_stop else None
+    return {
+        "entry_price": trade["entry_price"],
+        "exit_price": trade["exit_price"] if trade["exit_price"] is not None else "unknown",
+        "exit_reason": trade["exit_reason"],
+        "pnl": round(pnl, 2) if pnl is not None else "unknown",
+        "multiple_of_initial_risk": round(multiple, 2) if multiple is not None else "unknown",
+        "days": round(trade_days(trade), 1),
+    }

@@ -565,16 +565,12 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 actor="user",
                 command_id="dev-note",
             )
-            tools["write_lesson"].execute(
-                ToolCall(
-                    id="lesson-aapl",
-                    name="write_lesson",
-                    args={
-                        "ticker": ticker,
-                        "text": "Wait for volume confirmation.",
-                        "exit_reason": "stop_loss",
-                    },
-                )
+            db.write_dossier_section(
+                ticker,
+                "lessons",
+                {"text": "Wait for volume confirmation.", "exit_reason": "stop_loss"},
+                f"ticker:{ticker}",
+                now.isoformat(),
             )
             db.write_dossier_section(
                 ticker,
