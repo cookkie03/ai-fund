@@ -90,7 +90,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟡 In corso
 
-- [ ] 🛠 **Pi Agent (#78)** — prova offline unita; cicli, Market Analyst e Bridge nella PR #105. Poi prova reale su Debian
+- [ ] 🛠 **Pi Agent (#78)** — prova offline unita; cicli, Market Analyst e Bridge uniti con la PR #105. Resta la prova reale su Debian
 - [ ] 🛠 **Refactoring e hardening del repo** — Track A e Track B (B1–B14 e trailing stop) completate su `refactor/61-repo-cleanup`; PR aperta verso `main`, in attesa di review e merge di Luca. Issue #61. → [[system/foundation/decision-log]]
 
 - [ ] 🛠 **Demo pubblica del cockpit su GitHub Pages** — build demo con toy data, `HashRouter`, base `/ai-fund/` e `DemoRuntimeClient` isolato dal Runtime; workflow di deploy da `main` e build demo in CI. In attesa di merge e prima pubblicazione; l'abilitazione di Pages con source «GitHub Actions» è manuale. → [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]] · [[system/foundation/decision-log]]

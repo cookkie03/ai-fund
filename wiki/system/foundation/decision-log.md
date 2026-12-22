@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Mappa di un'analisi: prima la versione piccola (issue #69)** | Percorso di una sola analisi, dai dati letti all'ordine, solo con ciò che il Runtime già salva e senza nuove librerie. Ciò che manca viene detto |
 | 2026-12-22 | **Pi come motore degli agenti (ADR 0010, issue #78)** | Solo il motore di Pi (`pi-agent-core`), un processo Node breve per ogni turno; gli strumenti restano in Python. L'impostazione `agent_harness` lascia aperta la strada al Pi completo. Il passaggio automatico a un altro modello è eliminato: se il modello non risponde il ciclo si rimanda; versione più semplice in #103 |
 | 2026-12-22 | **SQLite resta il database (issue #17)** | Con il carico dell'Ufficio è stato più veloce di PostgreSQL. Si riapre solo alle soglie misurate in `docs/research/sqlite-or-postgresql.md` |
 | 2026-12-22 | **Copie automatiche che si diradano nel tempo** | Più fitte per i giorni recenti, più rade per i mesi passati. Comprendono il file che apre le chiavi salvate; la cartella si sceglie sulla macchina Debian |
