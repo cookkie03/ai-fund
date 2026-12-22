@@ -23,7 +23,7 @@ KINDS: dict[str, tuple[str, list[str], list[str], str]] = {
     "prices_ohlcv": ("prices", ["yfinance"], ["equity.price.historical"], "Technical, Risk, price and market shock alerts, chart, Risk Gate context"),
     "news": ("news", ["alpaca"], ["news.company"], "Sentiment, Market, News page"),
     "fundamentals": ("fundamentals", ["yfinance"], ["equity.fundamental.metrics"], "Fundamental (`financials`)"),
-    "ratios": ("ratios", ["yfinance"], ["equity.fundamental.metrics"], "nobody yet"),
+    "ratios": ("ratios", ["yfinance"], ["equity.fundamental.metrics"], "Fundamental (`ratios`)"),
     "ratings": ("ratings", ["yfinance"], ["equity.estimates.consensus"], "Sentiment"),
     "insider": ("insider", ["sec"], ["equity.ownership.insider_trading"], "Sentiment"),
     "securities": ("securities", ["yfinance"], ["equity.profile"], "sector limits (Risk, Portfolio Manager), Portfolio page"),
@@ -60,11 +60,10 @@ GAPS = """\
 |---|---|---|---|
 | 1 | `fundamentals` holds the market capitalisation only | the Fundamental analyst has no balance sheet, income or cash flow | fetch `equity.fundamental.balance`, `.income`, `.cash` (keyless from `sec` or `yfinance`) |
 | 2 | Nasdaq, the only keyless macro calendar, does not rate the events | the keywords in the alert settings decide which ones wake the Market Analyst | check the real names and times (see data-acquisition.md) and tune the keywords |
-| 3 | the agents' `ratios` tool reads `fundamentals`, not the `ratios` table | the ratios we fetch every day never reach an agent | make the tool read the table, together with gap 1 |
-| 4 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
-| 5 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
-| 6 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
-| 7 | the `fx` vendor setting is ignored: rates always come from yfinance | a setting without effect | wire it or remove it |
+| 3 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
+| 4 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
+| 5 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
+| 6 | the `fx` vendor setting is ignored: rates always come from yfinance | a setting without effect | wire it or remove it |
 """
 
 
