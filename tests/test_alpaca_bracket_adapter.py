@@ -142,7 +142,7 @@ def test_market_clock_error_fails_closed():
         AlpacaBracketAdapter(_ClockDown()).is_market_open()
 
 
-def test_a_connection_error_does_not_name_the_broker_address(monkeypatch):
+def test_a_connection_error_does_not_name_the_broker_address(monkeypatch, caplog):
     """Agents read this text in their chats: it must not tell them which account is used."""
 
     def unreachable(self, *args, **kwargs):
@@ -153,4 +153,5 @@ def test_a_connection_error_does_not_name_the_broker_address(monkeypatch):
     # Same type as before: the order flow must still read it as "outcome unknown", not as a refusal.
     with pytest.raises(ConnectionError) as error:
         adapter.cancel("61e69015-8549-4bfd-b9c3-01e75843f47d")
-    assert "secret-broker" not in str(error.value)
+    assert str(error.value) == "Broker unreachable (ConnectionError)"
+    assert "secret-broker" in caplog.text  # the full error stays in the log

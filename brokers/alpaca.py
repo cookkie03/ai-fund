@@ -165,7 +165,7 @@ class _ReadTimeoutAdapter(HTTPAdapter):
             # The original text names the broker address, and agents read it in their chats.
             # The type stays the same: it says whether the outcome of an order is unknown.
             logger.warning("Broker connection failed: %s", exc)
-            raise type(exc)(f"The broker did not answer ({type(exc).__name__})") from None
+            raise type(exc)(f"Broker unreachable ({type(exc).__name__})") from None
 
 
 def _order(order: AlpacaOrder) -> Order:

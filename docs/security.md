@@ -65,7 +65,7 @@ Programs send `Authorization: Bearer <token>`. The engine creates two token file
 
 A missing or unknown token gets `401`. The read-only token on any other method gets `403` with `This token is read-only`.
 
-What the read-only token can see: positions, orders, chats, prompts and settings. Broker, LLM and vendor keys are never returned by any route, only their last 4 characters. Give it only to programs you trust with that information.
+What the read-only token can see: positions, orders, chats, prompts and settings, but not the address of the broker. Broker, LLM and vendor keys are never returned by any route, only their last 4 characters. Give it only to programs you trust with that information.
 
 A GET never changes accounts, orders or settings. Two reads need a note:
 
