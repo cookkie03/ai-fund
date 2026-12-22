@@ -551,7 +551,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 env.decide_proposal(
                     proposal["id"],
                     "defer",
-                    "Rivedere",
+                    "Review again",
                     (now + timedelta(days=3)).isoformat(),
                     "portfolio_manager",
                 )

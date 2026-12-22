@@ -50,6 +50,7 @@ function ActionButton({ a }: { a: NeedAction }) {
 export function NeedsYouList({
   items,
   loading,
+  missing,
   limit,
   viewAll,
   title = "Needs you",
@@ -59,6 +60,8 @@ export function NeedsYouList({
 }: {
   items: NeedItem[]
   loading?: boolean
+  /** Notice shown when part of the list could not be read: then an empty list does not say "nothing". */
+  missing?: React.ReactNode
   limit?: number
   viewAll?: React.ReactElement
   title?: string
@@ -67,7 +70,7 @@ export function NeedsYouList({
   bare?: boolean
 }) {
   const [tab, setTab] = React.useState<string>("all")
-  const count = (g: string) => items.filter((i) => g === "all" || i.group === g).length
+  const count = (g: string) => items.filter((i) => g === "all" || i.group === g).length || (missing ? "—" : 0)
   const LABEL: Record<string, string> = { all: "All", approve: "To approve", pm: "Waiting for PM", confirm: "To confirm", alerts: "Alerts" }
   const shown = items.filter((i) => tab === "all" || i.group === tab)
   const rows = limit ? shown.slice(0, limit) : shown
@@ -79,8 +82,9 @@ export function NeedsYouList({
         </TabsList>
       </Tabs>
       <div className="mt-3 flex flex-col">
+        {missing}
         {loading && [0, 1, 2].map((i) => <Skeleton key={i} className="my-2 h-12" />)}
-        {!loading && rows.length === 0 && (
+        {!loading && !missing && rows.length === 0 && (
           <Empty className="py-8"><EmptyHeader><EmptyTitle>Nothing needs you</EmptyTitle><EmptyDescription>Agents will ask here when they propose a trade or need a confirmation.</EmptyDescription></EmptyHeader></Empty>
         )}
         {rows.map((it, i) => {
@@ -105,7 +109,7 @@ export function NeedsYouList({
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{description ?? `${items.length} item${items.length === 1 ? "" : "s"}`}</CardDescription>
+        <CardDescription>{description ?? (missing && items.length === 0 ? "Some items could not be loaded" : `${items.length} item${items.length === 1 ? "" : "s"}`)}</CardDescription>
         {viewAll && <CardAction><Button variant="ghost" size="sm" nativeButton={false} render={viewAll}>View all</Button></CardAction>}
       </CardHeader>
       <CardContent>{body}</CardContent>

@@ -18,7 +18,7 @@ import { Delta } from "@/ds/identity/delta"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
-import { useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
+import { useAnnotations, useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { usePositions } from "@/features/portfolio/hooks"
 import { useProposals } from "@/features/dossier/hooks"
@@ -26,7 +26,8 @@ import { orderBucket, orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtPrice, fmtQty, fmtWhen } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { okData, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
+import { okData, readFailed, sourced } from "@/app/data/read"
 import { OrderFlow } from "@/app/data/capital"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { instrumentPath } from "@/app/routes"
@@ -62,6 +63,8 @@ export function MarketsPage() {
   const select = (t: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("t", t); return n }, { replace: true })
   const held = new Set((sourced(positions.data) ?? []).map((p) => p.ticker))
   const waiting = new Set((okData(proposals.data) ?? []).map((p) => p.ticker))
+  const drawings = useAnnotations(selected || null)
+  const badgeReads = { positions, proposals, drawings }
   const quote = (t: string) => {
     const i = symbols.indexOf(t)
     const b = (bars[i]?.data as { close: number }[] | undefined) ?? []
@@ -78,17 +81,21 @@ export function MarketsPage() {
     filled: allOrders.filter((o) => o.status === "filled").slice(0, 20),
   }
   const tradeRows = (trades.data ?? []).filter((t) => scope === "all" || t.ticker === selected).slice(0, 20)
+  // An unread list has no count: 0 would say that it is empty.
+  const count = (query: { data: unknown }, n: number) => (query.data === undefined ? "—" : n)
   const authors = [...new Set(levels.map((l) => l.author))]
 
   const watchlist = (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-col gap-2 p-4 pb-2">
-        <div className="flex items-baseline gap-2"><h2 className="flex-1 text-base font-medium">Watchlist</h2><span className="text-xs text-muted-foreground">{rows.length} · shared with agents</span></div>
+        <div className="flex items-baseline gap-2"><h2 className="flex-1 text-base font-medium">Watchlist</h2><span className="text-xs text-muted-foreground">{watch.data ? rows.length : "—"} · shared with agents</span></div>
         <div className="flex gap-2"><Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="h-8 min-w-0" /><Button variant="outline" size="icon-sm" aria-label="Add to watchlist" onClick={() => setAdding(true)} disabled={!connection.reachable}><PlusIcon /></Button></div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {watch.isPending && [0, 1, 2].map((i) => <Skeleton key={i} className="m-2 h-10" />)}
-        {!watch.isPending && rows.length === 0 && <Empty className="py-8"><EmptyHeader><EmptyTitle>The watchlist is empty</EmptyTitle><EmptyDescription>Add a symbol and say why to follow it: the agents analyse what is here.</EmptyDescription></EmptyHeader></Empty>}
+        {readFailed(watch) && <NotLoaded what="The watchlist" query={watch} />}
+        {watch.data?.length === 0 && <Empty className="py-8"><EmptyHeader><EmptyTitle>The watchlist is empty</EmptyTitle><EmptyDescription>Add a symbol and say why to follow it: the agents analyse what is here.</EmptyDescription></EmptyHeader></Empty>}
+        {!!watch.data?.length && rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No symbol matches the filter.</p>}
         {rows.map((w) => {
           const t = w.ticker.toUpperCase(), q = quote(t)
           return (
@@ -113,6 +120,7 @@ export function MarketsPage() {
             </div>
           )
         })}
+        {readFailed(watchActivity) && <p className="mt-3 border-t px-2 pt-3 text-xs text-muted-foreground">Recent activity could not be loaded.</p>}
         {(watchActivity.data ?? []).length > 0 && (
           <div className="mt-3 border-t pt-3">
             <div className="mb-1.5 flex items-baseline justify-between px-2"><span className="text-xs font-medium">Recent activity</span><span className="text-[11px] text-muted-foreground">who · why</span></div>
@@ -144,7 +152,7 @@ export function MarketsPage() {
 
   const drawingsPanel = (
     <div className="flex flex-col gap-3">
-      {authors.length === 0 && <p className="text-sm text-muted-foreground">No drawings yet. Draw on the chart to add yours: it is signed and streamed to the agents.</p>}
+      {authors.length === 0 && <p className="text-sm text-muted-foreground">{readFailed(drawings) ? "The drawings could not be loaded." : "No drawings yet. Draw on the chart to add yours: it is signed and streamed to the agents."}</p>}
       {authors.map((a) => (
         <div key={a} className={cn("flex flex-col gap-1.5", hidden.includes(a) && "opacity-50")}>
           <div className="flex items-center gap-2"><AgentAvatar actor={a} size="sm" /><span className="flex-1 text-sm font-medium">{resolveActor(a).name}</span><Button variant="ghost" size="xs" onClick={() => toggleHidden(a)}>{hidden.includes(a) ? "Show" : "Hide"}</Button></div>
@@ -164,12 +172,12 @@ export function MarketsPage() {
   const orderTable = (
     <Tabs value={dock} onValueChange={(v) => setDock(String(v))}>
       <div className="flex items-center gap-3">
-        <TabsList><TabsTrigger value="open">Open {groups.open.length}</TabsTrigger><TabsTrigger value="pending">Pending {groups.pending.length}</TabsTrigger><TabsTrigger value="filled">Filled {groups.filled.length}</TabsTrigger><TabsTrigger value="trades">Trades {tradeRows.filter((t) => !t.closed_ts).length}</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="open">Open {count(orders, groups.open.length)}</TabsTrigger><TabsTrigger value="pending">Pending {count(orders, groups.pending.length)}</TabsTrigger><TabsTrigger value="filled">Filled {count(orders, groups.filled.length)}</TabsTrigger><TabsTrigger value="trades">Trades {count(trades, tradeRows.filter((t) => !t.closed_ts).length)}</TabsTrigger></TabsList>
         <ToggleGroup value={[scope]} onValueChange={(v) => v[0] && setScope(v[0] as typeof scope)} variant="outline" size="sm" className="ml-auto"><ToggleGroupItem value="this">{selected || "This"}</ToggleGroupItem><ToggleGroupItem value="all">All</ToggleGroupItem></ToggleGroup>
       </div>
       {(["open", "pending", "filled"] as const).map((k) => (
         <TabsContent key={k} value={k}>
-          {groups[k].length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{k === "open" ? "No open order at the broker." : "Nothing here."}</p> : (
+          {readFailed(orders) ? <NotLoaded what="The orders" query={orders} /> : orders.isPending ? <Skeleton className="h-24" /> : groups[k].length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{k === "open" ? "No open order at the broker." : "Nothing here."}</p> : (
             <Table>
               <TableHeader><TableRow><TableHead>Order</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>{groups[k].map((o) => { const f = orderFigures(o); return (
@@ -185,7 +193,7 @@ export function MarketsPage() {
         </TabsContent>
       ))}
       <TabsContent value="trades">
-        {tradeRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No trades.</p> : (
+        {readFailed(trades) ? <NotLoaded what="The trades" query={trades} /> : trades.isPending ? <Skeleton className="h-24" /> : tradeRows.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No trades.</p> : (
           <Table>
             <TableHeader><TableRow><TableHead>Trade</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Entry → exit</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
             <TableBody>{tradeRows.map((t) => (
@@ -209,6 +217,7 @@ export function MarketsPage() {
     return (
       <div className="flex flex-col gap-4 p-4">
         <PageAlerts />
+        <MissingReads reads={{ watchlist: watch, ...badgeReads }} />
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4">{symbols.map((t) => { const q = quote(t); return <Button key={t} variant={t === selected ? "secondary" : "outline"} size="sm" className="h-auto shrink-0 flex-col items-start py-1.5" onClick={() => select(t)}><span>{t}</span>{q.chg !== null && <Delta value={q.chg} className="text-xs" />}</Button> })}</div>
         {header}
         {selected && <MarketChart symbol={selected} height={340} compact hiddenAuthors={hidden} focus={focus} onLevels={(l, s) => { setLevels(l); setStrike(() => s) }} />}
@@ -222,7 +231,7 @@ export function MarketsPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="px-4 pt-3 empty:hidden"><PageAlerts /></div>
+      <div className="flex flex-col gap-3 px-4 pt-3 empty:hidden"><PageAlerts /><MissingReads reads={badgeReads} /></div>
       <div className="flex min-h-0 flex-1">
         <aside className="flex w-68 shrink-0 flex-col border-r">{watchlist}</aside>
         <section className="flex min-w-0 flex-1 flex-col">
@@ -234,7 +243,7 @@ export function MarketsPage() {
         </section>
         <aside className="hidden w-74 shrink-0 flex-col border-l xl:flex">
           <Tabs defaultValue="drawings" className="flex min-h-0 flex-1 flex-col p-4">
-            <TabsList><TabsTrigger value="drawings">Drawings {levels.length}</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
+            <TabsList><TabsTrigger value="drawings">Drawings {count(drawings, levels.length)}</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
             <TabsContent value="drawings" className="mt-3 min-h-0 overflow-y-auto">{drawingsPanel}</TabsContent>
             <TabsContent value="activity" className="mt-3 min-h-0 overflow-y-auto">{activityPanel}</TabsContent>
           </Tabs>
@@ -249,11 +258,12 @@ function MarketsActivity({ symbol }: { symbol: string }) {
   const cycles = useCycles(symbol || null)
   const list = cycles.data ?? []
   const running = list.find((c) => !c.closed_ts)
+  if (readFailed(cycles)) return <NotLoaded what="The analyses" query={cycles} />
   return (
     <div className="flex flex-col gap-3">
       {running && <div className="rounded-xl p-3 ring-1 ring-border"><span className="flex items-center gap-2 text-sm font-medium"><span className="size-1.5 rounded-full bg-success ds-breathe" />Running now</span><span className="text-xs text-muted-foreground">Analysis #{running.id} · since {fmtWhen(running.opened_ts)}</span></div>}
       {list.filter((c) => c.closed_ts).slice(0, 5).map((c) => <div key={c.id} className="flex flex-col text-sm"><span>Analysis #{c.id}{c.outcome ? ` · ${c.outcome}` : ""}</span><span className="text-xs text-muted-foreground">{fmtWhen(c.closed_ts)}</span></div>)}
-      {!list.length && <p className="text-sm text-muted-foreground">No analyses of {symbol} yet.</p>}
+      {cycles.data && !list.length && <p className="text-sm text-muted-foreground">No analyses of {symbol} yet.</p>}
       {symbol && <Button variant="ghost" size="xs" className="self-start" nativeButton={false} render={<Link to={instrumentPath(symbol)} />}>Full timeline in the instrument</Button>}
     </div>
   )

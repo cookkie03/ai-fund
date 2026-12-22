@@ -33,6 +33,7 @@ const SEVERITY: Record<NotificationSeverity, { label: string; badge: Tone; dot: 
  */
 export function NotificationsPopover({
   items,
+  failed,
   onRead,
   onReadAll,
   disabled,
@@ -41,6 +42,8 @@ export function NotificationsPopover({
   size = "icon-sm",
 }: {
   items: NotificationItem[]
+  /** The inbox could not be read: say so instead of "all caught up". */
+  failed?: boolean
   onRead?: (id: string) => void
   onReadAll?: () => void
   disabled?: boolean
@@ -69,7 +72,7 @@ export function NotificationsPopover({
           ))}
         </ToggleGroup>
         <ScrollArea className="max-h-96 border-t">
-          {shown.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted-foreground">You're all caught up.</p>}
+          {shown.length === 0 && <p className="px-4 py-8 text-center text-sm text-muted-foreground">{failed ? "The notifications could not be loaded." : "You're all caught up."}</p>}
           {shown.map((n, i) => {
             const s = SEVERITY[n.severity]
             return (

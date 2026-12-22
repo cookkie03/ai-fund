@@ -25,7 +25,8 @@ import { PERIOD_LABEL, useChat, useChatTopics, useToolCalls, useUsage, type Usag
 import { useProposals } from "@/features/dossier/hooks"
 import { useCycles } from "@/lib/runtime/hooks"
 import { fmtAge, fmtMoney, fmtVolume, fmtWhen, parseTs } from "@/lib/format"
-import { okData, sourced } from "@/app/data/read"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { okData, readFailed, sourced } from "@/app/data/read"
 import { cn } from "cn"
 
 const PERIODS: UsagePeriod[] = ["today", "7d", "30d"]
@@ -92,7 +93,7 @@ export function AgentDetailPage() {
         {[
           ["Cost today", m?.usage ? fmtMoney(m.usage.cost) : "—", m?.budget ? `of ${fmtMoney(m.budget)} daily budget` : undefined, !!(m?.usage && m.budget && m.usage.cost > m.budget)],
           ["Tokens today", m?.usage ? `${fmtVolume(m.usage.tokens_in)} in · ${fmtVolume(m.usage.tokens_out)} out` : "—", undefined, false],
-          ["Tool calls", tools.data?.source === "unavailable" ? "—" : String(calls.length), failures ? `${failures} failed` : tools.data?.source === "unavailable" ? "Not exposed yet" : "None failed", failures > 0],
+          ["Tool calls", sourced(tools.data) ? String(calls.length) : "—", failures ? `${failures} failed` : readFailed(tools) ? "Not available" : sourced(tools.data) ? "None failed" : undefined, failures > 0],
           ["Last activity", m?.lastActivity ? fmtAge(parseTs(m.lastActivity)) : "—", undefined, false],
         ].map(([k, v, d, warn]) => (
           <Card key={String(k)} size="sm"><CardHeader><CardDescription>{k}</CardDescription><CardTitle className="text-base font-semibold tabular-nums">{loading ? <Skeleton className="h-5 w-16" /> : v}</CardTitle>{d && (k === "Tool calls" && failures ? <button type="button" className="justify-self-start text-xs text-warning hover:underline" onClick={() => setTab("tools", { filter: "errors" })}>{d}</button> : <span className={cn("text-xs", warn ? "text-warning" : "text-muted-foreground")}>{d}</span>)}</CardHeader></Card>
@@ -104,14 +105,14 @@ export function AgentDetailPage() {
         <TabsContent value="activity" className="mt-4"><Activity agent={agent} ticker={ticker} pm={pm} /></TabsContent>
         <TabsContent value="conversations" className="mt-4"><Conversations agent={agent} mobile={mobile} onMessage={message} /></TabsContent>
         <TabsContent value="tools" className="mt-4">
-          <ToolCalls loading={tools.isPending} note={tools.data?.source === "unavailable" ? tools.data.note : null} calls={calls} errorsOnly={params.get("filter") === "errors"} onFilter={(e) => setTab("tools", e ? { filter: "errors" } : {})} />
+          {readFailed(tools) ? <NotLoaded what="The tool calls" query={tools} className="border py-8" /> : <ToolCalls loading={tools.isPending} calls={calls} errorsOnly={params.get("filter") === "errors"} onFilter={(e) => setTab("tools", e ? { filter: "errors" } : {})} />}
         </TabsContent>
         <TabsContent value="costs" className="mt-4 flex flex-col gap-4">
           <ToggleGroup value={[period]} onValueChange={(v) => v[0] && setPeriod(v[0] as UsagePeriod)} variant="outline" size="sm" className="self-start" aria-label="Period">
             {PERIODS.map((p) => <ToggleGroupItem key={p} value={p}>{PERIOD_LABEL[p]}</ToggleGroupItem>)}
           </ToggleGroup>
-          {usageQ.isPending ? <Skeleton className="h-24" /> : !usage ? (
-            <Empty className="border py-8"><EmptyHeader><EmptyTitle>Costs are not exposed yet</EmptyTitle><EmptyDescription>Tokens and costs for this agent show here once the Runtime exposes them.</EmptyDescription></EmptyHeader></Empty>
+          {usageQ.isPending ? <Skeleton className="h-24" /> : readFailed(usageQ) ? <NotLoaded what="The costs" query={usageQ} className="border py-8" /> : !usage ? (
+            <Empty className="border py-8"><EmptyHeader><EmptyTitle>No costs in this period</EmptyTitle><EmptyDescription>Tokens and costs show here once this agent calls a model.</EmptyDescription></EmptyHeader></Empty>
           ) : (
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
               {[["Cost", fmtMoney(usage.cost), budget ? `of ${fmtMoney(budget)} budget · ${Math.round((usage.cost / budget) * 100)}%` : "No budget set"], ["Model calls", usage.calls ? String(usage.calls) : "—"], ["Tokens in", fmtVolume(usage.tokens_in)], ["Tokens out", fmtVolume(usage.tokens_out)]].map(([k, v, d]) => (
@@ -137,7 +138,7 @@ function Activity({ agent, ticker, pm }: { agent: string; ticker: string | null;
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="flex min-w-0 flex-col gap-3">
         <h2 className="text-base font-medium">Tasks</h2>
-        {!ticker ? <AgentTasks agent={agent} /> : cycles.isPending ? <Skeleton className="h-32" /> : recent.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (
+        {!ticker ? <AgentTasks agent={agent} /> : cycles.isPending ? <Skeleton className="h-32" /> : readFailed(cycles) ? <NotLoaded what="The tasks" query={cycles} /> : recent.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (
           <div className="flex flex-col">
             {recent.map((c, i) => {
               const s = CYCLE[c.status] ?? { label: c.status, tone: "outline" as Tone }
@@ -154,7 +155,7 @@ function Activity({ agent, ticker, pm }: { agent: string; ticker: string | null;
       </section>
       <section className="flex min-w-0 flex-col gap-3">
         <div className="flex items-baseline justify-between"><h2 className="text-base font-medium">{pm ? "Proposals in its queue" : "Proposals to the PM"}</h2><Link to={PATH.decisions} className="text-xs text-muted-foreground hover:text-foreground hover:underline">Decisions</Link></div>
-        {proposals.isPending ? <Skeleton className="h-32" /> : mine.length === 0 ? <p className="text-sm text-muted-foreground">{pm ? "No proposal is waiting." : "No proposals yet."}</p> : (
+        {proposals.isPending ? <Skeleton className="h-32" /> : readFailed(proposals) ? <NotLoaded what="The proposals" query={proposals} /> : mine.length === 0 ? <p className="text-sm text-muted-foreground">{pm ? "No proposal is waiting." : "No proposals yet."}</p> : (
           <div className="flex flex-col">
             {mine.slice(0, 8).map((p, i) => (
               <Link key={p.id} to={instrumentPath(p.ticker)} className={cn("flex items-center gap-3 py-2.5 hover:bg-muted/50", i > 0 && "border-t")}>
@@ -179,7 +180,7 @@ function Conversations({ agent, mobile, onMessage }: { agent: string; mobile: bo
   const chat = useChat(agent, topic)
   const messages = useMemo(() => (chat.data ?? []).map((x) => ({ id: String(x.id), actor: x.author, text: x.text, time: fmtWhen(x.ts) })), [chat.data])
   if (topicsQ.isPending) return <Skeleton className="h-48" />
-  if (topicsQ.isError) return <Empty className="border py-8"><EmptyHeader><EmptyTitle>Couldn't load the conversations</EmptyTitle><EmptyDescription>The Runtime did not answer for this agent's chats. They come back on the next refresh.</EmptyDescription></EmptyHeader></Empty>
+  if (readFailed(topicsQ)) return <NotLoaded what="The conversations" query={topicsQ} className="border py-8" />
   if (topics.length === 0) return <Empty className="border py-8"><EmptyHeader><EmptyTitle>No conversations yet</EmptyTitle><EmptyDescription>What this agent receives and sends shows here.</EmptyDescription></EmptyHeader></Empty>
   return (
     <div className={cn("grid gap-4", !mobile && "grid-cols-[16rem_1fr]")}>
@@ -193,16 +194,15 @@ function Conversations({ agent, mobile, onMessage }: { agent: string; mobile: bo
         {topicsQ.data?.source === "derived" && <p className="px-3 pt-2 text-xs text-muted-foreground">List rebuilt from recent cycles and the watchlist.</p>}
       </div>
       <div className="flex min-w-0 flex-col gap-4 rounded-xl border p-4">
-        {chat.isPending ? <Skeleton className="h-40" /> : messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages in this conversation.</p> : <ChatThread messages={messages} />}
+        {chat.isPending ? <Skeleton className="h-40" /> : readFailed(chat) ? <NotLoaded what="The messages" query={chat} /> : messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages in this conversation.</p> : <ChatThread messages={messages} />}
         <div className="flex items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground">Read-only: you write to agents through the Assistant.<Button variant="outline" size="sm" onClick={onMessage}><MessageSquareIcon />Message</Button></div>
       </div>
     </div>
   )
 }
 
-function ToolCalls({ loading, note, calls, errorsOnly, onFilter }: { loading: boolean; note: string | null; calls: { id: number; tool: string; status: "running" | "ok" | "error"; ts: string; duration_ms: number | null; params: unknown; result: unknown; error: string | null; compacted: { params: boolean; result: boolean } }[]; errorsOnly: boolean; onFilter: (errors: boolean) => void }) {
+function ToolCalls({ loading, calls, errorsOnly, onFilter }: { loading: boolean; calls: { id: number; tool: string; status: "running" | "ok" | "error"; ts: string; duration_ms: number | null; params: unknown; result: unknown; error: string | null; compacted: { params: boolean; result: boolean } }[]; errorsOnly: boolean; onFilter: (errors: boolean) => void }) {
   if (loading) return <Skeleton className="h-48" />
-  if (note) return <Empty className="border py-8"><EmptyHeader><EmptyTitle>Tool calls are not exposed yet</EmptyTitle><EmptyDescription>Each call with its input and output shows here once the Runtime exposes them.</EmptyDescription></EmptyHeader></Empty>
   const shown = errorsOnly ? calls.filter((c) => c.status === "error") : calls
   const errors = calls.filter((c) => c.status === "error").length
   return (

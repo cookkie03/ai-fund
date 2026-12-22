@@ -12,6 +12,7 @@ import { ToneBadge, type Tone } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
+import { MissingReads } from "@/app/data/not-loaded"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
 import { OperationalTimeline } from "@/app/timeline/operational-timeline"
@@ -38,7 +39,7 @@ export function AgentsPage() {
   const tab = params.get("tab") ?? "team"
   const [period, setPeriod] = useState<UsagePeriod>("today")
   const [assign, setAssign] = useState<Member | null>(null)
-  const { members, loading, usageLoading, usageAvailable, notes } = useTeam(period)
+  const { members, loading, usageLoading, usageAvailable, notes, reads, agentsKnown } = useTeam(period)
 
   const count = (s: string) => members.filter((m) => m.status === s).length
   const cost = members.reduce((a, m) => a + (m.usage?.cost ?? 0), 0)
@@ -53,6 +54,7 @@ export function AgentsPage() {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageAlerts />
+      <MissingReads reads={reads} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Agents</h1>
@@ -65,7 +67,7 @@ export function AgentsPage() {
 
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[["Working", count("working")], ["Waiting", count("waiting")], ["Idle", count("idle")]].map(([k, v]) => (
-          <Card key={k} size="sm"><CardHeader><CardDescription>{k}</CardDescription><CardTitle className="text-xl font-semibold tabular-nums">{loading ? <Skeleton className="h-6 w-8" /> : v}</CardTitle></CardHeader></Card>
+          <Card key={k} size="sm"><CardHeader><CardDescription>{k}</CardDescription><CardTitle className="text-xl font-semibold tabular-nums">{loading ? <Skeleton className="h-6 w-8" /> : agentsKnown ? v : "—"}</CardTitle></CardHeader></Card>
         ))}
         <Card size="sm">
           <CardHeader>
@@ -93,7 +95,7 @@ export function AgentsPage() {
 
           <section className="flex flex-col gap-3">
             <div className="flex items-baseline justify-between"><h2 className="text-base font-medium">Instrument desks</h2><span className="hidden text-xs text-muted-foreground sm:inline">One agent per instrument, reporting to the Portfolio Manager</span></div>
-            {loading ? <Skeleton className="h-48" /> : desks.length === 0 ? (
+            {loading ? <Skeleton className="h-48" /> : !agentsKnown ? <p className="text-sm text-muted-foreground">The desks could not be loaded.</p> : desks.length === 0 ? (
               <Empty className="py-8"><EmptyHeader><EmptyTitle>No desks yet</EmptyTitle><EmptyDescription>A desk opens when an instrument joins the watchlist.</EmptyDescription></EmptyHeader></Empty>
             ) : mobile ? (
               <div className="flex flex-col">{desks.map((m, i) => <MemberRow key={m.name} m={m} first={i === 0} />)}</div>
@@ -134,7 +136,7 @@ export function AgentsPage() {
         <TabsContent value="queue" className="mt-4 flex flex-col gap-6">
           <section className="flex flex-col gap-3">
             <h2 className="text-base font-medium">Running now</h2>
-            {running.length === 0 ? <p className="text-sm text-muted-foreground">No agent is working right now.</p> : (
+            {running.length === 0 ? <p className="text-sm text-muted-foreground">{loading ? "Loading…" : agentsKnown ? "No agent is working right now." : "The state of the agents could not be loaded."}</p> : (
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {running.map((m) => (
                   <Link key={m.name} to={agentPath(m.name)} className="flex items-start gap-3 rounded-xl border p-4 hover:bg-muted">

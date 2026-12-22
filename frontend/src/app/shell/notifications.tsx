@@ -3,6 +3,7 @@ import { NotificationsPopover, type NotificationItem, type NotificationSeverity 
 import { useInbox, useCommand } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtWhen } from "@/lib/format"
+import { readFailed } from "@/app/data/read"
 import { PATH, settingsPath } from "@/app/routes"
 
 const SEVERITY: Record<string, NotificationSeverity> = { risk: "critical", halt: "critical", approval: "review", alert: "review", agent_error: "review" }
@@ -26,6 +27,7 @@ export function Notifications({ size }: { size?: "icon-sm" | "icon" }) {
     <NotificationsPopover
       size={size}
       items={items}
+      failed={readFailed(inbox)}
       disabled={!connection.reachable || markRead.isPending}
       onRead={(id) => markRead.mutate({ item_id: Number(id) })}
       onReadAll={() => items.filter((i) => i.unread).forEach((i) => markRead.mutate({ item_id: Number(i.id) }))}

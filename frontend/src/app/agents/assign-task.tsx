@@ -12,7 +12,7 @@ import { isSymbol } from "@/lib/format"
 
 /**
  * Assign task (DECISIONS §17 AD7): what, on which instrument, when. It joins the agent's queue, one task at a time.
- * Repeat and "run now" need the Runtime (enqueue_task takes a time only), so they are shown off with the reason.
+ * Without a time the task is due at once and starts at the next free slot; with one it runs once. There is no repeat.
  */
 export function AssignTaskDialog({ agent, ticker: fixedTicker, open, onOpenChange }: { agent: string | null; ticker?: string | null; open: boolean; onOpenChange: (o: boolean) => void }) {
   const { connection } = useRuntime()
@@ -47,7 +47,7 @@ export function AssignTaskDialog({ agent, ticker: fixedTicker, open, onOpenChang
             <ToggleGroupItem value="at">At a time</ToggleGroupItem>
           </ToggleGroup>
           {when === "at" && <Input type="datetime-local" aria-label="Time" value={at} onChange={(e) => setAt(e.target.value)} />}
-          <FieldDescription>Run now and Repeat need the Runtime (not exposed yet).</FieldDescription>
+          <FieldDescription>{when === "next" ? "It starts as soon as the agents are free." : "In your time zone. It runs once."}</FieldDescription>
         </Field>
         {!connection.reachable && <p className="text-sm text-muted-foreground">Runtime unreachable: tasks can be added as soon as it answers.</p>}
       </div>

@@ -26,14 +26,15 @@ import { useDossier, useDossierHistory, useProposals } from "@/features/dossier/
 import { usePositions } from "@/features/portfolio/hooks"
 import { useTimeline } from "@/features/timeline/hooks"
 import { timelineView } from "@/app/timeline/events"
-import { useBars, useCommand, useCycles, useOrders, useWatchlist } from "@/lib/runtime/hooks"
+import { useAnnotations, useBars, useCommand, useCycles, useOrders, useWatchlist } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { useBridge } from "@/features/bridge/state"
 import { orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtDay, fmtPrice, fmtQty, fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { okData, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
+import { okData, readFailed, sourced } from "@/app/data/read"
 import { ExitsFlow, OrderFlow, SellFlow, useCapitalOff } from "@/app/data/capital"
 import { toDsProposal } from "@/app/data/needs-you"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
@@ -59,6 +60,7 @@ export function InstrumentPage() {
   const watchlist = useWatchlist()
   const timelineQ = useTimeline({ ticker: symbol })
   const bars = useBars(symbol, "1d", 5)
+  const drawings = useAnnotations(symbol)
   const [tab, setTab] = useState("overview")
   const [sell, setSell] = useState(false)
   const [exits, setExits] = useState(false)
@@ -70,6 +72,7 @@ export function InstrumentPage() {
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const capitalOff = useCapitalOff()
 
+  const reads = { "investment state": dossierQ, "its versions": historyQ, position: positions, proposals, analyses: cycles, orders, "tasks and alerts": timelineQ, drawings }
   const d = okData(dossierQ.data)
   const pos = (sourced(positions.data) ?? []).find((p) => p.ticker === symbol) ?? null
   // Say only what was read: an unread position is not "not in portfolio", and the watchlist is checked.
@@ -129,7 +132,7 @@ export function InstrumentPage() {
         <CardContent className="flex flex-col gap-2.5">{SPECIALISTS.map((a) => { const f = byAgent(a)[0]; return <div key={a} className="flex items-start gap-2 text-sm"><AgentAvatar actor={a} size="sm" /><span className="min-w-0 flex-1"><span className="font-medium">{resolveActor(a).name}</span><span className="block truncate text-muted-foreground">{f ? f.text : "No section yet"}</span></span>{f?.status === "stale" && <ToneBadge tone="warning">Stale</ToneBadge>}</div> })}</CardContent></Card>) },
     { id: "next", node: (
       <Card size="sm"><CardHeader><CardTitle>Next up</CardTitle><CardDescription>Scheduled checks and market events</CardDescription></CardHeader>
-        <CardContent className="flex flex-col gap-2 text-sm">{timeline.filter((e) => e.planned ?? e.ts > Date.now()).sort((x, y) => x.ts - y.ts).slice(0, 4).map((e) => <span key={e.id} className="flex gap-2"><span className="w-16 text-muted-foreground tabular-nums">{fmtDay(new Date(e.ts).toISOString())}</span>{e.title}</span>)}{!timeline.some((e) => e.planned ?? e.ts > Date.now()) && <span className="text-muted-foreground">Nothing scheduled.</span>}<Button variant="ghost" size="xs" className="self-start" onClick={() => setTab("timeline")}>Full timeline</Button></CardContent></Card>) },
+        <CardContent className="flex flex-col gap-2 text-sm">{timeline.filter((e) => e.planned ?? e.ts > Date.now()).sort((x, y) => x.ts - y.ts).slice(0, 4).map((e) => <span key={e.id} className="flex gap-2"><span className="w-16 text-muted-foreground tabular-nums">{fmtDay(new Date(e.ts).toISOString())}</span>{e.title}</span>)}{!timeline.some((e) => e.planned ?? e.ts > Date.now()) && <span className="text-muted-foreground">{timelineQ.isPending ? "Loading…" : readFailed(timelineQ) ? "The schedule could not be loaded." : "Nothing scheduled."}</span>}<Button variant="ghost" size="xs" className="self-start" onClick={() => setTab("timeline")}>Full timeline</Button></CardContent></Card>) },
     { id: "fit", node: (
       <Card size="sm"><CardHeader><CardTitle>Portfolio fit</CardTitle><CardDescription>How it sits in the fund</CardDescription></CardHeader>
         <CardContent className="grid grid-cols-3 gap-3 text-sm"><div><span className="text-xs text-muted-foreground">Weight</span><div className="font-medium tabular-nums">{pct(pos?.weight ?? d?.portfolio.position_weight)}</div></div><div><span className="text-xs text-muted-foreground">Sector</span><div className="font-medium">{pos?.sector ?? d?.identity.sector ?? "—"}</div></div><div><span className="text-xs text-muted-foreground">Sector exposure</span><div className="font-medium tabular-nums">{pct(d?.portfolio.sector_exposure)}</div></div></CardContent></Card>) },
@@ -141,6 +144,7 @@ export function InstrumentPage() {
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <PageAlerts />
+      <MissingReads reads={reads} />
       <div className="flex flex-wrap items-baseline gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">{symbol}</h1>
         <span className="text-sm text-muted-foreground">{d?.identity.name ?? ""}</span>
@@ -154,15 +158,15 @@ export function InstrumentPage() {
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
             <TabsList><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="analysis">Analysis</TabsTrigger><TabsTrigger value="chart">Chart</TabsTrigger><TabsTrigger value="timeline">Timeline</TabsTrigger></TabsList>
             <TabsContent value="overview" className="mt-4">
-              {dossierQ.isPending ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div> : <Mosaic tiles={tiles} storageKey="aifund.instrument.overview" />}
+              {dossierQ.isPending ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div> : readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Mosaic tiles={tiles} storageKey="aifund.instrument.overview" />}
             </TabsContent>
-            <TabsContent value="analysis" className="mt-4"><Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} /></TabsContent>
+            <TabsContent value="analysis" className="mt-4">{readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} />}</TabsContent>
             <TabsContent value="chart" className="mt-4 flex flex-col gap-4">
               <MarketChart symbol={symbol} height={460} hiddenAuthors={hidden} focus={focus} onLevels={(l) => setLevels(l)} />
               <Card>
                 <CardHeader><CardTitle>Levels</CardTitle><CardDescription>Every level drawn on the chart, by author</CardDescription></CardHeader>
                 <CardContent className="px-0">
-                  {levels.length === 0 ? <p className="px-6 text-sm text-muted-foreground">No levels drawn yet.</p> : (
+                  {levels.length === 0 ? <p className="px-6 text-sm text-muted-foreground">{readFailed(drawings) ? "The levels could not be loaded." : "No levels drawn yet."}</p> : (
                     <Table>
                       <TableHeader><TableRow><TableHead className="pl-6">Level</TableHead><TableHead className="text-right">Price</TableHead><TableHead className="text-right">From price</TableHead><TableHead>Author</TableHead><TableHead>When</TableHead><TableHead className="pr-6" /></TableRow></TableHeader>
                       <TableBody>{levels.map((l) => (

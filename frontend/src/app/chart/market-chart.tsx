@@ -7,6 +7,7 @@ import { Separator } from "@/ds/ui/separator"
 import { Skeleton } from "@/ds/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { ChartView, type PriceMark } from "@/features/chart/chart-view"
+import { readFailed } from "@/app/data/read"
 import { chartAuthor } from "@/features/chart/chart-colors"
 import { INDICATORS, KIND_LABEL, TIMEFRAMES, TOOLBAR_KINDS, fromAnnotation, loadPrefs, savePrefs, toRuntimeDrawing, type ChartDrawing, type IndicatorId } from "@/features/chart/chart-state"
 import { orderBucket, orderFigures } from "@/lib/orders"
@@ -136,7 +137,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
       </div>
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
         {barsQ.isPending ? <Skeleton className="absolute inset-0" /> : bars.length === 0 ? (
-          <div className="absolute inset-0 grid place-items-center rounded-xl bg-muted p-6 text-center text-sm text-muted-foreground">{connection.reachable ? `No bars for ${symbol} yet.` : "Bars come from the Runtime: the chart loads as soon as it is reachable."}</div>
+          <div className="absolute inset-0 grid place-items-center rounded-xl bg-muted p-6 text-center text-sm text-muted-foreground">{connection.reachable ? (readFailed(barsQ) ? `The bars of ${symbol} could not be loaded.` : `No bars for ${symbol} yet.`) : "Bars come from the Runtime: the chart loads as soon as it is reachable."}</div>
         ) : (
           <ChartView
             key={symbol}
