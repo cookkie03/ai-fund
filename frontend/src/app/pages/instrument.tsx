@@ -96,7 +96,7 @@ export function InstrumentPage() {
       out.push({ id: `o${o.id}`, ts: parseTs(o.created_ts) ?? 0, kind: "order", highlight: true, title: `${o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} ${fmtQty(f.qty)} @ ${f.entry !== null ? `$${fmtPrice(f.entry)}` : "market"}`, detail: `Order #${o.id}`, status: { label: STATUS_LABEL[o.status] ?? o.status, tone: o.status === "filled" ? "success" : "outline" } })
     }
     // Orders, analyses and decisions come from their own reads above; the timeline adds the queue, the alerts and the calendar.
-    out.push(...(stored?.events ?? []).filter((e) => e.kind === "task" || e.kind === "alert" || e.kind === "market"))
+    out.push(...(stored?.events ?? []).filter((e) => e.kind === "task" || e.kind === "alert" || e.kind === "market" || e.kind === "lesson"))
     for (const c of d?.thesis?.catalysts ?? []) if (c.date) out.push({ id: `cat${c.text}`, ts: parseTs(c.date) ?? 0, kind: "market", title: c.text })
     return out
   }, [d, historyQ.data, cycles.data, orders.data, stored, symbol])

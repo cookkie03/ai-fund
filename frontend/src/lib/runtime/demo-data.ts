@@ -523,6 +523,7 @@ function timeline(ticker: string | null, agent: string | null) {
     { kind: "price", tickers: [...new Set([...held, ...state.watch])].sort(), settings: { enabled: true, atr_k: 2, volume_multiplier: 2, volume_sessions: 20, level_distance_d: 0.5, gap_g: 1, cooldown_hours: 3 } },
     { kind: "earnings", tickers: held, settings: { enabled: true, window_days: 3 } },
     { kind: "calendar", tickers: [], settings: { enabled: true, countries: "United States", importance_min: "high", keywords: "CPI, FOMC, Payrolls, GDP", lead_minutes: 30 } },
+    { kind: "market", tickers: [], settings: { enabled: true, thresholds: { SPY: 0.02, TLT: 0.015 } } },
   ];
   return {
     now: iso(NOW),
@@ -1031,8 +1032,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
           { name: "retention", last_run_ts: iso(NOW - DAY), last_status: "ok", last_error: null, next_run_ts: iso(NOW + 6 * HOUR) },
         ],
         errors: [], sse_clients: 0,
-        broker: { ok: false, detail: "Demo: no broker is connected." },
-        llm: { ok: false, detail: "Demo: no model endpoint is called." },
+        broker: { ok: null, detail: "Demo: no broker is connected." },
+        llm: { ok: null, detail: "Demo: no model endpoint is called." },
       };
     case "backups":
       return [

@@ -31,7 +31,8 @@ export type PlannedItem = {
 }
 
 /** An alert rule in force. It has no time: nobody knows when its condition will be met. */
-export type ArmedRule = { kind: "price" | "earnings" | "calendar"; tickers: string[]; settings: Row }
+export type ArmedRule = { kind: (typeof RULE_KINDS)[number]; tickers: string[]; settings: Row }
+const RULE_KINDS = ["price", "earnings", "calendar", "market"] as const
 
 /** `GET /v1/read/timeline?ticker=&agent=&limit=` */
 export type TimelineRead = { past: PastEvent[]; planned: PlannedItem[]; armed: ArmedRule[] }
@@ -66,7 +67,7 @@ export function fetchTimeline(client: RuntimeClient, params: { ticker?: string; 
           reason: str(r.reason),
           attempts: num(r.attempts) ?? 0,
         })),
-        armed: arr(d.armed).flatMap((r) => (r.kind === "price" || r.kind === "earnings" || r.kind === "calendar" ? [{ kind: r.kind, tickers: strs(r.tickers), settings: obj(r.settings) ?? {} }] : [])),
+        armed: arr(d.armed).flatMap((r) => RULE_KINDS.filter((k) => k === r.kind).map((kind) => ({ kind, tickers: strs(r.tickers), settings: obj(r.settings) ?? {} }))),
       }
     },
     async () => ({ source: "unavailable", note: "The Runtime does not expose the timeline yet." }),
