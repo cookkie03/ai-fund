@@ -20,8 +20,8 @@ from storage.auth import (
     SESSION_COOKIE_NAME,
     AuthStore,
     ensure_internal_token,
+    ensure_read_only_token,
     handle_reset_password,
-    read_internal_token,
 )
 from storage.control import ControlStore
 
@@ -57,7 +57,8 @@ def create_app(
     """Create configured FastAPI application exposing Command, Read, and Event ports.
 
     Auth: all ``/v1/*`` routes (except ``/v1/auth/*``) require a valid session
-    cookie or the internal Bearer token.  ``/healthz`` is unauthenticated for
+    cookie or a Bearer token: the internal one, or the read-only one
+    (``<data_dir>/read-only-token``) for GET requests.  ``/healthz`` is unauthenticated for
     the Docker healthcheck.  The internal token is generated at first start and
     stored at ``<data_dir>/internal-token`` (0600); the CLI reads it when
     ``AI_FUND_API_TOKEN`` is not set.
@@ -81,10 +82,8 @@ def create_app(
     auth_store = AuthStore(dd / "control.db")
 
     # Internal Bearer token for the CLI: generated at first start, 0600.
-    if token is None:
-        token = read_internal_token(dd)
-    if token is None:
-        token = ensure_internal_token(dd)
+    token = token or ensure_internal_token(dd)
+    read_only_token = ensure_read_only_token(dd)
 
     app = FastAPI(title="AI Fund Runtime API", version="0.1.0")
 
@@ -117,12 +116,17 @@ def create_app(
     # ------------------------------------------------------------------
 
     async def verify_auth(request: Request) -> None:
-        """Require a valid session cookie or the internal Bearer token."""
-        # Bearer token (internal CLI token)
+        """Require a valid session cookie, the internal token, or the read-only token for a GET."""
         auth = request.headers.get("Authorization")
         if auth and auth.startswith("Bearer "):
-            provided = auth.removeprefix("Bearer ").strip()
-            if hmac.compare_digest(provided, token):
+            # Bytes: compare_digest refuses strings with non-ASCII characters.
+            provided = auth.removeprefix("Bearer ").strip().encode()
+            if hmac.compare_digest(provided, token.encode()):
+                return
+            if hmac.compare_digest(provided, read_only_token.encode()):
+                if request.method != "GET":
+                    raise HTTPException(status_code=403, detail="This token is read-only")
+                request.state.read_only = True
                 return
 
         # Session cookie (sliding expiry extended by validate_session)

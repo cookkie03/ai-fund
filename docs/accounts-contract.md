@@ -1,7 +1,7 @@
 # Accounts API contract (shared by backend and frontend tasks)
 
-All routes need the browser session cookie or the internal Bearer token (existing auth in
-`runtime/http.py` / `storage/auth.py`). Secrets are WRITE-ONLY: responses never contain a key,
+All routes need the browser session cookie or a Bearer token (`runtime/http.py`, `storage/auth.py`):
+the internal one, or the [read-only one](security.md#tokens-for-programs) for GET requests. Secrets are WRITE-ONLY: responses never contain a key,
 only `*_last4` / `*_set`.
 
 ## Account object
