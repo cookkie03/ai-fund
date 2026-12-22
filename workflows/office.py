@@ -375,9 +375,12 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
                 record_delivery_failure(self.db, task, exc, now_dt)
                 continue
 
+            if res is None:
+                break  # the halt arrived during this pass: this task and the rest stay queued
+
             if active_cycle is None:
                 budget -= 1
-            outcomes.append(str(res) if res is not None else "submitted")
+            outcomes.append(str(res))
 
             # Mark the queued tasks that were merged into this composite.
             if task.merged_from:
