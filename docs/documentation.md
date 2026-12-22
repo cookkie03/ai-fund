@@ -28,8 +28,8 @@ The documentation sub-agent prepares and updates repository documents; the main 
 
 ## Installed documentation skills
 
-- [`find-skills`](../.agents/skills/find-skills/SKILL.md), from [vercel-labs/skills](https://github.com/vercel-labs/skills): skill search. Installed on Luca's request via `npx skills add https://github.com/vercel-labs/skills --skill find-skills --yes --agent codex`.
-- [`readme-blueprint-generator`](../.agents/skills/readme-blueprint-generator/SKILL.md), from [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/readme-blueprint-generator): builds the README from architecture, structure, workflow and tests. Installed project-local with `npx skills add https://github.com/github/awesome-copilot --skill readme-blueprint-generator --yes --agent codex` and applied to this setup.
+- `find-skills`, from [vercel-labs/skills](https://github.com/vercel-labs/skills): skill search. Installed on Luca's request via `npx skills add https://github.com/vercel-labs/skills --skill find-skills --yes --agent codex`.
+- `readme-blueprint-generator`, from [github/awesome-copilot](https://github.com/github/awesome-copilot/tree/main/skills/readme-blueprint-generator): builds the README from architecture, structure, workflow and tests. Installed project-local with `npx skills add https://github.com/github/awesome-copilot --skill readme-blueprint-generator --yes --agent codex` and applied to this setup.
 - The Matt Pocock skills already present remain available; `writing-for-agents` guides changes to agent instructions, `codebase-design` interfaces and `code-review` change review.
 
 The README skill uses `.github/copilot/` sources as examples; here the actual sources are `AGENTS.md`, `docs/architecture.md` and the adjacent wiki. Project convention prevails: no second copy of documentation is created to imitate those paths. The skill performs no automatic synchronization nor creates a site: maintenance is part of every session's work.
