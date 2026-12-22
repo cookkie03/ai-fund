@@ -86,28 +86,15 @@ def run_account_test(
             return False, f"LLM endpoint unreachable: {exc}"
 
     if target.startswith("vendor:"):
-        vendor = target[len("vendor:"):]
+        # Only looks for a saved key: a call to the vendor could use its quota.
+        from data.openbb_catalog import _provider_for_credential
         from storage.control_secrets import SECRET_KIND_VENDOR
 
-        creds = [
-            r for r in store.list_secret_last4(account_id)
-            if r["kind"] == SECRET_KIND_VENDOR
-        ]
-        # Try a lightweight OpenBB call for the vendor (requires its key).
-        try:
-            # Build the credential map for this account in the OPENBB_<FIELD> format.
-            mapping = {}
-            for r in creds:
-                value = store.get_secret(account_id, SECRET_KIND_VENDOR, r["name"])
-                if value:
-                    mapping["OPENBB_" + r["name"].upper()] = value
-            # Call a keyless-friendly command of the vendor if available, otherwise
-            # only verify that the vendor credential is present.
-            if not mapping:
-                return False, f"No credential configured for {vendor}"
-            return True, f"Vendor credentials {vendor} configured"
-        except Exception as exc:  # noqa: BLE001
-            return False, f"Vendor {vendor} unreachable: {exc}"
+        vendor = target[len("vendor:"):]
+        for secret in store.list_secret_last4(account_id):
+            if secret["kind"] == SECRET_KIND_VENDOR and _provider_for_credential(secret["name"], [vendor]):
+                return True, f"Vendor credentials {vendor} configured"
+        return False, f"No credential configured for {vendor}"
 
     return False, f"Unknown target: {target}"
 

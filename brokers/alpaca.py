@@ -1,6 +1,7 @@
 """Read-only Alpaca adapter; the SDK stays confined to this file."""
 
 import json
+import logging
 import os
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
@@ -21,6 +22,8 @@ from requests.adapters import HTTPAdapter
 from requests.exceptions import JSONDecodeError, RequestException
 
 from .models import Account, BrokerError, ErrorKind, Order, OrderQuery, Position
+
+logger = logging.getLogger(__name__)
 
 
 def alpaca_client(api_key: str, secret_key: str, trading_url: str) -> TradingClient:
@@ -156,7 +159,13 @@ class _ReadTimeoutAdapter(HTTPAdapter):
     def send(self, *args: Any, **kwargs: Any) -> Response:
         if kwargs.get("timeout") is None:
             kwargs["timeout"] = (5.0, 30.0)
-        return super().send(*args, **kwargs)
+        try:
+            return super().send(*args, **kwargs)
+        except RequestException as exc:
+            # The original text names the broker address, and agents read it in their chats.
+            # The type stays the same: it says whether the outcome of an order is unknown.
+            logger.warning("Broker connection failed: %s", exc)
+            raise type(exc)(f"The broker did not answer ({type(exc).__name__})") from None
 
 
 def _order(order: AlpacaOrder) -> Order:

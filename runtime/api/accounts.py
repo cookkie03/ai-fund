@@ -168,7 +168,7 @@ def register_account_routes(
                 raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
             changes["name"] = name
         if payload.broker_url is not None:
-            changes["broker_url"] = _checked_url(payload.broker_url) if payload.broker_url else None
+            changes["broker_url"] = _checked_url(payload.broker_url) if payload.broker_url else ""
         if "name" in changes or "broker_url" in changes:
             store.update_account(account_id, **changes)
         if payload.broker_key is not None:
