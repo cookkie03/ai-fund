@@ -34,7 +34,7 @@ Place code by `docs/architecture.md`: flat domain packages, imports in one direc
 Conventions from the repository cleanup (issue #61):
 
 - Large classes are split into mixins that keep the public class; route and tool modules expose `register_<area>_routes` and `add_<group>_tools`.
-- Read the environment only through `config.env.env_value`: names are `AI_FUND_*`, the old `TRADING_AGENT_*` are a deprecated fallback ([ADR 0009](docs/adr/0009-ai-fund-names-with-legacy-fallback.md)). Local data lives in `./var` (`config/paths.py`).
+- Read the environment only through `config.env.env_value`: names are `AI_FUND_*` ([ADR 0009](docs/adr/0009-ai-fund-names-with-legacy-fallback.md)). Local data lives in `./var` (`config/paths.py`).
 - Trading paths fail closed: an unreadable input is never read as "no data", "no risk" or "order not found"; change the broker first, then record. `tests/test_code_standards.py` fails on a silent broad `except`.
 - Defect fixes start from a failing test; refactors keep behavior and keep tests green.
 

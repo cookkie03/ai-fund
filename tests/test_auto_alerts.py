@@ -12,7 +12,7 @@ from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from data.cache import DataCache
 from data.market_data_setup import CacheMarketDataAdapter
-from runtime.alert_jobs import PriceAlertJob
+from runtime.alert_jobs import PriceAlertJob, _bar_end
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.core import Runtime
 from scheduling.tasks import TaskSource
@@ -264,6 +264,30 @@ def test_price_job_skips_the_weekend_and_follows_the_configured_timeframe():
     job = PriceAlertJob(Runtime(office=office))
     job.run(_utc(2026, 1, 9, 21, 0))  # Friday's close
     assert job.next_run(_utc(2026, 1, 9, 21, 1)) == _utc(2026, 1, 12, 21, 0)
+
+
+def test_weekly_bars_are_evaluated_once_at_fridays_close():
+    office, _, settings = _office_with(FakeMarketData(), _utc(2026, 1, 9))
+    settings.market.bar_timeframe = "1w"
+    job = PriceAlertJob(Runtime(office=office))
+    job.run(_utc(2026, 1, 5, 15, 0))  # Monday
+    assert job.next_run(_utc(2026, 1, 5, 15, 1)) == _utc(2026, 1, 9, 21, 0)
+    job.run(_utc(2026, 1, 9, 21, 0))
+    assert job.next_run(_utc(2026, 1, 9, 21, 1)) == _utc(2026, 1, 16, 21, 0)
+
+
+def test_weekly_bar_is_complete_only_after_friday():
+    monday_bar = {"ts": "2026-01-05T00:00:00Z"}
+    settings = OfficeSettings(market={"bar_timeframe": "1w"})
+    assert _bar_end(monday_bar, settings) == _utc(2026, 1, 9, 21, 0)
+
+
+def test_half_hour_bars_close_every_half_hour():
+    office, _, settings = _office_with(FakeMarketData(), _utc(2026, 1, 5))
+    settings.market.bar_timeframe = "30m"
+    job = PriceAlertJob(Runtime(office=office))
+    job.run(_utc(2026, 1, 5, 14, 47))
+    assert job.next_run(_utc(2026, 1, 5, 14, 48)) == _utc(2026, 1, 5, 15, 0)
 
 
 def test_price_alert_ignores_the_bar_still_forming():

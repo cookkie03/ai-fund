@@ -135,7 +135,7 @@ export function ChartView(props: ChartViewProps) {
     return () => ro.disconnect();
   }, [measurePanes]);
 
-  const intraday = timeframe !== "1d";
+  const intraday = timeframe !== "1d" && timeframe !== "1w";
 
   // ---- create once -------------------------------------------------------------------------
   useEffect(() => {
@@ -175,7 +175,7 @@ export function ChartView(props: ChartViewProps) {
       localization: {
         locale: "en-US",
         priceFormatter: (v: number) => priceFmt.format(v),
-        timeFormatter: (t: Time) => (typeof t === "number" ? (cbRef.current.timeframe === "1d" ? fFullDay : fFull).format(new Date(t * 1000)) : String(t)),
+        timeFormatter: (t: Time) => (typeof t === "number" ? (["1d", "1w"].includes(cbRef.current.timeframe) ? fFullDay : fFull).format(new Date(t * 1000)) : String(t)),
       },
       handleScale: { axisPressedMouseMove: { time: true, price: true } },
     });

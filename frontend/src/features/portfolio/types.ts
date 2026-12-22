@@ -54,9 +54,9 @@ export type Allocation = {
   cash: { value: number; weight: number; min_reserve: number | null };
 };
 
-export type Period = "1D" | "1W" | "1M" | "3M" | "YTD" | "1Y" | "ALL";
-export const PERIODS: Period[] = ["1D", "1W", "1M", "3M", "YTD", "1Y", "ALL"];
-export const PERIOD_LABEL: Record<Period, string> = { "1D": "1D", "1W": "1W", "1M": "1M", "3M": "3M", YTD: "YTD", "1Y": "1Y", ALL: "All" };
+export type Period = "1D" | "1W" | "1M" | "3M" | "6M" | "YTD" | "1Y" | "5Y" | "ALL";
+export const PERIODS: Period[] = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y", "ALL"];
+export const PERIOD_LABEL: Record<Period, string> = { "1D": "1D", "1W": "1W", "1M": "1M", "3M": "3M", "6M": "6M", YTD: "YTD", "1Y": "1Y", "5Y": "5Y", ALL: "All" };
 
 export type Insufficient = { metric: string; reason: string; min_observations: number | null };
 

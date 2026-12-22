@@ -51,10 +51,14 @@ export function periodStart(period: Period, now = Date.now()): number | null {
       return new Date(d.getFullYear(), d.getMonth() - 1, d.getDate()).getTime();
     case "3M":
       return new Date(d.getFullYear(), d.getMonth() - 3, d.getDate()).getTime();
+    case "6M":
+      return new Date(d.getFullYear(), d.getMonth() - 6, d.getDate()).getTime();
     case "YTD":
       return new Date(d.getFullYear(), 0, 1).getTime();
     case "1Y":
       return new Date(d.getFullYear() - 1, d.getMonth(), d.getDate()).getTime();
+    case "5Y":
+      return new Date(d.getFullYear() - 5, d.getMonth(), d.getDate()).getTime();
     default:
       return null;
   }

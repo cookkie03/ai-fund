@@ -104,10 +104,10 @@ def test_env_mapping_isolation(tmp_path, monkeypatch):
     monkeypatch.setenv("ALPACA_SECRET_KEY", "PROCESS-LEAK-SECRET")
     monkeypatch.setenv("LLM_BASE_URL", "https://process-leak.example/v1")
     monkeypatch.setenv("OPENBB_FMP_API_KEY", "PROCESS-VENDOR-LEAK")
-    monkeypatch.setenv("TRADING_AGENT_DB", "/process/leak.db")  # legacy name, as set by compose
+    monkeypatch.setenv("AI_FUND_DB", "/process/leak.db")  # as set by compose
 
     env = account_env_mapping(acc, store)
-    assert "TRADING_AGENT_DB" not in env
+    assert env["AI_FUND_DB"] == acc.db_path
     assert env["ALPACA_API_KEY"] == "AK-ACC-KEY"
     assert env["ALPACA_SECRET_KEY"] == "ACC-SECRET-KEY"
     assert env["ALPACA_TRADING_URL"] == "https://paper-api.alpaca.markets"
@@ -479,7 +479,7 @@ def test_custom_key_name_validation(tmp_path):
     assert resp.status_code == 422
 
     # Reserved account-key prefixes -> 409.
-    for reserved in ("ALPACA_FOO", "llm_bar", "OpenBb_baz", "TRADING_AGENT_X", "ai_fund_y"):
+    for reserved in ("ALPACA_FOO", "llm_bar", "OpenBb_baz", "ai_fund_y"):
         resp = client.put(f"/v1/accounts/{acc.id}/custom_keys/{reserved}", json={"value": "x"})
         assert resp.status_code == 409, f"{reserved}: {resp.status_code} {resp.text}"
 

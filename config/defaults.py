@@ -2,16 +2,24 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 # Runtime API: the server binds every interface in the container; local clients reach it on loopback.
 DEFAULT_API_HOST = "0.0.0.0"
 DEFAULT_API_PORT = 8765
 DEFAULT_RUNTIME_URL = f"http://127.0.0.1:{DEFAULT_API_PORT}"
 
-# LLM used by an agent that has no saved configuration.
-DEFAULT_LLM_MODEL = "my-combo"
-DEFAULT_LLM_ENDPOINT = "http://localhost:20128/v1"
-DEFAULT_LLM_EFFORT = "medium"
-# curiuosi questi, non penso si potranno tenere dei valori di default, non così
+# Price bar sizes the product offers, from the shortest to the longest, with how long one bar lasts.
+# A bar size is not a period: "5Y" or "YTD" is how much history a chart shows, not a bar.
+BAR_TIMEFRAMES: dict[str, timedelta] = {
+    "1m": timedelta(minutes=1),
+    "5m": timedelta(minutes=5),
+    "15m": timedelta(minutes=15),
+    "30m": timedelta(minutes=30),
+    "1h": timedelta(hours=1),
+    "1d": timedelta(days=1),
+    "1w": timedelta(weeks=1),
+}
 
 # OpenBB vendor per data kind (settings key ``data.vendor.<kind>``) when the settings do not name one.
 DEFAULT_DATA_VENDORS: dict[str, str] = {

@@ -149,20 +149,21 @@ def test_guard_no_short_ignores_buy_order():
 
 
 def test_guard_earnings_date_boundaries():
+    two_days = RiskGateLimits(earnings_blackout_trading_days=2)
     # Monday Nov 16 today. Limit is 2 trading days.
     # Nov 18 (Wed) = 2 trading days -> within 2 days -> BLOCKED
-    ctx_2_days = make_context(next_earnings_date=date(2026, 11, 18))
+    ctx_2_days = make_context(limits=two_days, next_earnings_date=date(2026, 11, 18))
     res_blocked = guard_earnings_date(make_order(side="buy"), ctx_2_days)
     assert not res_blocked.ok
     assert "earnings" in res_blocked.reason.lower()
 
     # Nov 19 (Thu) = 3 trading days -> > 2 days -> ALLOWED
-    ctx_3_days = make_context(next_earnings_date=date(2026, 11, 19))
+    ctx_3_days = make_context(limits=two_days, next_earnings_date=date(2026, 11, 19))
     res_allowed = guard_earnings_date(make_order(side="buy"), ctx_3_days)
     assert res_allowed.ok
 
     # No earnings date -> ALLOWED
-    ctx_no_earnings = make_context(next_earnings_date=None)
+    ctx_no_earnings = make_context(limits=two_days, next_earnings_date=None)
     assert guard_earnings_date(make_order(side="buy"), ctx_no_earnings).ok
 
     # Sell orders are not blocked by earnings
@@ -173,6 +174,12 @@ def test_guard_earnings_date_boundaries():
 # ---------------------------------------------------------------------------
 # Guard 4: Max Open Positions
 # ---------------------------------------------------------------------------
+
+
+def test_guard_earnings_date_is_off_by_default():
+    ctx = make_context(next_earnings_date=make_context().today)
+    assert ctx.limits.earnings_blackout_trading_days == 0
+    assert guard_earnings_date(make_order(side="buy"), ctx).ok
 
 
 def test_guard_max_open_positions_boundaries():

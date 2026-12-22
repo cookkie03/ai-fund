@@ -70,7 +70,7 @@ def account_env_mapping(
 
     # Custom keys are exposed to the account runtime env under their own name
     # (never prefixed, never logged). Name validation at the API level guarantees
-    # they cannot collide with the ALPACA_*, LLM_*, AI_FUND_* (and legacy TRADING_AGENT_*), OPENBB_*
+    # they cannot collide with the ALPACA_*, LLM_*, AI_FUND_*, OPENBB_*
     # account-scoped keys set above.
     for r in vendor_rows:
         if r["kind"] == SECRET_KIND_CUSTOM and r["set"]:

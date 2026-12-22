@@ -18,12 +18,12 @@ def test_health_reports_explicit_account_label(tmp_path):
 
 
 def test_account_label_defaults_to_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("TRADING_AGENT_ACCOUNT_LABEL", "alpaca-swing")
+    monkeypatch.setenv("AI_FUND_ACCOUNT_LABEL", "alpaca-swing")
     rt = Runtime(office=build_test_office(db=OfficeDB(tmp_path / "b.db")))
     assert rt.read.health().account_label == "alpaca-swing"
 
 
 def test_account_label_falls_back_to_default(tmp_path, monkeypatch):
-    monkeypatch.delenv("TRADING_AGENT_ACCOUNT_LABEL", raising=False)
+    monkeypatch.delenv("AI_FUND_ACCOUNT_LABEL", raising=False)
     rt = Runtime(office=build_test_office(db=OfficeDB(tmp_path / "c.db")))
     assert rt.read.health().account_label == "default"

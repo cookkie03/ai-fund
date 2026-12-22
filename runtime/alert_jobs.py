@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from analysis.indicators import average_true_range
+from config.defaults import BAR_TIMEFRAMES
 from config.office_settings import OfficeSettings
 from runtime.jobs import Job, get_last_run, record_job_run
 from scheduling.tasks import TaskSource
@@ -19,18 +20,10 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _WEEKEND = (5, 6)
+_FRIDAY = 4
 
 # The session's last bar closes with the market: the job may start this much later and still evaluate it.
 _LAST_BAR_GRACE = timedelta(minutes=15)
-
-_BAR_INTERVALS: dict[str, timedelta] = {
-    "1m": timedelta(minutes=1),
-    "5m": timedelta(minutes=5),
-    "15m": timedelta(minutes=15),
-    "1h": timedelta(hours=1),
-    "1d": timedelta(days=1),
-}
-
 
 
 class PriceAlertJob(Job):
@@ -252,12 +245,17 @@ def _market_hours_open(now: datetime, settings: OfficeSettings) -> bool:
 
 
 def _next_bar_close(after: datetime, settings: OfficeSettings) -> datetime:
-    """First bar close later than `after`: 1h bars from 9:30 close at 10:30 ... 15:30 and 16:00."""
-    interval = _bar_interval(settings.market.bar_timeframe)
+    """First bar close later than `after`: 1h bars from 9:30 close at 10:30 ... 15:30 and 16:00.
+
+    Daily bars close with the session, weekly bars with Friday's session.
+    """
+    interval = BAR_TIMEFRAMES[settings.market.bar_timeframe]
+    weekly = interval > timedelta(days=1)
     day = after.astimezone(ZoneInfo(settings.schedule.timezone)).date()
     while True:
         session_open, session_close = _session_hours(day, settings)
-        if day.weekday() not in _WEEKEND and after < session_close:
+        is_bar_day = day.weekday() == _FRIDAY if weekly else day.weekday() not in _WEEKEND
+        if is_bar_day and after < session_close:
             bar_close = session_open + interval
             while bar_close <= after:
                 bar_close += interval
@@ -266,18 +264,21 @@ def _next_bar_close(after: datetime, settings: OfficeSettings) -> datetime:
 
 
 def _bar_end(bar: dict[str, Any], settings: OfficeSettings) -> datetime:
-    """When a bar is complete: one interval after its start, or at the session close if that comes first."""
+    """When a bar is complete: one interval after its start, or at the session close if that comes first.
+
+    A weekly bar is complete at the close of its Friday.
+    """
+    interval = BAR_TIMEFRAMES[settings.market.bar_timeframe]
     start = datetime.fromisoformat(str(bar["ts"]).replace("Z", "+00:00"))
     if start.tzinfo is None:
         start = start.replace(tzinfo=UTC)
-    _, session_close = _session_hours(start.date(), settings)
-    end = start + _bar_interval(settings.market.bar_timeframe)
+    last_day = start.date()
+    if interval > timedelta(days=1):
+        last_day += timedelta(days=_FRIDAY - last_day.weekday())
+    _, session_close = _session_hours(last_day, settings)
+    end = start + interval
     # A bar outside regular hours starts after the close: the session does not cut it.
     return min(end, session_close) if start < session_close else end
-
-
-def _bar_interval(bar_timeframe: str) -> timedelta:
-    return _BAR_INTERVALS.get(bar_timeframe, timedelta(hours=1))
 
 
 def _bar_time(bar: dict[str, Any]) -> str:

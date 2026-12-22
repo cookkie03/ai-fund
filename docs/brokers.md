@@ -8,7 +8,7 @@ Status: read-only implementation, 2026-10-31. Code in [`brokers/`](../brokers/).
 |---|---|
 | [`interface.py`](../brokers/interface.py) | `Broker`, a `Protocol` with three read operations |
 | [`models.py`](../brokers/models.py) | Project immutable models and `BrokerError` |
-| [`alpaca.py`](../brokers/alpaca.py) | Alpaca mapping, paper client construction and error translation |
+| [`alpaca.py`](../brokers/alpaca.py) | Alpaca mapping, client construction and error translation |
 
 Callers use the contract and project models; SDK types stay inside the adapter. `Broker` is a structural contract: a future implementation or a fake can satisfy it without inheriting from a base class.
 
@@ -19,11 +19,11 @@ class Broker(Protocol):
     def get_orders(self, query: OrderQuery | None = None) -> tuple[Order, ...]: ...
 ```
 
-No methods are available to send, cancel, replace orders or close positions. Intent log, recovery, guardrail and execution belong to later steps.
+No method sends, cancels or replaces orders, on purpose: that is the separate `BracketBroker` contract in `execution/order_types.py`, implemented for Alpaca by `AlpacaBracketAdapter` (`execution/broker_adapters.py`) and used by the order flow after the Risk Gate.
 
 ## Connection and usage
 
-The normal path uses Alpaca paper credentials and explicitly selects the corresponding environment:
+In the product the keys come from the encrypted control DB: `storage/account_env.py` puts them in the account environment and `bootstrap.py` (`_connect_broker`) opens the connection. By hand, with the variables set in the shell:
 
 ```python
 from brokers.alpaca import AlpacaBroker
@@ -36,7 +36,7 @@ positions = broker.get_positions()
 aapl_orders = broker.get_orders(OrderQuery(status="all", symbols=("AAPL",), limit=50))
 ```
 
-`from_env()` requires `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. Missing or empty variables produce `ValueError` before calling the network. It does not load `.env` automatically. `ALPACA_TRADING_URL` is optional and defaults to `https://paper-api.alpaca.markets/v2`; it is normalized for the SDK, which adds its own `/v2` prefix. `AlpacaBroker.paper(api_key, secret_key)` allows passing credentials directly and always uses `paper=True`, without fallback to live.
+`from_env()` requires `ALPACA_API_KEY` and `ALPACA_SECRET_KEY`. Missing or empty variables produce `ValueError` before calling the network. It does not load `.env` automatically. `ALPACA_TRADING_URL` is mandatory too: the address and the keys decide which account (paper or live) is used, with no default. `AlpacaBroker.from_credentials(api_key, secret_key, trading_url)` takes the values directly.
 
 `AlpacaBroker(client)` receives an already-built `TradingClient`: it allows replacing transport in tests. Whoever uses the constructor directly is responsible for client configuration; the constructor does not check that it is paper. All exposed methods remain read-only. The supported range is `alpaca-py>=0.44,<0.45`, with 0.44.0 resolved in `uv.lock`.
 
@@ -77,7 +77,7 @@ A read error is not transformed into an account or empty list. The adapter retur
 | `unavailable` | Transport errors or HTTP response not classified in the previous categories |
 | `invalid_response` | Invalid JSON even with HTTP 200, missing required fields, invalid amounts or timestamps, unmappable response |
 
-The `paper()` and `from_env()` factories mount an `HTTPAdapter` with connection timeout of 5 seconds and read timeout of 30 seconds per request. The client passed directly to the constructor remains configured by the caller. The SDK may retry some reads according to its own policy: these timeouts are not a total deadline, and the module does not add a second retry policy.
+`alpaca_client()` builds the SDK client for both reads and orders and mounts an `HTTPAdapter` with connection timeout of 5 seconds and read timeout of 30 seconds per request. The client passed directly to the constructor remains configured by the caller. The SDK may retry some reads according to its own policy: these timeouts are not a total deadline, and the module does not add a second retry policy.
 
 Alpaca SDK 0.44 does not expose a public parameter for this timeout: adapter mounting uses `client._session`, a private detail confined in `alpaca.py`. This small dependency on the SDK implementation requires re-running the timeout regression test at every client upgrade.
 

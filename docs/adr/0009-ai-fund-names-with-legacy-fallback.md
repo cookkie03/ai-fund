@@ -1,6 +1,22 @@
-# ADR 0009: AI Fund names for the CLI and the environment, old names as a deprecated fallback
+# ADR 0009: AI Fund names for the CLI and the environment
 
-Status: accepted by Luca on 2026-12-12 (repository cleanup, issue #61).
+Status: accepted by Luca on 2026-12-12 (repository cleanup, issue #61). Amended on 2026-12-21: the fallback and the command alias of point 2 and the reserved old prefix of point 3 are removed.
+
+## Amendment 2026-12-21: the old environment names and command are removed
+
+Luca confirmed in the code audit that no other installation depends on the old names. `config.env.env_value` reads only `AI_FUND_*`; a `TRADING_AGENT_*` variable is ignored without a warning. The `trading-agent` command alias is gone too, and so is `config/settings.py`, which only its own tests used. The `trading-agent.db` file and the `trading-agent-data` volume keep their names, so existing data stays where it is.
+
+**Migration.** Before starting the new version, rename the variables in `.env` and in any service file:
+
+```bash
+sed -i 's/^TRADING_AGENT_/AI_FUND_/' .env
+```
+
+Replace `trading-agent <command>` with `ai-fund <command>` in personal scripts, timers and service files.
+
+What happens if it is skipped: `TRADING_AGENT_DB` and `TRADING_AGENT_DATA_DIR` no longer point to the existing data, so a run outside Docker starts on a new empty database (the old file is not touched). `compose.yaml` and `compose.engine.yaml` already set the new names; with `compose.engine.yaml`, `TRADING_AGENT_ACCOUNT_LABEL` falls back to `default`.
+
+The sections below are the original decision.
 
 ## Context
 

@@ -1,4 +1,4 @@
-"""Tests for the trading-agent CLI interface (Thin Client over Runtime)."""
+"""Tests for the ai-fund CLI interface (Thin Client over Runtime)."""
 
 from __future__ import annotations
 

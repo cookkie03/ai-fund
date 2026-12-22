@@ -64,7 +64,7 @@ function barsFor(ticker: string, timeframe: string | null, limit: number) {
   if (cached) return cached;
 
   const spec = UNIVERSE[ticker] ?? { price: 100, vol: 0.02, name: ticker, sector: "Other", industry: "Other", cap: 0, beta: 1 };
-  const step = tf === "1d" ? DAY : tf === "1w" ? 7 * DAY : tf === "15m" ? 15 * MIN : HOUR;
+  const step = tf === "1d" ? DAY : tf === "1w" ? 7 * DAY : tf === "30m" ? 30 * MIN : tf === "15m" ? 15 * MIN : HOUR;
   const random = rng(hash(key));
   const count = Math.max(2, Math.min(limit, 900));
   // Walk backwards from the current price so the last bar matches the quoted price.
@@ -682,7 +682,7 @@ const SETTINGS_SECTIONS = [
     id: "runtime",
     title: "Runtime",
     items: [
-      { key: "runtime.bar_timeframe", label: "Bar timeframe", description: "Global timeframe for indicators, trailing and alerts.", type: "enum", value: "1h", default: "1h", min: null, max: null, options: ["15m", "1h", "1d"], unit: null, apply: "restart", capital: false, overridden: false },
+      { key: "runtime.bar_timeframe", label: "Bar timeframe", description: "Global timeframe for indicators, trailing and alerts.", type: "enum", value: "1h", default: "1h", min: null, max: null, options: ["1m", "5m", "15m", "30m", "1h", "1d", "1w"], unit: null, apply: "restart", capital: false, overridden: false },
       { key: "runtime.max_parallel_cycles", label: "Parallel cycles", description: "How many ticker cycles may run at once.", type: "int", value: 3, default: 3, min: 1, max: 10, options: null, unit: null, apply: "live", capital: false, overridden: true },
       { key: "runtime.cycle_message_budget", label: "Cycle message budget", description: "Global budget that stops runaway loops.", type: "int", value: 40, default: 30, min: 5, max: 200, options: null, unit: "messages", apply: "live", capital: false, overridden: false },
     ],
@@ -1015,7 +1015,7 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         version: 3,
         rules: [
           { key: "rule.no_short.enabled", label: "No short", description: "Blocks sells without an open position to cover.", enabled: true, locked: false, thresholds: [] },
-          { key: "rule.earnings_embargo.enabled", label: "Earnings embargo", description: "Blocks new entries within the embargo window before earnings.", enabled: true, locked: false, thresholds: [thresholds("earnings_embargo_days", 2, 0, 10, 1, "days")] },
+          { key: "rule.earnings_embargo.enabled", label: "Earnings embargo", description: "Blocks new entries within the embargo window before earnings.", enabled: true, locked: false, thresholds: [thresholds("earnings_embargo_days", 0, 0, 10, 1, "days")] },
           { key: "rule.max_open_positions.enabled", label: "Max open positions", description: "Caps the number of concurrent open positions.", enabled: true, locked: false, thresholds: [thresholds("max_open_positions", 30, 1, 100, 1, "count")] },
           { key: "rule.risk_per_trade.enabled", label: "Risk per trade", description: "Maximum loss accepted on a single trade.", enabled: true, locked: false, thresholds: [thresholds("max_risk_per_trade_fraction", 0.01, 0.001, 0.05, 0.001, "fraction")] },
           { key: "rule.position_size.enabled", label: "Max position size", description: "Largest share of equity in one position.", enabled: true, locked: false, thresholds: [thresholds("max_position_fraction", 0.1, 0.01, 0.25, 0.001, "fraction")] },
@@ -1029,7 +1029,7 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
     case "risk_limits":
       return {
         version: 3, updated_ts: iso(NOW - 6 * DAY), updated_by: "luca",
-        limits: { max_risk_per_trade_fraction: 0.01, max_position_fraction: 0.1, max_sector_fraction: 0.3, max_open_positions: 30, min_cash_reserve_fraction: 0.05, min_risk_reward_ratio: 1.5, earnings_embargo_days: 2 },
+        limits: { max_risk_per_trade_fraction: 0.01, max_position_fraction: 0.1, max_sector_fraction: 0.3, max_open_positions: 30, min_cash_reserve_fraction: 0.05, min_risk_reward_ratio: 1.5, earnings_embargo_days: 0 },
         bounds: { max_risk_per_trade_fraction: { min: 0.001, max: 0.05 }, max_position_fraction: { min: 0.01, max: 0.25 }, max_sector_fraction: { min: 0.05, max: 0.6 }, max_open_positions: { min: 1, max: 60 }, min_cash_reserve_fraction: { min: 0, max: 0.5 }, min_risk_reward_ratio: { min: 1, max: 4 }, earnings_embargo_days: { min: 0, max: 10 } },
         usage: [
           { limit: "max_position_fraction", current: 0.084, threshold: 0.1, status: "near", detail: "NVDA at 8.4% of equity" },
