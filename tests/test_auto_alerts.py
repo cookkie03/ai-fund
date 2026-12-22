@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 from datetime import UTC, date, datetime, timedelta
 
+import pytest
+
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from data.cache import DataCache
@@ -576,9 +578,7 @@ def test_cycle_end_schedules_thesis_next_check_date():
     runner.db = db
     runner.event_log = None
     runner.ticker = "AAPL"
-    runner.min_trading_days = 1
-    runner.max_trading_days = 20
-    runner.env = SimpleNamespace(calendar=None)
+    runner.env = SimpleNamespace(calendar=None, min_trading_days=1, max_trading_days=20)
     runner.get_now = lambda: now
     runner.get_now_iso = lambda: now.isoformat().replace("+00:00", "Z")
     runner._ensure_future_scheduled_task()
@@ -648,3 +648,25 @@ def test_market_hours_use_exchange_timezone():
     # 10:30 UTC = 05:30 New York: closed. 15:30 UTC = 10:30 New York: open.
     assert not _market_hours_open(_utc(2026, 1, 5, 10, 30), settings)
     assert _market_hours_open(_utc(2026, 1, 5, 15, 30), settings)
+
+
+@pytest.mark.parametrize(("source", "checks"), [("alert_earnings", 1), ("agent", 0)])
+def test_every_cycle_leaves_a_check_even_when_an_alert_is_waiting(tmp_path, source, checks):
+    """An unfilled buy ends at the ticker's check: an alert in its place would leave it alive forever."""
+    from workflows.cycle import CycleRunner
+
+    now = _utc(2026, 1, 9, 15)  # Friday
+    db = OfficeDB(tmp_path / "office.db")
+    office = build_test_office(db=db, clock=lambda: now)
+    db.enqueue_scheduled_task(
+        agent="portfolio_manager", chat="AAPL", when_ts="2026-01-28T00:00:00Z", source=source, reason="Waiting"
+    )
+    runner = CycleRunner(
+        db=db, backend=office.backend, env=office.get_env(), order_flow=office.order_flow, clock=office.clock,
+        settings=office.settings, registry=None, ticker="AAPL", cycle_id=0,
+    )
+
+    runner._ensure_future_scheduled_task()
+
+    added = db.connection.execute("SELECT source, when_ts FROM scheduled_tasks WHERE id > 1").fetchall()
+    assert [tuple(row) for row in added] == [("agent", "2026-01-12T00:00:00Z")] * checks

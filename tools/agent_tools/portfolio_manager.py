@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from agents.backend import ToolSpec
-from scheduling.tasks import clamp_schedule_date
+from scheduling.tasks import clamp_schedule_date, next_session_day
 from tools import schemas
 
 if TYPE_CHECKING:
@@ -79,6 +79,7 @@ def add_portfolio_manager_tools(
             min_trading_days=env.min_trading_days,
             max_trading_days=env.max_trading_days,
             calendar=env.calendar,
+            first_day=next_session_day(env.get_now(), env.calendar),
         )
         clamped_iso = clamped_dt.isoformat().replace("+00:00", "Z")
         task_id = env.db.enqueue_scheduled_task(

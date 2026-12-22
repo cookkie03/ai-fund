@@ -19,7 +19,7 @@ from execution.order_draft import (
     build_order_draft,
     default_k_entry,
 )
-from scheduling.tasks import clamp_schedule_date
+from scheduling.tasks import clamp_schedule_date, next_session_day
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +41,8 @@ class DraftingMixin:
             if requested <= self.get_now():
                 raise ValueError("Check date must be in the future")
             scheduled = clamp_schedule_date(requested, self.get_now(), self.min_trading_days,
-                                            self.max_trading_days, self.calendar)
+                                            self.max_trading_days, self.calendar,
+                                            first_day=next_session_day(self.get_now(), self.calendar))
         now = self._now_iso()
         with self.db.transaction():
             row = self.db.connection.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
