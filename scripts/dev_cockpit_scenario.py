@@ -625,7 +625,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     {"time": t(swing_a), "price": swing_a["l"]},
                     {"time": t(swing_b), "price": swing_b["l"]},
                 ],
-                "text": "Trend rialzista",
+                "text": "Uptrend",
             },
         ),
         (
@@ -1574,7 +1574,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         # 2. agent_error
         db.add_inbox(
             "error",
-            "Fallimento chiamata tool: Alpaca News API 429 Too Many Requests per sentiment_analyst",
+            "Tool call failed: Alpaca News API 429 Too Many Requests for sentiment_analyst",
             ts=_iso(now - timedelta(hours=1, minutes=15)),
         )
         # 3. halt and resume events
