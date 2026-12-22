@@ -316,7 +316,8 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
             return rt.read.bridge_actions(status=status, conversation_id=conv_id, limit=limit)
         elif norm == "briefing":
             since = q.get("since")
-            return rt.read.briefing(since=since)
+            read_only = getattr(request.state, "read_only", False)
+            return rt.read.briefing(since=since, write_summary=not read_only)
         elif norm == "data_catalog":
             return rt.read.data_catalog()
         else:

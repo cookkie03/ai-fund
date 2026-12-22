@@ -1,4 +1,4 @@
-"""Authentication store: users, sessions, password hashing, reset file, internal CLI token.
+"""Authentication store: users, sessions, password hashing, reset file, API tokens.
 
 Persisted in a small SQLite file ``<data_dir>/control.db``.  The same file will
 later hold multi-account data; this slice creates the ``users`` table (single
@@ -16,7 +16,6 @@ import hmac
 import os
 import secrets
 import sqlite3
-import stat
 import time
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
@@ -218,38 +217,39 @@ def _session_key(session_id: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Internal CLI token
+# API tokens: internal (CLI) and read-only (external agents)
 # ---------------------------------------------------------------------------
 
-def ensure_internal_token(env: Mapping[str, str] | None = None) -> str:
-    """Generate (first start) or read the internal CLI bearer token.
+def ensure_internal_token(env: Mapping[str, str] | None | Path = None) -> str:
+    """The token that can do everything, for the CLI: created at first start, never shown to the user."""
+    return _ensure_token_file(internal_token_path(env))
 
-    Stored with 0600 permissions at ``<data_dir>/internal-token``.  Never shown
-    to the user; the CLI reads it when ``AI_FUND_API_TOKEN`` is not set.
-    """
-    path = internal_token_path(env)
+
+def ensure_read_only_token(env: Mapping[str, str] | None | Path = None) -> str:
+    """The token for external agents, valid only for GET requests: created at first start."""
+    return _ensure_token_file(data_dir(env) / "read-only-token")
+
+
+def _ensure_token_file(path: Path) -> str:
+    """Return the token stored in ``path``, creating the file (readable only by its owner) if needed."""
+    token = path.read_text(encoding="utf-8").strip() if path.is_file() else ""
+    if token:
+        return token
+    # Missing, or left empty by an interrupted write: an empty token must never be accepted.
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.is_file():
-        return path.read_text(encoding="utf-8").strip()
     token = secrets.token_urlsafe(32)
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            f.write(token)
-    except Exception:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-        raise
-    os.chmod(path, stat.S_IRUSR | stat.S_IWUSR)  # 0600
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(token)
+    path.chmod(0o600)
     return token
 
 
-def read_internal_token(env: Mapping[str, str] | None = None) -> str | None:
+def read_internal_token(env: Mapping[str, str] | None | Path = None) -> str | None:
+    """The stored CLI token, or None when the engine never started in this data directory."""
     path = internal_token_path(env)
     if path.is_file():
-        return path.read_text(encoding="utf-8").strip()
+        return path.read_text(encoding="utf-8").strip() or None
     return None
 
 
