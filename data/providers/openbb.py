@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -24,8 +24,9 @@ from data.providers.openbb_records import (
     require_aware_utc,
     wide_record,
 )
+from data.providers.openbb_statements import OpenBBStatementsMixin
 
-from ..models import FundamentalObservation, PriceBar
+from ..models import PriceBar
 from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
 from ..symbols import SymbolResolver
 
@@ -48,7 +49,7 @@ def _bar_start(value: Any, provider: str, interval: str) -> datetime:
     return start
 
 
-class OpenBBProvider(OpenBBMacroMixin):
+class OpenBBProvider(OpenBBMacroMixin, OpenBBStatementsMixin):
     """Normalizes OpenBB data into the internal contract.
 
     The vendor (OpenBB sub-producer) is passed for each data type instead of
@@ -183,58 +184,6 @@ class OpenBBProvider(OpenBBMacroMixin):
             )
             for row in records
         )
-
-    def get_fundamentals(
-        self,
-        symbol: str,
-        provider: str | None = None,
-    ) -> tuple[FundamentalObservation, ...]:
-        """Current fundamental metrics of a symbol through OpenBB.
-
-        Exposes market capitalization (``market_cap``) with symbol, source,
-        and observation time, equivalent to what the former direct Yahoo
-        adapter returned. If omitted, ``provider`` is the vendor configured
-        on the instance (default ``yfinance``, keyless).
-        """
-        provider = self._resolve_provider(provider)
-        symbol = symbol.strip().upper()
-        if not symbol:
-            raise ValueError("symbol must not be blank")
-
-        try:
-            records = self._run_symbol(
-                "equity.fundamental.metrics",
-                provider,
-                symbol=symbol,
-            )
-        except OpenBBGatewayError as exc:
-            raise RuntimeError(f"OpenBB fundamentals unavailable: {exc}") from exc
-
-        observed_at = self._clock()
-        if observed_at.utcoffset() is None:
-            raise ValueError("observation time must be timezone-aware")
-
-        observations: list[FundamentalObservation] = []
-        for row in records:
-            value = row.get("market_cap")
-            if value is None or isinstance(value, bool):
-                continue
-            try:
-                market_cap = Decimal(str(value))
-            except (InvalidOperation, ValueError, TypeError) as error:
-                raise ValueError("invalid market capitalization") from error
-            if not market_cap.is_finite() or market_cap <= 0:
-                continue
-            observations.append(
-                FundamentalObservation(
-                    symbol=symbol,
-                    metric="market_cap",
-                    value=market_cap,
-                    source=f"openbb:{provider}",
-                    observed_at=observed_at,
-                )
-            )
-        return tuple(observations)
 
     def get_news(
         self,

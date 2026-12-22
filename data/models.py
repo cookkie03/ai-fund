@@ -6,22 +6,6 @@ from decimal import Decimal
 
 
 @dataclass(frozen=True)
-class FundamentalObservation:
-    """A point-in-time fundamental datum with observation time.
-
-    It is not a point-in-time series usable for backtests: it is the current
-    observation returned by the vendor (e.g. market capitalization) with the
-    source and the time it was detected.
-    """
-
-    symbol: str
-    metric: str
-    value: Decimal
-    source: str
-    observed_at: datetime
-
-
-@dataclass(frozen=True)
 class PriceBar:
     """Normalized OHLCV bar, with timestamp and collection in UTC.
 

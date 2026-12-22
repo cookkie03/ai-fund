@@ -30,7 +30,7 @@ MARKET_SHOCK_THRESHOLDS: dict[str, Decimal] = {"SPY": Decimal("0.02"), "TLT": De
 # OpenBB vendor per data kind (settings key ``data.vendor.<kind>``) when the settings do not name one.
 DEFAULT_DATA_VENDORS: dict[str, str] = {
     "prices": "yfinance",
-    "fundamentals": "yfinance",
+    "fundamentals": "sec",
     "news": "alpaca",
     "macro_calendar": "nasdaq",
     "earnings_calendar": "nasdaq",
