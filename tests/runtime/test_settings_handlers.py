@@ -174,3 +174,20 @@ def test_restart_setting_pending_flag(client):
     assert r.status_code == 200
     data = r.json()
     assert "market.bar_timeframe" in data["pending_restart"]
+
+
+def test_manual_approval_waits_for_the_restart_and_then_applies(tmp_path, make_app):
+    db = OfficeDB(tmp_path / "approval.db")
+    client = TestClient(
+        make_app(Runtime(office=build_test_office(db=db))), headers={"Authorization": "Bearer test-internal-token"}
+    )
+    client.post("/v1/commands/update_settings", json={
+        "changes": {"approval_mode": "manual"}, "reason": "I approve every order", "confirm": True,
+    }, headers={"X-Actor": "luca"})
+    assert client.get("/v1/read/settings").json()["pending_restart"] == ["approval_mode"]
+
+    # A restart builds the office again, with the saved settings.
+    saved = SettingsStore(db).active_settings()
+    restarted = Runtime(office=build_test_office(db=db, settings=saved))
+    assert restarted.office.order_flow.approval_mode == "manual"
+    assert restarted.read.settings()["pending_restart"] == []

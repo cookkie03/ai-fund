@@ -1,5 +1,5 @@
 /** Settings → Accounts: list, create and edit trading accounts. */
-import { useEffect, useMemo, useState, type ReactNode } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { Edit2Icon, RefreshCwIcon, Trash2Icon } from "lucide-react"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
@@ -29,6 +29,7 @@ import {
   useUpsertLLMEndpoint,
   useUpsertVendorCredential,
 } from "@/features/accounts/hooks"
+import { SettingsGroup, useDraft } from "@/app/settings/draft"
 import { useRuntime } from "@/lib/runtime/provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/ds/ui/accordion"
@@ -48,6 +49,7 @@ export default function AccountsSection() {
   const accounts: Account[] = q.data ?? []
   const vendors = vendorsQ.data ?? []
   const { connection } = useRuntime()
+  const approval = useDraft().items.get("approval_mode")
 
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -106,7 +108,12 @@ export default function AccountsSection() {
           }}
         />
       )}
-      <SettingsGroup title="Order approval" items={[]} />
+      {approval && (
+        <div className="flex flex-col gap-2">
+          <SettingsGroup title="Order approval" items={[approval]} />
+          <p className="px-3 text-xs text-muted-foreground">For the account selected in the sidebar. A change takes effect after you press Restart account on its card.</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -639,15 +646,5 @@ function DeleteAccountDialog({
         </Field>
       </div>
     </Surface>
-  )
-}
-
-function SettingsGroup({ title, items }: { title: string; items: ReactNode[] }) {
-  if (!items || items.length === 0) return null
-  return (
-    <section className="flex flex-col gap-1">
-      <h3 className="px-3 text-sm font-medium text-muted-foreground">{title}</h3>
-      <div className="flex flex-col rounded-xl border p-1">{items}</div>
-    </section>
   )
 }
