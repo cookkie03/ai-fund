@@ -18,7 +18,7 @@ tags:
 
 ## Limiti noti
 
-- `internal-token` ha tutti i permessi: la sola lettura del server MCP non ferma un agente che ha anche il terminale. Serve il token in sola lettura del lavoro sull'autenticazione (#13).
+- Il server MCP in sola lettura usa `read-only-token` (#13): l'API stessa rifiuta le modifiche. Un agente che può aprire il terminale o leggere la cartella dati trova però anche `internal-token`.
 - L'autore nel registro eventi è dichiarato dal client: distingue la provenienza, non prova l'identità.
 
 ## Collegamenti

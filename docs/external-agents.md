@@ -13,11 +13,13 @@ The Runtime must be running (`ai-fund run` or Docker Compose).
 |---|---|
 | Instance | `--runtime URL`, or `AI_FUND_RUNTIME_URL`, or `http://127.0.0.1:8765` |
 | Account | `--account ID`; list the ids with `ai-fund accounts`. Without it, reads use the first running account |
-| Token | `AI_FUND_API_TOKEN`; for an instance on this machine, the `internal-token` file of the data directory |
+| Token | `AI_FUND_API_TOKEN`; for an instance on this machine, a file of the data directory: `read-only-token` for the read-only MCP server, `internal-token` for the CLI and `--allow-changes` |
 
-The token file is never sent to another host: for a remote instance set `AI_FUND_API_TOKEN` and use HTTPS. Do not write the token in a file you commit.
+A token file is never sent to another host: for a remote instance set `AI_FUND_API_TOKEN` and use HTTPS. Do not write the token in a file you commit.
 
-**Limit:** the `internal-token` can do everything the API can. A read-only MCP server limits its own tools, not an agent that can also read that file or open a terminal. For a stronger barrier give the agent a token without write permission.
+The API refuses every change made with the `read-only-token` (see [security.md](security.md)). To make the CLI read-only too, put that token in `AI_FUND_API_TOKEN`.
+
+**Limit:** an agent that can read the data directory, or open a terminal on this machine, can also find `internal-token`. The read-only token is a real barrier only for an agent that cannot.
 
 ## CLI
 
@@ -81,7 +83,7 @@ A failure prints this object and one of these exit codes:
 | `get_portfolio`, `get_risk_limits` | | Last snapshot; limits and their usage |
 | `list_orders`, `list_trades` | `ticker`, `status` or `open_only`, `limit`, `offset` | Orders; trades with results |
 | `list_news`, `get_calendar` | `ticker`, `before`, `limit`; `from_ts`, `to_ts` | News; macro and earnings events |
-| `get_briefing` | `since` | Report of what changed. The Runtime may call its LLM once to write the summary |
+| `get_briefing` | `since` | Report of what changed. With the full token the Runtime may call its LLM once to write the summary |
 | `list_inbox` | `unread_only`, `limit`, `offset` | Alerts and notices |
 
 ### Change tools (only with `--allow-changes` and `--account`)

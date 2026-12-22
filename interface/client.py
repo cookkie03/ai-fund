@@ -12,7 +12,7 @@ from config import env as env_names
 from config.defaults import DEFAULT_RUNTIME_URL
 from config.env import env_value
 from runtime.commands import CommandResult
-from storage.auth import read_internal_token
+from storage.auth import ensure_read_only_token, read_internal_token
 
 DEFAULT_TIMEOUT_S = 30.0
 _LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
@@ -168,11 +168,15 @@ def connect(
     account: str | None = None,
     actor: str = "cli",
     timeout: float = DEFAULT_TIMEOUT_S,
+    read_only: bool = False,
 ) -> RuntimeClient:
-    """A client for the given instance, or for ``AI_FUND_RUNTIME_URL``, or for the local one."""
+    """A client for the given instance, or for ``AI_FUND_RUNTIME_URL``, or for the local one.
+
+    ``read_only`` picks the local token the API accepts only for reads.
+    """
     url = base_url or env_value(env_names.RUNTIME_URL) or DEFAULT_RUNTIME_URL
     token = env_value(env_names.API_TOKEN)
     if not token and urlsplit(url).hostname in _LOCAL_HOSTS:
-        # The token file belongs to the instance on this machine: never send it to another host.
-        token = read_internal_token()
+        # The token files belong to the instance on this machine: never send them to another host.
+        token = ensure_read_only_token() if read_only else read_internal_token()
     return RuntimeClient(url, token, timeout=timeout, account=account, actor=actor)

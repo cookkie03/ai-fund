@@ -41,7 +41,7 @@ def _error(result) -> str:
 
 
 def _server(instance, allow_changes=False):
-    client = connect(instance.url, instance.account, actor="mcp")
+    client = connect(instance.url, instance.account, actor="mcp", read_only=not allow_changes)
     return build_server(client, allow_changes=allow_changes)
 
 
@@ -106,6 +106,15 @@ def test_errors_reach_the_agent_with_their_code(instance, monkeypatch):
     _, [unauthorized] = _call(_server(instance), ("list_cycles", {}))
     assert "unauthorized" in _error(unauthorized)
     assert "wrong-token" not in _error(unauthorized)
+
+
+def test_api_refuses_changes_with_the_read_only_token(instance):
+    """Second barrier: even a tool offered by mistake cannot change anything."""
+    client = connect(instance.url, instance.account, read_only=True)
+    note = {"ticker": "AAPL", "text": "x", "confirm": True}
+    _, [denied] = _call(build_server(client, allow_changes=True), ("add_dossier_note", note))
+    assert "unauthorized: HTTP 403: This token is read-only" in _error(denied)
+    assert not [e for e in instance.runtime.event_log.since(0) if e.type.startswith("command.")]
 
 
 def test_timeout_is_reported():

@@ -68,7 +68,10 @@ def _run_command(
         # Imported here: the MCP SDK is slow to load and no other command needs it.
         from interface.mcp_server import build_server
 
-        client = connect(args.runtime_url, args.account, actor="mcp", timeout=args.timeout)
+        client = connect(
+            args.runtime_url, args.account, actor="mcp", timeout=args.timeout,
+            read_only=not args.allow_changes,
+        )
         build_server(client, allow_changes=args.allow_changes).run()
         return 0
 

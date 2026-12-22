@@ -36,7 +36,7 @@ DRAFT = {
 @pytest.fixture
 def instance(tmp_path):
     """``url``, ``account``, ``db`` and ``runtime`` of a running instance with one account."""
-    data_dir = tmp_path / "instance"
+    data_dir = tmp_path / "data-dir"  # where clients look for the token files
     store = ControlStore(data_dir)
     account = store.create_account("Paper", "alpaca", None, str(account_db_path("acc_1", data_dir)))
     store.set_secret(account.id, SECRET_KIND_BROKER, "api_key", BROKER_SECRET)
