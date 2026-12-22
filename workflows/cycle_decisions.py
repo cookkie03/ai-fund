@@ -96,16 +96,17 @@ class CycleDecisionsMixin:
             if created is not None:
                 return
 
-        # Fall back: no pending future task for this ticker → schedule next trading day.
+        # Fall back: no check pending for this ticker → schedule next trading day. An alert does not
+        # count: only a check ends a buy that was not filled.
         row = self.db.connection.execute(
             """
             SELECT id FROM scheduled_tasks
-            WHERE (UPPER(chat) = ? OR UPPER(data_json) LIKE ?)
+            WHERE UPPER(chat) = ? AND source = ?
               AND status = 'pending'
               AND when_ts > ?
             LIMIT 1
             """,
-            (sym, f"%{sym}%", now_ts),
+            (sym, TaskSource.AGENT.value, now_ts),
         ).fetchone()
         if not row:
             next_date = add_trading_days(self.get_now().date(), 1, self.env.calendar)
