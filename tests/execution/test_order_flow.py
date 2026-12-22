@@ -599,7 +599,8 @@ def test_sell_on_open_position_moves_tp(db, broker, valid_buy_draft, valid_gate_
     )
 
     assert sell_outcome.is_submitted
-    assert sell_outcome.broker_order_id == broker_order_id
+    # The sell is the take-profit order, not the entry bracket (#138).
+    assert sell_outcome.broker_order_id == broker.take_profit_legs[broker_order_id]
 
     # Broker TP was modified to sell limit price
     assert len(broker.modified_take_profits) == 1
