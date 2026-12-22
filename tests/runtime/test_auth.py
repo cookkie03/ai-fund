@@ -1,8 +1,12 @@
 """Browser setup, login, sessions, internal token, reset file and static cockpit."""
 
+import asyncio
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
+from fastapi import Request
 from fastapi.testclient import TestClient
 
 from bootstrap import build_test_office
@@ -150,3 +154,81 @@ def test_static_cockpit_with_spa_fallback_never_shadows_api(runtime, data_dir, t
     assert client.get("/v1/health").status_code == 401
     assert client.get("/v1/nope").status_code in (401, 404)
     assert client.get("/healthz").json() == {"ok": "true"}
+
+
+def test_requests_from_another_website_are_refused(runtime, data_dir):
+    """CSRF: a page on another address or port must not act with the user's session."""
+    client = browser(runtime, data_dir)
+    client.post("/v1/auth/setup", json={"password": PASSWORD})
+    for origin in ("https://evil.example", "http://testserver:9999", "null"):
+        response = client.post("/v1/auth/logout", headers={"Origin": origin})
+        assert response.status_code == 403, origin
+    assert client.get("/v1/health").status_code == 200  # still logged in
+    assert client.post("/v1/auth/logout", headers={"Origin": "http://testserver"}).status_code == 200
+
+
+def test_old_cookie_is_useless_after_logout_and_after_expiry(runtime, data_dir):
+    client = browser(runtime, data_dir)
+    client.post("/v1/auth/setup", json={"password": PASSWORD})
+    stolen = {"Cookie": f"{auth.SESSION_COOKIE_NAME}={client.cookies[auth.SESSION_COOKIE_NAME]}"}
+    client.post("/v1/auth/logout")
+    assert browser(runtime, data_dir).get("/v1/health", headers=stolen).status_code == 401
+
+    store = AuthStore(data_dir / "control.db")
+    expired = store.create_session(store.get_user_id(), ttl_days=-1)
+    cookie = {"Cookie": f"{auth.SESSION_COOKIE_NAME}={expired}"}
+    assert browser(runtime, data_dir).get("/v1/health", headers=cookie).status_code == 401
+
+
+def test_parallel_guesses_cannot_pass_the_login_limit(runtime, data_dir, monkeypatch):
+    """Every attempt counts before its password is checked, so sending many at once gains nothing."""
+    client = browser(runtime, data_dir)
+    client.post("/v1/auth/setup", json={"password": PASSWORD})
+    checked = []
+    everyone_waits = threading.Barrier(auth.LOGIN_FAILURE_LIMIT)
+
+    def slow_check(self, password):
+        checked.append(password)
+        everyone_waits.wait(timeout=5)
+        return False
+
+    monkeypatch.setattr(AuthStore, "verify_password", slow_check)
+    with ThreadPoolExecutor(12) as pool:
+        attempts = [pool.submit(client.post, "/v1/auth/login", json={"password": "wrong"}) for _ in range(12)]
+    statuses = sorted(a.result().status_code for a in attempts)
+    assert len(checked) == auth.LOGIN_FAILURE_LIMIT
+    assert statuses == [401] * 5 + [429] * 7
+
+
+def test_open_event_stream_closes_after_logout(runtime, data_dir, monkeypatch):
+    monkeypatch.setattr("runtime.api.events.AUTH_RECHECK_SECONDS", 0)
+    app = create_app(runtime, data_dir=data_dir)
+    store = AuthStore(data_dir / "control.db")
+    store.create_password(PASSWORD)
+    session = store.create_session(store.get_user_id())
+    stream_events = next(r.endpoint for r in app.routes if r.path == "/v1/events")
+    cookie = f"{auth.SESSION_COOKIE_NAME}={session}".encode()
+
+    async def never_disconnects():
+        await asyncio.sleep(3600)
+
+    async def read_until_closed():
+        request = Request(
+            {"type": "http", "method": "GET", "path": "/v1/events", "query_string": b"after=0",
+             "headers": [(b"cookie", cookie)], "app": app},
+            receive=never_disconnects,
+        )
+        chunks = (await stream_events(request)).body_iterator
+        runtime.event_log.append(type="test.first", subject="test", payload={}, actor="test")
+        assert "test.first" in await anext(chunks)
+        store.delete_session(session)
+        async for _ in chunks:
+            pass
+
+    asyncio.run(asyncio.wait_for(read_until_closed(), timeout=5))
+
+
+def test_api_schema_is_not_public(runtime, data_dir):
+    client = browser(runtime, data_dir)
+    for path in ("/openapi.json", "/docs", "/redoc"):
+        assert client.get(path).status_code == 404
