@@ -647,3 +647,17 @@ def test_agents_read_the_news_saved_by_the_ingestion_job(tmp_path):
     cache = DataCache(db, providers={"news": lambda symbol: [item]})
     assert [n["headline"] for n in CacheMarketDataAdapter(cache).news("AAPL")] == ["Apple chip news"]
     assert len(cache.get("news", "AAPL", force=True)) == 1
+
+
+def test_atom_feed_entries_are_read(monkeypatch):
+    import httpx
+
+    feed = (
+        b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>T</title>'
+        b'<link href="https://example.com/1"/></entry></feed>'
+    )
+    real_client = httpx.Client
+    answer = httpx.MockTransport(lambda request: httpx.Response(200, content=feed))
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: real_client(transport=answer, **kwargs))
+    items = RSSNewsProvider(url="https://example.com/atom", name="Atom").fetch_news()
+    assert [i.url for i in items] == ["https://example.com/1"]
