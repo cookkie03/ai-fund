@@ -16,7 +16,9 @@ tags:
 - **Audit del codice**: unito con la PR #92. Comando `trading-agent`, variabili `TRADING_AGENT_*` e `config/settings.py` eliminati; una sola tabella delle barre, con 30m e 1w funzionanti ovunque.
 - **Agenti esterni e login**: uniti con le PR #114 e #117. Restano da provare su Debian Claude Code e Codex reali e l'accesso da un altro dispositivo con Tailscale; OmniRoute va protetto a parte.
 - **Unite nel pomeriggio**: valutazione dei trade (#119), installazione (#120), timeline (#122), scossoni di mercato (#124), comando di sviluppo (#125), difetti sui dati (#126).
-- **In corso**: lezioni nei cicli (#25), difetti e prova nel browser del cockpit (#14), mappa dell'analisi (#69), README (#32), bilanci (#98).
+- **Unite la sera**: lezioni nei cicli (#127), README (#129), consegne ritentate (#132), stato del Runtime con soli valori veri (#131), prompt senza paper/live (#133), bilanci (#135), scelta «Order approval» (#139), vendite ripetute (#140), difetti del backend (#142), letture fallite dichiarate (#143), link (#144).
+- **In corso**: Halt su tutti gli ordini, stop e target GTC, trailing stop, taratura (#21); prova nel browser (#14), mappa dell'analisi (#69), #46, #36, valutazioni nel cockpit (#25).
+- **Difetti aperti sugli ordini**: il trailing stop non parte sui trade reali, perché la bozza salvata non contiene l'ATR; le bozze usano l'ATR giornaliero e non quello a 1h deciso il 2026-11-20, da cambiare insieme ai `k` tarati.
 - `scripts/e2e_cockpit_server.py` avvia il cockpit vero su dati sintetici per le prove nel browser.
 - **In attesa della macchina Debian**: taratura dei `k` degli alert (#21), vendor reali (#18, #27), notizie in tempo reale (PR #93), immagine Docker con Node, un ciclo reale con Pi, prova sul conto paper (#22).
 - **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; se OmniRoute gira in Docker, aggiungere `COMPOSE_FILE=compose.yaml:compose.omniroute.yaml` al `.env`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.
@@ -55,7 +57,7 @@ tags:
 
 ## Sessione 2026-12-08 — Fix di produzione, repo solo inglese, revisione log giornaliera
 
-- **Ordini**: inviati subito ad Alpaca anche a mercato chiuso (Alpaca tiene i bracket DAY fino alla sessione). Un solo ordine di entrata attivo per (ticker, lato): stessa bozza idempotente, bozza diversa sostituisce la vecchia (`superseded`); fill parziale, stato broker illeggibile o cancel fallito → rinvio.
+- **Ordini**: inviati subito ad Alpaca anche a mercato chiuso (Alpaca tiene i bracket DAY fino alla sessione; deciso il 2026-12-22 il passaggio a GTC). Un solo ordine di entrata attivo per (ticker, lato): stessa bozza idempotente, bozza diversa sostituisce la vecchia (`superseded`); fill parziale, stato broker illeggibile o cancel fallito → rinvio.
 - **Cicli e slot**: l'Ufficio ha un pool persistente di `max_parallel` worker; uno slot liberato avvia subito il task successivo (`cycle.closed` sveglia lo scheduler). Ogni ciclo si chiude in un `finally`; all'avvio i cicli rimasti `open` diventano `interrupted` e tornano in coda (`source=recovery`).
 - **Portafoglio**: sync ogni 15 s a mercato aperto, 60 s chiuso, e subito a ogni trade update; snapshot ed evento solo se lo stato cambia.
 - **Riserva di cassa al 5%** (decisione di Luca), modificabile da Settings → Risk gate. Le pagine che citano il 10% sono storiche.

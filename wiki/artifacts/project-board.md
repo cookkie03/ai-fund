@@ -60,9 +60,11 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Chiudere ADR 0007: slice 4 e 5** — togliere `config/office.toml` e `.env.example` come fonte dei default (ancora letti da `bootstrap.py` e `config/office_settings.py`); contratto `Vendor` comune per i provider → `docs/adr/0007-zero-config-multi-account.md`
 
 - [ ] 🛠 **Prove sulla macchina Debian** — vendor reali, taratura dei `k`, notizie Alpaca in tempo reale (PR #93), immagine Docker con Node, un ciclo con Pi, ripristino di un backup (#18, #21, #22, #27, #78, #85)
-- [ ] 🛠 **Bilanci per il Fundamental analyst** (#98)
+- [x] 🛠 **Bilanci per il Fundamental analyst** *(fatto 2026-12-22, PR #135)* — lettura reale da SEC e Yahoo da provare su Debian (#98)
+- [ ] 🛠 **Protezione delle posizioni** — stop e target GTC, avviso se manca lo stop, Halt su tutti gli ordini, trailing stop che parte davvero (#21)
+- [ ] 🛠 **Container del motore senza permessi di amministratore** — prova su una copia del volume (#141)
 - [x] 🛠 **Collegare ogni ordine alla sua proposta** *(fatto 2026-12-22, #99)*
-- [ ] 🛠 **Valutazione dei trade** — giudizio in due passaggi in `main` (PR #119); poi lezioni a inizio ciclo e `search_trades`, poi cockpit → [[system/quant/trade-reviews]] (#25)
+- [ ] 🛠 **Valutazione dei trade** — giudizio in due passaggi, lezioni a inizio ciclo e `search_trades` in `main` (PR #119, #127); resta il cockpit → [[system/quant/trade-reviews]] (#25)
 - [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
 - [x] 🛠 **Copie automatiche del database** *(fatto 2026-12-22, #109)* — su Debian resta da scegliere la cartella (`AI_FUND_BACKUP_DIR`) e provare un ripristino
 - [ ] 🛠 **Avviso quando il prezzo si avvicina all'ingresso di un acquisto rimandato** — dopo la taratura dei `k` (#21)

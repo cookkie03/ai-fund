@@ -30,6 +30,10 @@ tags:
 - **Difetti sui dati (PR #126)**: barre mensili `1mo` invece di `1m`; barre settimanali solo da settimane intere; una data degli utili spostata sostituisce la vecchia; il vendor dei cambi ora ha effetto.
 - **Lezioni (#25, PR #127)**: ogni ciclo si apre con le ultime 3 lezioni sul titolo; `search_trades` in sola lettura per agente del titolo e Portfolio Manager; `write_lesson` tolto. Manca la vista nel cockpit.
 - **README (#32, PR #129)**: riscritto; dice che si può operare con soldi veri e che di partenza gli ordini non chiedono conferma.
+- **Cockpit (PR #131, #139, #143)**: stato del Runtime con soli valori veri, ultime chiamate agli strumenti, scelta «Order approval», letture fallite dichiarate.
+- **Bilanci (PR #135)**: conto economico, stato patrimoniale e flussi di cassa dalla SEC; le serie macro senza risposta risultano non aggiornate.
+- **Ordini (PR #140)**: il Portfolio Manager può vendere più volte sullo stesso ticker. Non provato su Alpaca.
+- **Backend e testi (PR #133, #134, #142, #144)**: nessun accenno a paper o live per gli agenti, impostazioni ripristinate per intero, link corretti (#28 chiusa).
 - **Indicatori (PR #130)**: lo strumento `ratios` leggeva la tabella sbagliata.
 - **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
 - **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
