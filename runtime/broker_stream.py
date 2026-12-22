@@ -71,6 +71,7 @@ class AlpacaTradeUpdateStream:
         self._thread.start()
 
     def _run_loop(self) -> None:
+        owner = self
         backoff = self.backoff_initial
         while self._running:
             try:
@@ -84,7 +85,18 @@ class AlpacaTradeUpdateStream:
                 # inferring the account type from the URL.
                 url_override = _stream_url(self.trading_url) if self.trading_url else None
 
-                self._stream = TradingStream(
+                class ReconcilingStream(TradingStream):
+                    """alpaca-py reconnects on its own: report every new and every closed connection."""
+
+                    async def _start_ws(self) -> None:
+                        await super()._start_ws()
+                        owner._on_connected()
+
+                    async def close(self) -> None:
+                        owner._connected = False
+                        await super().close()
+
+                self._stream = ReconcilingStream(
                     api_key=self.api_key,
                     secret_key=self.secret_key,
                     url_override=url_override,
@@ -98,15 +110,7 @@ class AlpacaTradeUpdateStream:
                             logger.exception("Error handling trade update: %s", data)
 
                 self._stream.subscribe_trade_updates(_handler)
-                self._connected = True
                 backoff = self.backoff_initial
-
-                if self.on_reconnect is not None:
-                    try:
-                        self.on_reconnect()
-                    except Exception:
-                        logger.exception("Broker reconciliation failed on (re)connect")
-
                 self._stream.run()
             except Exception as exc:
                 self._connected = False
@@ -121,6 +125,15 @@ class AlpacaTradeUpdateStream:
                         self._loop.close()
                     except Exception as err:
                         logger.debug("Closing the broker stream loop failed: %s", err)
+
+    def _on_connected(self) -> None:
+        """Reconcile what was missed while disconnected, once the websocket is up again."""
+        self._connected = True
+        if self.on_reconnect is not None:
+            try:
+                self.on_reconnect()
+            except Exception:
+                logger.exception("Broker reconciliation failed on (re)connect")
 
     def stop(self) -> None:
         """Stop the stream and wait for background thread to exit."""
