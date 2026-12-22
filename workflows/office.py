@@ -11,7 +11,7 @@ from concurrent.futures import Future
 from datetime import UTC, date, datetime
 from typing import Any
 
-from agents.backend import AgentBackend
+from agents.harness import AgentHarness
 from config.office_settings import OfficeSettings
 from execution.order_flow import OrderFlow
 from execution.system_halt import SystemHalt
@@ -42,7 +42,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
     def __init__(
         self,
         db: OfficeDB,
-        backend: AgentBackend,
+        backend: AgentHarness,
         env_factory: Callable[..., AgentEnvironment] | AgentEnvironment,
         order_flow: OrderFlow,
         clock: Callable[[], datetime] | datetime | None = None,
@@ -394,6 +394,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
     def stop(self) -> None:
         """Signal scheduler loop to stop and shut down the worker pool."""
         self._stop_event.set()
+        self.backend.close()  # agents at work stop now; their cycles resume at the next start
         try:
             self._executor.shutdown(wait=False, cancel_futures=True)
         except Exception:

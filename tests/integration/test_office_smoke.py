@@ -12,8 +12,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agents.backend import OpenAICompatibleBackend
-from agents.fallback import RoutingBackend
+from agents.pi_harness import PiHarness
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
@@ -37,7 +36,6 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
             }
         }
     )
-    backend = OpenAICompatibleBackend(api_key=api_key, timeout=180.0)
     db = OfficeDB(str(tmp_path / "smoke.db"))
     now = datetime.now(UTC)
     market_data = None
@@ -46,7 +44,7 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
     office = build_test_office(
         db=db,
         market_data=market_data,
-        backend=RoutingBackend({}, default_backend=backend),
+        backend=PiHarness({"LLM_API_KEY": api_key}, request_timeout=180.0, reply_timeout=600.0),
         settings=settings,
         clock=lambda: now,
     )

@@ -22,7 +22,7 @@ execution            order drafts, Risk Gate, OrderFlow, TradeManager, broker re
 data                 DB-first data cache, OpenBB gateway and providers, symbol resolution
 storage              SQLite stores (office DB, control DB, auth, secrets), migrations, retention
 config               environment names, built-in defaults, paths, office settings
-leaf packages        agents (LLM backends), analysis (pure calculations), brokers (Alpaca adapter),
+leaf packages        agents (harness that runs them), analysis (pure calculations), brokers (Alpaca adapter),
                      scheduling (scheduled-task rules), prompts (system prompts and loader)
 ```
 
@@ -35,9 +35,9 @@ Rules:
 
 ## Main flows
 
-**Analysis cycle.** A scheduled task (`scheduling/tasks.py`) reaches `Office.deliver` (`workflows/office.py`), which opens a cycle and runs `CycleRunner` (`workflows/cycle.py`). Agents step through their LLM backend (`agents/backend.py`, with fallback in `agents/fallback.py`) using the tools from `AgentEnvironment.tools_for` (`tools/environment.py`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.py`, `execution/order_draft.py`); an accepted draft goes to the order flow (`workflows/cycle_decisions.py`).
+**Analysis cycle.** A scheduled task (`scheduling/tasks.py`) reaches `Office.deliver` (`workflows/office.py`), which opens a cycle and runs `CycleRunner` (`workflows/cycle.py`). Each agent runs on the harness (below) with the tools from `AgentEnvironment.tools_for` (`tools/environment.py`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.py`, `execution/order_draft.py`); an accepted draft goes to the order flow (`workflows/cycle_decisions.py`).
 
-**Agent harness (not connected yet).** `agents/harness.py` is the contract with the program that runs an agent, `agents/pi_harness.py` implements it with Pi and `agents/pi/` is its small Node runner. The Office moves to it once [ADR 0010](adr/0010-pi-agent-harness.md) is accepted.
+**Agent harness.** Cycle, Market Analyst and Bridge call `AgentHarness.run` (`agents/harness.py`); `agents/pi_harness.py` implements it with Pi, in one short Node process per agent turn (`agents/pi/`). Pi asks the model; every tool runs in Python. `agent_harness` in `config/office.toml` names the harness and `bootstrap._build_harness` builds it. Every run ends with an `agent.run_finished` event: run ID, agent, cycle, tokens, cost, error. See [ADR 0010](adr/0010-pi-agent-harness.md).
 
 **Orders.** `OrderFlow.process_accepted_order` (`execution/order_submission.py`) runs the Risk Gate (`execution/risk_gate.py`), queues the order for approval or submits it once per `client_order_id`. Broker updates arrive from the stream or the periodic sync and are applied by `execution/broker_sync.py`; fills open and close trades in `TradeManager` (`execution/trade_manager.py`, `execution/trade_exits.py`). The portfolio sync (`runtime/portfolio_handlers.py`, every 15 s while the market is open) passes each held position's broker price to `TradeManager.on_price`, which trails the bracket's stop at the broker first and records it only once the broker holds it; trades whose stop or ATR is a placeholder are never trailed.
 
@@ -58,7 +58,7 @@ Rules:
 
 Kept on purpose:
 - `storage/migrations.py`: append-only list of applied schema migrations; editing or splitting applied entries is forbidden.
-- `workflows/cycle.py`, `runtime/bridge_runner.py`, `runtime/core.py`, `storage/retention.py`, `agents/backend.py`, `data/providers/openbb.py` (405–456 lines): each is dominated by one long method (the cycle loop, the Bridge turn, command execution, the retention job, the LLM step). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
+- `runtime/core.py`, `storage/retention.py`, `data/providers/openbb.py` (405–456 lines): each is dominated by one long method (command execution, the retention job, the provider reads). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
 - `data/refresh.py` (402 lines): at the threshold after the error logging of Track B; one refresh pipeline per data kind.
 - `scripts/dev_cockpit_scenario.py` and test modules over 400 lines: scenario data and test cases grouped by the behavior they cover.
 - Frontend: `src/lib/runtime/demo-data.ts` (demo fixtures), `src/ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages/components under redesign (`src/app/settings/accounts.tsx`, `src/app/pages/settings.tsx`, `src/features/chart/chart-view.tsx`), which are not restructured without Luca's approval.

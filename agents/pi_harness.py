@@ -17,11 +17,13 @@ from pathlib import Path
 from typing import Any
 
 from agents.backend import AgentSpec, ChatMessage, ToolCall, ToolSpec
+from agents.effort import closest_effort, provider_efforts
 from agents.harness import HarnessError, ModelReply, ProviderError, RunCancelled, RunResult
 
 logger = logging.getLogger(__name__)
 
 PI_DIR = Path(__file__).resolve().parent / "pi"
+PI_VERSION = json.loads((PI_DIR / "package.json").read_text())["dependencies"]["@earendil-works/pi-agent-core"]
 # The only variables Pi receives: no API key, broker credential or database path is among them.
 _PASSED_ENV = ("PATH", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "no_proxy",
                "NODE_EXTRA_CA_CERTS")
@@ -31,12 +33,23 @@ _NOT_RUN = "Error: the run was interrupted before this tool ran"
 class PiHarness:
     """Runs each agent turn in its own Pi process, which ends with the turn."""
 
-    def __init__(self, env: Mapping[str, str], reply_timeout: float = 300.0, request_timeout: float = 60.0) -> None:
-        """``env`` holds the account's LLM keys. ``reply_timeout`` limits one model reply, retries included."""
+    def __init__(
+        self,
+        env: Mapping[str, str],
+        on_run: Callable[[dict[str, Any]], None] | None = None,
+        reply_timeout: float = 300.0,
+        request_timeout: float = 60.0,
+    ) -> None:
+        """``env`` holds the account's LLM keys; ``on_run`` receives the summary of every finished run.
+
+        ``reply_timeout`` limits one model reply, retries included.
+        """
         self.env = env
+        self.on_run = on_run
         self.reply_timeout = reply_timeout
         self.request_timeout = request_timeout
         self._closed = threading.Event()
+        self._efforts: dict[tuple[str, str], list[str]] = {}  # (endpoint, model) -> declared levels
 
     def close(self) -> None:
         """Cancel every run in progress and refuse new ones."""
@@ -53,11 +66,55 @@ class PiHarness:
         on_reply: Callable[[ModelReply], None] | None = None,
         keep_going: Callable[[], bool] | None = None,
         cancel: threading.Event | None = None,
+        labels: Mapping[str, Any] | None = None,
     ) -> RunResult:
         """Run the agent until it stops asking for tools (see ``AgentHarness.run``)."""
         run_id = uuid.uuid4().hex
-        api_key = self.env.get(agent.api_key_env) or "not-set"  # local endpoints accept any key
         replies: list[ModelReply] = []
+        started = time.monotonic()
+        status, error = "ok", None
+        try:
+            return self._run(run_id, agent, messages, tools, replies, run_tool, max_replies, on_reply,
+                             keep_going, cancel)
+        except Exception as exc:
+            status, error = type(exc).__name__, str(exc)
+            raise
+        finally:
+            costs = [r.usage.cost for r in replies if r.usage.cost is not None]
+            self._record({
+                **(labels or {}), "run_id": run_id, "agent": agent.name, "model": agent.model,
+                "harness": "pi", "harness_version": PI_VERSION, "status": status, "error": error,
+                "replies": len(replies),
+                "prompt_tokens": sum(r.usage.prompt_tokens for r in replies),
+                "completion_tokens": sum(r.usage.completion_tokens for r in replies),
+                "cost": sum(costs) if costs else None,
+                "duration_ms": int((time.monotonic() - started) * 1000),
+            })
+
+    def _record(self, run: dict[str, Any]) -> None:
+        if self.on_run is None:
+            return
+        try:
+            self.on_run(run)
+        except Exception:
+            # The agent's work is done and valid: losing its summary must not cancel it.
+            logger.exception("Run %s not recorded", run["run_id"])
+
+    def _run(
+        self,
+        run_id: str,
+        agent: AgentSpec,
+        messages: Sequence[ChatMessage],
+        tools: Sequence[ToolSpec],
+        replies: list[ModelReply],
+        run_tool: Callable[[ToolCall], str],
+        max_replies: int,
+        on_reply: Callable[[ModelReply], None] | None,
+        keep_going: Callable[[], bool] | None,
+        cancel: threading.Event | None,
+    ) -> RunResult:
+        """Start Pi and answer its requests; ``replies`` is filled as they arrive."""
+        api_key = self.env.get(agent.api_key_env) or "not-set"  # local endpoints accept any key
         results: list[dict[str, str]] = []  # one per reply: tool call id -> result
         events = [self._closed] if cancel is None else [self._closed, cancel]
 
@@ -65,8 +122,9 @@ class PiHarness:
             logger.warning("Pi run %s of %s failed: %s", run_id, agent.name, text)
             return error(text.replace(api_key, "***"), _transcript(replies, results), **extra)
 
+        request = self._request(agent, api_key, messages, tools)
         with _PiProcess() as pi:
-            pi.send(self._request(agent, api_key, messages, tools))
+            pi.send(request)
             started = time.monotonic()
             while True:
                 try:
@@ -104,6 +162,12 @@ class PiHarness:
         self, agent: AgentSpec, api_key: str, messages: Sequence[ChatMessage], tools: Sequence[ToolSpec]
     ) -> dict[str, Any]:
         """The first line sent to Pi: everything it needs to know."""
+        endpoint = agent.endpoint.rstrip("/").removesuffix("/chat/completions")
+        if not endpoint or not agent.model:
+            raise HarnessError(f"No LLM endpoint or model configured for {agent.name}: choose them in Settings")
+        if (endpoint, agent.model) not in self._efforts:
+            self._efforts[endpoint, agent.model] = provider_efforts(endpoint, api_key, agent.model)
+        effort = closest_effort(agent.effort, self._efforts[endpoint, agent.model])
         return {
             "api_key": api_key,
             "system_prompt": agent.system_prompt,
@@ -112,9 +176,9 @@ class PiHarness:
                 "name": agent.model,
                 "api": "openai-completions",
                 "provider": "ai-fund",
-                "baseUrl": agent.endpoint.rstrip("/").removesuffix("/chat/completions"),
+                "baseUrl": endpoint,
                 "reasoning": True,
-                "thinkingLevelMap": {"medium": agent.effort},
+                "thinkingLevelMap": {"medium": effort},
                 "input": ["text"],
                 "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
                 "contextWindow": 0,  # 0 = unknown: the provider applies its own limits
@@ -146,12 +210,16 @@ class _PiProcess:
         env = {name: os.environ[name] for name in _PASSED_ENV if name in os.environ}
         env["NODE_USE_ENV_PROXY"] = "1"
         self._stderr = tempfile.TemporaryFile()  # a file never fills up and blocks Pi, a pipe would
-        self._process = subprocess.Popen(
-            # --permission: no child process, no file outside agents/pi, whatever the model asks.
-            [node, "--permission", f"--allow-fs-read={PI_DIR}/*", str(PI_DIR / "runner.mjs")],
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._stderr,
-            env=env, cwd=PI_DIR, text=True, encoding="utf-8", start_new_session=True,
-        )
+        try:
+            self._process = subprocess.Popen(
+                # --permission: no child process, no file outside agents/pi, whatever the model asks.
+                [node, "--permission", f"--allow-fs-read={PI_DIR}/*", str(PI_DIR / "runner.mjs")],
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._stderr,
+                env=env, cwd=PI_DIR, text=True, encoding="utf-8", start_new_session=True,
+            )
+        except OSError as exc:
+            self._stderr.close()
+            raise HarnessError(f"Pi did not start: {exc}") from exc
         self._lines: queue.Queue[str | None] = queue.Queue()
         threading.Thread(target=self._read_lines, daemon=True, name="pi-reader").start()
         return self

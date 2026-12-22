@@ -667,9 +667,7 @@ def test_spa_catch_all_never_shadows_account_routes(tmp_path):
 
 
 
-def test_env_mapping_lists_non_default_endpoints_as_fallbacks(tmp_path):
-    import json
-
+def test_env_mapping_never_carries_the_keys_of_other_endpoints(tmp_path):
     store = _make_store(tmp_path)
     acc = store.create_account("Fb", "alpaca", "https://paper-api.alpaca.markets",
                                str(account_db_path("acc_1", tmp_path / "data")))
@@ -679,6 +677,4 @@ def test_env_mapping_lists_non_default_endpoints_as_fallbacks(tmp_path):
 
     env = account_env_mapping(acc, store)
     assert env["LLM_BASE_URL"] == "https://openrouter.ai/api/v1"
-    assert json.loads(env["LLM_FALLBACKS"]) == [
-        {"name": "tunnel", "base_url": "https://tunnel.example/v1", "model": "b", "api_key": "TUNNEL-KEY"}
-    ]
+    assert not any("TUNNEL-KEY" in value for value in env.values())

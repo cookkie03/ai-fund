@@ -10,17 +10,24 @@ from typing import Any
 
 import pytest
 
-from agents.backend import ChatMessage, OutgoingMessage, StepResult, ToolCall
-from agents.fake_backend import ScriptedBackend
+from agents.backend import ChatMessage, ToolCall
+from agents.fake_backend import ScriptedBackend, StepResult
 from config.office_settings import BudgetsConfig, OfficeSettings
 from execution.order_flow import OrderFlow
 from execution.system_halt import SystemHalt
+from prompts.loader import load_prompt
 from scheduling.tasks import ScheduledTask, TaskSource
 from storage.office_db import OfficeDB
 from storage.registry import RegistryWriter
 from tests.fakes.bracket_broker import FakeBracketBroker
 from tools.environment import AgentEnvironment
 from workflows.office import Office
+
+
+def message(to_agent: str, chat: str, text: str) -> ToolCall:
+    """The model asks to send a message to another agent."""
+    return ToolCall(id=f"msg-{to_agent}-{text}", name="send_message",
+                    args={"to_agent": to_agent, "ticker_or_theme": chat, "text": text})
 
 
 class FakeMarketData:
@@ -294,13 +301,13 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
     # 4. PM Turn 1: schedules next check and accepts order
     script = {
         ("ticker:AAPL", 0): StepResult(
-            outgoing_messages=[
-                OutgoingMessage(
+            tool_calls=[
+                message(
                     to_agent="risk_analyst",
                     chat="AAPL",
                     text="Risk Analyst, assesses risk parameters for AAPL",
                 ),
-                OutgoingMessage(
+                message(
                     to_agent="technical_analyst",
                     chat="AAPL",
                     text="Technical Analyst, analyzes support and resistance for AAPL",
@@ -320,10 +327,8 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
                     name="suggest",
                     args={"ticker": "AAPL", "direction": "buy", "conviction": 0.8},
                 ),
-            ],
-            outgoing_messages=[
-                OutgoingMessage(
-                    to_agent="portfolio_manager", chat="AAPL", text="Risk approved for AAPL"
+                message(
+                    to_agent="ticker:AAPL", chat="AAPL", text="Risk approved for AAPL"
                 )
             ],
             done=True,
@@ -340,10 +345,8 @@ def test_full_cycle_analysts_turn_and_pm_accept_submits_order(
                     name="suggest",
                     args={"ticker": "AAPL", "direction": "buy", "conviction": 0.85},
                 ),
-            ],
-            outgoing_messages=[
-                OutgoingMessage(
-                    to_agent="portfolio_manager", chat="AAPL", text="Technical setup ready for AAPL"
+                message(
+                    to_agent="ticker:AAPL", chat="AAPL", text="Technical setup ready for AAPL"
                 )
             ],
             done=True,
@@ -454,9 +457,9 @@ def test_ticker_agent_orchestrates_and_pm_defers_proposal(db, env, order_flow, f
 
 def test_ticker_agent_receives_specialist_reply_before_proposing(db, env, order_flow, fixed_now):
     script = {
-        ("ticker:AAPL", 0): StepResult(outgoing_messages=[
-            OutgoingMessage(to_agent="technical_analyst", chat="AAPL", text="Analyze"),
-            OutgoingMessage(to_agent="risk_analyst", chat="AAPL", text="Bear case"),
+        ("ticker:AAPL", 0): StepResult(tool_calls=[
+            message(to_agent="technical_analyst", chat="AAPL", text="Analyze"),
+            message(to_agent="risk_analyst", chat="AAPL", text="Bear case"),
         ], done=True),
         ("technical_analyst", 0): StepResult(content="Technical view", done=True),
         ("risk_analyst", 0): StepResult(content="Risk view", done=True),
@@ -479,18 +482,17 @@ def test_parallel_ticker_cycles_keep_their_proposals_separate(tmp_path, env, ord
 
     from bootstrap import build_test_office
 
-    class Backend:
-        def step(self, agent, context, tools):
-            ticker = agent.name.split(":")[-1] if agent.name.startswith("ticker:") else None
-            if ticker:
-                return StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
-                    "ticker": ticker, "direction": "hold", "conviction": 0.5, "reason": ticker})], done=True)
-            return StepResult(done=True)
+    def script(agent, context, tools, turn):
+        ticker = agent.name.split(":")[-1] if agent.name.startswith("ticker:") else None
+        if ticker:
+            return StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
+                "ticker": ticker, "direction": "hold", "conviction": 0.5, "reason": ticker})], done=True)
+        return StepResult(done=True)
 
     db_path = tmp_path / "parallel.db"
     db = OfficeDB(db_path)
     office = build_test_office(db=db)
-    office.backend = Backend()
+    office.backend = ScriptedBackend(script)
     office.clock = lambda: fixed_now
     office.sleep_fn = lambda _: None
     tasks = [ScheduledTask(agent="portfolio_manager", chat=sym, when=fixed_now,
@@ -508,9 +510,9 @@ def test_parallel_ticker_cycles_keep_their_proposals_separate(tmp_path, env, ord
 
 # The ticker agent consults Technical and Risk before a buy/sell proposal (completeness gate).
 _DESK_REPLIES = {
-    ("ticker:AAPL", 0): StepResult(outgoing_messages=[
-        OutgoingMessage(to_agent="technical_analyst", chat="AAPL", text="Levels?"),
-        OutgoingMessage(to_agent="risk_analyst", chat="AAPL", text="Bear case?"),
+    ("ticker:AAPL", 0): StepResult(tool_calls=[
+        message(to_agent="technical_analyst", chat="AAPL", text="Levels?"),
+        message(to_agent="risk_analyst", chat="AAPL", text="Bear case?"),
     ], done=True),
     ("technical_analyst", 0): StepResult(content="Uptrend above SMA50", done=True),
     ("risk_analyst", 0): StepResult(content="Risk acceptable", done=True),
@@ -556,11 +558,10 @@ def test_risk_gate_blocks_accepted_ticker_proposal(db, broker, env, order_flow, 
 
 
 def test_failed_ticker_agent_falls_back_to_auto_deferral(db, env, order_flow, fixed_now):
-    class FailingBackend:
-        def step(self, agent, context, tools):
-            raise RuntimeError("ticker unavailable")
+    def fail(agent, context, tools, turn):
+        raise RuntimeError("ticker: unavailable")
 
-    office = Office(db=db, backend=FailingBackend(), env_factory=env, order_flow=order_flow,
+    office = Office(db=db, backend=ScriptedBackend(fail), env_factory=env, order_flow=order_flow,
                     clock=lambda: fixed_now, sleep_fn=lambda _: None)
     task = ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
                          source=TaskSource.AGENT, reason="Analyze")
@@ -648,8 +649,8 @@ def test_budget_exhaustion_produces_deterministic_auto_deferral_and_inbox_warnin
     # Looping PM that keeps sending messages without deciding
     def infinite_loop(agent, chat_context, tools, turn):
         return StepResult(
-            outgoing_messages=[
-                OutgoingMessage(to_agent="risk_analyst", chat="AAPL", text=f"Message {turn}")
+            tool_calls=[
+                message(to_agent="risk_analyst", chat="AAPL", text=f"Message {turn}")
             ],
             done=False,
         )
@@ -696,8 +697,8 @@ def test_error_retry_analyst_error_continues_pm_failure_produces_auto_deferral(
     # Subtest 1: Specialist analyst fails 3 times -> writes error to chat, cycle continues
     script_analyst_failure = {
         ("portfolio_manager", 0): StepResult(
-            outgoing_messages=[
-                OutgoingMessage(to_agent="sentiment_analyst", chat="AAPL", text="Check sentiment")
+            tool_calls=[
+                message(to_agent="sentiment_analyst", chat="AAPL", text="Check sentiment")
             ],
             done=True,
         ),
@@ -786,8 +787,8 @@ def test_market_analyst_activation_produces_scheduled_task_for_watchlist_ticker(
 
     script = {
         ("market_analyst", 0): StepResult(
-            outgoing_messages=[
-                OutgoingMessage(
+            tool_calls=[
+                message(
                     to_agent="portfolio_manager",
                     chat="AAPL",
                     text="Catalyst: new favorable regulatory announcement for AAPL",
@@ -1112,8 +1113,8 @@ def test_pm_cannot_decide_in_same_step_it_consults_analysts(db, broker, env, ord
         if agent.name == "risk_analyst":
             analyst_turns["n"] += 1
             return StepResult(
-                outgoing_messages=[
-                    OutgoingMessage(to_agent="portfolio_manager", chat="AAPL", text="Risk ok")
+                tool_calls=[
+                    message(to_agent="portfolio_manager", chat="AAPL", text="Risk ok")
                 ],
                 done=True,
             )
@@ -1458,8 +1459,10 @@ def test_silent_ticker_agent_is_nudged_then_proposes(db, broker, env, order_flow
     ticker_chat = db.get_or_create_chat("ticker:AAPL", "AAPL")
     texts = [m["text"] for m in db.list_messages(ticker_chat)]
     assert any(t.startswith("No one will answer questions") for t in texts)
-    first_context = next(c for c in backend.calls if c.agent.name == "ticker:AAPL").chat_context
-    assert "Current date and time: 2026-06-01 10:00 UTC" in (first_context[0].content or "")
+    first_agent = next(c for c in backend.calls if c.agent.name == "ticker:AAPL").agent
+    prompt, _ = load_prompt("ticker_agent")
+    assert first_agent.system_prompt.startswith(prompt)
+    assert "Current date and time: 2026-06-01 10:00 UTC" in first_agent.system_prompt
 
 
 def test_coordinator_nudges_are_bounded(db, broker, env, order_flow, fixed_now):

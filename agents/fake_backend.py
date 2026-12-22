@@ -1,24 +1,31 @@
-"""Deterministic fake backend for office engine tests."""
+"""Fake harness for tests and the development cockpit: replies written in advance instead of a model."""
 
-# Luca asks: is this still useful once Pi runs the agents, or can we delete it?
+# Luca asks: is this still useful now that Pi runs the agents, or can we delete it?
 # Useful: it plays the part of the model with answers written in advance, so the tests of the Office and the
 # development cockpit run in seconds, offline and at no cost. Nothing in production uses it.
 
 from __future__ import annotations
 
+import threading
+import uuid
 from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
-from agents.backend import (
-    AgentBackend,
-    AgentSpec,
-    ChatMessage,
-    StepResult,
-    ToolCall,
-    ToolSpec,
-    Usage,
-)
+from pydantic import BaseModel, Field
+
+from agents.backend import AgentSpec, ChatMessage, ToolCall, ToolSpec, Usage
+from agents.harness import HarnessError, ModelReply, RunCancelled, RunResult
+
+
+class StepResult(BaseModel):
+    """One scripted reply of the model; ``done`` ends the run after its tools."""
+
+    tool_calls: list[ToolCall] = Field(default_factory=list)
+    content: str | None = None
+    done: bool = True
+    usage: Usage | None = None
 
 
 @dataclass(frozen=True)
@@ -31,6 +38,47 @@ class RecordedCall:
     turn_index: int
 
 
+class _ScriptedHarness:
+    """Plays the replies of ``step`` as a harness would: runs the tools and feeds the results back."""
+
+    def run(
+        self,
+        agent: AgentSpec,
+        messages: Sequence[ChatMessage],
+        tools: Sequence[ToolSpec],
+        *,
+        run_tool: Callable[[ToolCall], str],
+        max_replies: int,
+        on_reply: Callable[[ModelReply], None] | None = None,
+        keep_going: Callable[[], bool] | None = None,
+        cancel: threading.Event | None = None,
+        labels: Mapping[str, Any] | None = None,
+    ) -> RunResult:
+        """See ``AgentHarness.run``."""
+        added: list[ChatMessage] = []
+        for number in range(1, max_replies + 1):
+            if cancel is not None and cancel.is_set():
+                raise RunCancelled("Run cancelled", added)
+            try:
+                step = self.step(agent, [*messages, *added], tools)
+            except Exception as exc:
+                raise HarnessError(str(exc), added) from exc
+            content = step.content or ""
+            if on_reply is not None:
+                on_reply(ModelReply(content=content, tool_calls=step.tool_calls, usage=step.usage or Usage()))
+            added.append(ChatMessage(role="assistant", content=content, tool_calls=step.tool_calls or None))
+            for call in step.tool_calls:
+                added.append(ChatMessage(role="tool", name=call.name, tool_call_id=call.id, content=run_tool(call)))
+            if step.done or not step.tool_calls or number == max_replies:
+                break
+            if keep_going is not None and not keep_going():
+                break
+        return RunResult(run_id=uuid.uuid4().hex, content=content, finished=not step.tool_calls, messages=added)
+
+    def close(self) -> None:
+        """Nothing to stop."""
+
+
 ScriptType = (
     Mapping[tuple[str, int], StepResult | Exception]
     | Mapping[str, list[StepResult | Exception]]
@@ -38,7 +86,7 @@ ScriptType = (
 )
 
 
-class ScriptedBackend(AgentBackend):
+class ScriptedBackend(_ScriptedHarness):
     """Deterministic fake backend for engine testing.
 
     Accepts a script mapping (agent_name, turn_index) -> StepResult, or an
@@ -50,6 +98,15 @@ class ScriptedBackend(AgentBackend):
         self.script = script
         self.calls: list[RecordedCall] = []
         self._turn_counts: dict[str, int] = defaultdict(int)
+
+    @property
+    def has_ticker_agent(self) -> bool:
+        """Whether the script mentions a ticker agent; without one the PM leads the cycle."""
+        if isinstance(self.script, Mapping):
+            names = [key[0] if isinstance(key, tuple) else key for key in self.script]
+            return any(name == "ticker_agent" or name.startswith("ticker:") for name in names)
+        code = getattr(self.script, "__code__", None)
+        return any("ticker:" in str(c) or "ticker_agent" in str(c) for c in (code.co_consts if code else ()))
 
     def step(
         self,
@@ -115,10 +172,10 @@ class ScriptedBackend(AgentBackend):
         return [c for c in self.calls if c.agent.name == agent_name]
 
 
-class ScriptedBridgeBackend(AgentBackend):
+class ScriptedBridgeBackend(_ScriptedHarness):
     """Deterministic scripted backend for the Bridge Agent in development and tests."""
 
-    def __init__(self, fallback: AgentBackend | None = None) -> None:
+    def __init__(self, fallback: ScriptedBackend | None = None) -> None:
         self.fallback = fallback
         self.calls: list[RecordedCall] = []
         self._turn_counts: dict[str, int] = defaultdict(int)
@@ -165,7 +222,7 @@ class ScriptedBridgeBackend(AgentBackend):
             (i for i, m in enumerate(chat_context) if m.role == "user"), default=-1
         )
         has_tool_result = any(
-            m.role == "system" and "Tool result" in m.content
+            m.role == "tool"
             for m in chat_context[last_user_idx + 1:]
         )
         if not has_tool_result:
