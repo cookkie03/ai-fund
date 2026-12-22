@@ -37,6 +37,42 @@ def test_reconciliation_requests_nested_bracket_legs():
     assert client.order_filter is not None and client.order_filter.nested
 
 
+def test_entry_bracket_stays_valid_until_cancelled():
+    sent = []
+    client = SimpleNamespace(submit_order=lambda req: sent.append(req) or SimpleNamespace(id="b-1"))
+    AlpacaBracketAdapter(client).submit_bracket(
+        "c-1", "AAPL", "buy", Decimal(10), Decimal(150), Decimal(170), Decimal(140)
+    )
+    assert sent[0].time_in_force.value == "gtc"
+
+
+@pytest.mark.parametrize(
+    ("status", "protected"),
+    [("held", 10), ("new", 10), ("filled", 10), ("expired", 0), ("canceled", 0)],
+)
+def test_live_stop_quantity_reads_the_stop_leg(status, protected):
+    client = _Client()
+    client.parent.legs[1].status = SimpleNamespace(value=status)
+    client.parent.legs[1].qty = "10"
+    assert AlpacaBracketAdapter(client).live_stop_quantity("parent") == protected
+
+
+def test_live_stop_quantity_is_zero_without_a_stop_leg():
+    client = _Client()
+    client.parent.legs = []
+    assert AlpacaBracketAdapter(client).live_stop_quantity("parent") == 0
+
+
+def test_after_a_partial_close_the_take_profit_is_the_oco_order_itself():
+    """An OCO has no take-profit leg: its parent is the take profit, and the stop is its only leg."""
+    client = _Client()
+    client.parent.order_class = SimpleNamespace(value="oco")
+    client.parent.legs = client.parent.legs[1:]
+    AlpacaBracketAdapter(client).modify_take_profit("parent", Decimal("390"))
+    AlpacaBracketAdapter(client).modify_stop("parent", Decimal("320"))
+    assert [order_id for order_id, _ in client.replaced] == ["parent", "sl-leg"]
+
+
 def test_modify_stop_targets_stop_leg():
     client = _Client()
     AlpacaBracketAdapter(client).modify_stop("parent", Decimal("320.42"))

@@ -266,6 +266,11 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
     def _run_cycle(self, task: ScheduledTask, ticker: str, cycle_id: int, now_iso: str) -> str:
         """Execute the cycle body in a worker thread (submitted to the persistent pool)."""
         try:
+            try:
+                self.order_flow.cancel_unfilled_buys(now_iso)
+            except Exception:
+                # The cycle goes on: the next broker sync tries again.
+                logger.exception("Unfilled buys not checked before the cycle on %s", ticker)
             pm_chat_id = self.db.get_or_create_chat("portfolio_manager", ticker)
             self._compact_pm_chat(pm_chat_id, ticker, cycle_id)
 

@@ -87,7 +87,7 @@ What the halt does with each order:
 - **Portfolio Manager sells**: the original target goes back in place; the stop never moves.
 - **Stop and target of an open position**: untouched.
 - **An order not found, or a broker that does not answer**: the order stays as it is, the Inbox says so once, and every broker sync tries again until the resume, also after a restart.
-- **Shares left without a stop** (a cancelled manual close, a buy filled in part): the Inbox shows "Position without a stop" with ticker and quantity. The engine does not place a new stop.
+- **Shares left without a stop** (a cancelled manual close, a buy filled in part): the Inbox shows "Position without a stop" with ticker and quantity. The engine does not place a new stop. The same warning appears outside a halt for any open position without a live stop, once until the number of shares changes. The engine looks for missing stops at most every 5 minutes, and at once after a halt or an order that ended unfilled. Known limit: it looks only at the orders the engine placed, so a stop you set by hand on Alpaca does not count; the warning is not repeated.
 
 All halt/resume actions, commands, and order lifecycle changes are permanently logged in the append-only `events` table and in `inbox`.
 

@@ -13,6 +13,7 @@ from execution.order_approvals import OrderApprovalsMixin
 from execution.order_cancellation import OrderCancellationMixin
 from execution.order_submission import OrderSubmissionMixin
 from execution.order_types import BracketBroker
+from execution.position_stops import PositionStopsMixin
 from execution.sell_submission import SellSubmissionMixin
 from execution.system_halt import SystemHalt
 from storage.office_db import OfficeDB
@@ -26,6 +27,7 @@ class OrderFlow(
     ActiveOrdersMixin,
     OrderApprovalsMixin,
     OrderCancellationMixin,
+    PositionStopsMixin,
     BrokerSyncMixin,
 ):
     """Coordinates accepted order processing, risk gating, approval, and broker submission."""
@@ -47,7 +49,7 @@ class OrderFlow(
         self.event_log = event_log
         self.trade_manager = trade_manager
         self.halt = halt or SystemHalt(db, event_log=event_log)
-        self.halt.cancel_orders = self._sync_order_statuses
+        self.halt.cancel_orders = self._cancel_orders_at_halt
         self.approval_mode: Literal["auto", "manual"] = approval_mode
         self._is_market_open_fn = is_market_open
         self._lock = threading.RLock()

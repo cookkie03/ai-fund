@@ -212,9 +212,15 @@ class BrokerSyncMixin:
 
     def sync_broker_orders(self) -> list[int]:
         """Align local orders and open trades with the broker; return the ids of the orders that changed."""
+        self._cancel_buys_past_their_check(utc_now_iso())
         changed = self._sync_order_statuses()
         self._finish_sells_of_closed_trades()
-        self._close_trades_without_position()
+        # The stops first: one that fills in between belongs to a position that is already gone below.
+        missing_stops = self._shares_without_stop() if self._stop_check_is_due() else {}
+        held = self._held_tickers()
+        if held is not None:
+            self._close_trades_without_position(held)
+            self._report_missing_stops(missing_stops, held)
         return changed
 
     def _sync_order_statuses(self) -> list[int]:
@@ -340,56 +346,57 @@ class BrokerSyncMixin:
 
         return changed
 
-    def _close_trades_without_position(self) -> None:
-        """Close the open trades whose position no longer exists at the broker."""
+    def _held_tickers(self) -> set[str] | None:
+        """Tickers with a position at the broker; None when they cannot be read."""
         reader = (
             self.broker_reader
             or getattr(self.broker, "broker_reader", None)
             or (self.broker if hasattr(self.broker, "get_positions") else None)
         )
-        if reader is not None and self.trade_manager is not None:
+        if reader is None or self.trade_manager is None:
+            return None
+        try:
+            positions = reader.get_positions()
+        except Exception as exc:
+            logger.warning("Error reading broker positions during sync: %s", exc)
+            return None
+        if positions is None:
+            logger.warning("Broker reader returned None for positions; skipping trade reconciliation")
+            return None
+
+        held: set[str] = set()
+        for p in positions:
+            if isinstance(p, dict):
+                sym = str(p.get("symbol", "")).upper()
+                qty_raw = p.get("qty") if p.get("qty") is not None else p.get("quantity", 0)
+            else:
+                sym = str(getattr(p, "symbol", "")).upper()
+                qty_raw = getattr(p, "qty", None)
+                if qty_raw is None:
+                    qty_raw = getattr(p, "quantity", 0)
             try:
-                positions = reader.get_positions()
-            except Exception as exc:
-                logger.warning("Error reading broker positions during sync: %s", exc)
-                return
+                qty_val = float(qty_raw or 0)
+            except (ValueError, TypeError):
+                qty_val = 0.0
+            if sym and qty_val > 0:
+                held.add(sym)
+        return held
 
-            if positions is None:
-                logger.warning("Broker reader returned None for positions; skipping trade reconciliation")
-                return
-
-            pos_symbols: set[str] = set()
-            for p in positions:
-                if isinstance(p, dict):
-                    sym = str(p.get("symbol", "")).upper()
-                    qty_raw = p.get("qty") if p.get("qty") is not None else p.get("quantity", 0)
-                else:
-                    sym = str(getattr(p, "symbol", "")).upper()
-                    qty_raw = getattr(p, "qty", None)
-                    if qty_raw is None:
-                        qty_raw = getattr(p, "quantity", 0)
-                try:
-                    qty_val = float(qty_raw or 0)
-                except (ValueError, TypeError):
-                    qty_val = 0.0
-                if sym and qty_val > 0:
-                    pos_symbols.add(sym)
-
-            open_trades = self.db.connection.execute(
-                "SELECT * FROM trades WHERE closed_ts IS NULL"
-            ).fetchall()
-            for trade in open_trades:
-                ticker = str(trade["ticker"]).upper()
-                if ticker not in pos_symbols:
-                    # Position was closed offline! Reconstruct real exit fill or mark reconciled_unknown
-                    exit_fill_price, exit_reason, exit_ts = self._find_exit_fill_for_trade(trade)
-                    self.trade_manager.record_exit_fill(
-                        trade_id=int(trade["id"]),
-                        exit_price=exit_fill_price,
-                        exit_reason=exit_reason,
-                        ts=exit_ts or utc_now_iso(),
-                        ticker=ticker,
-                    )
+    def _close_trades_without_position(self, held: set[str]) -> None:
+        """Close the open trades whose position no longer exists at the broker."""
+        open_trades = self.db.connection.execute("SELECT * FROM trades WHERE closed_ts IS NULL").fetchall()
+        for trade in open_trades:
+            ticker = str(trade["ticker"]).upper()
+            if ticker not in held:
+                # Position was closed offline! Reconstruct real exit fill or mark reconciled_unknown
+                exit_fill_price, exit_reason, exit_ts = self._find_exit_fill_for_trade(trade)
+                self.trade_manager.record_exit_fill(
+                    trade_id=int(trade["id"]),
+                    exit_price=exit_fill_price,
+                    exit_reason=exit_reason,
+                    ts=exit_ts or utc_now_iso(),
+                    ticker=ticker,
+                )
 
     def _find_exit_fill_for_trade(self, trade: Any) -> tuple[float | None, str, str | None]:
         """Try to reconstruct real exit fill from broker orders (legs / closed orders).

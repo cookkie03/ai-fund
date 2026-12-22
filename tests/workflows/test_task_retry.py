@@ -155,3 +155,22 @@ def test_halt_in_the_middle_of_a_pass_keeps_the_merged_tasks_in_the_queue(db, of
 
     assert _run(office) == []
     assert _statuses(db) == ["pending", "pending"]
+
+
+def test_the_check_of_a_ticker_cancels_its_unfilled_buy_before_the_cycle(db, office):
+    order_id = db.insert_order(
+        ticker="AAPL", side="buy", draft={}, draft_hash="h", approval_status="auto", client_order_id="c-1",
+        status="submitted", created_ts="2026-05-29T15:00:00Z",
+    )
+    broker = office.order_flow.broker
+    broker_id = broker.submit_bracket("c-1", "AAPL", "buy", 10, 100, 110, 90)
+    db.update_order_status(order_id, status="submitted", broker_order_id=broker_id)
+    db.enqueue_scheduled_task(
+        agent="portfolio_manager", chat="AAPL", when_ts="2026-06-01T00:00:00Z", source="agent", reason="Next check"
+    )
+
+    _run(office)
+
+    assert _cycles(db) == 1
+    assert broker.cancelled_orders == [broker_id]
+    assert db.get_order(order_id)["status"] == "cancelled"

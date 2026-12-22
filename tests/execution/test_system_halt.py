@@ -220,7 +220,8 @@ def test_the_stream_reports_the_cancel_of_a_partly_filled_buy(desk):
 
 
 def test_a_cancelled_manual_close_says_that_the_position_has_no_stop(desk):
-    desk.buy()
+    bought = desk.buy()
+    desk.broker.orders[bought.broker_order_id].stop_loss = None  # close_position removed it
     close_id = _manual_close(desk)
 
     desk.flow.halt.halt()
@@ -233,7 +234,8 @@ def test_a_cancelled_manual_close_says_that_the_position_has_no_stop(desk):
 
 
 def test_the_sold_part_of_a_cancelled_manual_close_is_recorded(desk):
-    desk.buy()
+    bought = desk.buy()
+    desk.broker.orders[bought.broker_order_id].stop_loss = None  # close_position removed it
     _manual_close(desk)
     order = desk.broker.find_by_client_id("close-aapl-1")
     order.status, order.filled_quantity, order.average_fill_price = "partially_filled", Decimal("3"), Decimal("165")

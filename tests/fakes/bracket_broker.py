@@ -150,6 +150,12 @@ class FakeBracketBroker:
         return CloseResult(broker_order_id=sell_id, status="filled", fill_price=price,
                            filled_qty=Decimal(str(qty)), residual_order_id=residual_id)
 
+    def live_stop_quantity(self, broker_order_id: str) -> Decimal:
+        """Shares protected by the bracket's stop: all those bought, until it is cancelled or its stop expires."""
+        bracket = self.orders[broker_order_id]
+        live = bracket.status == "filled" and bracket.stop_loss is not None
+        return bracket.filled_quantity if live else Decimal("0")
+
     def find_by_client_id(self, client_order_id: str) -> FakeBrokerOrder | None:
         b_id = self.client_map.get(client_order_id)
         if b_id is None:
