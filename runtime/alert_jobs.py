@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
@@ -19,6 +19,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _WEEKEND = (5, 6)
+
+# The session's last bar closes with the market: the job may start this much later and still evaluate it.
+_LAST_BAR_GRACE = timedelta(minutes=15)
 
 _BAR_INTERVALS: dict[str, timedelta] = {
     "1m": timedelta(minutes=1),
@@ -46,11 +49,9 @@ class PriceAlertJob(Job):
     def next_run(self, now: datetime) -> datetime | None:
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
         last = get_last_run(self.runtime, self.name)
-        interval = _bar_interval(self.runtime.office.settings.market.bar_timeframe)
         if last is None:
             return now_dt
-        target = last + interval
-        return target if target > now_dt else now_dt
+        return max(_next_bar_close(last, self.runtime.office.settings), now_dt)
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
@@ -64,7 +65,7 @@ class PriceAlertJob(Job):
         settings = office.settings.alerts.price
         if not settings.enabled:
             return
-        if not _market_hours_open(now, office.settings):
+        if not (_market_hours_open(now, office.settings) or _market_hours_open(now - _LAST_BAR_GRACE, office.settings)):
             return
 
         env = office.get_env()
@@ -113,11 +114,19 @@ class PriceAlertJob(Job):
         settings: Any,
         interval: str,
     ) -> None:
+        # The cache keeps intraday bars for a day: ask the vendor for the bar that has just closed.
+        cache = self.runtime.office.data_cache
+        if cache is not None and cache.get("prices_ohlcv", key=ticker, interval=interval, force=True).stale:
+            logger.warning("Price alert of %s skipped: its %s bars could not be refreshed", ticker, interval)
+            return
         bars = list(market_data.ohlcv(ticker, interval=interval, limit=300) or [])
+        bars = [b for b in bars if _bar_end(b, self.runtime.office.settings) <= now]
         if len(bars) < 2:
             return
         prev, cur = bars[-2], bars[-1]
         prev_close = _to_dec(prev.get("c"))
+        earlier_sessions = [b for b in bars if str(b["ts"])[:10] < str(cur["ts"])[:10]]
+        session_ref = _to_dec(earlier_sessions[-1].get("c")) if earlier_sessions else prev_close
         close = _to_dec(cur.get("c"))
         if close <= 0:
             return
@@ -140,8 +149,8 @@ class PriceAlertJob(Job):
         level_d = Decimal(str(settings.level_distance_d))
         gap_g = Decimal(str(settings.gap_g))
 
-        # Condition 1: move since previous close >= k·ATR(14).
-        move = abs(close - prev_close)
+        # Condition 1: move since the previous session's close >= k·ATR(14).
+        move = abs(close - session_ref)
         if move >= atr_k * atr:
             fired.append(f"move {move:.2f} >= {settings.atr_k}·ATR")
 
@@ -225,19 +234,46 @@ def _existing_alert_within(
     return row is not None
 
 
+def _session_hours(day: date, settings: OfficeSettings) -> tuple[datetime, datetime]:
+    """Open and close of the market on `day`, in the exchange's time zone (schedule.timezone)."""
+    zone = ZoneInfo(settings.schedule.timezone)
+    opening = time.fromisoformat(settings.schedule.market_open)
+    closing = time.fromisoformat(settings.schedule.market_close)
+    return datetime.combine(day, opening, zone), datetime.combine(day, closing, zone)
+
+
 def _market_hours_open(now: datetime, settings: OfficeSettings) -> bool:
-    """True when `now` falls inside the configured market session on a trading day."""
+    """True when `now` falls inside the configured market session on a weekday (holidays ignored)."""
     if now.utcoffset() is None:
         now = now.replace(tzinfo=UTC)
-    # Session hours are local to the exchange (schedule.timezone, default America/New_York).
-    now = now.astimezone(ZoneInfo(getattr(settings.schedule, "timezone", "America/New_York")))
-    if now.weekday() in _WEEKEND:
-        return False
-    open_h, open_m = (int(x) for x in settings.schedule.market_open.split(":"))
-    close_h, close_m = (int(x) for x in settings.schedule.market_close.split(":"))
-    session_open = now.replace(hour=open_h, minute=open_m, second=0, microsecond=0)
-    session_close = now.replace(hour=close_h, minute=close_m, second=0, microsecond=0)
-    return session_open <= now <= session_close
+    day = now.astimezone(ZoneInfo(settings.schedule.timezone)).date()
+    session_open, session_close = _session_hours(day, settings)
+    return day.weekday() not in _WEEKEND and session_open <= now <= session_close
+
+
+def _next_bar_close(after: datetime, settings: OfficeSettings) -> datetime:
+    """First bar close later than `after`: 1h bars from 9:30 close at 10:30 ... 15:30 and 16:00."""
+    interval = _bar_interval(settings.market.bar_timeframe)
+    day = after.astimezone(ZoneInfo(settings.schedule.timezone)).date()
+    while True:
+        session_open, session_close = _session_hours(day, settings)
+        if day.weekday() not in _WEEKEND and after < session_close:
+            bar_close = session_open + interval
+            while bar_close <= after:
+                bar_close += interval
+            return min(bar_close, session_close).astimezone(UTC)
+        day += timedelta(days=1)
+
+
+def _bar_end(bar: dict[str, Any], settings: OfficeSettings) -> datetime:
+    """When a bar is complete: one interval after its start, or at the session close if that comes first."""
+    start = datetime.fromisoformat(str(bar["ts"]).replace("Z", "+00:00"))
+    if start.tzinfo is None:
+        start = start.replace(tzinfo=UTC)
+    _, session_close = _session_hours(start.date(), settings)
+    end = start + _bar_interval(settings.market.bar_timeframe)
+    # A bar outside regular hours starts after the close: the session does not cut it.
+    return min(end, session_close) if start < session_close else end
 
 
 def _bar_interval(bar_timeframe: str) -> timedelta:
