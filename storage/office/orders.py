@@ -22,7 +22,9 @@ class OrdersMixin:
         status: str,
         broker_order_id: str | None = None,
         created_ts: str | None = None,
+        proposal_id: int | None = None,
     ) -> int:
+        """Store a new order. `proposal_id` is the proposal it comes from, None for orders made by hand."""
         if approval_status not in ("auto", "pending", "approved", "rejected", "expired"):
             raise ValueError(f"Invalid approval status: {approval_status}")
         created_ts = created_ts or utc_now_iso()
@@ -31,8 +33,8 @@ class OrdersMixin:
             """
             INSERT INTO orders (
                 ticker, side, draft_json, draft_hash, approval_status,
-                client_order_id, broker_order_id, status, created_ts
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                client_order_id, broker_order_id, status, created_ts, proposal_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 ticker,
@@ -44,6 +46,7 @@ class OrdersMixin:
                 broker_order_id,
                 status,
                 created_ts,
+                proposal_id,
             ),
         )
         return int(cursor.lastrowid)

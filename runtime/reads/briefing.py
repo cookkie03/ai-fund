@@ -123,7 +123,7 @@ class BriefingReads:
             # 5. Proposals decided
             prop_decided = conn.execute(
                 """
-                SELECT id, ticker, agent, status, direction, decided_ts, decided_by, reason
+                SELECT id, ticker, agent, status, direction, decided_ts, decided_by, decision_reason
                 FROM proposals
                 WHERE status IN ('accepted', 'rejected', 'deferred') AND decided_ts >= ?
                 ORDER BY decided_ts DESC LIMIT 50
@@ -136,7 +136,7 @@ class BriefingReads:
                     "type": "proposal_decided",
                     "ts": p["decided_ts"],
                     "title": f"Proposal {p['ticker']} {p['status']} by {p['decided_by'] or 'PM'}",
-                    "detail": p["reason"],
+                    "detail": p["decision_reason"] or "No reason recorded",
                     "ticker": p["ticker"],
                     "ref": {"type": "proposal", "id": int(p["id"])},
                     "severity": "info",

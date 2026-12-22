@@ -343,7 +343,8 @@ export function tickerFixtures(runtimeUrl: string, mode: string): Plugin {
                 submitted_ts: iso(pr.ageMin * MIN),
                 decided_ts: dec?.ts ?? (pr.status === "pending" ? null : iso(pr.ageMin * MIN - 20 * MIN)),
                 decided_by: dec?.by ?? pr.decidedBy ?? null,
-                reason: dec?.reason ?? pr.reason ?? null,
+                reason: pr.reason ?? null,
+                decision_reason: dec?.reason ?? null,
                 cycle_id: 10 + i,
               };
             })
