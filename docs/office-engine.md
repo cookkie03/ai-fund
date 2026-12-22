@@ -57,7 +57,7 @@ uv run ai-fund config check
 
 ## 4. Approval Modes
 
-Configured via `approval_mode` in `config/office.toml` (`auto` or `manual`):
+Chosen per account in **Settings → Accounts**, then applied by restarting the account. The factory default is `approval_mode` in `config/office.toml`:
 - `auto`: Accepted orders pass Risk Gate and are automatically submitted to the broker.
 - `manual`: Accepted orders queue in `pending` approval status. Approve or reject via CLI:
   ```bash

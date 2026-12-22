@@ -13,7 +13,7 @@ The agents, driven by the language model you choose, propose and decide. Ordinar
 ## Read this before using it
 
 - **It can trade real money.** AI Fund trades on whatever Alpaca address you enter, paper or live, and does not stop you from choosing live. Start with a paper account.
-- **It does not ask before each order.** By default an order that passes the risk limits goes straight to the broker. To approve each one yourself, set `approval_mode = "manual"` in [`config/office.toml`](config/office.toml) before you build. The cockpit cannot change this yet.
+- **It does not ask before each order.** By default an order that passes the risk limits goes straight to the broker. To approve each one yourself, choose **You approve every order** in **Settings → Accounts**, then restart the account there.
 - **It starts working by itself.** A new account begins with ten large US companies in its watchlist.
 - **Language models make mistakes and cost money.** The risk limits can block an order but cannot make a decision good. The daily limit in dollars covers only the Assistant, so set a spending limit with your model provider too.
 - **It is young, personal software.** Automatic tests use an invented broker and model. There is no proof that it makes money, and nothing here is financial advice.

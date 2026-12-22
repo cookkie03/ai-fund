@@ -762,7 +762,7 @@ const SETTINGS_SECTIONS = [
     id: "approval",
     title: "Approval",
     items: [
-      { key: "approval.mode", label: "Order approval", description: "Manual keeps every order in the queue for you; auto skips the queue.", type: "enum", value: "manual", default: "manual", min: null, max: null, options: ["manual", "auto"], unit: null, apply: "live", capital: true, overridden: false },
+      { key: "approval_mode", label: "Order approval", description: "Manual keeps every order in the queue for you; auto skips the queue.", type: "enum", value: "manual", default: "manual", min: null, max: null, options: ["manual", "auto"], unit: null, apply: "live", capital: true, overridden: false },
     ],
   },
 ];
