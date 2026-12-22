@@ -86,7 +86,7 @@
 ## Artifacts
 
 - [[artifacts/project-board]] — board unica di progetto
-- [[artifacts/audit-codice/agents]] · [[artifacts/audit-codice/data]] — risposte ai commenti di Luca nell'audit del codice (2026-12-22)
+- [[artifacts/audit-codice/agents]] · [[artifacts/audit-codice/data]] · [[artifacts/audit-codice/config-brokers-analysis]] — risposte ai commenti di Luca nell'audit del codice (2026-12-22)
 - [[syntheses/feature-gap-2026-12-11]] — audit feature pianificate vs implementate (2026-12-11)
 - [[artifacts/mvp-parallel-work-2026-10-31]] — coordinamento quattro chat MVP e decisioni SQLite/frontend
 - [[artifacts/mvp-database-2026-10-31]] — dettaglio incarico

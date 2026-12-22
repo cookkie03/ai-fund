@@ -18,7 +18,8 @@ tags:
 - **Storage**: matrice delle verifiche e ripristino in `docs/storage-verification.md`; corretti due difetti dei backup (#16).
 - **Studi**: valutazione dei trade, ricerca web, app native, quaderni degli agenti.
 - **Backup (#109)**: il motore fa una copia all'avvio e poi ogni 6 ore, la controlla prima di sfoltire le vecchie e segnala gli errori nella inbox.
-- **Accesso (#13)**: token separato di sola lettura per gli agenti esterni.
+- **Accesso (#13, #15)**: token separato di sola lettura per gli agenti esterni. Un conto nuovo poteva aprire il database di un conto cancellato: corretto. Una chiave cambiata ora segnala che serve un riavvio.
+- **Audit (PR #92)**: embargo sugli utili collegato davvero al Risk Gate; se è acceso e il vendor non risponde, gli acquisti si bloccano. Una barra settimanale si considera completa alla chiusura del venerdì.
 - **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
 - **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
 
