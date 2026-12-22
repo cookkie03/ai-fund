@@ -28,6 +28,8 @@ The agents, driven by the language model you choose, propose and decide. Ordinar
 
 **Halt**, at the top of every page, blocks new orders and cancels every order still working at the broker, sells included. An order that cannot be cancelled at once is tried again until you resume, and the Inbox says so. It does not sell what you already own: the stop and target that protect a position stay. If the cancelled order was a sale you had asked for, its shares are left without a stop, and the Inbox tells you which ones.
 
+**Orders stay valid until they are cancelled.** A buy that has not been filled ends at the next scheduled check of its ticker, when the Portfolio Manager decides again. If a position has no stop at the broker, for example because an old one-day order expired, the Inbox warns you once: the engine does not place a new stop by itself.
+
 | The decisions waiting for you | The agents at work and their cost |
 |---|---|
 | ![Decisions page with orders to approve or reject](docs/images/cockpit-decisions.png) | ![Agents page with the state and cost of each agent](docs/images/cockpit-agents.png) |

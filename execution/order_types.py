@@ -39,6 +39,10 @@ class BracketBroker(Protocol):
         """Cancel an open order by broker order ID."""
         ...
 
+    def live_stop_quantity(self, broker_order_id: str) -> Decimal:
+        """Shares protected by the live stop of a bracket or OCO order; an unreadable broker raises."""
+        ...
+
     def find_by_client_id(self, client_order_id: str) -> Any | None:
         """Find an order by client order ID (reconciliation / idempotency)."""
         ...

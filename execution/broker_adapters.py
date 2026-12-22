@@ -112,7 +112,7 @@ class AlpacaBracketAdapter:
             symbol=symbol,
             qty=str(qty),
             side=order_side,
-            time_in_force=TimeInForce.DAY,
+            time_in_force=TimeInForce.GTC,  # also for the stop and the target: they protect until cancelled
             limit_price=str(limit_price),
             order_class="bracket",
             take_profit=TakeProfitRequest(limit_price=float(take_profit)),
@@ -122,18 +122,37 @@ class AlpacaBracketAdapter:
         res = self._client.submit_order(req)
         return str(res.id)
 
-    def _leg_id(self, parent_id: str, kind: str) -> str:
-        """Id of the live stop-loss or take-profit leg of a bracket (the parent has neither)."""
+    def _leg(self, parent_id: str, kind: str) -> Any | None:
+        """The latest stop-loss or take-profit order of a bracket or OCO; None when it has none."""
         parent = self.get_order(parent_id)  # asks for the nested legs
-        for leg in getattr(parent, "legs", None) or []:
+        orders = list(getattr(parent, "legs", None) or [])
+        order_class = getattr(parent, "order_class", None)
+        if str(getattr(order_class, "value", order_class)).lower() == "oco":
+            orders.append(parent)  # the parent of an OCO is its take profit
+        for leg in orders:
             order_type = str(getattr(leg, "order_type", getattr(leg, "type", ""))).lower()
             is_stop = "stop" in order_type
             if (kind == "stop") == is_stop:
                 # A moved leg is a new order: follow it, the replaced one can no longer change.
                 while getattr(leg, "replaced_by", None):
                     leg = self._client.get_order_by_id(str(leg.replaced_by))
-                return str(leg.id)
-        raise RuntimeError(f"leg {kind} not found for order {parent_id}")
+                return leg
+        return None
+
+    def _leg_id(self, parent_id: str, kind: str) -> str:
+        leg = self._leg(parent_id, kind)
+        if leg is None:
+            raise RuntimeError(f"leg {kind} not found for order {parent_id}")
+        return str(leg.id)
+
+    def live_stop_quantity(self, broker_order_id: str) -> Decimal:
+        """Shares protected by the live stop of a bracket or OCO order; an unreadable broker raises."""
+        stop = self._leg(broker_order_id, "stop")
+        status = getattr(stop, "status", None)
+        # A filled stop did its job: the trade is about to close, it is not a missing stop.
+        if stop is None or str(getattr(status, "value", status)).lower() in ("canceled", "expired", "rejected"):
+            return Decimal(0)
+        return Decimal(str(stop.qty))
 
     def modify_stop(self, broker_order_id: str, stop: Decimal) -> None:
         from alpaca.trading.requests import ReplaceOrderRequest
