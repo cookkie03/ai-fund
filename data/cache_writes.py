@@ -199,7 +199,7 @@ class CacheWritesMixin:
                 )
                 url = getattr(item, "url", None) or (item.get("url") if isinstance(item, dict) else None)
                 if url:
-                    # Same path as the ingestion job: one row per article URL.
+                    # Same path as the ingestion job and the stream: one row per article URL.
                     symbols = getattr(item, "symbols", None) or (
                         item.get("symbols") if isinstance(item, dict) else None
                     )

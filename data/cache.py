@@ -209,8 +209,10 @@ class DataCache(CacheWritesMixin):
         providers: Mapping[str, Callable[..., Any]] | None = None,
         clock: Callable[[], datetime] | None = None,
         ttl_policy: Mapping[str, timedelta | int | float] | None = None,
+        siblings: Callable[[str], list[str]] = lambda ticker: [],
     ) -> None:
         self.db = db
+        self.siblings = siblings  # other share classes of the same company (GOOGL -> GOOG)
         self.providers: dict[str, Callable[..., Any]] = dict(providers or {})
         self.clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
         self.ttl_policy: dict[str, timedelta | int | float] = dict(ttl_policy or {})
@@ -309,7 +311,7 @@ class DataCache(CacheWritesMixin):
         if key is None or key_col is None:
             return "", []
         if kind == "news":
-            # News written by the ingestion job lists their tickers in tickers_json.
+            # News written by the ingestion job and the stream list their tickers in tickers_json.
             return "WHERE (symbol = ? OR tickers_json LIKE ?)", [key, f'%"{key}"%']
         if interval is not None:
             return f"WHERE {key_col} = ? AND interval = ?", [key, interval]

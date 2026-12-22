@@ -8,7 +8,7 @@ what, with keys, limits and gaps, is in the generated [data-matrix.md](data-matr
 ```text
 vendor -> adapter (data/providers/) -> DataCache (data/cache.py) -> office.db -> agents, cockpit
               ^                             ^
-   contract: data/contracts.py    who calls: DataRefreshJob, NewsIngestionJob, or a reader
+   contract: data/contracts.py    who calls: DataRefreshJob, NewsIngestionJob, the news stream, or a reader
                                              that finds the data too old
 ```
 
@@ -20,7 +20,8 @@ The Runtime of each account is the only process that writes its database.
 |---|---|---|
 | Daily prices | `DataRefreshJob` | every bar timeframe (1 h by default) for held tickers or near a level, up to 4x slower otherwise or while the market is closed |
 | Intraday prices | the reader (alerts, agents, chart) | when one bar has passed since the last fetch |
-| News | `NewsIngestionJob` | every `news.interval_minutes` |
+| Alpaca news | `runtime/news_stream.py` | as published; `NewsIngestionJob` polls once at each (re)connection, and every `news.interval_minutes` while the stream is down |
+| RSS and OpenBB news | `NewsIngestionJob` | every `news.interval_minutes` |
 | Everything else | `DataRefreshJob` | fixed interval per kind (`BASE_INTERVALS` in `data/adaptive.py`) |
 
 Tickers are the watchlist, the positions in the latest portfolio snapshot and the open trades. The session comes
@@ -55,7 +56,7 @@ from the `schedule` settings; times are stored in UTC.
   `news_sources` shows the last success and error of each news source.
 
 Known limits: holidays count as open days; an earnings date moved by the vendor leaves the old date stored too;
-prices and news are polled.
+prices are not streamed.
 
 ## Checking the real vendors
 
@@ -65,7 +66,9 @@ Opt-in, read-only, on a temporary database, without orders.
 2. On a running account, after an update: `GET /v1/read/extractors` has no `last_error`, and `missing` is empty.
 3. Refresh prices twice: the row count per ticker and interval grows only by the new bars.
 4. Alpaca news: each source shows status `ok` and a recent `last_fetch_ts`; after a stop of some hours the articles of the gap appear.
-5. With a FRED key: `macro_series` rows have `source = openbb:fred`.
+5. News stream: a new article is in the News page within seconds; cut the network for a few minutes, and the
+   articles of the gap appear after the reconnection.
+6. With a FRED key: `macro_series` rows have `source = openbb:fred`.
 
 ## Streams: what Alpaca offers (for issue #85)
 

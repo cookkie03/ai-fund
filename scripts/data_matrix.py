@@ -63,7 +63,7 @@ GAPS = """\
 | 3 | the agents' `ratios` tool reads `fundamentals`, not the `ratios` table | the ratios we fetch every day never reach an agent | make the tool read the table, together with gap 1 |
 | 4 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
 | 5 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
-| 6 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
+| 6 | prices are polled, not streamed | last price up to one bar old | issue #85 |
 | 7 | the `fx` vendor setting is ignored: rates always come from yfinance | a setting without effect | wire it or remove it |
 """
 
@@ -100,7 +100,7 @@ def render(catalog: OpenBBCatalog) -> str:
         others = sorted({p for route in routes for p in serving[route]} - set(vendors))
         commands = ", ".join(f"`{route}`" for route in routes)
         if kind == "news":
-            commands = f"Alpaca SDK; with another vendor {commands}"
+            commands = f"Alpaca SDK (stream + REST); with another vendor {commands}"
         kinds.append([
             f"`{kind}`", readers, f"`{setting}` = {DEFAULT_DATA_VENDORS[setting]}", commands,
             ", ".join(others) or "none", _every(BASE_INTERVALS[kind]), _every(DEFAULT_TTLS[kind]),
