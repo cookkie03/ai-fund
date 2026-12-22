@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ipaddress
 import logging
+import socket
+import time
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -10,6 +13,8 @@ from datetime import UTC, datetime
 import httpx
 
 logger = logging.getLogger(__name__)
+
+MAX_REDIRECTS = 5
 
 
 @dataclass(frozen=True)
@@ -35,12 +40,7 @@ class RSSNewsProvider:
             raise ValueError(f"Invalid RSS URL scheme: {self.url}")
 
         try:
-            with httpx.Client(timeout=self.timeout, follow_redirects=True) as client:
-                response = client.get(self.url)
-                response.raise_for_status()
-                if len(response.content) > self.max_size_bytes:
-                    raise ValueError("Feed content exceeds maximum size limit")
-                content = response.content
+            content = self._download()
         except Exception as exc:
             logger.error("Failed to fetch RSS feed %s (%s): %s", self.name, self.url, exc)
             raise
@@ -117,3 +117,37 @@ class RSSNewsProvider:
                     )
 
         return tuple(items)
+
+    def _download(self) -> bytes:
+        """The feed body, following redirects one at a time to check where each one leads."""
+        deadline = time.monotonic() + self.timeout
+        url = httpx.URL(self.url)
+        with httpx.Client(timeout=self.timeout) as client:
+            for _ in range(MAX_REDIRECTS + 1):
+                with client.stream("GET", url) as response:
+                    if not response.has_redirect_location:
+                        response.raise_for_status()
+                        return self._read_body(response, deadline)
+                    url = url.join(response.headers["location"])
+                # The user chose the first address, which may be on the local network. A redirect is
+                # chosen by the remote site: it must not reach services that only we can see.
+                if url.scheme not in ("http", "https") or not _is_public(url.host):
+                    raise ValueError(f"Feed redirect to a non-public address refused: {url}")
+        raise ValueError(f"Feed redirected more than {MAX_REDIRECTS} times")
+
+    def _read_body(self, response: httpx.Response, deadline: float) -> bytes:
+        """Read piece by piece, to stop at the size or time limit instead of after the whole download."""
+        body = bytearray()
+        for chunk in response.iter_bytes():
+            body += chunk
+            if len(body) > self.max_size_bytes:
+                raise ValueError("Feed content exceeds maximum size limit")
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"Feed not downloaded within {self.timeout:g}s")
+        return bytes(body)
+
+
+def _is_public(host: str) -> bool:
+    """True when every address of the host is on the public internet (not loopback, private or link-local)."""
+    addresses = {info[4][0] for info in socket.getaddrinfo(host, None)}
+    return all(ipaddress.ip_address(address).is_global for address in addresses)
