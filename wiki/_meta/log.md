@@ -28,6 +28,9 @@ tags:
 - **Installazione (#10, #12, PR #120)**: `docker compose up` parte da zero; la rete di OmniRoute è in `compose.omniroute.yaml`, da attivare nel `.env`. Guida in `docs/deployment.md`.
 - **Sviluppo (#11, PR #125)**: `uv run python scripts/dev.py` avvia motore e cockpit; `--synthetic` usa dati inventati.
 - **Difetti sui dati (PR #126)**: barre mensili `1mo` invece di `1m`; barre settimanali solo da settimane intere; una data degli utili spostata sostituisce la vecchia; il vendor dei cambi ora ha effetto.
+- **Lezioni (#25, PR #127)**: ogni ciclo si apre con le ultime 3 lezioni sul titolo; `search_trades` in sola lettura per agente del titolo e Portfolio Manager; `write_lesson` tolto. Manca la vista nel cockpit.
+- **README (#32, PR #129)**: riscritto; dice che si può operare con soldi veri e che di partenza gli ordini non chiedono conferma.
+- **Indicatori (PR #130)**: lo strumento `ratios` leggeva la tabella sbagliata.
 - **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
 - **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
 
