@@ -34,11 +34,13 @@ uv run ai-fund trades list
 
 # Sync portfolio and refresh cache
 uv run ai-fund portfolio sync
-uv run ai-fund data refresh AAPL MSFT --force
+uv run ai-fund data refresh --force
 
 # Inspect alert inbox
 uv run ai-fund inbox
 ```
+
+Scripts and external agents use the same CLI with `--non-interactive`, or the MCP server: see [external-agents.md](external-agents.md).
 
 ## 2. Running in Docker (Production / Home Server)
 
@@ -87,7 +89,7 @@ Configured via `approval_mode` in `config/office.toml` (`auto` or `manual`):
 Stop all trading operations and trigger engine immediately:
 ```bash
 # Halt and cancel open orders
-uv run ai-fund halt --cancel-open
+uv run ai-fund halt
 
 # Halt without cancelling existing open bracket orders
 uv run ai-fund halt --no-cancel-open

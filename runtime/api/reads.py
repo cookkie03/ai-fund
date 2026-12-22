@@ -187,7 +187,8 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
         elif norm == "orders":
             status = q.get("status")
             limit = int(q.get("limit", 50))
-            return [o.model_dump() for o in rt.read.orders(status=status, limit=limit)]
+            orders = rt.read.orders(status=status, limit=limit, ticker=q.get("ticker"))
+            return [o.model_dump() for o in orders]
         elif norm == "order":
             order_id = int(q.get("id") or q.get("order_id", 0))
             ord_obj = rt.read.order(order_id)
