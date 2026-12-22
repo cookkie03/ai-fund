@@ -160,7 +160,7 @@ cycle does not proceed.
   `('submitted', 'open', 'queued')` in halt (`execution/order_flow.py:146`),
   `('submitted', 'open', 'queued', 'pending')` in `cancel_entry_if_unfilled`
   (`execution/order_flow.py:1211`), `('submitted', 'submitting')` in the sync
-  (`execution/order_flow.py:803`). A `submitting` order is not cancelled by halt.
+  (`execution/order_flow.py:803`). A `submitting` order was not cancelled by halt (fixed: `execution/order_cancellation.py`).
 
 **How to write it.**
 

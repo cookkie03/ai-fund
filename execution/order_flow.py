@@ -10,6 +10,7 @@ from typing import Any, Literal
 from execution.active_orders import ActiveOrdersMixin
 from execution.broker_sync import BrokerSyncMixin
 from execution.order_approvals import OrderApprovalsMixin
+from execution.order_cancellation import OrderCancellationMixin
 from execution.order_submission import OrderSubmissionMixin
 from execution.order_types import BracketBroker
 from execution.sell_submission import SellSubmissionMixin
@@ -20,7 +21,12 @@ logger = logging.getLogger(__name__)
 
 
 class OrderFlow(
-    OrderSubmissionMixin, SellSubmissionMixin, ActiveOrdersMixin, OrderApprovalsMixin, BrokerSyncMixin
+    OrderSubmissionMixin,
+    SellSubmissionMixin,
+    ActiveOrdersMixin,
+    OrderApprovalsMixin,
+    OrderCancellationMixin,
+    BrokerSyncMixin,
 ):
     """Coordinates accepted order processing, risk gating, approval, and broker submission."""
 
@@ -40,7 +46,8 @@ class OrderFlow(
         self.broker_reader = broker_reader
         self.event_log = event_log
         self.trade_manager = trade_manager
-        self.halt = halt or SystemHalt(db, broker, event_log=event_log)
+        self.halt = halt or SystemHalt(db, event_log=event_log)
+        self.halt.cancel_orders = self._sync_order_statuses
         self.approval_mode: Literal["auto", "manual"] = approval_mode
         self._is_market_open_fn = is_market_open
         self._lock = threading.RLock()

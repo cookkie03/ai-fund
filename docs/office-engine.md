@@ -81,6 +81,14 @@ uv run ai-fund halt --no-cancel-open
 # Resume normal operations
 uv run ai-fund resume
 ```
+What the halt does with each order:
+
+- **Buys and manual closes**, also with an uncertain outcome (`submitting`): looked up at the broker and cancelled. The status changes only when the broker confirms; an order that filled first is recorded as filled, and the filled part of a cancelled order stays in the trade.
+- **Portfolio Manager sells**: the original target goes back in place; the stop never moves.
+- **Stop and target of an open position**: untouched.
+- **An order not found, or a broker that does not answer**: the order stays as it is, the Inbox says so once, and every broker sync tries again until the resume, also after a restart.
+- **Shares left without a stop** (a cancelled manual close, a buy filled in part): the Inbox shows "Position without a stop" with ticker and quantity. The engine does not place a new stop.
+
 All halt/resume actions, commands, and order lifecycle changes are permanently logged in the append-only `events` table and in `inbox`.
 
 ## 6. Bridge Agent and Asynchronous Turn Worker

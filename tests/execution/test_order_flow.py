@@ -532,7 +532,7 @@ def test_system_halt_blocks_orders_and_cancels_open(db, broker, valid_buy_draft,
     # Halt the system
     flow.halt(cancel_open=True)
 
-    halt_obj = SystemHalt(db, broker)
+    halt_obj = SystemHalt(db)
     assert halt_obj.is_halted()
 
     # Verify previous open order was cancelled on broker and DB

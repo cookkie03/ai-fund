@@ -78,7 +78,9 @@ class SellSubmissionMixin:
             action=action,
         )
 
-    def _record_target(self, bracket_id: str, target: float, earlier_sells: list[dict]) -> float | None:
+    def _record_target(
+        self, bracket_id: str, target: float, earlier_sells: list[dict], actor: str = "portfolio_manager"
+    ) -> float | None:
         """Store the new target in the open trade; return the target it had before any sell moved it."""
         trade = self.db.connection.execute(
             "SELECT t.* FROM trades t JOIN orders o ON o.id = t.entry_order_id "
@@ -88,7 +90,7 @@ class SellSubmissionMixin:
         if trade is None:
             return None
         events = json.loads(trade["events_json"]) if trade["events_json"] else []
-        events.append({"ts": utc_now_iso(), "event": "exit_levels_updated", "actor": "portfolio_manager",
+        events.append({"ts": utc_now_iso(), "event": "exit_levels_updated", "actor": actor,
                        "new_stop": None, "new_target": target})
         self.db.update_trade_levels(int(trade["id"]), target_price=target, events=events)
 
@@ -134,3 +136,44 @@ class SellSubmissionMixin:
         if parse_draft_json(sell["draft_json"]).get("kind") != "manual_close":
             return False
         return bool(sell["broker_order_id"]) or self.broker.find_by_client_id(sell["client_order_id"]) is not None
+
+    def _find_open_bracket_order_id(self, ticker: str) -> str | None:
+        """Find the broker order ID of the active bracket order for a ticker."""
+        row = self.db.connection.execute(
+            """
+            SELECT broker_order_id FROM orders
+            WHERE ticker = ? AND side = 'buy' AND broker_order_id IS NOT NULL
+              AND status IN ('submitted', 'open', 'filled')
+            ORDER BY id DESC LIMIT 1
+            """,
+            (ticker.upper(),),
+        ).fetchone()
+        if row and row["broker_order_id"]:
+            return str(row["broker_order_id"])
+
+        open_orders = self.broker.get_open_orders(ticker.upper())
+        if open_orders:
+            first = open_orders[0]
+            return str(getattr(first, "broker_order_id", getattr(first, "id", "")))
+        return None
+
+    def _finish_sells_of_closed_trades(self) -> None:
+        """Give a final status to PM sells (a moved take profit) once their trade is closed."""
+        sells = self.db.connection.execute(
+            "SELECT id, ticker, created_ts FROM orders WHERE status = 'submitted' "
+            "AND id IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
+        ).fetchall()
+        for sell in sells:
+            trade = self.db.connection.execute(
+                # The trade that was open when the sell was created, not a newer one. julianday
+                # because the broker and the office write times in different formats.
+                "SELECT closed_ts, exit_reason FROM trades WHERE ticker = ? "
+                "AND julianday(opened_ts) <= julianday(?) ORDER BY id DESC LIMIT 1",
+                (sell["ticker"], sell["created_ts"]),
+            ).fetchone()
+            if trade is None or trade["closed_ts"] is None:
+                continue
+            status = "filled" if trade["exit_reason"] == "tp" else "cancelled"
+            with self.db.transaction():
+                self.db.update_order_status(sell["id"], status=status)
+                self.db.insert_order_event(sell["id"], status, {"exit_reason": trade["exit_reason"]})
