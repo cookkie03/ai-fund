@@ -26,7 +26,7 @@ def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_bac
     bdir.mkdir(parents=True, exist_ok=True)
 
     from datetime import UTC, datetime
-    ts_str = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    ts_str = datetime.now(UTC).strftime("%Y%m%d_%H%M%S_%f")
     name = f"backup_{ts_str}.db"
     dest = bdir / name
 
@@ -56,6 +56,7 @@ def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_bac
                 old_file.unlink(missing_ok=True)
             except OSError as err:
                 logger.warning("Removing an old backup failed: %s", err)
-            # Also clean record or let it be / delete from db if desired
+                continue
+            db.delete_backup_record(rec["name"])
 
     return {"name": name, "size_bytes": size_bytes}
