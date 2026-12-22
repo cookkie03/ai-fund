@@ -1,14 +1,15 @@
 """Adaptive extractors: when each (kind, ticker) is due and which vendors are paused.
 
-The wiki canvas wants extractors that adapt: prices and news of a name that is
-held, or trading close to a level that matters (entry, stop, target), refresh
-at their base interval; names far from any level slow down to 4x; 
+Prices of a name that is held, or trading close to a level that matters (entry,
+stop, target), refresh at their base interval; names far from any level slow
+down to 4x. While the market is closed prices do not move, so they slow down to
+4x too: the session comes from the ``schedule`` settings (opening, closing,
+time zone), not from a fixed country. News never slows down, because it comes
+out at any hour.
 
-outside US market hours prices and news back off to 4x as well.  #why??? we need to justify or change that, especially because I want to include different potential stock and assets (etf, commodities, bond, ...) from different countries, both taking info about them and trade them when possible
-
-A vendor that answers with
-a rate limit (HTTP 429/403, "rate limit") is paused with exponential backoff,
-persisted in ``system_state`` so a restart does not hammer it again.
+A vendor that answers with a rate limit (HTTP 429/403, "rate limit") is paused
+with exponential backoff, persisted in ``system_state`` so a restart does not
+hammer it again.
 
 Pure logic over the office DB connection with an injected clock; the refresh
 (``data/refresh.py``) asks it what is due and the ``DataRefreshJob`` sleeps
@@ -18,12 +19,16 @@ until the earliest due item.
 from __future__ import annotations
 
 import json
-import re
+import logging
 import sqlite3
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, time, timedelta
-from typing import Any
 from zoneinfo import ZoneInfo
+
+from config.office_settings import ScheduleHours
+from data.vendor_backoff import VendorBackoff, as_utc, is_rate_limited, parse_optional_ts
+
+logger = logging.getLogger(__name__)
 
 BASE_INTERVALS: dict[str, timedelta] = {
     "prices_ohlcv": timedelta(hours=1),  # replaced by the bar timeframe
@@ -37,39 +42,24 @@ BASE_INTERVALS: dict[str, timedelta] = {
     "macro_series": timedelta(hours=6),
     "econ_calendar": timedelta(hours=6),
     "sector_performance": timedelta(hours=1),
-} # per esempio, questa cosa spero diventi inutile con i nuovi estrattori nell'ottica di avere polling a tunnel diretto (con handshake inziale e scambio continuo senza dover fare richeiste)
-URGENT_KINDS = frozenset({"prices_ohlcv", "news"})
+}
 NEAR_ATR = 1.0
 FAR_ATR = 3.0
 SLOW_FACTOR = 4.0
+# An older attempt no longer delays anything: every item is due again before this much time has passed.
+ATTEMPT_HORIZON = max(BASE_INTERVALS.values()) * SLOW_FACTOR
 MIN_GAP = timedelta(minutes=1)
-BACKOFF_START = timedelta(minutes=1)
-BACKOFF_MAX = timedelta(hours=1)
 
-_NY = ZoneInfo("America/New_York")
-_OPEN, _CLOSE = time(9, 30), time(16, 0)
-_RATE_LIMIT = re.compile(r"\b(429|403)\b|rate.?limit|too many requests", re.IGNORECASE)
-_BACKOFF_KEY = "extractor.backoff."
 _ATTEMPTS_KEY = "extractor.attempts"
+_ERRORS_KEY = "extractor.errors"
 
 
-def _utc(value: datetime) -> datetime:
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
-def _parse_ts(raw: Any) -> datetime | None:
-    if not raw:
-        return None
-    try:
-        return _utc(datetime.fromisoformat(str(raw).replace("Z", "+00:00")))
-    except ValueError:
-        return None
-
-
-def is_market_open(now: datetime) -> bool:
-    """US equity regular session, weekdays 9:30-16:00 New York (holidays ignored)."""
-    local = _utc(now).astimezone(_NY)
-    return local.weekday() < 5 and _OPEN <= local.time() < _CLOSE
+def is_market_open(now: datetime, hours: ScheduleHours | None = None) -> bool:
+    """True on weekdays inside the configured session (default 9:30-16:00 New York; holidays ignored)."""
+    hours = hours or ScheduleHours()
+    local = as_utc(now).astimezone(ZoneInfo(hours.timezone))
+    opening, closing = time.fromisoformat(hours.market_open), time.fromisoformat(hours.market_close)
+    return local.weekday() < 5 and opening <= local.time() < closing
 
 
 def urgency_factor(distance_atr: float | None, held: bool) -> float:
@@ -94,80 +84,15 @@ def interval_for(
     held: bool = False,
     distance_atr: float | None = None,
     base: timedelta | None = None,
+    hours: ScheduleHours | None = None,
 ) -> timedelta:
     """Refresh interval of one (kind, ticker) item."""
     base = base or BASE_INTERVALS.get(kind, timedelta(hours=1))
-    if kind not in URGENT_KINDS:
+    if kind != "prices_ohlcv":
         return base
-    if not is_market_open(now):
+    if not is_market_open(now, hours):
         return base * SLOW_FACTOR
     return base * urgency_factor(distance_atr, held)
-
-
-def is_rate_limited(error: BaseException | str) -> bool:
-    return bool(_RATE_LIMIT.search(str(error)))
-
-
-class VendorBackoff:
-    """Per-kind vendor pause after rate limits, persisted in ``system_state``."""
-
-    def __init__(self, conn: sqlite3.Connection) -> None:
-        self.conn = conn
-        try:  # read-only connections (status endpoint) only read it
-            self.conn.execute(
-                "CREATE TABLE IF NOT EXISTS system_state ("
-                "key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)"
-            )
-        except sqlite3.Error:
-            pass
-
-    def _load(self, kind: str) -> dict[str, Any] | None:
-        row = self.conn.execute(
-            "SELECT value FROM system_state WHERE key = ?", (_BACKOFF_KEY + kind,)
-        ).fetchone()
-        if not row:
-            return None
-        try:
-            return json.loads(row[0])
-        except (TypeError, ValueError):
-            return None
-
-    def _save(self, kind: str, value: dict[str, Any] | None, now: datetime) -> None:
-        if value is None:
-            self.conn.execute("DELETE FROM system_state WHERE key = ?", (_BACKOFF_KEY + kind,))
-        else:
-            self.conn.execute(
-                "INSERT INTO system_state (key, value, updated_ts) VALUES (?, ?, ?) "
-                "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_ts = excluded.updated_ts",
-                (_BACKOFF_KEY + kind, json.dumps(value), _utc(now).isoformat()),
-            )
-        self.conn.commit()
-
-    def paused_until(self, kind: str, now: datetime) -> datetime | None:
-        state = self._load(kind)
-        until = _parse_ts(state.get("until")) if state else None
-        return until if until and until > _utc(now) else None
-
-    def last_error(self, kind: str) -> str | None:
-        state = self._load(kind)
-        return state.get("error") if state else None
-
-    def record_failure(self, kind: str, error: BaseException | str, now: datetime) -> datetime:
-        """Pause the vendor: 1 min, doubling up to 1 h while it keeps refusing."""
-        state = self._load(kind) or {}
-        previous = timedelta(seconds=float(state.get("delay_s") or 0))
-        delay = min(BACKOFF_MAX, previous * 2) if previous else BACKOFF_START
-        until = _utc(now) + delay
-        self._save(
-            kind,
-            {"until": until.isoformat(), "delay_s": delay.total_seconds(), "error": str(error)[:300]},
-            now,
-        )
-        return until
-
-    def record_success(self, kind: str, now: datetime) -> None:
-        if self._load(kind) is not None:
-            self._save(kind, None, now)
 
 
 _KEY_COLUMN = {
@@ -178,19 +103,24 @@ _KEY_COLUMN = {
 
 
 def last_fetch(conn: sqlite3.Connection, kind: str, key: str | None) -> datetime | None:
-    """Latest ``fetched_at`` of a kind (for one symbol when ``key`` is given)."""
+    """Latest ``fetched_at`` of a kind (for one symbol when ``key`` is given).
+
+    Prices look at daily bars only: they are the ones the refresh job keeps, and an
+    hourly read must not make them look fresh.
+    """
     if kind not in BASE_INTERVALS:
         return None
     try:
         if key is None or kind in _KEY_COLUMN:
             row = conn.execute(f"SELECT MAX(fetched_at) FROM {kind}").fetchone()
         else:
+            daily = " AND interval = '1d'" if kind == "prices_ohlcv" else ""
             row = conn.execute(
-                f"SELECT MAX(fetched_at) FROM {kind} WHERE symbol = ?", (key.upper(),)
+                f"SELECT MAX(fetched_at) FROM {kind} WHERE symbol = ?{daily}", (key.upper(),)
             ).fetchone()
     except sqlite3.Error:
         return None
-    return _parse_ts(row[0]) if row else None
+    return parse_optional_ts(row[0]) if row else None
 
 
 def _atr(conn: sqlite3.Connection, ticker: str, period: int = 14) -> tuple[float | None, float | None]:
@@ -241,8 +171,12 @@ def _levels(conn: sqlite3.Connection, ticker: str) -> tuple[bool, list[float]]:
 
 
 def _held_in_snapshot(conn: sqlite3.Connection, ticker: str) -> bool:
+    # Q (Luca): what are the snapshots, compared with the similar tables?
+    # A: a snapshot is a photo of the whole account at one instant (equity, cash and the list
+    # of positions as the broker reports them); we read the latest one. `trades` instead has one
+    # row per operation, with its entry, stop and target, and `orders` one row per order sent.
     row = conn.execute(
-        "SELECT positions_json FROM portfolio_snapshots ORDER BY ts DESC LIMIT 1" # ricordami che sono gli snapshot rispetto ai suoi simili
+        "SELECT positions_json FROM portfolio_snapshots ORDER BY ts DESC LIMIT 1"
     ).fetchone()
     if not row or not row[0]:
         return False
@@ -285,10 +219,12 @@ class AdaptiveScheduler:
         conn: sqlite3.Connection,
         clock: Callable[[], datetime] | None = None,
         bar_interval: timedelta | None = None,
+        hours: ScheduleHours | None = None,
     ) -> None:
         self.conn = conn
         self.clock = clock or (lambda: datetime.now(UTC))
         self.bar_interval = bar_interval
+        self.hours = hours
         self.backoff = VendorBackoff(conn)
         self._attempts: dict[tuple[str, str | None], datetime] = self._load_attempts()
         self._dirty = False
@@ -306,17 +242,21 @@ class AdaptiveScheduler:
         out: dict[tuple[str, str | None], datetime] = {}
         for k, v in raw.items():
             kind, _, key = str(k).partition("|")
-            ts = _parse_ts(v)
+            ts = parse_optional_ts(v)
             if ts is not None:
                 out[(kind, key or None)] = ts
         return out
 
     def flush(self, now: datetime | None = None) -> None:
-        """Persist the attempts (once per refresh run, not per item).""" # qui fa attempts per cosa? vedo insert sul db, ma non vedo estrazione diretta dei dati, me lo mostreresti?
+        """Persist the attempts (once per refresh run, not per item)."""
+        # Q (Luca): what are the attempts for? I see an insert but no data extraction.
+        # A: this only writes down when each item was last tried, e.g. "insider|AAPL": 10:00.
+        # The data itself is fetched by fetch() in data/refresh.py, which calls DataCache.get.
+        # Without this note a ticker that has no data would be asked again at every round.
         if not self._dirty:
             return
-        now = _utc(now or self.clock())
-        horizon = now - timedelta(days=7) # perché qui days=7 è hardcodato?
+        now = as_utc(now or self.clock())
+        horizon = now - ATTEMPT_HORIZON
         payload = {
             f"{kind}|{key or ''}": ts.isoformat()
             for (kind, key), ts in self._attempts.items()
@@ -330,33 +270,53 @@ class AdaptiveScheduler:
             )
             self.conn.commit()
             self._dirty = False
-        except sqlite3.Error:
-            pass
+        except sqlite3.Error as err:
+            logger.warning("Extraction attempts not saved: %s", err)
+
+    def record_errors(self, errors: dict[str, str | None], now: datetime | None = None) -> None:
+        """Remember the last error of each kind just tried (``None`` clears it), for the status page."""
+        saved = {kind: text for kind, text in {**self.errors(), **errors}.items() if text}
+        self.conn.execute(
+            "INSERT INTO system_state (key, value, updated_ts) VALUES (?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_ts = excluded.updated_ts",
+            (_ERRORS_KEY, json.dumps(saved), as_utc(now or self.clock()).isoformat()),
+        )
+        self.conn.commit()
+
+    def errors(self) -> dict[str, str]:
+        """Last error per kind, for the kinds whose latest refresh had one."""
+        row = self.conn.execute("SELECT value FROM system_state WHERE key = ?", (_ERRORS_KEY,)).fetchone()
+        return json.loads(row[0]) if row else {}
 
     def interval(self, kind: str, key: str | None, now: datetime) -> timedelta:
         base = self.bar_interval if kind == "prices_ohlcv" and self.bar_interval else None
-        if key is None or kind not in URGENT_KINDS:
-            return interval_for(kind, now=now, base=base)
+        if key is None or kind != "prices_ohlcv":
+            return interval_for(kind, now=now, base=base, hours=self.hours)
         held, distance = ticker_context(self.conn, key)
-        return interval_for(kind, now=now, held=held, distance_atr=distance, base=base)
+        return interval_for(kind, now=now, held=held, distance_atr=distance, base=base, hours=self.hours)
 
     def next_due(self, kind: str, key: str | None, now: datetime | None = None) -> datetime:
-        now = _utc(now or self.clock())
+        now = as_utc(now or self.clock())
         seen = [t for t in (last_fetch(self.conn, kind, key), self._attempts.get((kind, key))) if t]
         due = max(seen) + self.interval(kind, key, now) if seen else now
         paused = self.backoff.paused_until(kind, now)
         return max(due, paused) if paused else due
 
     def is_due(self, kind: str, key: str | None, now: datetime | None = None) -> bool:
-        now = _utc(now or self.clock())
+        now = as_utc(now or self.clock())
         return self.next_due(kind, key, now) <= now
-    # mi è venuto in mente, i dati che si estraggono con questi estrattori adattivi, tengono conto dei dati gia presenti? nel senso, se parliamo di un estrazione di barre olhcv, l'estrattore imposta l'intervallo temporale che va dal momento in cui sta estraendo (quindi le ultime osservazioni) al momento dell'ultima estrazione? se non lo fa: perché? quando riceve i dati, fa deduplicazione con confronti sul db dei dati gia presenti?
+
+    # Q (Luca): does an extraction look at the data already stored? For OHLCV bars, does it ask only
+    # for the range since the last extraction, and does it deduplicate against the DB?
+    # A: now yes. fetch_start (data/price_window.py) starts from the last stored bars, and _store_prices
+    # (data/cache_writes.py) updates a bar that is already there instead of adding a second one.
+    # Before, every refresh asked for the last 30 days again. More in wiki/artifacts/audit-codice/data.md.
     def mark_attempt(self, kind: str, key: str | None, now: datetime | None = None) -> None:
-        self._attempts[(kind, key)] = _utc(now or self.clock())
+        self._attempts[(kind, key)] = as_utc(now or self.clock())
         self._dirty = True
 
     def record_result(self, kind: str, error: BaseException | None, now: datetime | None = None) -> None:
-        now = _utc(now or self.clock())
+        now = as_utc(now or self.clock())
         if error is None:
             self.backoff.record_success(kind, now)
         elif is_rate_limited(error):
@@ -369,7 +329,7 @@ class AdaptiveScheduler:
         market_kinds: Iterable[str],
         now: datetime | None = None,
     ) -> datetime | None:
-        now = _utc(now or self.clock())
+        now = as_utc(now or self.clock())
         dues = [self.next_due(k, t, now) for t in tickers for k in ticker_kinds]
         dues += [self.next_due(k, None, now) for k in market_kinds]
         return min(dues) if dues else None

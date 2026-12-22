@@ -314,13 +314,13 @@ def run_retention_job(
         ]
         aggregated_daily = downsample_hourly(bars_to_ds, today=ref_date, policy=policy)
         for b in aggregated_daily:
-            b_ts = b.ts.isoformat() if isinstance(b.ts, date) else b.ts.date().isoformat()
+            # Same timestamp format as vendor daily bars, so a day never ends up stored twice.
+            b_ts = f"{_to_date(b.ts).isoformat()}T00:00:00Z"
             db.connection.execute(
                 """
                 INSERT INTO prices_ohlcv (symbol, ts, interval, o, h, l, c, v, source, fetched_at)
                 VALUES (?, ?, '1d', ?, ?, ?, ?, ?, 'downsampled', ?)
-                ON CONFLICT(symbol, ts, interval) DO UPDATE SET
-                    o = excluded.o, h = excluded.h, l = excluded.l, c = excluded.c, v = excluded.v
+                ON CONFLICT(symbol, ts, interval) DO NOTHING
                 """,
                 (
                     b.symbol,

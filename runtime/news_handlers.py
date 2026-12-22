@@ -40,9 +40,9 @@ def handle_forward_news(ctx: RuntimeContext, cmd: ForwardNews, actor: str) -> Co
     else:
         return CommandResult(ok=False, reasons=["Invalid 'to' destination spec"])
 
-    text = f"[Inoltrata da Luca] **{item['headline']}**\nFonte: {item['source']} | {item['url'] or 'N/A'}"
+    text = f"[Forwarded by the user] **{item['headline']}**\nSource: {item['source']} | {item['url'] or 'N/A'}"
     if cmd.note:
-        text += f"\nNota: {cmd.note}"
+        text += f"\nNote: {cmd.note}"
     
     msg_id = db.append_message(chat_id=chat_id, author=actor, text=text, kind="original")
     db.log_news_usage(news_id=cmd.news_id, agent=target_agent, kind="forwarded", chat_id=chat_id, note=cmd.note)

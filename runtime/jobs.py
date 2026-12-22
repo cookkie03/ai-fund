@@ -95,10 +95,11 @@ class DataRefreshJob(Job):
                 return None
             from data.adaptive import AdaptiveScheduler
 
-            settings = getattr(self.runtime.office, "settings", None)
-            timeframe = getattr(getattr(settings, "market", None), "bar_timeframe", "1h")
+            settings = self.runtime.office.settings
             self._scheduler = AdaptiveScheduler(
-                cache.db.connection, bar_interval=timedelta(minutes=_BAR_MINUTES.get(timeframe, 60))
+                cache.db.connection,
+                bar_interval=timedelta(minutes=_BAR_MINUTES.get(settings.market.bar_timeframe, 60)),
+                hours=settings.schedule,
             )
         return self._scheduler
 
@@ -107,12 +108,12 @@ class DataRefreshJob(Job):
         cache = getattr(self.runtime.office, "data_cache", None)
         if scheduler is None or cache is None:
             return None
-        from data.refresh import MARKET_KINDS, TICKER_KINDS, discover_tickers
+        from data.refresh import MARKET_KINDS, SCHEDULED_KINDS, TICKER_KINDS, discover_tickers
 
         try:
             return scheduler.earliest_due(
-                discover_tickers(cache),
-                [k for k in TICKER_KINDS if k in cache.providers],
+                discover_tickers(cache.db),
+                [k for k in TICKER_KINDS if k in cache.providers and k in SCHEDULED_KINDS],
                 [k for k in MARKET_KINDS if k in cache.providers],
                 now,
             )
@@ -133,9 +134,13 @@ class DataRefreshJob(Job):
         return target if target > now_dt else now_dt
 
     def run(self, now: datetime) -> None:
+        from data.refresh import SCHEDULED_KINDS
+
         record_job_run(self.runtime, self.name, now)
         try:
-            self.runtime.office.refresh_data(force=False, scheduler=self._adaptive())
+            self.runtime.office.refresh_data(
+                force=False, kinds=list(SCHEDULED_KINDS), scheduler=self._adaptive()
+            )
         except Exception:
             logger.exception("Error executing DataRefreshJob")
         self._next = self._compute_next(now if now.tzinfo else now.replace(tzinfo=UTC))
@@ -283,7 +288,7 @@ class ReleaseQueuedOrdersJob(Job):
 class PortfolioSyncJob(Job):
     """Broker orders and portfolio snapshot kept current for the cockpit.
 
-    Runs every 15 seconds while the US market is open, every 60 seconds otherwise.
+    Runs every 15 seconds while the market is open (``schedule`` settings), every 60 seconds otherwise.
     Also triggered immediately by broker trade updates (fill / partial fill / cancel).
     The last run is kept in memory: at this frequency a persisted ``job.ran`` event
     per run would only bloat the event log, and after a restart syncing at once is
@@ -302,7 +307,7 @@ class PortfolioSyncJob(Job):
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
         if self._last_run is None:
             return now_dt
-        interval = timedelta(seconds=15 if is_market_open(now_dt) else 60)
+        interval = timedelta(seconds=15 if is_market_open(now_dt, self.runtime.office.settings.schedule) else 60)
         target = self._last_run + interval
         return target if target > now_dt else now_dt
 

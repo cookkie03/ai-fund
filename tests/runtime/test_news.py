@@ -1,7 +1,7 @@
 """Tests for News environment, ingestion, agent tools, usage tracking, and read endpoints."""
 
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -600,3 +600,50 @@ def test_news_batch_citation_news_ids(tmp_path):
 
 
 
+
+
+def test_alpaca_news_error_is_not_read_as_no_news():
+    from data.providers.alpaca_news import AlpacaNewsProvider
+
+    class DownClient:
+        def get_news(self, req):
+            raise ConnectionError("Alpaca is down")
+
+    now = datetime(2026, 11, 24, tzinfo=UTC)
+    with pytest.raises(ConnectionError):
+        AlpacaNewsProvider(DownClient()).get_news("AAPL", now - timedelta(days=1), now)
+
+
+def test_poll_after_a_long_stop_restarts_from_the_last_success(tmp_path):
+    db = OfficeDB(tmp_path / "gap.db")
+    db.add_watchlist("AAPL", note="test")
+    provider = _FakeAlpacaNewsProvider()
+    job = NewsIngestionJob(Runtime(office=build_test_office(db=db)), news_provider=provider)
+    now = datetime(2026, 12, 7, 16, 0, tzinfo=UTC)
+
+    job.run(now)
+    provider.fail = True
+    job.run(now + timedelta(days=2))  # a failure does not move the starting point
+    provider.fail = False
+    job.run(now + timedelta(days=3))
+    assert provider.calls[-1][1] == now
+    job.run(now + timedelta(days=30))  # a week at most
+    assert provider.calls[-1][1] == now + timedelta(days=23)
+
+
+def test_agents_read_the_news_saved_by_the_ingestion_job(tmp_path):
+    from data.cache import DataCache
+    from data.market_data_setup import CacheMarketDataAdapter
+
+    db = OfficeDB(tmp_path / "shared.db")
+    db.add_watchlist("AAPL", note="test")
+    now = datetime.now(UTC)
+    item = _FakeNewsItem("Apple chip news", "Bloomberg", "https://example.com/a", now, ["AAPL"])
+    NewsIngestionJob(
+        Runtime(office=build_test_office(db=db)), news_provider=_FakeAlpacaNewsProvider({"AAPL": [item]})
+    ).run(now)
+
+    # The vendor of the cache returns the same article: still one row.
+    cache = DataCache(db, providers={"news": lambda symbol: [item]})
+    assert [n["headline"] for n in CacheMarketDataAdapter(cache).news("AAPL")] == ["Apple chip news"]
+    assert len(cache.get("news", "AAPL", force=True)) == 1

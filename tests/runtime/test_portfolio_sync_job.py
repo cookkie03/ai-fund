@@ -33,7 +33,7 @@ def test_next_run_15s_when_market_open(tmp_path, monkeypatch):
     """next_run is now+15s when the market is open."""
     import data.adaptive as adaptive
 
-    monkeypatch.setattr(adaptive, "is_market_open", lambda n: True)
+    monkeypatch.setattr(adaptive, "is_market_open", lambda n, hours: True)
 
     db = OfficeDB(tmp_path / "sync_open.db")
     # 2026-06-01 is a Monday; 14:30 UTC = 10:30 ET (regular session).
@@ -50,7 +50,7 @@ def test_next_run_60s_when_market_closed(tmp_path, monkeypatch):
     """next_run is now+60s when the market is closed."""
     import data.adaptive as adaptive
 
-    monkeypatch.setattr(adaptive, "is_market_open", lambda n: False)
+    monkeypatch.setattr(adaptive, "is_market_open", lambda n, hours: False)
 
     db = OfficeDB(tmp_path / "sync_closed.db")
     now = datetime(2026, 6, 6, 10, 30, 0, tzinfo=UTC)  # Saturday: market closed
