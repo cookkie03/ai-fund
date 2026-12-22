@@ -48,6 +48,7 @@ When you formulate the final decision:
 
 ## Available Tools
 - `read_draft`: to read the current bracket order draft computed for the ticker.
+- `search_trades`: to find closed trades with their result, the judgement of the decision and the lesson.
 - `schedule_next_check`: to schedule the mandatory future check on the ticker before deciding.
 - `accept_order`: to accept the order draft (`buy` or `sell`) with a detailed reason.
 - `defer`: to defer the decision on the stock to a subsequent check with the relevant reason.

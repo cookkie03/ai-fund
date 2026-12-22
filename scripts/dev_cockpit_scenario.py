@@ -565,16 +565,12 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                 actor="user",
                 command_id="dev-note",
             )
-            tools["write_lesson"].execute(
-                ToolCall(
-                    id="lesson-aapl",
-                    name="write_lesson",
-                    args={
-                        "ticker": ticker,
-                        "text": "Wait for volume confirmation.",
-                        "exit_reason": "stop_loss",
-                    },
-                )
+            db.write_dossier_section(
+                ticker,
+                "lessons",
+                {"text": "Wait for volume confirmation.", "exit_reason": "stop_loss"},
+                f"ticker:{ticker}",
+                now.isoformat(),
             )
             db.write_dossier_section(
                 ticker,
@@ -629,7 +625,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
                     {"time": t(swing_a), "price": swing_a["l"]},
                     {"time": t(swing_b), "price": swing_b["l"]},
                 ],
-                "text": "Trend rialzista",
+                "text": "Uptrend",
             },
         ),
         (
@@ -1578,7 +1574,7 @@ def seed_scenario(rt: Any, market: ScenarioMarketData) -> None:
         # 2. agent_error
         db.add_inbox(
             "error",
-            "Fallimento chiamata tool: Alpaca News API 429 Too Many Requests per sentiment_analyst",
+            "Tool call failed: Alpaca News API 429 Too Many Requests for sentiment_analyst",
             ts=_iso(now - timedelta(hours=1, minutes=15)),
         )
         # 3. halt and resume events

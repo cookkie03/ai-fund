@@ -23,19 +23,6 @@ def add_ticker_agent_tools(
     cycle_id: int | None,
 ) -> None:
     """Tools of the ticker agent."""
-    def handle_write_lesson(ticker: str, text: str, exit_reason: str | None = None) -> dict[str, Any]:
-        sym = ticker.upper().strip()
-        if agent_name != f"ticker:{sym}" or not text.strip() or "\n" in text:
-            raise ValueError("Lesson must be one line for your own ticker")
-        ts = env._now_iso()
-        version = env.db.write_dossier_section(sym, "lessons", {"text": text.strip(),
-            "exit_reason": exit_reason}, agent_name, ts)
-        return {"ticker": sym, "version": version}
-
-    tools.append(make_tool(name="write_lesson", description="Record a one-line lesson from the previous outcome.",
-                           input_model=schemas.WriteLessonInput, handler=handle_write_lesson,
-                           agent_name=agent_name, chat_id=chat_id))
-
     def handle_write_thesis(ticker: str, direction: str, conviction: float,
                             pro: list[str], contro: list[str], time_horizon: str | None = None,
                             catalysts: list[dict] | None = None, next_check_date: str | None = None) -> dict[str, Any]:

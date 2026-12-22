@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from agents.backend import AgentSpec, ChatMessage, ToolSpec
 from agents.harness import HarnessError, ModelReply, RunCancelled, execute_tool
-from analysis.trade_results import trade_days, trade_pnl, trade_r_multiple
+from analysis.trade_results import trade_facts
 from prompts.loader import load_prompt
 from scheduling.tasks import ScheduledTask
 from workflows.agent_specs import build_agent_spec, llm_call_record
@@ -88,7 +88,7 @@ class TradeReviewMixin:
         verdict = self._ask(spec, trade, first, "judge_decision", DecisionInput)
         second = (
             f"{known}\n\nYour judgement of the decision, already recorded: {json.dumps(verdict)}\n\n"
-            f"Step 2. The result:\n{json.dumps(self._result(trade), indent=1)}\nWrite the lesson."
+            f"Step 2. The result:\n{json.dumps(trade_facts(trade), indent=1)}\nWrite the lesson."
         )
         lesson = self._ask(spec, trade, second, "record_lesson", LessonInput)["lesson"]
         self._save_review(trade, verdict["decision_quality"], verdict["reasoning"], lesson, sources)
@@ -124,21 +124,6 @@ class TradeReviewMixin:
             "news_ids": [n["id"] for n in news],
         }
         return json.dumps(known, indent=1, ensure_ascii=False), sources
-
-    def _result(self, trade: dict[str, Any]) -> dict[str, Any]:
-        """The facts of the exit, calculated from the trade."""
-        pnl = trade_pnl(trade)
-        # A placeholder stop (the real one was unreadable at entry) says nothing about the risk taken.
-        real_stop = all(event.get("stop_source") != "fallback" for event in json.loads(trade["events_json"]))
-        multiple = trade_r_multiple(trade, pnl) if real_stop else None
-        return {
-            "entry_price": trade["entry_price"],
-            "exit_price": trade["exit_price"],
-            "exit_reason": trade["exit_reason"],
-            "pnl": round(pnl, 2),
-            "multiple_of_initial_risk": round(multiple, 2) if multiple is not None else "unknown",
-            "days": round(trade_days(trade), 1),
-        }
 
     def _ask(self, spec: AgentSpec, trade: dict[str, Any], text: str, tool_name: str, form: type[BaseModel]) -> dict[str, Any]:
         """Run the agent with one tool, which only collects its answer, and return that answer."""
