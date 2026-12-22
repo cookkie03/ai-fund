@@ -19,8 +19,7 @@ from storage.control_secrets import (
 from storage.office_db import OfficeDB
 
 PUBLIC_PATHS = {
-    "/healthz", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc",
-    "/v1/auth/status", "/v1/auth/setup", "/v1/auth/login", "/v1/auth/logout",
+    "/healthz", "/v1/auth/status", "/v1/auth/setup", "/v1/auth/login", "/v1/auth/logout",
 }
 # The names answered by the generic /v1/read/{name} route.
 GENERIC_READS = [

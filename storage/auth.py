@@ -16,6 +16,7 @@ import hmac
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from collections.abc import Mapping
 from contextlib import AbstractContextManager
@@ -35,6 +36,7 @@ LOGIN_FAILURE_WINDOW = 60  # seconds
 # In-memory login failure tracker: ip -> [timestamps]. Single process, single
 # container: in-memory is sufficient and avoids a schema for failed attempts.
 _login_failures: dict[str, list[float]] = {}
+_login_lock = threading.Lock()
 
 
 # ---------------------------------------------------------------------------
@@ -276,15 +278,20 @@ def handle_reset_password(env: Mapping[str, str] | None = None) -> bool:
 # Login rate limiting (in-memory, per IP)
 # ---------------------------------------------------------------------------
 
-def login_attempts_allowed(ip: str) -> bool:
+def start_login_attempt(ip: str) -> bool:
+    """Count one login attempt from ``ip``; False when it has none left in the last minute.
+
+    The attempt counts before the password is checked: many requests sent at once
+    must not all pass the limit. A correct password clears the count.
+    """
     now = time.time()
-    window_start = now - LOGIN_FAILURE_WINDOW
-    attempts = [t for t in _login_failures.get(ip, []) if t > window_start]
-    return len(attempts) < LOGIN_FAILURE_LIMIT
-
-
-def record_login_failure(ip: str) -> None:
-    _login_failures.setdefault(ip, []).append(time.time())
+    with _login_lock:
+        recent = [t for t in _login_failures.get(ip, []) if t > now - LOGIN_FAILURE_WINDOW]
+        allowed = len(recent) < LOGIN_FAILURE_LIMIT
+        if allowed:
+            recent.append(now)
+        _login_failures[ip] = recent
+    return allowed
 
 
 def clear_login_failures(ip: str) -> None:

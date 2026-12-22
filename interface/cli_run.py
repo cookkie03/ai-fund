@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import signal
 from collections.abc import Callable
 from typing import Any, TextIO
 
@@ -15,12 +16,29 @@ from storage.auth import read_internal_token
 logger = logging.getLogger(__name__)
 
 
+def _server(app: Any, host: str, port: int) -> Any:
+    """The HTTP server of the engine."""
+    import uvicorn
+
+    config = uvicorn.Config(
+        app,
+        host=host,
+        port=port,
+        log_level="warning",
+        # X-Forwarded-For can be written by the client: trusting it would give every login guess
+        # a new address, and so no limit.
+        proxy_headers=False,
+        # An open cockpit keeps its event stream forever: without a limit the engine never stops
+        # by itself, and Docker kills it before accounts and databases are closed.
+        timeout_graceful_shutdown=3,
+    )
+    return uvicorn.Server(config)
+
+
 def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace, out: TextIO) -> int:
     import fcntl
     import threading
     from pathlib import Path
-
-    import uvicorn
 
     from config.paths import resolve_db_path
     from runtime.http import create_app
@@ -56,8 +74,7 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         out.flush()
         app = create_app(rt, token=token, host=host)
 
-        config = uvicorn.Config(app, host=host, port=port, log_level="warning")
-        server = uvicorn.Server(config)
+        server = _server(app, host, port)
 
         def _stop_all() -> None:
             server.should_exit = True
@@ -128,8 +145,9 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
 
     app = create_app(supervisor=supervisor, token=token, host=host, data_dir=dd)
 
-    config = uvicorn.Config(app, host=host, port=port, log_level="warning")
-    server = uvicorn.Server(config)
+    server = _server(app, host, port)
+    # `docker stop` sends SIGTERM: treat it like Ctrl+C, so that the cleanup below runs.
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
 
     def _stop_all() -> None:
         server.should_exit = True
