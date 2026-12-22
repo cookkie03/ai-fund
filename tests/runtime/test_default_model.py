@@ -156,9 +156,9 @@ def _make_acc(store: ControlStore, tmp_path) -> Any:
     return acc
 
 
-def test_config_version_bumps_on_llm_changes_not_vendor(tmp_path) -> None:
-    """upsert_llm_endpoint, delete_llm_endpoint, set_secret(LLM) and default switch
-    each increase config_version; a vendor secret does not."""
+def test_config_version_bumps_on_every_connection_change(tmp_path) -> None:
+    """LLM endpoint changes, the default switch and any new key each increase config_version:
+    the running account uses them only after a restart."""
     store = ControlStore(tmp_path / "data")
     acc = _make_acc(store, tmp_path)
     v0 = store.get_account(acc.id).config_version
@@ -185,9 +185,9 @@ def test_config_version_bumps_on_llm_changes_not_vendor(tmp_path) -> None:
     assert store.get_account(acc.id).config_version == v3 + 1
     v4 = store.get_account(acc.id).config_version
 
-    # a vendor secret does NOT bump config_version.
+    # a vendor secret bumps it too (ADR 0007, point 8).
     store.set_secret(acc.id, SECRET_KIND_VENDOR, "fmp_api_key", "VENDOR-KEY")
-    assert store.get_account(acc.id).config_version == v4
+    assert store.get_account(acc.id).config_version == v4 + 1
 
 
 # ---------------------------------------------------------------------------

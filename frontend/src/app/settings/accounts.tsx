@@ -157,7 +157,7 @@ function AccountCard({
       </CardContent>
       <CardFooter className="flex items-center gap-2">
         <Button variant={account.pending_restart ? "default" : "outline"} size="xs" onClick={() => restartAcct.mutate(account.id)} disabled={!connection.reachable || restartAcct.isPending}>
-          {account.pending_restart ? <><RefreshCwIcon className="size-3.5" /> Restarting…</> : <><RefreshCwIcon className="size-3.5" /> Restart account</>}
+          {account.pending_restart ? <><RefreshCwIcon className="size-3.5" /> Restart to apply</> : <><RefreshCwIcon className="size-3.5" /> Restart account</>}
         </Button>
         <Button variant="outline" size="xs" onClick={() => testAcct.mutate({ id: account.id, target: "broker" })} disabled={!connection.reachable || testAcct.isPending}>Test broker</Button>
         <div className="ml-auto flex items-center gap-1">
