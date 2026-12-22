@@ -13,7 +13,9 @@ tags:
 
 - **Chiuse**: #16, #17, #54, #66, #77, #87, #100. Unite le PR #86, #88–#91, #94–#97, #102, #104, #105 e #108.
 - **Agenti su Pi**: unito con la PR #105; il ciclo scritto a mano non esiste più.
-- **In corso**: audit di config e broker (PR #92), deploy e login, cockpit, MCP e CLI.
+- **Audit del codice**: unito con la PR #92. Comando `trading-agent`, variabili `TRADING_AGENT_*` e `config/settings.py` eliminati; una sola tabella delle barre, con 30m e 1w funzionanti ovunque.
+- **Agenti esterni e login**: uniti con le PR #114 e #117. Restano da provare su Debian Claude Code e Codex reali e l'accesso da un altro dispositivo con Tailscale; OmniRoute va protetto a parte.
+- **In corso**: valutazione dei trade (#25), scossoni di mercato (#27), deploy, cockpit.
 - **In attesa della macchina Debian**: taratura dei `k` degli alert (#21), vendor reali (#18, #27), notizie in tempo reale (PR #93), immagine Docker con Node, un ciclo reale con Pi, prova sul conto paper (#22).
 - **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.
 - Le decisioni del giorno sono nel decision-log. Risposte ai commenti dell'audit in `wiki/artifacts/audit-codice/`.

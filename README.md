@@ -113,6 +113,7 @@ Python packages (`agents`, `analysis`, `brokers`, `config`, `data`, `execution`,
 
 ## Links
 
+- [`docs/external-agents.md`](docs/external-agents.md) — using AI Fund from Claude Code, Codex or scripts (CLI and MCP server)
 - [`docs/architecture.md`](docs/architecture.md) — code structure and dependencies
 - [`docs/git-workflow.md`](docs/git-workflow.md) — release and worktree procedure
 - [`docs/documentation.md`](docs/documentation.md) — documentation maintenance
