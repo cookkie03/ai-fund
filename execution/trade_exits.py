@@ -119,6 +119,14 @@ class TradeExitsMixin:
             )
             self._emit_position_changed(ticker, tid, "closed", exit_reason=exit_reason)
             self._emit_portfolio_updated("trade.closed", ticker)
+        self._queue_review(tid, ticker, now_ts)
+
+    def _queue_review(self, trade_id: int, ticker: str, now_ts: str) -> None:
+        """Ask the ticker agent for a review and wake the scheduler."""
+        task_id = self.db.queue_trade_review(trade_id, ticker, now_ts)
+        if task_id is not None and self.event_log is not None:
+            payload = {"task_id": task_id, "ticker": ticker, "source": "trade_review"}
+            self.event_log.append("task.enqueued", f"task:{task_id}", payload, "trade_manager")
 
     def record_partial_exit(
         self,

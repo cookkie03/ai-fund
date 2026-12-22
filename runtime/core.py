@@ -247,6 +247,7 @@ class Runtime:
                 logger.info("Reconciled %d open cycle(s) as interrupted on startup", len(recovered))
         except Exception:
             logger.exception("Failed to reconcile open cycles on startup")
+        self.office.queue_missing_trade_reviews()
         self.reconcile_broker()
         if self.broker_stream is not None:
             try:
