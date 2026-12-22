@@ -23,6 +23,8 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Il codice lo scrive Sonnet 5.6, effort high** | Vale per le chat secondarie della chiusura delle issue; la chat principale coordina, rilegge e unisce |
+| 2026-12-22 | **Agenti esterni in sola lettura (issue #63, #64)** | CLI `--non-interactive` e server `ai-fund mcp` leggono soltanto, con il token dedicato. Ogni futura scrittura va prima proposta a Luca → [[system/interface/external-agents]] |
 | 2026-12-22 | **Scossoni di mercato: svegliano il Market Analyst (issue #27)** | Controllo ogni ora: SPY oltre il 2% o TLT oltre l'1,5% rispetto alla chiusura precedente. Al massimo una volta al giorno per fondo, due se il movimento raddoppia |
 | 2026-12-22 | **Valutazione dei trade in due passaggi (issue #25)** | Prima l'agente giudica la decisione solo con ciò che si sapeva allora, poi vede il risultato e scrive la lezione. Si parte dal collegamento tra ordine e proposta (#99) |
 | 2026-12-22 | **Avviso per gli acquisti rimandati (issue #21)** | Quando il prezzo si avvicina a quello d'ingresso proposto. Si costruisce dopo la taratura dei `k` sulla macchina Debian |
@@ -32,7 +34,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 | 2026-12-22 | **Pi come motore degli agenti (ADR 0010, issue #78)** | Solo il motore di Pi (`pi-agent-core`), un processo Node breve per ogni turno; gli strumenti restano in Python. L'impostazione `agent_harness` lascia aperta la strada al Pi completo. Il passaggio automatico a un altro modello è eliminato: se il modello non risponde il ciclo si rimanda; versione più semplice in #103 |
 | 2026-12-22 | **SQLite resta il database (issue #17)** | Con il carico dell'Ufficio è stato più veloce di PostgreSQL. Si riapre solo alle soglie misurate in `docs/research/sqlite-or-postgresql.md` |
 | 2026-12-22 | **Embargo sugli utili: spento di default, prudente se acceso** | 0 giorni = spento. Se acceso: data nota → blocca; nessuna data nota → permette con avviso; lettura fallita → blocca. Prima non era mai stato applicato |
-| 2026-12-22 | **Nomi `trading-agent` e `TRADING_AGENT_*` rimossi** | Si usano solo il comando `ai-fund` e le variabili `AI_FUND_*`. File del database e volume Docker non cambiano nome (ADR 0009). In attesa della PR #92 |
+| 2026-12-22 | **Nomi `trading-agent` e `TRADING_AGENT_*` rimossi** | Si usano solo il comando `ai-fund` e le variabili `AI_FUND_*`. File del database e volume Docker non cambiano nome (ADR 0009). Prima di aggiornare l'istanza Debian vanno rinominate le variabili |
 | 2026-12-22 | **Analisti e agente del ticker con effort `medium`** | Costa meno; Portfolio Manager e Bridge restano a `high`. Il livello reale è il più vicino tra quelli dichiarati dal provider |
 | 2026-12-22 | **Eventi macro: solo i più importanti** | Svegliano solo il Market Analyst: eventi USA che corrispondono alle parole chiave delle impostazioni, un'attivazione per orario di pubblicazione. Calendario da Nasdaq, senza chiave, che non fornisce il livello di importanza |
 | 2026-12-22 | **Notizie Alpaca in tempo reale (issue #85)** | Progetto approvato; la PR #93 si unisce dopo la prova sulla macchina Debian. I prezzi restano periodici per ora |
