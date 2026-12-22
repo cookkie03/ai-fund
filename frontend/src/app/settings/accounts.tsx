@@ -198,7 +198,7 @@ function CreateAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChan
       <div className="flex flex-col gap-4">
         <Field>
           <FieldLabel htmlFor="acct-name">Account name</FieldLabel>
-          <Input id="acct-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Main paper account" />
+          <Input id="acct-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Main account" />
           <FieldDescription>1–60 characters, must be unique.</FieldDescription>
         </Field>
         <Field>

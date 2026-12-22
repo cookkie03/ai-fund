@@ -28,8 +28,8 @@ export type TimelineEvent = {
   tag?: { label: string; link: React.ReactElement }
 }
 
-/** An alert rule in force: it has a condition instead of a time. */
-export type TimelineRule = { id: string; title: string; condition: string; on: boolean; tickers: string[]; link: React.ReactElement }
+/** An alert rule in force: it has a condition instead of a time. `link` opens its settings, when it has any. */
+export type TimelineRule = { id: string; title: string; condition: string; on: boolean; tickers: string[]; link?: React.ReactElement }
 
 const KIND_LABEL: Record<TimelineEvent["kind"], string> = { order: "Orders", decision: "Decisions", analysis: "Analyses", version: "Versions", lesson: "Lessons", task: "Tasks", market: "Market", alert: "Alerts", system: "System" }
 const PAGE = 30
@@ -98,7 +98,7 @@ export function Timeline({ events, rules = [], now = Date.now() }: { events: Tim
                 {r.tickers.length > 0 && <span className="text-xs text-muted-foreground">On {r.tickers.join(", ")}</span>}
               </span>
               <ToneBadge tone={r.on ? "outline" : "muted"}>{r.on ? "On" : "Off"}</ToneBadge>
-              <Button variant="ghost" size="xs" nativeButton={false} render={r.link}>Edit rule</Button>
+              {r.link && <Button variant="ghost" size="xs" nativeButton={false} render={r.link}>Edit rule</Button>}
             </div>
           ))}
         </div>

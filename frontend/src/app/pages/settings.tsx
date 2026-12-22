@@ -106,7 +106,7 @@ function SectionNav({ current, list }: { current: SectionId | null; list?: boole
     for (const { item } of [...changes, ...invalid]) out[sectionOfKey(item.key)] = (out[sectionOfKey(item.key)] ?? 0) + 1
     return out
   }, [changes, invalid])
-  const unhealthy = !!health && (!health.broker.ok || !health.llm.ok || health.jobs.some((j) => j.last_status === "error"))
+  const unhealthy = !!health && (health.broker.ok === false || health.llm.ok === false || health.jobs.some((j) => j.last_status === "error"))
   return (
     <nav aria-label="Settings sections" className={cn("flex flex-col gap-1", !list && "sticky top-0")}>
       {SECTIONS.map((s) => (
@@ -363,6 +363,8 @@ function ExtractorsSection() {
   )
 }
 
+const connectionLabel = (ok: boolean | null) => (ok === null ? "Not checked" : ok ? "Connected" : "Down")
+
 /** Runtime health (ST7): status tiles, jobs, recent errors. */
 function HealthSection() {
   const q = useRuntimeHealth()
@@ -372,9 +374,9 @@ function HealthSection() {
   const days = h.uptime_s != null ? Math.floor(h.uptime_s / 86400) : null
   const hours = h.uptime_s != null ? Math.floor((h.uptime_s % 86400) / 3600) : null
   const tiles: [string, string, string | null, boolean][] = [
-    ["Broker", h.broker.ok ? "Connected" : "Down", h.broker.detail, !h.broker.ok],
-    ["Models", h.llm.ok ? "Connected" : "Down", h.llm.detail, !h.llm.ok],
-    ["Uptime", days != null ? `${days} d ${hours} h` : "—", h.version ? `v${h.version}${h.commit ? ` · ${h.commit}` : ""}` : null, false],
+    ["Broker", connectionLabel(h.broker.ok), h.broker.detail, h.broker.ok === false],
+    ["Models", connectionLabel(h.llm.ok), h.llm.detail, h.llm.ok === false],
+    ["Uptime", days != null ? `${days} d ${hours} h` : "Not available", h.version ? `v${h.version}${h.commit ? ` · ${h.commit}` : ""}` : null, false],
     ["Live connections", h.sse_clients != null ? String(h.sse_clients) : "—", "Open event streams", false],
   ]
   return (
@@ -390,9 +392,9 @@ function HealthSection() {
             {h.jobs.map((j) => (
               <TableRow key={j.name}>
                 <TableCell><span className="flex flex-col"><span className="font-mono text-xs">{j.name}</span>{j.last_error && <span className="text-xs text-destructive">{j.last_error}</span>}</span></TableCell>
-                <TableCell>{j.last_status === "error" ? <ToneBadge tone="destructive">Error</ToneBadge> : j.last_status === "ok" ? <ToneBadge tone="outline">OK</ToneBadge> : "—"}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{j.last_run_ts ? fmtAge(parseTs(j.last_run_ts)) : "—"}</TableCell>
-                <TableCell className="text-right text-muted-foreground tabular-nums">{j.next_run_ts ? new Date(parseTs(j.next_run_ts)!).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "—"}</TableCell>
+                <TableCell>{j.last_status === "error" ? <ToneBadge tone="destructive">Error</ToneBadge> : j.last_status === "ok" ? <ToneBadge tone="outline">OK</ToneBadge> : <span className="text-xs text-muted-foreground">Not available</span>}</TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">{j.last_run_ts ? fmtAge(parseTs(j.last_run_ts)) : "Not available"}</TableCell>
+                <TableCell className="text-right text-muted-foreground tabular-nums">{j.next_run_ts ? new Date(parseTs(j.next_run_ts)!).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : "Not available"}</TableCell>
               </TableRow>
             ))}
           </TableBody>

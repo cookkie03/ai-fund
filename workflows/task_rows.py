@@ -4,15 +4,19 @@ from __future__ import annotations
 
 import json
 import logging
+import sys
 from collections.abc import Callable
 from concurrent.futures import Future
 from datetime import UTC, datetime
 from typing import Any
 
 from scheduling.tasks import (
+    MAX_DELIVERY_ATTEMPTS,
     ScheduledTask,
     TaskSource,
+    record_task_failure,
 )
+from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)
 
@@ -76,3 +80,25 @@ def log_task_failure(label: str) -> Callable[[Future], None]:
             logger.error("%s failed", label, exc_info=future.exception())
 
     return _callback
+
+
+def record_delivery_failure(db: OfficeDB, task: ScheduledTask, error: Exception, now: datetime) -> None:
+    """Try the task again later; after the last attempt stop and tell Luca in the inbox."""
+    retry_at = record_task_failure(task, now).next_attempt_not_before
+    retry_iso = retry_at.isoformat().replace("+00:00", "Z")
+    # A trade review never gives up: its attempts also count the reviews that failed (workflows/trade_review.py).
+    limit = sys.maxsize if task.source == TaskSource.TRADE_REVIEW else MAX_DELIVERY_ATTEMPTS
+    # A merged delivery failed as a whole: every task in it counts the attempt and waits.
+    with db.transaction():
+        gave_up = [
+            f"#{task_id}"
+            for task_id in task.merged_from or (task.task_id,)
+            if db.record_failed_delivery(int(task_id), retry_iso, limit)
+        ]
+        if gave_up:
+            db.add_inbox(
+                "error",
+                f"Task {', '.join(gave_up)} on {task.chat} was not delivered after {MAX_DELIVERY_ATTEMPTS} "
+                f"attempts and will not be tried again: {task.reason} ({error})",
+                ts=now.isoformat().replace("+00:00", "Z"),
+            )
