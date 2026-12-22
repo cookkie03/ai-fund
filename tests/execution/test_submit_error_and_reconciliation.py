@@ -5,6 +5,8 @@ from __future__ import annotations
 from decimal import Decimal
 from unittest.mock import MagicMock
 
+import pytest
+
 from bootstrap import build_test_office
 from brokers.models import BrokerError
 from execution.order_draft import OrderDraft
@@ -135,3 +137,45 @@ def test_explicit_broker_rejection_marks_rejected(tmp_path):
     assert outcome.status == "rejected"
     saved = db.get_order(outcome.order_id)
     assert saved["status"] == "rejected"
+
+
+@pytest.mark.parametrize("broker_status", ["accepted", "new", "partially_filled"])
+def test_order_found_after_submit_error_is_stored_with_a_local_status(tmp_path, broker_status):
+    """The broker's own words never reach orders.status: the queries on live orders would miss them."""
+    db = OfficeDB(tmp_path / "found.db")
+    broker = FakeBracketBroker()
+    orig_submit = broker.submit_bracket
+
+    def submit_then_time_out(**kwargs):
+        broker_id = orig_submit(**kwargs)
+        broker.orders[broker_id].status = broker_status
+        raise TimeoutError("Gateway timeout on response")
+
+    broker.submit_bracket = submit_then_time_out
+    flow = build_test_office(db=db, broker=broker, approval_mode="auto").order_flow
+
+    outcome = flow.process_accepted_order("AAPL", "BUY", _make_draft(), _make_ctx(), "cid_found")
+
+    assert db.get_order(outcome.order_id)["status"] == "submitted"
+    assert flow._find_active_order("AAPL", "buy")["id"] == outcome.order_id
+
+
+def test_order_already_filled_at_the_broker_before_submit_opens_its_trade(tmp_path):
+    """An order found already filled stays submitted until the sync records the fill and the trade."""
+    db = OfficeDB(tmp_path / "already_filled.db")
+    broker = FakeBracketBroker()
+    draft = _make_draft()
+    broker_id = broker.submit_bracket(
+        "cid_filled", "AAPL", "buy", draft.quantity, draft.entry, draft.take_profit, draft.stop
+    )
+    broker.orders[broker_id].status = "filled"
+    broker.orders[broker_id].filled_quantity = draft.quantity
+    broker.orders[broker_id].average_fill_price = draft.entry
+    flow = build_test_office(db=db, broker=broker, approval_mode="auto").order_flow
+
+    outcome = flow.process_accepted_order("AAPL", "BUY", draft, _make_ctx(), "cid_filled")
+    assert flow.sync_broker_orders() == [outcome.order_id]
+
+    assert db.get_order(outcome.order_id)["status"] == "filled"
+    trade = db.connection.execute("SELECT entry_order_id FROM trades").fetchone()
+    assert trade["entry_order_id"] == outcome.order_id

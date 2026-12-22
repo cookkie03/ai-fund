@@ -4,22 +4,32 @@ Implements DataCache with per-kind TTL policies, provider injection,
 upserting without duplicates, and graceful stale fallback on provider failure.
 """
 
+# Q (Luca): what is a data cache, and what do we need it for?
+# A: a local copy of data that is slow or limited to fetch. Whoever needs data asks DataCache.get: if the
+# copy in our DB is recent enough it answers at once, otherwise it calls the vendor and saves the answer.
+# So ten agents reading AAPL cost one vendor call, and if the vendor is down we still have the last data,
+# marked `stale` (old).
+
 from __future__ import annotations
 
 import json
 import logging
-import sqlite3
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
-from zoneinfo import ZoneInfo
 
-from data.cache_writes import CacheWritesMixin
+from config.defaults import BAR_TIMEFRAMES
+from data.cache_writes import CacheWritesMixin, ensure_schema_compatibility, price_row
+from data.price_window import (
+    fetch_start,
+    full_start,
+    last_daily_close,
+    parse_ts,
+    was_restated,
+)
 from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)
-
-ET = ZoneInfo("America/New_York")
 
 # 11 supported financial tables in OfficeDB
 SUPPORTED_KINDS: frozenset[str] = frozenset(
@@ -39,7 +49,7 @@ SUPPORTED_KINDS: frozenset[str] = frozenset(
 )
 
 # Default TTLs per spec:
-# - OHLCV: daily (and refreshed after market close 16:00 ET)
+# - OHLCV: intraday bars last one bar; daily bars one day (and until the next 16:00 ET close)
 # - calendar, news: daily
 # - fundamentals, ratings, ratios: weekly
 # - earnings, insider: daily
@@ -86,6 +96,33 @@ MACRO_SERIES_FREQUENCIES: dict[str, timedelta] = {
     "FX_AUDUSD": timedelta(days=1),
 }
 
+# Column that identifies the item (ticker, series, event...) in each table.
+_KEY_COLUMN: dict[str, str] = {
+    **dict.fromkeys(SUPPORTED_KINDS, "symbol"),
+    "macro_series": "series_id",
+    "econ_calendar": "event_id",
+    "sector_performance": "sector",
+}
+_ORDER_BY: dict[str, str] = {
+    **dict.fromkeys(SUPPORTED_KINDS, "ORDER BY id DESC"),
+    "prices_ohlcv": "ORDER BY ts ASC",
+    "macro_series": "ORDER BY ts ASC",
+    "econ_calendar": "ORDER BY event_ts ASC",
+    "news": "ORDER BY published_at DESC",
+    "earnings": "ORDER BY date DESC",
+    "insider": "ORDER BY transaction_date DESC",
+    "securities": "",
+}
+
+
+# An empty answer is normal here: no news this week, no earnings in the next two.
+_MAY_BE_EMPTY = frozenset({"news", "earnings"})
+
+
+def _is_empty(raw_data: Any) -> bool:
+    """True when the vendor answered with nothing, also as ``{"source": ..., "data": {}}``."""
+    return not raw_data or (isinstance(raw_data, dict) and raw_data.get("data") == {})
+
 
 class CachedData(list):
     """List of cached row records with metadata and convenient accessors."""
@@ -98,6 +135,7 @@ class CachedData(list):
         fetched_at: str = "",
         kind: str = "",
         key: str | None = None,
+        error: Exception | None = None,
     ) -> None:
         super().__init__(items)
         self.stale = stale
@@ -105,6 +143,7 @@ class CachedData(list):
         self.fetched_at = fetched_at
         self.kind = kind
         self.key = key
+        self.error = error  # why the refresh failed, when the rows are stale
 
     def __getitem__(self, item: Any) -> Any:
         if isinstance(item, str):
@@ -130,32 +169,8 @@ class CachedData(list):
             return default
 
 
-def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
-    """Check OfficeDB schema and dynamically add any missing columns.
-
-    Returns a list of schema mismatch messages describing added columns.
-    """
-    mismatches: list[str] = []
-
-    # 1. prices_ohlcv: check for stale column
-    ohlcv_cols = {row[1] for row in conn.execute("PRAGMA table_info(prices_ohlcv)").fetchall()}
-    if "stale" not in ohlcv_cols:
-        conn.execute("ALTER TABLE prices_ohlcv ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
-        mismatches.append("prices_ohlcv: added missing 'stale' column")
-
-    # 2. securities: check for source, fetched_at, stale
-    sec_cols = {row[1] for row in conn.execute("PRAGMA table_info(securities)").fetchall()}
-    if "source" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN source TEXT NOT NULL DEFAULT ''")
-        mismatches.append("securities: added missing 'source' column")
-    if "fetched_at" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN fetched_at TEXT NOT NULL DEFAULT ''")
-        mismatches.append("securities: added missing 'fetched_at' column")
-    if "stale" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
-        mismatches.append("securities: added missing 'stale' column")
-
-    return mismatches
+class NoVendorError(KeyError):
+    """No vendor is configured for this kind and the DB holds nothing."""
 
 
 class DataCache(CacheWritesMixin):
@@ -181,11 +196,12 @@ class DataCache(CacheWritesMixin):
         self.ttl_policy: dict[str, timedelta | int | float] = dict(ttl_policy or {})
         self.schema_mismatches = ensure_schema_compatibility(self.db.connection)
 
-    def _now_iso(self) -> str:
+    def _now(self) -> datetime:
         now = self.clock()
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
-        return now.isoformat().replace("+00:00", "Z")
+        return now if now.tzinfo else now.replace(tzinfo=UTC)
+
+    def _now_iso(self) -> str:
+        return self._now().isoformat().replace("+00:00", "Z")
 
     def get(
         self,
@@ -204,10 +220,12 @@ class DataCache(CacheWritesMixin):
                 f"Unsupported data kind: {kind}. Supported kinds: {sorted(SUPPORTED_KINDS)}"
             )
 
+        if kind == "prices_ohlcv":
+            kwargs.setdefault("interval", "1d")
         cached_rows = self._read_db(kind, key, **kwargs)
         is_missing = len(cached_rows) == 0
 
-        expired = force or is_missing or self._is_expired(kind, key, cached_rows)
+        expired = force or is_missing or self._is_expired(kind, key, cached_rows, **kwargs)
         has_stale_flag = any(bool(r.get("stale", 0)) for r in cached_rows)
 
         # Fresh cache hit
@@ -219,48 +237,74 @@ class DataCache(CacheWritesMixin):
         if fetcher is None:
             if cached_rows:
                 return self._format_result(kind, key, cached_rows, stale=expired or has_stale_flag)
-            raise KeyError(f"No provider registered for kind '{kind}' and no cached data exists.")
+            raise NoVendorError(f"No provider registered for kind '{kind}' and no cached data exists.")
 
         try:
-            raw_data = self._call_fetcher(fetcher, key, **kwargs)
-            self._upsert(kind, key, raw_data, **kwargs)
+            if kind == "prices_ohlcv":
+                self._refresh_prices(fetcher, str(key), cached_rows, kwargs["interval"])
+            else:
+                raw_data = fetcher(**kwargs) if key is None else fetcher(key, **kwargs)
+                if _is_empty(raw_data):
+                    if cached_rows and kind not in _MAY_BE_EMPTY:
+                        raise RuntimeError(f"The vendor returned no {kind} for {key or 'the market'}")
+                    return self._format_result(kind, key, cached_rows, stale=False)
+                # One transaction: a crash halfway must not leave a partial answer that looks fresh.
+                with self.db.transaction():
+                    self._upsert(kind, key, raw_data)
             fresh_rows = self._read_db(kind, key, **kwargs)
             return self._format_result(kind, key, fresh_rows, stale=False)
         except Exception as exc:
             if cached_rows:
                 logger.warning("Refreshing %s %s failed (%s): serving cached data marked stale", kind, key, exc)
-                self._mark_stale(kind, key)
+                self._mark_stale(kind, key, **kwargs)
                 stale_rows = self._read_db(kind, key, **kwargs)
-                return self._format_result(kind, key, stale_rows, stale=True)
+                return self._format_result(kind, key, stale_rows, stale=True, error=exc)
             raise
 
-    def _call_fetcher(
-        self, fetcher: Callable[..., Any], key: str | None, **kwargs: Any
-    ) -> Any:
-        if key is not None:
-            try:
-                return fetcher(key, **kwargs)
-            except TypeError:
-                pass
-        return fetcher(**kwargs)
+    def _refresh_prices(
+        self, fetcher: Callable[..., Any], symbol: str, stored: list[dict[str, Any]], interval: str
+    ) -> None:
+        """Ask only for the bars after the stored ones and merge them into the DB.
+
+        When the vendor restated closed bars (stock split) the stored history is
+        on another price scale: the whole window is fetched again and replaces it.
+        """
+        now = self._now()
+
+        def rows_from(start: datetime) -> list[dict[str, Any]]:
+            bars = fetcher(symbol, interval=interval, start=start, end=now)
+            if not bars and stored:  # with nothing stored it is an answer: the vendor has no such ticker
+                raise RuntimeError(f"The vendor returned no {interval} bars for {symbol}")
+            return [price_row(bar, symbol, interval) for bar in bars]
+
+        rows = rows_from(fetch_start(stored, interval, now))
+        restated = was_restated(stored, rows)
+        if restated:
+            logger.info("%s %s bars were restated by the vendor: fetching the full history", symbol, interval)
+            rows = rows_from(full_start(interval, now))
+        if not rows:
+            return
+        with self.db.transaction():
+            if restated:
+                self._delete_prices(symbol, interval)
+            self._store_prices(rows)
+
+    def _where(self, kind: str, key: str | None, interval: str | None = None) -> tuple[str, list[Any]]:
+        """SQL filter (and its parameters) of the rows that belong to one kind and key."""
+        key_col = _KEY_COLUMN.get(kind)
+        if key is None or key_col is None:
+            return "", []
+        if kind == "news":
+            # News written by the ingestion job lists their tickers in tickers_json.
+            return "WHERE (symbol = ? OR tickers_json LIKE ?)", [key, f'%"{key}"%']
+        if interval is not None:
+            return f"WHERE {key_col} = ? AND interval = ?", [key, interval]
+        return f"WHERE {key_col} = ?", [key]
 
     def _read_db(self, kind: str, key: str | None, **kwargs: Any) -> list[dict[str, Any]]:
         conn = self.db.connection
-        key_col = self._key_column(kind)
-
-        params: list[Any] = []
-        where_clauses: list[str] = []
-
-        if key is not None and key_col is not None:
-            where_clauses.append(f"{key_col} = ?")
-            params.append(key)
-
-        if kind == "prices_ohlcv" and "interval" in kwargs:
-            where_clauses.append("interval = ?")
-            params.append(kwargs["interval"])
-
-        where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
-        order_sql = self._order_clause(kind)
+        where_sql, params = self._where(kind, key, kwargs.get("interval"))
+        order_sql = _ORDER_BY[kind]
 
         query = f"SELECT * FROM {kind} {where_sql} {order_sql}"
         rows = conn.execute(query, params).fetchall()
@@ -281,87 +325,25 @@ class DataCache(CacheWritesMixin):
             result.append(d)
         return result
 
-    def _order_clause(self, kind: str) -> str:
-        if kind == "prices_ohlcv":
-            return "ORDER BY ts ASC"
-        if kind == "macro_series":
-            return "ORDER BY ts ASC"
-        if kind == "econ_calendar":
-            return "ORDER BY event_ts ASC"
-        if kind == "news":
-            return "ORDER BY published_at DESC"
-        if kind == "earnings":
-            return "ORDER BY date DESC"
-        if kind == "insider":
-            return "ORDER BY transaction_date DESC"
-        return "ORDER BY id DESC" if kind != "securities" else ""
-
-    def _key_column(self, kind: str) -> str | None:
-        if kind in (
-            "prices_ohlcv",
-            "fundamentals",
-            "ratios",
-            "earnings",
-            "ratings",
-            "insider",
-            "news",
-            "securities",
-        ):
-            return "symbol"
-        if kind == "macro_series":
-            return "series_id"
-        if kind == "econ_calendar":
-            return "event_id"
-        if kind == "sector_performance":
-            return "sector"
-        return None
-
     def _is_expired(
-        self, kind: str, key: str | None, rows: list[dict[str, Any]]
+        self, kind: str, key: str | None, rows: list[dict[str, Any]], interval: str = "1d"
     ) -> bool:
-        if not rows:
+        fetched = [str(r["fetched_at"]) for r in rows if r.get("fetched_at")]
+        if not fetched:
             return True
-
-        fetched_dates = [r["fetched_at"] for r in rows if r.get("fetched_at")]
-        if not fetched_dates:
-            return True
-
-        latest_str = max(fetched_dates)
         try:
-            latest_dt = datetime.fromisoformat(latest_str)
+            latest = parse_ts(max(fetched))
         except ValueError:
             return True
 
-        if latest_dt.tzinfo is None:
-            latest_dt = latest_dt.replace(tzinfo=UTC)
-
-        now = self.clock()
-        if now.tzinfo is None:
-            now = now.replace(tzinfo=UTC)
-
-        ttl = self._resolve_ttl(kind, key)
-
+        now = self._now()
         if kind == "prices_ohlcv":
-            now_et = now.astimezone(ET)
-            fetched_et = latest_dt.astimezone(ET)
-
-            if now_et.date() > fetched_et.date():
-                if now_et.weekday() < 5 and (
-                    now_et.hour > 16 or (now_et.hour == 16 and now_et.minute >= 0)
-                ):
-                    return True
-                if now - latest_dt >= ttl:
-                    return True
-            elif now_et.date() == fetched_et.date():
-                if now_et.weekday() < 5:
-                    is_now_after_close = now_et.hour > 16 or (
-                        now_et.hour == 16 and now_et.minute >= 0
-                    )
-                    was_fetched_before_close = fetched_et.hour < 16
-                    if is_now_after_close and was_fetched_before_close:
-                        return True
-
-        return (now - latest_dt) >= ttl
+            bar_length = BAR_TIMEFRAMES[interval]
+            if bar_length < timedelta(days=1):  # intraday: a new bar has closed since the last fetch
+                return now - latest >= bar_length
+            if latest < last_daily_close(now):
+                return True
+        return now - latest >= self._resolve_ttl(kind, key)
 
     def _resolve_ttl(self, kind: str, key: str | None) -> timedelta:
         if key and f"{kind}:{key}" in self.ttl_policy:
@@ -383,16 +365,18 @@ class DataCache(CacheWritesMixin):
         key: str | None,
         rows: list[dict[str, Any]],
         stale: bool,
+        error: Exception | None = None,
     ) -> CachedData:
         for r in rows:
             r["stale"] = stale
-        source = rows[0].get("source", "") if rows else ""
-        fetched_at = rows[0].get("fetched_at", "") if rows else ""
+        # Rows of one kind can come from different fetches: report the latest one.
+        newest = max(rows, key=lambda r: str(r.get("fetched_at") or "")) if rows else {}
         return CachedData(
             items=rows,
             stale=stale,
-            source=source,
-            fetched_at=fetched_at,
+            source=newest.get("source", ""),
+            fetched_at=newest.get("fetched_at", ""),
             kind=kind,
             key=key,
+            error=error,
         )

@@ -3,7 +3,7 @@
 import pytest
 
 from bootstrap import build_office
-from workflows.cycle_context import CycleContextMixin
+from workflows.agent_specs import build_agent_spec
 
 KEYS = {
     "ALPACA_API_KEY": "key",
@@ -46,9 +46,6 @@ def test_orders_and_reads_never_wait_forever_for_the_broker(env, monkeypatch):
 def test_cycle_agent_left_on_default_calls_the_account_model(env):
     office = build_office(env=env)
 
-    class Cycle(CycleContextMixin):
-        db, settings, llm_env = office.db, office.settings, office.llm_env
-
     for agent in ("portfolio_manager", "ticker:AAPL", "agent_nobody_configured"):
-        spec = Cycle()._get_agent_spec(agent)
+        spec = build_agent_spec(agent, office.settings, office.llm_env, office.db)
         assert (spec.model, spec.endpoint) == ("account-model", "https://llm.example/v1")

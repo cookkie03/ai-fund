@@ -14,9 +14,11 @@ from config.office_settings import (
     load_office_settings,
 )
 from config.settings_store import get_nested
-from data.cache import DataCache
+from data.cache import DataCache, NoVendorError
+from data.contracts import DataVendor
 from data.issuer_siblings import IssuerSiblings
 from data.openbb_gateway import openbb_credentials
+from data.price_window import parse_ts
 from data.symbols import SymbolResolver
 from storage.office_db import OfficeDB
 
@@ -56,64 +58,39 @@ class CacheMarketDataAdapter:
         self, symbol: str | None = None, theme: str | None = None, limit: int = 10
     ) -> list[dict[str, Any]]:
         key = symbol.upper() if symbol else (theme or "macro")
-        try:
-            items = self.cache.get("news", key=key)
-        except KeyError:
-            # No news vendor configured and nothing cached: there is no news to give.
-            return []
-        # Any other error (vendor down, timeout) propagates: callers must not read it as "no news".
-        return list(items)[:limit]
+        return self._rows("news", key)[:limit]
+
+    # Vendor errors propagate from here on too: an agent must not read "source down" as "no data".
 
     def ratings(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
-        try:
-            return list(self.cache.get("ratings", key=symbol.upper()))
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return []
+        return self._rows("ratings", symbol.upper())
 
     def insiders(self, symbol: str, limit: int = 20) -> list[dict[str, Any]]:
-        try:
-            return list(self.cache.get("insider", key=symbol.upper()))[:limit]
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return []
+        return self._rows("insider", symbol.upper())[:limit]
 
     def financials(self, symbol: str) -> dict[str, Any] | list[dict[str, Any]]:
-        try:
-            res = self.cache.get("fundamentals", key=symbol.upper())
-            if len(res) > 0 and isinstance(res[0], dict):
-                return res[0]
-            return list(res)
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return {}
+        rows = self._rows("fundamentals", symbol.upper())
+        return rows[0] if rows else {}
 
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
-        try:
-            return list(self.cache.get("earnings", key=symbol.upper()))
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return []
+        return self._rows("earnings", symbol.upper())
 
     def macro(self, series_id: str) -> list[dict[str, Any]] | dict[str, Any]:
-        try:
-            return list(self.cache.get("macro_series", key=series_id))
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return []
+        return self._rows("macro_series", series_id)
 
     def econ_calendar(self, limit: int = 20) -> list[dict[str, Any]]:
-        try:
-            return list(self.cache.get("econ_calendar"))[:limit]
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
-            return []
+        """The next events, soonest first; the ones already published are left out."""
+        now = self.cache.clock()
+        return [r for r in self._rows("econ_calendar") if parse_ts(r["event_ts"]) >= now][:limit]
 
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
+        return self._rows("sector_performance")
+
+    def _rows(self, kind: str, key: str | None = None) -> list[dict[str, Any]]:
+        """Cached rows of a kind; empty when no vendor is configured for it."""
         try:
-            return list(self.cache.get("sector_performance"))
-        except Exception as exc:
-            logger.warning("data unavailable: %s", exc)
+            return list(self.cache.get(kind, key=key))
+        except NoVendorError:
             return []
 
 
@@ -194,18 +171,11 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         from openbb import obb
 
         from data.providers.openbb import OpenBBProvider
-        from data.refresh import (
-            adapt_fundamentals_provider,
-            adapt_insider_provider,
-            adapt_market_data_provider,
-            adapt_ratings_provider,
-            adapt_ratios_provider,
-            adapt_securities_provider,
-        )
+        from data.refresh import adapt_market_data_provider
 
         account_credentials = openbb_credentials(env_map)
 
-        def make_provider(vendor_name: str) -> OpenBBProvider:
+        def make_provider(vendor_name: str) -> DataVendor:
             return OpenBBProvider(
                 client=obb,
                 provider=vendor_name,
@@ -220,7 +190,7 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
 
         # Fundamentals (default yfinance, keyless).
         fund_prov = make_provider(vendor_fundamentals)
-        providers["fundamentals"] = adapt_fundamentals_provider(fund_prov)
+        providers["fundamentals"] = fund_prov.get_fundamentals
         logger.info("provider fundamentals: openbb:%s", vendor_fundamentals)
 
         # Macro calendars (default nasdaq) and earnings (default nasdaq),
@@ -242,13 +212,13 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         logger.info("provider fx: openbb:%s", vendor_fx)
 
         # Per-ticker fundamental/ownership/profile kinds.
-        providers["insider"] = adapt_insider_provider(make_provider(vendor_insider))
+        providers["insider"] = make_provider(vendor_insider).get_insider
         logger.info("provider insider: openbb:%s", vendor_insider)
-        providers["ratios"] = adapt_ratios_provider(make_provider(vendor_ratios))
+        providers["ratios"] = make_provider(vendor_ratios).get_ratios
         logger.info("provider ratios: openbb:%s", vendor_ratios)
-        providers["ratings"] = adapt_ratings_provider(make_provider(vendor_ratings))
+        providers["ratings"] = make_provider(vendor_ratings).get_ratings
         logger.info("provider ratings: openbb:%s", vendor_ratings)
-        providers["securities"] = adapt_securities_provider(make_provider(vendor_securities))
+        providers["securities"] = make_provider(vendor_securities).get_securities
         logger.info("provider securities: openbb:%s", vendor_securities)
 
         # Sector performance (SPDR ETF returns, yfinance, keyless).

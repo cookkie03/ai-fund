@@ -5,11 +5,14 @@ Offline, deterministic tests with fake clocks and fake bars/calendars.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime, timedelta
 
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
-from runtime.alert_jobs import PriceAlertJob
+from data.cache import DataCache
+from data.market_data_setup import CacheMarketDataAdapter
+from runtime.alert_jobs import PriceAlertJob, _bar_end
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.core import Runtime
 from scheduling.tasks import TaskSource
@@ -52,14 +55,14 @@ def _make_bars(
     bar_time: str = "10:00",
     day: date = date(2026, 1, 5),
 ) -> list[dict]:
-    """Return `n` hourly bars ascending; each bar's true range ≈ atr so ATR(14) ≈ atr."""
+    """Return `n` hourly bars ascending, one per day up to `day`; each bar's true range ≈ atr so ATR(14) ≈ atr."""
     bars = []
     close = base_close
     for i in range(n):
         high = close + atr
         low = close - atr
         ts = datetime.combine(day, datetime.min.time(), tzinfo=UTC) + timedelta(
-            days=i, hours=int(bar_time[:2]), minutes=int(bar_time[3:])
+            days=i - (n - 1), hours=int(bar_time[:2]), minutes=int(bar_time[3:])
         )
         bars.append(
             {
@@ -116,7 +119,7 @@ def _run_job(job_cls, office, now):
 
 def _alerts(db, source: str):
     rows = db.connection.execute(
-        "SELECT id, chat, source, reason, data_json, when_ts FROM scheduled_tasks WHERE source = ?",
+        "SELECT id, agent, chat, source, reason, data_json, when_ts FROM scheduled_tasks WHERE source = ?",
         (source,),
     ).fetchall()
     return [dict(r) for r in rows]
@@ -236,6 +239,155 @@ def test_price_alert_no_alert_outside_market_hours():
     assert _alerts(db, TaskSource.ALERT_PRICE.value) == []
 
 
+def test_price_job_runs_at_each_bar_close_of_the_session():
+    """1h bars from 9:30 New York close at 10:30, 11:30 ... 15:30 and, cut by the session end, at 16:00."""
+    office, _, _ = _office_with(FakeMarketData(), _utc(2026, 1, 5))
+    rt = Runtime(office=office)
+    job = PriceAlertJob(rt)
+    job.run(_utc(2026, 1, 5, 14, 47))  # Monday 9:47 New York, for example after a restart
+
+    runs = []
+    for _ in range(9):
+        now = job.next_run(_utc(2026, 1, 5, 14, 47))
+        runs.append(now.strftime("%a %H:%M"))
+        job.run(now)
+
+    assert runs == [
+        "Mon 15:30", "Mon 16:30", "Mon 17:30", "Mon 18:30", "Mon 19:30", "Mon 20:30", "Mon 21:00",
+        "Tue 15:30", "Tue 16:30",
+    ]
+
+
+def test_price_job_skips_the_weekend_and_follows_the_configured_timeframe():
+    office, _, settings = _office_with(FakeMarketData(), _utc(2026, 1, 9))
+    settings.market.bar_timeframe = "1d"
+    job = PriceAlertJob(Runtime(office=office))
+    job.run(_utc(2026, 1, 9, 21, 0))  # Friday's close
+    assert job.next_run(_utc(2026, 1, 9, 21, 1)) == _utc(2026, 1, 12, 21, 0)
+
+
+def test_weekly_bars_are_evaluated_once_at_fridays_close():
+    office, _, settings = _office_with(FakeMarketData(), _utc(2026, 1, 9))
+    settings.market.bar_timeframe = "1w"
+    job = PriceAlertJob(Runtime(office=office))
+    job.run(_utc(2026, 1, 5, 15, 0))  # Monday
+    assert job.next_run(_utc(2026, 1, 5, 15, 1)) == _utc(2026, 1, 9, 21, 0)
+    job.run(_utc(2026, 1, 9, 21, 0))
+    assert job.next_run(_utc(2026, 1, 9, 21, 1)) == _utc(2026, 1, 16, 21, 0)
+
+
+def test_weekly_bar_is_complete_only_after_friday():
+    monday_bar = {"ts": "2026-01-05T00:00:00Z"}
+    settings = OfficeSettings(market={"bar_timeframe": "1w"})
+    assert _bar_end(monday_bar, settings) == _utc(2026, 1, 9, 21, 0)
+
+
+def test_half_hour_bars_close_every_half_hour():
+    office, _, settings = _office_with(FakeMarketData(), _utc(2026, 1, 5))
+    settings.market.bar_timeframe = "30m"
+    job = PriceAlertJob(Runtime(office=office))
+    job.run(_utc(2026, 1, 5, 14, 47))
+    assert job.next_run(_utc(2026, 1, 5, 14, 48)) == _utc(2026, 1, 5, 15, 0)
+
+
+def test_price_alert_ignores_the_bar_still_forming():
+    now = _utc(2026, 1, 5, 15, 30)
+    data = FakeMarketData()
+    data.bars["AAPL"] = _make_bars("AAPL", bar_time="14:30")  # closes at 15:30, quiet
+    forming = {**data.bars["AAPL"][-1], "ts": "2026-01-05T15:30:00Z", "c": 200.0, "v": 9000.0}
+    data.bars["AAPL"].append(forming)
+    office, db, _ = _office_with(data, now, watchlist=["AAPL"])
+
+    _run_job(PriceAlertJob, office, now)
+    assert _alerts(db, TaskSource.ALERT_PRICE.value) == []
+
+    later = _utc(2026, 1, 5, 16, 30)  # the same bar, now closed
+    _run_job(PriceAlertJob, office, later)
+    assert len(_alerts(db, TaskSource.ALERT_PRICE.value)) == 1
+
+
+def test_price_alert_evaluates_the_last_bar_of_the_session():
+    """The 15:30 New York bar ends at 16:00; the job runs a moment later, with the market closed."""
+    now = _utc(2026, 1, 5, 21, 0, 5)
+    data = FakeMarketData()
+    data.bars["AAPL"] = _make_bars("AAPL", bar_time="20:30")
+    data.bars["AAPL"][-1]["c"] = 119.0
+    office, db, _ = _office_with(data, now, watchlist=["AAPL"])
+    _run_job(PriceAlertJob, office, now)
+    assert len(_alerts(db, TaskSource.ALERT_PRICE.value)) == 1
+
+
+def test_price_alert_measures_the_move_from_the_previous_session_close():
+    """A slow slide counts: each bar moves little, the day moves more than k·ATR."""
+    now = _utc(2026, 1, 5, 18, 30)
+    data = FakeMarketData()
+    bars = _make_bars("AAPL", bar_time="20:30", day=date(2026, 1, 2))
+    close = bars[-1]["c"]
+    for hour in (14, 15, 16, 17):
+        bars.append({**bars[-1], "ts": f"2026-01-05T{hour}:30:00Z", "o": close, "h": close + 1, "l": close - 4, "c": close - 3})
+        close -= 3
+    data.bars["AAPL"] = bars
+    office, db, _ = _office_with(data, now, watchlist=["AAPL"])
+    _run_job(PriceAlertJob, office, now)
+    alerts = _alerts(db, TaskSource.ALERT_PRICE.value)
+    assert len(alerts) == 1
+    assert "move 12.00" in alerts[0]["reason"]
+
+
+def test_price_alert_cooldown_ends_after_the_configured_hours():
+    first = _utc(2026, 1, 5, 15, 30)
+    data = FakeMarketData()
+    data.bars["AAPL"] = _make_bars("AAPL", bar_time="14:30")
+    data.bars["AAPL"][-1]["c"] = 119.0
+    office, db, _ = _office_with(data, first, watchlist=["AAPL"])
+
+    counts = []
+    for hours in (0, 1, 2, 4):
+        # A new Runtime each time: the cooldown is read from the DB, so a restart does not reset it.
+        _run_job(PriceAlertJob, office, first + timedelta(hours=hours))
+        counts.append(len(_alerts(db, TaskSource.ALERT_PRICE.value)))
+    assert counts == [1, 1, 1, 2]
+
+
+class _FakeVendor:
+    """Vendor of 1h bars that counts requests and can go down."""
+
+    def __init__(self, bars: list[dict]) -> None:
+        self.bars = bars
+        self.requests = 0
+        self.down = False
+
+    def __call__(self, symbol: str, interval: str, start: datetime, end: datetime):
+        self.requests += 1
+        if self.down:
+            raise ConnectionError("vendor unreachable")
+        return [{**b, "symbol": symbol, "interval": interval, "source": "fake"} for b in self.bars]
+
+
+def test_price_alert_fetches_the_bars_at_each_close_and_recovers_after_an_outage():
+    clock = [_utc(2026, 1, 5, 15, 30)]
+    vendor = _FakeVendor(_make_bars("AAPL", bar_time="14:30"))
+    data = FakeMarketData()
+    office, db, _ = _office_with(data, clock[0], watchlist=["AAPL"])
+    office.data_cache = DataCache(db, {"prices_ohlcv": vendor}, clock=lambda: clock[0])
+    data.ohlcv = CacheMarketDataAdapter(office.data_cache).ohlcv
+    _run_job(PriceAlertJob, office, clock[0])
+    assert vendor.requests == 1
+    assert _alerts(db, TaskSource.ALERT_PRICE.value) == []
+
+    # The cached bars are one hour old; the vendor is down and its next bar would fire.
+    vendor.bars = [*vendor.bars, {**vendor.bars[-1], "ts": "2026-01-05T15:30:00Z", "c": 119.0}]
+    vendor.down = True
+    clock[0] = _utc(2026, 1, 5, 16, 30)
+    _run_job(PriceAlertJob, office, clock[0])
+    assert _alerts(db, TaskSource.ALERT_PRICE.value) == []
+
+    vendor.down = False
+    clock[0] = _utc(2026, 1, 5, 17, 30)
+    _run_job(PriceAlertJob, office, clock[0])
+    assert len(_alerts(db, TaskSource.ALERT_PRICE.value)) == 1
+
+
 def test_price_alert_disabled():
     now = _utc(2026, 1, 5, 15, 30)
     data = FakeMarketData()
@@ -289,6 +441,15 @@ def test_earnings_alert_dedupe_per_date():
     assert len(alerts) == 1
 
 
+def test_earnings_already_published_raise_no_alert():
+    now = _utc(2026, 1, 5, 10, 0)
+    data = FakeMarketData()
+    data.earnings["AAPL"] = [{"date": "2025-10-30"}]
+    office, db, _ = _office_with(data, now, positions=[{"ticker": "AAPL", "entry": 100.0, "qty": 10}])
+    _run_job(EarningsAlertJob, office, now)
+    assert _alerts(db, TaskSource.ALERT_EARNINGS.value) == []
+
+
 def test_earnings_alert_no_position_no_alert():
     now = _utc(2026, 1, 5, 10, 0)
     data = FakeMarketData()
@@ -339,6 +500,47 @@ def test_macro_alert_dedupe_per_event():
     _run_job(MacroAlertJob, office, now)
     alerts = _alerts(db, TaskSource.ALERT_CALENDAR.value)
     assert len(alerts) == 1
+
+
+def _macro_alerts(events, now):
+    """Run the macro job twice on ``events`` = (name, country, importance, time) and return its tasks."""
+    data = FakeMarketData()
+    data.events = [
+        {"event_id": f"ev-{i}", "event_name": name, "event_ts": _iso(ts), "impact": importance,
+         "data_json": json.dumps({"country": country, "importance": importance})}
+        for i, (name, country, importance, ts) in enumerate(events)
+    ]
+    office, db, _ = _office_with(data, now)
+    _run_job(MacroAlertJob, office, now)
+    _run_job(MacroAlertJob, office, now)
+    return _alerts(db, TaskSource.ALERT_CALENDAR.value)
+
+
+def test_macro_alert_without_importance_uses_the_keywords_and_wakes_the_market_analyst():
+    """Nasdaq, our keyless vendor, gives no importance."""
+    now = _utc(2026, 1, 5, 10, 0)
+    ts = _utc(2026, 1, 6, 13, 30)
+    alerts = _macro_alerts(
+        [("CPI", "United States", None, ts), ("NFIB Business Optimism", "United States", None, ts)], now
+    )
+    assert [(a["agent"], a["chat"]) for a in alerts] == [("market_analyst", "Macro")]
+    assert "CPI" in alerts[0]["reason"] and "Optimism" not in alerts[0]["reason"]  # "ISM" is not inside a word
+
+
+def test_macro_figures_published_together_wake_the_agent_once():
+    now = _utc(2026, 1, 5, 10, 0)
+    first, second = _utc(2026, 1, 6, 13, 30), _utc(2026, 1, 7, 19, 0)
+    alerts = _macro_alerts(
+        [("CPI", "United States", None, first), ("Core CPI", "United States", None, first),
+         ("FOMC Statement", "United States", None, second)], now,
+    )
+    assert len(alerts) == 2
+    assert "CPI, Core CPI" in alerts[0]["reason"]
+
+
+def test_macro_event_already_published_does_not_wake_anyone():
+    now = _utc(2026, 1, 5, 10, 0)
+    assert _macro_alerts([("CPI", "United States", None, _utc(2026, 1, 2, 13, 30))], now) == []
 
 
 # ---------------------------------------------------------------------------

@@ -28,6 +28,7 @@
 - [[system/data/data-sources-tool-map]] — provider → wrapper → capability
 - [[system/data/db-access-performance]] — accesso DB e ottimizzazioni
 - [[system/tools/tools-inventory]] — capacità/tool disponibili agli agenti
+- [[system/tools/web-research]] — ricerca web per gli agenti (rimandata)
 
 ### Agenti, orchestrazione e investimento
 
@@ -36,6 +37,7 @@
 - [[system/agents/agent-tools]] — bozza MVP dei tool per agente con parametri
 - [[system/agents/system-prompts]] — prompt engineering e prompt v0
 - [[system/agents/agent-memory]] — memoria intra/inter-task e ricerca RAG+grafi
+- [[system/agents/agent-notebooks]] — quaderni degli agenti per ticker (specifica)
 - [[system/orchestration/parallelism-design]] — funnel e isolamento per ticker
 - [[system/orchestration/trigger-engine]] — alert, checkpoint e health check
 - [[system/orchestration/universe-watchlist]] — universo, watchlist e benchmark Post-MVP
@@ -47,9 +49,11 @@
 - [[system/execution/execution]] — execution deterministica e recovery
 - [[system/quant/quant-backtesting]] — backtesting e indicatori
 - [[system/quant/learning-feedback-loop]] — logging e learning Post-MVP
+- [[system/quant/trade-reviews]] — storico e autovalutazione dei trade (specifica)
 - [[system/interface/frontend-module]] — confine del frontend sostituibile
 - [[system/interface/observability-dashboard]] — spec del cockpit operativo completo
 - [[system/interface/telegram-claude-bridge]] — bridge Telegram project-scoped per Claude Code
+- [[system/interface/native-apple-apps]] — app native macOS e iOS (futuro)
 
 ### Reference design
 
@@ -82,6 +86,7 @@
 ## Artifacts
 
 - [[artifacts/project-board]] — board unica di progetto
+- [[artifacts/audit-codice/agents]] · [[artifacts/audit-codice/data]] — risposte ai commenti di Luca nell'audit del codice (2026-12-22)
 - [[syntheses/feature-gap-2026-12-11]] — audit feature pianificate vs implementate (2026-12-11)
 - [[artifacts/mvp-parallel-work-2026-10-31]] — coordinamento quattro chat MVP e decisioni SQLite/frontend
 - [[artifacts/mvp-database-2026-10-31]] — dettaglio incarico

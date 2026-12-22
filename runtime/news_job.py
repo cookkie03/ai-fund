@@ -6,6 +6,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from data.refresh import NEWS_WINDOW, discover_tickers
 from runtime.jobs import Job, get_last_run, record_job_run
 
 if TYPE_CHECKING:
@@ -14,7 +15,13 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+# Every poll looks back at least this far: a ticker just added to the watchlist has no news yet.
+_MIN_WINDOW = timedelta(hours=24)
+
+
 class NewsIngestionJob(Job):
+    """Polls the enabled news sources for the followed tickers."""
+
     name = "news_ingestion"
 
     def __init__(
@@ -44,7 +51,7 @@ class NewsIngestionJob(Job):
 
         self._ensure_default_source(db)
 
-        tickers = self._get_watchlist_and_position_tickers()
+        tickers = self._followed_tickers()
         sources = [s for s in db.list_news_sources() if s.get("enabled")]
         if not tickers:
             return
@@ -65,21 +72,41 @@ class NewsIngestionJob(Job):
                     raise RuntimeError(f"Unknown news provider: {provider}")
 
                 if errors:
-                    db.update_news_source_status(src_id, "unavailable", errors[0][:200], now_iso)
+                    self._mark_failed(src, errors[0])
                 else:
                     db.update_news_source_status(src_id, "ok", None, now_iso)
 
-                if count > 0 and self.runtime.event_log:
-                    with db.transaction():
-                        self.runtime.event_log.append(
-                            "news.ingested",
-                            f"source:{src_id}",
-                            {"source_id": src_id, "count": count},
-                            actor="scheduler",
-                        )
+                if count > 0:
+                    self._announce(src_id, count)
             except Exception as exc:
                 logger.warning("News source %s unavailable: %s", name, exc)
-                db.update_news_source_status(src_id, "unavailable", str(exc)[:200], now_iso)
+                self._mark_failed(src, str(exc))
+
+    def _mark_failed(self, src: dict[str, Any], error: str) -> None:
+        """Record the error; ``last_fetch_ts`` stays at the last success, where the next poll restarts."""
+        self.runtime.office.db.update_news_source_status(src["id"], "unavailable", error[:200])
+
+    def _announce(self, source_id: int, count: int) -> None:
+        with self.runtime.office.db.transaction():
+            self.runtime.event_log.append(
+                "news.ingested",
+                f"source:{source_id}",
+                {"source_id": source_id, "count": count},
+                actor="scheduler",
+            )
+
+    def _store(self, src: dict[str, Any], provider: str, item: dict[str, Any]) -> None:
+        self.runtime.office.db.insert_news(
+            headline=item["headline"],
+            summary=item["summary"],
+            full_text=item["full_text"],
+            url=item["url"],
+            source_id=src["id"],
+            source=item["source"],
+            provider=provider,
+            published_ts=item["published_ts"],
+            tickers=item["tickers"],
+        )
 
     def _ensure_default_source(self, db: Any) -> None:
         if db.list_news_sources():
@@ -123,8 +150,10 @@ class NewsIngestionJob(Job):
         now: datetime,
     ) -> tuple[int, list[str]]:
         """Fetch and store market news for watchlist + positions, batched by 50."""
-        db = self.runtime.office.db
-        start = now - timedelta(hours=24)
+        start = now - _MIN_WINDOW
+        if src["last_fetch_ts"]:  # after a long stop, restart from the last success (a week at most)
+            last = datetime.fromisoformat(src["last_fetch_ts"].replace("Z", "+00:00"))
+            start = max(now - NEWS_WINDOW, min(start, last))
         provider = self._provider_for(kind)
         if provider is None:
             raise RuntimeError(f"No {kind} news provider configured")
@@ -148,17 +177,7 @@ class NewsIngestionJob(Job):
                         if item["url"] in seen_urls:
                             continue
                         seen_urls.add(item["url"])
-                        db.insert_news(
-                            headline=item["headline"],
-                            summary=item["summary"],
-                            full_text=item["full_text"],
-                            url=item["url"],
-                            source_id=src["id"],
-                            source=item["source"],
-                            provider=kind,
-                            published_ts=item["published_ts"],
-                            tickers=item["tickers"],
-                        )
+                        self._store(src, kind, item)
                         count += 1
             except Exception as exc:
                 logger.debug("%s news fetch failed for %s: %s", kind, batch, exc)
@@ -226,7 +245,7 @@ class NewsIngestionJob(Job):
         tickers = [s for s in found if s in batch] or list(batch)
 
         if isinstance(published, datetime):
-            published_ts = published.isoformat().replace("+00:00", "Z")
+            published_ts = _iso(published)
         else:
             published_ts = str(published)
 
@@ -309,36 +328,11 @@ class NewsIngestionJob(Job):
             logger.debug("Cannot build %s news provider: %s", kind, exc)
         return None
 
-    def _get_watchlist_and_position_tickers(self) -> list[str]:
-        """Get unique tickers from watchlist and open positions."""
-        tickers: set[str] = set()
+    def _followed_tickers(self) -> list[str]:
+        """Watchlist, positions of the latest snapshot and open trades, read from the DB."""
         db = self.runtime.office.db
+        return sorted({*discover_tickers(db), *db.open_trade_tickers()})
 
-        # Watchlist tickers
-        try:
-            for w in db.list_watchlist() or []:
-                t = w.get("ticker") if isinstance(w, dict) else str(w)
-                if t:
-                    tickers.add(str(t).upper().strip())
-        except Exception as err:
-            logger.warning("Watchlist unreadable for news: %s", err)
 
-        # Position tickers from trades table
-        try:
-            tickers.update(db.open_trade_tickers())
-        except Exception as err:
-            logger.warning("Open trades unreadable for news: %s", err)
-
-        # Also check broker positions if available
-        try:
-            env = self.runtime.office.get_env()
-            if hasattr(env, "broker_reader"):
-                positions = env.broker_reader.get_positions()
-                for p in positions or []:
-                    sym = p.get("symbol") if isinstance(p, dict) else getattr(p, "symbol", None)
-                    if sym:
-                        tickers.add(str(sym).upper().strip())
-        except Exception as err:
-            logger.warning("Broker positions unreadable for news: %s", err)
-
-        return sorted(tickers)
+def _iso(value: datetime) -> str:
+    return value.isoformat().replace("+00:00", "Z")

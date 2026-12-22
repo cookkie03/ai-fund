@@ -72,7 +72,7 @@ def _bars(db: OfficeDB, symbol: str, close: float, atr: float, n: int = 15) -> N
         ts = (OPEN - timedelta(hours=n - i)).isoformat()
         db.connection.execute(
             "INSERT INTO prices_ohlcv (symbol, ts, interval, o, h, l, c, v, source, fetched_at) "
-            "VALUES (?, ?, '1h', ?, ?, ?, ?, 0, 't', ?)",
+            "VALUES (?, ?, '1d', ?, ?, ?, ?, 0, 't', ?)",
             (symbol, ts, close, close + atr / 2, close - atr / 2, close, OPEN.isoformat()),
         )
     db.connection.commit()

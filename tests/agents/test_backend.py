@@ -1,83 +1,22 @@
-"""Tests for the agent runtime backend interface and implementations."""
+"""Tests for the agent, tool and chat data types and for the scripted harness."""
 
 from __future__ import annotations
 
-import json
-import logging
+import inspect
 from typing import Any
 
-import httpx
 import pytest
 from pydantic import BaseModel, Field, ValidationError
 
-from agents.backend import (
-    AgentBackend,
-    AgentSpec,
-    ChatMessage,
-    NonTransientBackendError,
-    OpenAICompatibleBackend,
-    OutgoingMessage,
-    StepResult,
-    ToolCall,
-    ToolSpec,
-    TransientBackendError,
-    Usage,
-    translate_effort,
-)
-from agents.fake_backend import ScriptedBackend
+from agents.backend import AgentSpec, ChatMessage, ToolCall, ToolSpec
+from agents.fake_backend import ScriptedBackend, StepResult
+from agents.harness import AgentHarness
+from agents.pi_harness import PiHarness
 
 
 class DummyArgs(BaseModel):
     query: str
     limit: int = Field(default=5)
-
-
-class SendMessageArgs(BaseModel):
-    to_agent: str
-    chat: str
-    text: str
-
-
-# -----------------------------------------------------------------------------
-# 1. translate_effort tests
-# -----------------------------------------------------------------------------
-
-
-def test_translate_effort_supported_providers() -> None:
-    # Generic OpenAI-compatible provider (default) and OpenAI/OpenRouter/Azure support reasoning_effort.
-    for provider in ("openai", "openrouter", "azure", "openai-compatible", "OpenAI", "OpenAI-Compatible "):
-        for effort in ("low", "medium", "high"):
-            params = translate_effort(effort, provider)
-            assert params == {"reasoning_effort": effort}
-
-    # Default provider is openai-compatible.
-    for effort in ("low", "medium", "high"):
-        assert translate_effort(effort) == {"reasoning_effort": effort}
-
-
-def test_translate_effort_unsupported_or_invalid() -> None:
-    assert translate_effort("medium", "ollama") == {}
-    assert translate_effort("high", "groq") == {}
-    assert translate_effort("low", "anthropic") == {}
-    assert translate_effort("extreme", "openai") == {}
-
-
-def test_resolve_api_key_uses_agent_env_then_llm_api_key(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("LLM_API_KEY", raising=False)
-    monkeypatch.setenv("AGENT_SPECIFIC_KEY", "agent-specific-value")
-    monkeypatch.setenv("LLM_API_KEY", "shared-llm-value")
-
-    backend = OpenAICompatibleBackend()
-    agent = AgentSpec(name="a", role="a", model="m", endpoint="http://local/v1", api_key_env="AGENT_SPECIFIC_KEY")
-    assert backend._resolve_api_key(agent) == "agent-specific-value"
-
-    # Falls back to the shared LLM_API_KEY when the agent's env var is missing.
-    agent_no_env = AgentSpec(name="a", role="a", model="m", endpoint="http://local/v1")
-    assert backend._resolve_api_key(agent_no_env) == "shared-llm-value"
-
-    # Explicit api_key on the backend wins over env.
-    backend_explicit = OpenAICompatibleBackend(api_key="explicit-key")
-    assert backend_explicit._resolve_api_key(agent) == "explicit-key"
 
 
 # -----------------------------------------------------------------------------
@@ -176,7 +115,6 @@ def test_scripted_backend_mapping_and_recording() -> None:
         ("pm", 1): res_1,
     }
     backend = ScriptedBackend(script)
-    assert isinstance(backend, AgentBackend)
 
     chat = [ChatMessage(role="user", content="Analyze ticker AAPL")]
     step_0 = backend.step(agent, chat, [])
@@ -225,235 +163,23 @@ def test_scripted_backend_missing_turn_raises_key_error() -> None:
         backend.step(agent, [], [])
 
 
-# -----------------------------------------------------------------------------
-# 5. OpenAICompatibleBackend unit tests with MockTransport
-# -----------------------------------------------------------------------------
+@pytest.mark.parametrize("harness", [PiHarness, ScriptedBackend])
+def test_every_harness_offers_the_same_contract(harness) -> None:
+    for method in ("run", "close"):
+        contract = inspect.signature(getattr(AgentHarness, method)).parameters
+        offered = inspect.signature(getattr(harness, method)).parameters
+        assert [(p.name, p.kind) for p in offered.values()] == [(p.name, p.kind) for p in contract.values()]
 
 
-def test_openai_compatible_backend_text_response() -> None:
-    captured_requests: list[httpx.Request] = []
+def test_a_tool_that_fails_inside_runs_once() -> None:
+    """Regression: a TypeError raised by the tool itself used to run it a second time."""
+    runs = []
 
-    def handler(request: httpx.Request) -> httpx.Response:
-        captured_requests.append(request)
-        body = json.loads(request.content.decode("utf-8"))
-        assert body["model"] == "my-combo"
-        assert body["reasoning_effort"] == "high"
+    def broken(**args: Any) -> None:
+        runs.append(args)
+        raise TypeError("inside the tool")
 
-        response_data = {
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": "Analysis completed. Accept order.",
-                    },
-                    "finish_reason": "stop",
-                }
-            ],
-            "usage": {
-                "prompt_tokens": 150,
-                "completion_tokens": 40,
-                "total_tokens": 190,
-            },
-        }
-        return httpx.Response(200, json=response_data)
-
-    transport = httpx.MockTransport(handler)
-    backend = OpenAICompatibleBackend(
-        api_key="secret-key-12345",
-        provider="openai",
-        transport=transport,
-    )
-
-    agent = AgentSpec(
-        name="pm",
-        role="Portfolio Manager",
-        model="my-combo",
-        endpoint="https://api.openai.com/v1",
-        effort="high",
-        system_prompt="You are PM.",
-    )
-    chat = [ChatMessage(role="user", content="Start cycle for AAPL")]
-
-    result = backend.step(agent, chat, [])
-
-    assert result.done is True
-    assert result.content == "Analysis completed. Accept order."
-    assert len(result.tool_calls) == 0
-    assert result.usage == Usage(prompt_tokens=150, completion_tokens=40, total_tokens=190)
-
-    # Request header checks
-    req = captured_requests[0]
-    assert req.headers["Authorization"] == "Bearer secret-key-12345"
-    assert req.url == "https://api.openai.com/v1/chat/completions"
-
-
-def test_openai_compatible_backend_tool_calls_and_outgoing_messages() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        response_data = {
-            "choices": [
-                {
-                    "message": {
-                        "role": "assistant",
-                        "content": None,
-                        "tool_calls": [
-                            {
-                                "id": "call_msg_1",
-                                "type": "function",
-                                "function": {
-                                    "name": "send_message",
-                                    "arguments": json.dumps(
-                                        {
-                                            "to_agent": "technical_analyst",
-                                            "chat": "AAPL",
-                                            "text": "What is the ATR and trend?",
-                                        }
-                                    ),
-                                },
-                            },
-                            {
-                                "id": "call_search_1",
-                                "type": "function",
-                                "function": {
-                                    "name": "search_news",
-                                    "arguments": json.dumps({"query": "AAPL"}),
-                                },
-                            },
-                        ],
-                    },
-                    "finish_reason": "tool_calls",
-                }
-            ],
-            "usage": {"prompt_tokens": 50, "completion_tokens": 20, "total_tokens": 70},
-        }
-        return httpx.Response(200, json=response_data)
-
-    transport = httpx.MockTransport(handler)
-    backend = OpenAICompatibleBackend(api_key="key", transport=transport)
-
-    agent = AgentSpec(name="pm", role="PM", model="m", endpoint="http://local/v1")
-    tool = ToolSpec(
-        name="send_message",
-        description="Send message",
-        input_model=SendMessageArgs,
-        fn=lambda **kw: "sent",
-    )
-
-    result = backend.step(agent, [ChatMessage(role="user", content="Analyze")], [tool])
-
-    assert result.done is False
-    assert len(result.tool_calls) == 2
-    assert result.tool_calls[0].name == "send_message"
-    assert result.tool_calls[1].name == "search_news"
-
-    # Verify outgoing message was parsed from send_message tool call
-    assert len(result.outgoing_messages) == 1
-    out = result.outgoing_messages[0]
-    assert isinstance(out, OutgoingMessage)
-    assert out.to_agent == "technical_analyst"
-    assert out.chat == "AAPL"
-    assert out.text == "What is the ATR and trend?"
-
-
-def test_openai_compatible_backend_retries_transient_http_errors() -> None:
-    attempts = 0
-    sleeps: list[float] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal attempts
-        attempts += 1
-        if attempts < 3:
-            # 429 then 503 transient errors
-            status = 429 if attempts == 1 else 503
-            return httpx.Response(status, json={"error": "Rate limit / overloaded"})
-        # 3rd attempt succeeds
-        return httpx.Response(
-            200,
-            json={
-                "choices": [{"message": {"role": "assistant", "content": "Recovered"}}],
-            },
-        )
-
-    transport = httpx.MockTransport(handler)
-    backend = OpenAICompatibleBackend(
-        api_key="key",
-        transport=transport,
-        max_retries=2,
-        initial_retry_wait=0.25,
-        backoff_factor=2.0,
-        sleep_fn=sleeps.append,
-    )
-
-    agent = AgentSpec(name="risk", role="Risk", model="m", endpoint="http://local/v1")
-    res = backend.step(agent, [], [])
-
-    assert res.content == "Recovered"
-    assert attempts == 3
-    # 2 retries means 2 sleep calls with backoff: 0.25, then 0.5
-    assert sleeps == [0.25, 0.5]
-
-
-def test_openai_compatible_backend_exhausted_retries_raises_transient() -> None:
-    sleeps: list[float] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"error": "Persistent internal error"})
-
-    transport = httpx.MockTransport(handler)
-    backend = OpenAICompatibleBackend(
-        api_key="key",
-        transport=transport,
-        max_retries=2,
-        initial_retry_wait=0.1,
-        sleep_fn=sleeps.append,
-    )
-
-    agent = AgentSpec(name="pm", role="PM", model="m", endpoint="http://local/v1")
-    with pytest.raises(TransientBackendError, match="HTTP 500 after 3 attempts"):
-        backend.step(agent, [], [])
-
-    assert len(sleeps) == 2
-
-
-def test_openai_compatible_backend_non_transient_error_no_retry() -> None:
-    attempts = 0
-    sleeps: list[float] = []
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal attempts
-        attempts += 1
-        return httpx.Response(401, json={"error": "Invalid API key"})
-
-    transport = httpx.MockTransport(handler)
-    backend = OpenAICompatibleBackend(
-        api_key="secret-bad-key",
-        transport=transport,
-        max_retries=2,
-        sleep_fn=sleeps.append,
-    )
-
-    agent = AgentSpec(name="pm", role="PM", model="m", endpoint="http://local/v1")
-    with pytest.raises(NonTransientBackendError) as exc_info:
-        backend.step(agent, [], [])
-
-    assert attempts == 1
-    assert len(sleeps) == 0  # no retry for 401
-    # Ensure secret is not in exception message
-    assert "secret-bad-key" not in str(exc_info.value)
-
-
-def test_openai_compatible_backend_no_secrets_in_logs(caplog: pytest.LogCaptureFixture) -> None:
-    caplog.set_level(logging.DEBUG)
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
-
-    transport = httpx.MockTransport(handler)
-    secret_key = "[REDACTED:openai_compatible]"
-    backend = OpenAICompatibleBackend(api_key=secret_key, transport=transport)
-
-    agent = AgentSpec(name="pm", role="PM", model="m", endpoint="http://local/v1")
-    backend.step(agent, [], [])
-
-    for record in caplog.records:
-        assert secret_key not in record.message
-        assert "Authorization" not in record.message
+    tool = ToolSpec(name="t", description="", input_model=DummyArgs, fn=broken)
+    with pytest.raises(TypeError, match="inside the tool"):
+        tool.execute(ToolCall(id="1", name="t", args={"query": "x"}))
+    assert len(runs) == 1

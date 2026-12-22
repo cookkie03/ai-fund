@@ -205,6 +205,7 @@ _AGENT_ALIASES: dict[str, str] = {
 class OfficeSettings(BaseModel):
     """Complete office configuration loaded from config/office.toml."""
 
+    agent_harness: str = "pi"  # the program that runs the agents: "pi" is the only one (ADR 0010)
     agents: dict[str, AgentConfig] = Field(default_factory=default_agents)
     limits: RiskGateLimits = Field(default_factory=RiskGateLimits)
     schedule: ScheduleHours = Field(default_factory=ScheduleHours)

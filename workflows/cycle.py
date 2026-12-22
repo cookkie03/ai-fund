@@ -9,10 +9,8 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
-from agents.backend import (
-    AgentBackend,
-    ChatMessage,
-)
+from agents.backend import ToolCall
+from agents.harness import AgentHarness, RunCancelled, RunResult, execute_tool
 from config.office_settings import OfficeSettings
 from execution.order_flow import OrderFlow
 from execution.order_types import Outcome
@@ -26,14 +24,14 @@ from workflows.cycle_rules import ANALYST_AGENTS
 
 logger = logging.getLogger(__name__)
 
-_MAX_TOOL_TURNS = 12
+
 class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
     """Orchestrates an analysis cycle on a single ticker from opening to PM decision."""
 
     def __init__(
         self,
         db: OfficeDB,
-        backend: AgentBackend,
+        backend: AgentHarness,
         env: AgentEnvironment,
         order_flow: OrderFlow,
         clock: Callable[[], datetime] | datetime | None,
@@ -45,7 +43,6 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
         event_log: Any = None,
         llm_env: Mapping[str, str] | None = None,
     ) -> None:
-        self.llm_env = llm_env
         self.db = db
         self.backend = backend
         self.env = env
@@ -57,6 +54,7 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
         self.cycle_id = cycle_id
         self.sleep_fn = sleep_fn
         self.event_log = event_log
+        self.llm_env = llm_env
 
         self._last_seen_message_id: dict[int, int] = {}
         self._init_last_seen()
@@ -101,6 +99,7 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
         ``interrupted``) and returns agent statuses to idle, so cycles never
         stay open forever and slots are always freed.
         """
+        suspended = False
         try:
                 pm_chat_id = self.db.get_or_create_chat("portfolio_manager", self.ticker)
                 self._clear_previous_decision()
@@ -285,165 +284,39 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
                         cur_max = int(cur_max_row["max_id"]) if cur_max_row else 0
                         self._last_seen_message_id[chat_id] = cur_max
 
-                        step_res = self._step_agent(agent_name, chat_id)
-                        if step_res is None:
+                        result, sent_to = self._agent_turn(agent_name, chat_id)
+                        if result is None:
                             if agent_name in ("pm", "portfolio_manager") or agent_name.startswith("ticker:"):
                                 self._ensure_future_scheduled_task()
                                 self._close_cycle("auto_deferred")
                                 return "auto_deferred"
                             continue
 
-                        # Execute tool calls; while the agent is not done, feed the results back
-                        # so it can act on what it read (bounded multi-turn tool loop).
-                        executed_send_keys: set[tuple[str, str, str]] = set()
-                        tools = self.env.tools_for(agent_name, chat_id=chat_id, cycle_id=self.cycle_id)
-                        tool_map = {t.name: t for t in tools}
-                        extra_context: list[ChatMessage] = []
-
-                        for _turn in range(_MAX_TOOL_TURNS):
-                            tool_results: list[ChatMessage] = []
-                            for tc in step_res.tool_calls:
-                                if tc.name not in tool_map:
-                                    tool_results.append(
-                                        ChatMessage(
-                                            role="tool",
-                                            tool_call_id=tc.id,
-                                            name=tc.name,
-                                            content=f"Error: unknown tool '{tc.name}'",
-                                        )
-                                    )
-                                    continue
-                                if agent_name in ("pm", "portfolio_manager") and tc.name in (
-                                    "accept_order",
-                                    "defer",
-                                ):
-                                    waiting = self._pending_analyst_replies(step_res.outgoing_messages)
-                                    if waiting:
-                                        tool_results.append(
-                                            ChatMessage(
-                                                role="tool",
-                                                tool_call_id=tc.id,
-                                                name=tc.name,
-                                                content=(
-                                                    "Error: decision not recorded. "
-                                                    "You just wrote to "
-                                                    f"{', '.join(waiting)}: wait for their "
-                                                    "contributions and decide on the next turn."
-                                                ),
-                                            )
-                                        )
-                                        continue
-                                try:
-                                    result = tool_map[tc.name].execute(tc)
-                                    if tc.name == "send_message" and isinstance(tc.args, dict):
-                                        to_ag = str(tc.args.get("to_agent", ""))
-                                        top = str(tc.args.get("ticker_or_theme", ""))
-                                        txt = str(tc.args.get("text", ""))
-                                        executed_send_keys.add((to_ag, top, txt))
-                                    tool_results.append(
-                                        ChatMessage(
-                                            role="tool",
-                                            tool_call_id=tc.id,
-                                            name=tc.name,
-                                            content=json.dumps(result, default=str)[:20000],
-                                        )
-                                    )
-                                except Exception as e:
-                                    logger.warning(f"Error executing tool {tc.name}: {e}")
-                                    tool_results.append(
-                                        ChatMessage(
-                                            role="tool",
-                                            tool_call_id=tc.id,
-                                            name=tc.name,
-                                            content=f"Error: {e}",
-                                        )
-                                    )
-
-                            if step_res.done or not step_res.tool_calls:
-                                break
-                            # The PM decision may already be recorded: stop asking for more turns.
-                            if agent_name in ("pm", "portfolio_manager") and self._pm_has_decided():
-                                break
-                            extra_context.append(
-                                ChatMessage(
-                                    role="assistant",
-                                    content=step_res.content,
-                                    tool_calls=list(step_res.tool_calls),
-                                )
-                            )
-                            extra_context.extend(tool_results)
-                            next_res = self._step_agent(agent_name, chat_id, extra_context)
-                            if next_res is None:
-                                break
-                            step_res = next_res
-
-                        # Deliver outgoing messages not already sent via tool_call
-                        for out in step_res.outgoing_messages:
-                            if (out.to_agent, out.chat, out.text) not in executed_send_keys:
-                                dest_agent = out.to_agent
-                                if agent_name in ANALYST_AGENTS and dest_agent in ("pm", "portfolio_manager") and self.has_ticker_agent:
-                                    dest_agent = f"ticker:{self.ticker}"
-                                if dest_agent.startswith("ticker:") and dest_agent != f"ticker:{self.ticker}":
-                                    logger.warning("Ignoring cross-ticker message to %s", dest_agent)
-                                    continue
-                                dest_chat_id = self.db.get_or_create_chat(dest_agent, out.chat)
-                                self.db.append_message(
-                                    chat_id=dest_chat_id,
-                                    author=agent_name,
-                                    text=out.text,
-                                    kind="original",
-                                    cycle_id=self.cycle_id,
-                                    ts=self.get_now_iso(),
-                                )
-                                self._increment_budget("messages")
-
-                        # If content text is returned with no tool calls and no outgoing messages, log it
-                        if step_res.content and not step_res.tool_calls and not step_res.outgoing_messages:
+                        if result.content and result.finished:
                             self.db.append_message(
                                 chat_id=chat_id,
                                 author=agent_name,
-                                text=step_res.content,
+                                text=result.content,
                                 kind="original",
                                 cycle_id=self.cycle_id,
                                 ts=self.get_now_iso(),
                             )
+                        if agent_name in ANALYST_AGENTS and result.content:
+                            self._relay_to_caller(agent_name, chat_id, result.content, sent_to)
 
-                        # An analyst's closing reply must reach the PM even if the model did not address
-                        # it explicitly: relay the final content to the PM chat of this ticker.
-                        if agent_name in ANALYST_AGENTS and step_res.content:
-                            last_msg = self.db.connection.execute(
-                                "SELECT author FROM messages WHERE chat_id = ? AND cycle_id = ? AND author != ? ORDER BY id DESC LIMIT 1",
-                                (chat_id, self.cycle_id, agent_name),
-                            ).fetchone()
-                            caller = last_msg["author"] if last_msg else None
-                            if caller in ("portfolio_manager", "pm"):
-                                dest = "portfolio_manager"
-                            elif caller and caller.startswith("ticker:"):
-                                dest = caller
-                            else:
-                                dest = f"ticker:{self.ticker}" if self.has_ticker_agent else "portfolio_manager"
-                            wrote_to_dest = any(k[0] == dest for k in executed_send_keys) or any(
-                                o.to_agent == dest for o in step_res.outgoing_messages
-                            )
-                            if not wrote_to_dest:
-                                dest_chat_id = self.db.get_or_create_chat(dest, self.ticker)
-                                self.db.append_message(
-                                    chat_id=dest_chat_id,
-                                    author=agent_name,
-                                    text=step_res.content,
-                                    kind="original",
-                                    cycle_id=self.cycle_id,
-                                    ts=self.get_now_iso(),
-                                )
-                                self._increment_budget("messages")
-
+        except RunCancelled:
+            # AI Fund is stopping. The cycle stays open on purpose: the next start finds it and
+            # schedules the analysis again (reconcile_open_cycles).
+            logger.info("Cycle %s on %s suspended: AI Fund is stopping", self.cycle_id, self.ticker)
+            suspended = True
+            return "interrupted"
         finally:
             # Cycle always closes: if the body exited without closing the row
             # (e.g. an unhandled exception), close it as interrupted and return
             # agents to idle so slots are freed.
             try:
                 cycle = self.db.get_cycle(self.cycle_id)
-                if cycle is not None and cycle["status"] == "open":
+                if cycle is not None and cycle["status"] == "open" and not suspended:
                     self._close_cycle("interrupted")
                 # Return any agent still marked working on this cycle back to idle.
                 stale = {*self.db.agents_working_on_cycle(self.cycle_id)}
@@ -456,3 +329,49 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
             except Exception:
                 logger.exception("Failed to finalize cycle %s", self.cycle_id)
 
+    def _agent_turn(self, agent_name: str, chat_id: int) -> tuple[RunResult | None, set[str]]:
+        """Let the agent work until it stops asking for tools; also return whom it wrote to."""
+        tools = self.env.tools_for(agent_name, chat_id=chat_id, cycle_id=self.cycle_id)
+        sent_to: set[str] = set()
+
+        def run_tool(call: ToolCall) -> str:
+            if agent_name in ("pm", "portfolio_manager") and call.name in ("accept_order", "defer"):
+                waiting = self._pending_analyst_replies()
+                if waiting:
+                    return (
+                        f"Error: decision not recorded. You just wrote to {', '.join(waiting)}: "
+                        "wait for their contributions and decide on the next turn."
+                    )
+            text = execute_tool(tools, call)
+            if text.startswith("Error:"):
+                logger.warning("Tool %s of %s: %s", call.name, agent_name, text)
+            elif call.name == "send_message":
+                sent_to.add(json.loads(text)["to_agent"])
+            return text
+
+        return self._run_agent(agent_name, chat_id, tools, run_tool), sent_to
+
+    def _relay_to_caller(self, analyst: str, chat_id: int, text: str, sent_to: set[str]) -> None:
+        """An analyst's closing reply must reach who asked, even if the model did not address it."""
+        last_msg = self.db.connection.execute(
+            "SELECT author FROM messages WHERE chat_id = ? AND cycle_id = ? AND author != ? ORDER BY id DESC LIMIT 1",
+            (chat_id, self.cycle_id, analyst),
+        ).fetchone()
+        caller = last_msg["author"] if last_msg else None
+        if caller in ("portfolio_manager", "pm"):
+            dest = "portfolio_manager"
+        elif caller and caller.startswith("ticker:"):
+            dest = caller
+        else:
+            dest = self._coordinator()
+        if dest in sent_to:
+            return
+        self.db.append_message(
+            chat_id=self.db.get_or_create_chat(dest, self.ticker),
+            author=analyst,
+            text=text,
+            kind="original",
+            cycle_id=self.cycle_id,
+            ts=self.get_now_iso(),
+        )
+        self._increment_budget("messages")

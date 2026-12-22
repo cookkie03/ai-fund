@@ -7,6 +7,9 @@
 # This file references only the environment variable NAME (api_key_env).
 # ==============================================================================
 
+# Program that runs the agents. "pi" is the only one available (docs/adr/0010-pi-agent-harness.md)
+agent_harness = "pi"
+
 # Maximum concurrency: maximum number of analysis cycles executed in parallel
 max_parallel = 3
 

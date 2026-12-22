@@ -1,11 +1,13 @@
 """The earnings embargo from the user's setting to a refused order, on both paths that buy."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
 from bootstrap import build_test_office
+from data.cache import DataCache
+from data.market_data_setup import CacheMarketDataAdapter
 from execution.risk_gate import GateOrder, RiskGateContext, RiskGateLimits, guard_earnings_date
 from execution.risk_limits import RiskLimitsStore, defaults_from_settings
 from runtime.commands import ApproveOrder
@@ -108,3 +110,50 @@ def test_embargo_is_checked_again_when_the_order_is_approved(office):
     assert not result.ok
     assert any("2026-11-18" in reason for reason in result.reasons)
     assert office.db.get_order(order_id)["approval_status"] == "rejected"
+
+
+def _vendor_row(day: str) -> dict:
+    """One earnings release as the OpenBB provider returns it: the day is in ``ts``."""
+    return {"kind": "earnings", "ts": f"{day}T00:00:00+00:00", "title": "Earnings: AAPL",
+            "ticker": "AAPL", "importance": "high", "source": "openbb:nasdaq"}
+
+
+def _office_with_vendor(tmp_path, vendor):
+    """An office that reads earnings through the real cache, from a fake vendor."""
+    db = OfficeDB(tmp_path / "office.db")
+    clock = [NOW]
+    cache = DataCache(db, providers={"earnings": vendor}, clock=lambda: clock[0])
+    office = build_test_office(
+        db=db, market_data=CacheMarketDataAdapter(cache), clock=lambda: clock[0], approval_mode="manual"
+    )
+    _set_embargo(office, 2)
+    return office, clock
+
+
+def test_date_sent_by_the_vendor_reaches_the_risk_gate_through_the_cache(tmp_path):
+    office, _ = _office_with_vendor(tmp_path, lambda symbol: [_vendor_row("2026-11-18")])
+    assert any("2026-11-18" in reason for reason in _buy(office).reasons)
+
+
+def test_vendor_that_answers_with_no_date_allows_the_buy(tmp_path):
+    office, _ = _office_with_vendor(tmp_path, lambda symbol: [])
+    assert _buy(office).status == "pending"
+
+
+def test_vendor_down_blocks_the_buy_with_an_empty_or_an_old_cache(tmp_path):
+    answers = {"error": RuntimeError("vendor down")}
+
+    def vendor(symbol):
+        if answers["error"]:
+            raise answers["error"]
+        return [_vendor_row("2026-11-16")]
+
+    office, clock = _office_with_vendor(tmp_path, vendor)
+    assert any("could not be read" in reason for reason in _buy(office).reasons)
+
+    answers["error"] = None
+    assert any("2026-11-16" in reason for reason in _buy(office).reasons)
+
+    answers["error"] = RuntimeError("vendor down")
+    clock[0] = NOW + timedelta(days=3)  # the stored date has passed and the refresh fails
+    assert any("could not be read" in reason for reason in _buy(office).reasons)

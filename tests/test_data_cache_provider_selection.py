@@ -163,7 +163,7 @@ def test_openbb_fetcher_uses_configured_vendor(monkeypatch: pytest.MonkeyPatch, 
     try:
         cache = build_data_cache(db, {})
         # The price fetcher calls the provider with the configured vendor (fmp).
-        result = cache.providers["prices_ohlcv"]("AAPL")
+        result = cache.providers["prices_ohlcv"]("AAPL", start=None, end=None)
         assert result == [{"provider": "fmp", "symbol": "AAPL"}]
         assert _FakeProvider.constructed[0] == "fmp"
     finally:

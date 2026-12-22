@@ -42,27 +42,29 @@ class ExtractorReads:
             results.append(entry)
         return results
 
-    @staticmethod
     def _extractors_schedule(
-        conn: Any, cache: Any, kind: str, now: datetime, entry: dict[str, Any]
+        self, conn: Any, cache: Any, kind: str, now: datetime, entry: dict[str, Any]
     ) -> None:
         """Adaptive next due (earliest over the tracked tickers) and vendor pause."""
         try:
             from data.adaptive import AdaptiveScheduler
             from data.refresh import MARKET_KINDS, discover_tickers
 
-            scheduler = AdaptiveScheduler(conn, clock=lambda: now)
+            scheduler = AdaptiveScheduler(
+                conn, clock=lambda: now, hours=self._runtime.office.settings.schedule
+            )
             if kind in MARKET_KINDS:
                 due = scheduler.next_due(kind, None, now)
             else:
                 from data.adaptive import last_fetch
 
-                tickers = discover_tickers(cache)
+                tickers = discover_tickers(cache.db)
                 due = scheduler.earliest_due(tickers, [kind], [], now)
                 entry["tickers"] = len(tickers)
                 entry["missing"] = [t for t in tickers if last_fetch(conn, kind, t) is None]
             if due is not None:
                 entry["next_due"] = due.isoformat().replace("+00:00", "Z")
+            entry["last_error"] = scheduler.errors().get(kind)
             paused = scheduler.backoff.paused_until(kind, now)
             if paused is not None:
                 entry["paused_until"] = paused.isoformat().replace("+00:00", "Z")

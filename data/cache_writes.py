@@ -3,95 +3,129 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime
 from typing import Any
+
+
+def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
+    """Check OfficeDB schema and dynamically add any missing columns.
+
+    Returns a list of schema mismatch messages describing added columns.
+    """
+    mismatches: list[str] = []
+
+    # 1. prices_ohlcv: check for stale column
+    ohlcv_cols = {row[1] for row in conn.execute("PRAGMA table_info(prices_ohlcv)").fetchall()}
+    if "stale" not in ohlcv_cols:
+        conn.execute("ALTER TABLE prices_ohlcv ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
+        mismatches.append("prices_ohlcv: added missing 'stale' column")
+
+    # 2. securities: check for source, fetched_at, stale
+    sec_cols = {row[1] for row in conn.execute("PRAGMA table_info(securities)").fetchall()}
+    if "source" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        mismatches.append("securities: added missing 'source' column")
+    if "fetched_at" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN fetched_at TEXT NOT NULL DEFAULT ''")
+        mismatches.append("securities: added missing 'fetched_at' column")
+    if "stale" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
+        mismatches.append("securities: added missing 'stale' column")
+
+    return mismatches
+
+
+def price_row(bar: Any, symbol: str, interval: str) -> dict[str, Any]:
+    """One vendor bar (dict or ``PriceBar``) as a ``prices_ohlcv`` row; a missing price is an error."""
+    data = bar if isinstance(bar, dict) else vars(bar)
+    ts = data.get("timestamp") or data.get("ts") or data.get("date")
+    if ts is None:
+        raise ValueError(f"{symbol}: bar without a timestamp")
+    if isinstance(ts, datetime):
+        ts = ts.isoformat().replace("+00:00", "Z")
+
+    def number(name: str) -> float:
+        return float(data[name] if name in data else data[name[0]])
+
+    return {
+        "symbol": data.get("symbol") or symbol,
+        "ts": str(ts),
+        "interval": data.get("interval") or interval,
+        "o": number("open"),
+        "h": number("high"),
+        "l": number("low"),
+        "c": number("close"),
+        "v": number("volume"),
+        "source": data.get("source") or "provider",
+    }
 
 
 class CacheWritesMixin:
     """Writing fetched data into the per-kind cache tables and flagging rows stale."""
 
-    def _mark_stale(self, kind: str, key: str | None) -> None:
-        conn = self.db.connection
-        key_col = self._key_column(kind)
-        if key is not None and key_col is not None:
-            conn.execute(f"UPDATE {kind} SET stale = 1 WHERE {key_col} = ?", (key,))
-        else:
-            conn.execute(f"UPDATE {kind} SET stale = 1")
+    def _mark_stale(self, kind: str, key: str | None, interval: str | None = None) -> None:
+        where_sql, params = self._where(kind, key, interval)
+        self.db.connection.execute(f"UPDATE {kind} SET stale = 1 {where_sql}", params)
 
-    def _upsert(self, kind: str, key: str | None, raw_data: Any, **kwargs: Any) -> None:
+    def _delete_prices(self, symbol: str, interval: str) -> None:
+        self.db.connection.execute(
+            "DELETE FROM prices_ohlcv WHERE symbol = ? AND interval = ?", (symbol, interval)
+        )
+
+    def _store_prices(self, rows: list[dict[str, Any]]) -> None:
+        """Insert the bars, updating the ones already stored (key: symbol, time, interval)."""
         now_iso = self._now_iso()
         conn = self.db.connection
-        key_col = self._key_column(kind)
-        if key is not None and key_col is not None:
-            conn.execute(f"UPDATE {kind} SET stale = 0 WHERE {key_col} = ?", (key,))
+        conn.execute(
+            "UPDATE prices_ohlcv SET stale = 0 WHERE symbol = ? AND interval = ?",
+            (rows[0]["symbol"], rows[0]["interval"]),
+        )
+        conn.executemany(
+            """
+            INSERT INTO prices_ohlcv (
+                symbol, ts, interval, o, h, l, c, v, source, fetched_at, stale
+            ) VALUES (:symbol, :ts, :interval, :o, :h, :l, :c, :v, :source, :fetched_at, 0)
+            ON CONFLICT(symbol, ts, interval) DO UPDATE SET
+                o = excluded.o,
+                h = excluded.h,
+                l = excluded.l,
+                c = excluded.c,
+                v = excluded.v,
+                source = excluded.source,
+                fetched_at = excluded.fetched_at,
+                stale = 0
+            """,
+            [{**row, "fetched_at": now_iso} for row in rows],
+        )
 
-        if kind == "prices_ohlcv":
-            bars = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
-            for bar in bars:
-                symbol = getattr(bar, "symbol", None) or (
-                    bar.get("symbol") if isinstance(bar, dict) else key
-                )
-                ts_val = getattr(bar, "timestamp", None) or (
-                    bar.get("timestamp") or bar.get("ts") or bar.get("date")
-                    if isinstance(bar, dict)
-                    else None
-                )
-                if isinstance(ts_val, datetime):
-                    ts = ts_val.isoformat().replace("+00:00", "Z")
-                else:
-                    ts = str(ts_val)
+    def _store_calendar_event(self, item: dict[str, Any], now_iso: str) -> None:
+        """Copy a vendor event to ``calendar_events``, read by the cockpit calendar and the agents' calendar tools."""
+        if "title" not in item:
+            return
+        importance = str(item.get("importance")).lower()
+        self.db.insert_calendar_event(
+            kind=item["kind"],
+            ts=str(item["ts"]),
+            title=item["title"],
+            country=item.get("country"),
+            ticker=item.get("ticker") or "",  # not NULL: SQLite never sees two NULLs as the same event
+            importance=importance if importance in ("low", "medium", "high") else None,
+            actual=item.get("actual"),
+            forecast=item.get("forecast"),
+            previous=item.get("previous"),
+            source=item["source"],
+            fetched_at=now_iso,
+        )
 
-                interval = getattr(bar, "interval", None) or (
-                    bar.get("interval") if isinstance(bar, dict) else kwargs.get("interval", "1d")
-                )
-                o = float(
-                    getattr(bar, "open", None)
-                    if hasattr(bar, "open")
-                    else (bar.get("open", bar.get("o", 0.0)) if isinstance(bar, dict) else 0.0)
-                )
-                h = float(
-                    getattr(bar, "high", None)
-                    if hasattr(bar, "high")
-                    else (bar.get("high", bar.get("h", 0.0)) if isinstance(bar, dict) else 0.0)
-                )
-                low_val = float(
-                    getattr(bar, "low", None)
-                    if hasattr(bar, "low")
-                    else (bar.get("low", bar.get("l", 0.0)) if isinstance(bar, dict) else 0.0)
-                )
-                c = float(
-                    getattr(bar, "close", None)
-                    if hasattr(bar, "close")
-                    else (bar.get("close", bar.get("c", 0.0)) if isinstance(bar, dict) else 0.0)
-                )
-                v = float(
-                    getattr(bar, "volume", None)
-                    if hasattr(bar, "volume")
-                    else (bar.get("volume", bar.get("v", 0.0)) if isinstance(bar, dict) else 0.0)
-                )
-                source = getattr(bar, "source", None) or (
-                    bar.get("source") if isinstance(bar, dict) else "provider"
-                )
+    def _upsert(self, kind: str, key: str | None, raw_data: Any) -> None:
+        """Store one vendor answer; rows already in the DB are updated, not duplicated."""
+        now_iso = self._now_iso()
+        conn = self.db.connection
+        where_sql, params = self._where(kind, key)
+        conn.execute(f"UPDATE {kind} SET stale = 0 {where_sql}", params)
 
-                conn.execute(
-                    """
-                    INSERT INTO prices_ohlcv (
-                        symbol, ts, interval, o, h, l, c, v, source, fetched_at, stale
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-                    ON CONFLICT(symbol, ts, interval) DO UPDATE SET
-                        o = excluded.o,
-                        h = excluded.h,
-                        l = excluded.l,
-                        c = excluded.c,
-                        v = excluded.v,
-                        source = excluded.source,
-                        fetched_at = excluded.fetched_at,
-                        stale = 0
-                    """,
-                    (symbol, ts, interval, o, h, low_val, c, v, source, now_iso),
-                )
-
-        elif kind in ("fundamentals", "ratios", "ratings"):
+        if kind in ("fundamentals", "ratios", "ratings"):
             symbol = key
             source = "provider"
             data_dict = raw_data
@@ -127,12 +161,8 @@ class CacheWritesMixin:
         elif kind == "earnings":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
             for item in items:
-                date_str = (
-                    item.get("date", now_iso[:10])
-                    if isinstance(item, dict)
-                    else now_iso[:10]
-                )
-                source = item.get("source", "provider") if isinstance(item, dict) else "provider"
+                date_str = str(item.get("date") or item["ts"])[:10]
+                source = item.get("source", "provider")
                 data_json = json.dumps(item, default=str)
                 conn.execute(
                     """
@@ -145,6 +175,7 @@ class CacheWritesMixin:
                     """,
                     (key, date_str, source, now_iso, data_json),
                 )
+                self._store_calendar_event(item, now_iso)
 
         elif kind == "insider":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
@@ -154,15 +185,16 @@ class CacheWritesMixin:
                     if isinstance(item, dict)
                     else now_iso[:10]
                 )
+                tx_date = str(tx_date)[:10]
                 source = item.get("source", "provider") if isinstance(item, dict) else "provider"
-                data_json = json.dumps(item, default=str)
+                data_json = json.dumps(item, default=str, sort_keys=True)
                 conn.execute(
                     """
                     INSERT INTO insider (
                         symbol, transaction_date, source, fetched_at, stale, data_json
                     ) VALUES (?, ?, ?, ?, 0, ?)
-                    ON CONFLICT(symbol, transaction_date, source, fetched_at) DO UPDATE SET
-                        data_json = excluded.data_json,
+                    ON CONFLICT(symbol, transaction_date, source, data_json) DO UPDATE SET
+                        fetched_at = excluded.fetched_at,
                         stale = 0
                     """,
                     (key, tx_date, source, now_iso, data_json),
@@ -191,6 +223,25 @@ class CacheWritesMixin:
                 sym = getattr(item, "symbol", None) or (
                     item.get("symbol", key) if isinstance(item, dict) else key
                 )
+                url = getattr(item, "url", None) or (item.get("url") if isinstance(item, dict) else None)
+                if url:
+                    # Same path as the ingestion job: one row per article URL.
+                    symbols = getattr(item, "symbols", None) or (
+                        item.get("symbols") if isinstance(item, dict) else None
+                    )
+                    self.db.insert_news(
+                        headline=headline,
+                        summary=summary or None,
+                        full_text=full_text or None,
+                        url=url,
+                        source_id=None,
+                        source=source,
+                        provider="cache",
+                        published_ts=str(pub_at),
+                        tickers=sorted({str(s) for s in [*(symbols or ()), key] if s}),
+                        fetched_ts=now_iso,
+                    )
+                    continue
                 conn.execute(
                     """
                     INSERT INTO news (
@@ -243,23 +294,12 @@ class CacheWritesMixin:
         elif kind == "econ_calendar":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
             for item in items:
-                name = (
-                    item.get("event_name", item.get("name", "Event"))
-                    if isinstance(item, dict)
-                    else str(item)
-                )
-                ts = (
-                    item.get("event_ts", item.get("ts", now_iso))
-                    if isinstance(item, dict)
-                    else now_iso
-                )
-                event_id = (
-                    item.get("event_id", item.get("id", f"{name}_{ts}"))
-                    if isinstance(item, dict)
-                    else f"{name}_{ts}"
-                )
-                impact = item.get("impact", "medium") if isinstance(item, dict) else "medium"
-                source = item.get("source", "provider") if isinstance(item, dict) else "provider"
+                name = item["title"]
+                ts = item["ts"]
+                # The country is part of the identity: "GDP" can come out in two countries at once.
+                event_id = f"{name}_{item.get('country') or ''}_{ts}"
+                impact = item.get("importance")  # None when the vendor does not rate its events
+                source = item.get("source", "provider")
                 data_json = json.dumps(item, default=str)
                 conn.execute(
                     """
@@ -276,6 +316,7 @@ class CacheWritesMixin:
                     """,
                     (event_id, name, str(ts), impact, source, now_iso, data_json),
                 )
+                self._store_calendar_event(item, now_iso)
 
         elif kind == "sector_performance":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]

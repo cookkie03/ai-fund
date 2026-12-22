@@ -22,12 +22,12 @@ execution            order drafts, Risk Gate, OrderFlow, TradeManager, broker re
 data                 DB-first data cache, OpenBB gateway and providers, symbol resolution
 storage              SQLite stores (office DB, control DB, auth, secrets), migrations, retention
 config               environment names, built-in defaults, paths, office settings
-leaf packages        agents (LLM backends), analysis (pure calculations), brokers (Alpaca adapter),
+leaf packages        agents (harness that runs them), analysis (pure calculations), brokers (Alpaca adapter),
                      scheduling (scheduled-task rules), prompts (system prompts and loader)
 ```
 
 Rules:
-- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
+- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
 - `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
 - No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
 - Environment variables (`AI_FUND_*`, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
@@ -35,7 +35,9 @@ Rules:
 
 ## Main flows
 
-**Analysis cycle.** A scheduled task (`scheduling/tasks.py`) reaches `Office.deliver` (`workflows/office.py`), which opens a cycle and runs `CycleRunner` (`workflows/cycle.py`). Agents step through their LLM backend (`agents/backend.py`, with fallback in `agents/fallback.py`) using the tools from `AgentEnvironment.tools_for` (`tools/environment.py`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.py`, `execution/order_draft.py`); an accepted draft goes to the order flow (`workflows/cycle_decisions.py`).
+**Analysis cycle.** A scheduled task (`scheduling/tasks.py`) reaches `Office.deliver` (`workflows/office.py`), which opens a cycle and runs `CycleRunner` (`workflows/cycle.py`). Each agent runs on the harness (below) with the tools from `AgentEnvironment.tools_for` (`tools/environment.py`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.py`, `execution/order_draft.py`); an accepted draft goes to the order flow (`workflows/cycle_decisions.py`).
+
+**Agent harness.** Cycle, Market Analyst and Bridge call `AgentHarness.run` (`agents/harness.py`); `agents/pi_harness.py` implements it with Pi, in one short Node process per agent turn (`agents/pi/`). Pi asks the model; every tool runs in Python. `agent_harness` in `config/office.toml` names the harness and `bootstrap._build_harness` builds it. Every run ends with an `agent.run_finished` event: run ID, agent, cycle, tokens, cost, error. See [ADR 0010](adr/0010-pi-agent-harness.md).
 
 **Orders.** `OrderFlow.process_accepted_order` (`execution/order_submission.py`) runs the Risk Gate (`execution/risk_gate.py`), queues the order for approval or submits it once per `client_order_id`. Broker updates arrive from the stream or the periodic sync and are applied by `execution/broker_sync.py`; fills open and close trades in `TradeManager` (`execution/trade_manager.py`, `execution/trade_exits.py`). The portfolio sync (`runtime/portfolio_handlers.py`, every 15 s while the market is open) passes each held position's broker price to `TradeManager.on_price`, which trails the bracket's stop at the broker first and records it only once the broker holds it; trades whose stop or ATR is a placeholder are never trailed.
 
@@ -43,7 +45,7 @@ Rules:
 
 **Reads.** `GET /v1/read/*` (`runtime/api/reads.py`) is served by `ReadModel` (`runtime/queries.py`) over read-only connections; one mixin per cockpit area lives in `runtime/reads/`.
 
-**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind.
+**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind; `data/contracts.py` says what a vendor adapter must offer. Prices are fetched incrementally (`data/price_window.py`). See [data-acquisition.md](data-acquisition.md) and the generated [data-matrix.md](data-matrix.md).
 
 ## Code conventions
 
@@ -56,8 +58,7 @@ Rules:
 
 Kept on purpose:
 - `storage/migrations.py`: append-only list of applied schema migrations; editing or splitting applied entries is forbidden.
-- `workflows/cycle.py`, `runtime/bridge_runner.py`, `runtime/core.py`, `storage/retention.py`, `agents/backend.py`, `data/providers/openbb.py` (405–456 lines): each is dominated by one long method (the cycle loop, the Bridge turn, command execution, the retention job, the LLM step). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
-- `data/refresh.py` (402 lines): at the threshold after the error logging of Track B; one refresh pipeline per data kind.
+- `runtime/core.py`, `storage/retention.py` (417–444 lines): each is dominated by one long method (command execution, the retention job). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
 - `scripts/dev_cockpit_scenario.py` and test modules over 400 lines: scenario data and test cases grouped by the behavior they cover.
 - Frontend: `src/lib/runtime/demo-data.ts` (demo fixtures), `src/ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages/components under redesign (`src/app/settings/accounts.tsx`, `src/app/pages/settings.tsx`, `src/features/chart/chart-view.tsx`), which are not restructured without Luca's approval.
 

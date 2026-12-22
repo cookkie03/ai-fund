@@ -106,6 +106,10 @@ class VersionsMixin:
             (name, ts, size_bytes),
         )
 
+    def delete_backup_record(self, name: str) -> None:
+        """Forget a backup whose file has been removed."""
+        self._connection.execute("DELETE FROM backup_records WHERE name = ?", (name,))
+
     def list_backup_records(self, limit: int = 50) -> list[dict]:
         rows = self._connection.execute(
             "SELECT * FROM backup_records ORDER BY ts DESC LIMIT ?", (limit,)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
@@ -14,6 +15,9 @@ if TYPE_CHECKING:
     from runtime.core import Runtime
 
 logger = logging.getLogger(__name__)
+
+# A week of events of every country, all of them: the filters below pick the few that matter.
+_MAX_EVENTS = 10_000
 
 
 class EarningsAlertJob(Job):
@@ -83,7 +87,7 @@ class EarningsAlertJob(Job):
             except ValueError:
                 continue
             trading_days = _trading_days_between(today, earn_date, db)
-            if trading_days < 0 or trading_days > window_days:
+            if earn_date < today or trading_days > window_days:
                 continue
             # Dedupe per ticker per earnings date.
             if self._earnings_alert_exists(db, ticker, date_str):
@@ -122,12 +126,10 @@ class EarningsAlertJob(Job):
 
 
 class MacroAlertJob(Job):
-    """Macro calendar alerts: one ALERT_CALENDAR task per matching econ calendar event, scheduled
-    ``alerts.calendar.lead_minutes`` before the event, deduped per event.
+    """Wakes the Market Analyst ``alerts.calendar.lead_minutes`` before an important macro event.
 
-    Reuses the same econ_calendar events already consumed by
-    ``Office.ensure_fixed_market_analyst_activations`` but creates its own ALERT_CALENDAR tasks
-    (distinct source) so it does not duplicate the Market Analyst fixed activations.
+    An event counts when its country and name match the settings and, if the vendor rates its
+    events, its importance is high enough. Figures published at the same time are one run.
     """
 
     name = "alert_calendar"
@@ -163,86 +165,65 @@ class MacroAlertJob(Job):
         market_data = env.market_data
         db = office.db
 
-        countries = {c.strip() for c in str(settings.countries).split(",") if c.strip()}
+        countries = {_country(c) for c in str(settings.countries).split(",") if c.strip()}
         importance_min = str(settings.importance_min).lower()
-        keywords = [k.strip().lower() for k in str(settings.keywords or self.DEFAULT_KEYWORDS).split(",") if k.strip()]
+        keywords = [k.strip() for k in str(settings.keywords or self.DEFAULT_KEYWORDS).split(",") if k.strip()]
         lead = timedelta(minutes=settings.lead_minutes)
 
         try:
-            events = list(market_data.econ_calendar() or [])
+            events = market_data.econ_calendar(limit=_MAX_EVENTS)
         except Exception:
-            logger.debug("No macro calendar data available", exc_info=True)
+            logger.warning("No macro calendar data available", exc_info=True)
             return
 
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
+        wanted = re.compile(r"\b(" + "|".join(re.escape(k) for k in keywords) + r")\b", re.IGNORECASE)
+        by_time: dict[datetime, list[str]] = {}
         for item in events:
-            if not isinstance(item, dict):
+            details = json.loads(item.get("data_json") or "{}")
+            importance = str(details.get("importance") or "").lower()
+            if countries and _country(details.get("country")) not in countries:
                 continue
-            event_id = str(item.get("event_id") or item.get("id") or item.get("event_name", ""))
-            name = str(item.get("event_name", item.get("name", "")))
-            ts = str(item.get("event_ts", item.get("ts", "")))
-            if not event_id or not ts:
+            if importance and _importance_rank(importance) < _importance_rank(importance_min):
                 continue
-            # Dedupe per event.
-            if self._macro_alert_exists(db, event_id):
+            if keywords and not wanted.search(item["event_name"]):
                 continue
-            data_json = item.get("data_json") or {}
-            if isinstance(data_json, str):
-                try:
-                    data_json = json.loads(data_json)
-                except (ValueError, TypeError) as err:
-                    logger.warning("Calendar item data unreadable: %s", err)
-                    data_json = {}
-            country = str(data_json.get("country", item.get("country", "")))
-            importance = str(data_json.get("importance", item.get("impact", "medium"))).lower()
-            # Country filter.
-            if countries and country not in countries:
+            event_time = datetime.fromisoformat(item["event_ts"].replace("Z", "+00:00"))
+            if event_time > now_dt:
+                by_time.setdefault(event_time, []).append(item["event_name"])
+
+        for event_time, names in by_time.items():
+            event_ts = event_time.isoformat().replace("+00:00", "Z")
+            if self._macro_alert_exists(db, event_ts):
                 continue
-            # Importance filter (only when the vendor gives it).
-            if importance and importance not in ("low", "medium", "high"):
-                importance = "medium"
-            if importance and importance_min and _importance_rank(importance) < _importance_rank(importance_min):
-                continue
-            # Keyword allowlist.
-            if keywords and not any(k in name.lower() for k in keywords):
-                continue
-            try:
-                event_dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
-                if event_dt.tzinfo is None:
-                    event_dt = event_dt.replace(tzinfo=UTC)
-            except ValueError:
-                continue
-            when = event_dt - lead
-            if when <= now_dt:
-                # Event already imminent/passed: fire immediately.
-                when = now_dt
-            reason = f"Macro event '{name}' in {settings.lead_minutes} minutes"
+            reason = f"Macro event at {event_time:%Y-%m-%d %H:%M} UTC: {', '.join(names)}"
             task_id = db.enqueue_scheduled_task(
-                agent="portfolio_manager",
+                agent="market_analyst",
                 chat="Macro",
-                when_ts=when.isoformat().replace("+00:00", "Z"),
+                when_ts=max(event_time - lead, now_dt).isoformat().replace("+00:00", "Z"),
                 source=TaskSource.ALERT_CALENDAR.value,
                 reason=reason,
-                data={"event_id": event_id, "event_name": name, "event_ts": ts, "country": country, "importance": importance},
+                data={"event_ts": event_ts, "events": names},
             )
             if db.event_log is not None:
                 db.event_log.append(
                     type="task.enqueued",
                     subject=f"task:{task_id}",
-                    payload={"task_id": task_id, "source": TaskSource.ALERT_CALENDAR.value, "reason": reason, "event_id": event_id},
+                    payload={"task_id": task_id, "source": TaskSource.ALERT_CALENDAR.value, "reason": reason},
                     actor="scheduler",
                 )
 
-    def _macro_alert_exists(self, db: Any, event_id: str) -> bool:
+    def _macro_alert_exists(self, db: Any, event_ts: str) -> bool:
         row = db.connection.execute(
-            """
-            SELECT id FROM scheduled_tasks
-            WHERE source = ? AND data_json LIKE ?
-            LIMIT 1
-            """,
-            (TaskSource.ALERT_CALENDAR.value, f'%"event_id": "{event_id}"%'),
+            "SELECT id FROM scheduled_tasks WHERE source = ? AND data_json LIKE ? LIMIT 1",
+            (TaskSource.ALERT_CALENDAR.value, f'%"event_ts": "{event_ts}"%'),
         ).fetchone()
         return row is not None
+
+
+def _country(name: Any) -> str:
+    """Country in one spelling: vendors write "United States" or "united_states"."""
+    return str(name or "").replace("_", " ").strip().lower()
 
 
 def _importance_rank(value: str) -> int:

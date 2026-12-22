@@ -57,3 +57,5 @@ secrets.meta.json
 .playwright-mcp/
 .scratch/
 .ua/
+# Pi, installed with npm ci
+agents/pi/node_modules/
