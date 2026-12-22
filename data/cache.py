@@ -14,12 +14,11 @@ from __future__ import annotations
 
 import json
 import logging
-import sqlite3
 from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from data.cache_writes import CacheWritesMixin, price_row
+from data.cache_writes import CacheWritesMixin, ensure_schema_compatibility, price_row
 from data.price_window import (
     BAR_LENGTH,
     fetch_start,
@@ -116,6 +115,15 @@ _ORDER_BY: dict[str, str] = {
 }
 
 
+# An empty answer is normal here: no news this week, no earnings in the next two.
+_MAY_BE_EMPTY = frozenset({"news", "earnings"})
+
+
+def _is_empty(raw_data: Any) -> bool:
+    """True when the vendor answered with nothing, also as ``{"source": ..., "data": {}}``."""
+    return not raw_data or (isinstance(raw_data, dict) and raw_data.get("data") == {})
+
+
 class CachedData(list):
     """List of cached row records with metadata and convenient accessors."""
 
@@ -159,34 +167,6 @@ class CachedData(list):
             return self[key]
         except (KeyError, IndexError):
             return default
-
-
-def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
-    """Check OfficeDB schema and dynamically add any missing columns.
-
-    Returns a list of schema mismatch messages describing added columns.
-    """
-    mismatches: list[str] = []
-
-    # 1. prices_ohlcv: check for stale column
-    ohlcv_cols = {row[1] for row in conn.execute("PRAGMA table_info(prices_ohlcv)").fetchall()}
-    if "stale" not in ohlcv_cols:
-        conn.execute("ALTER TABLE prices_ohlcv ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
-        mismatches.append("prices_ohlcv: added missing 'stale' column")
-
-    # 2. securities: check for source, fetched_at, stale
-    sec_cols = {row[1] for row in conn.execute("PRAGMA table_info(securities)").fetchall()}
-    if "source" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN source TEXT NOT NULL DEFAULT ''")
-        mismatches.append("securities: added missing 'source' column")
-    if "fetched_at" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN fetched_at TEXT NOT NULL DEFAULT ''")
-        mismatches.append("securities: added missing 'fetched_at' column")
-    if "stale" not in sec_cols:
-        conn.execute("ALTER TABLE securities ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
-        mismatches.append("securities: added missing 'stale' column")
-
-    return mismatches
 
 
 class NoVendorError(KeyError):
@@ -264,6 +244,10 @@ class DataCache(CacheWritesMixin):
                 self._refresh_prices(fetcher, str(key), cached_rows, kwargs["interval"])
             else:
                 raw_data = fetcher(**kwargs) if key is None else fetcher(key, **kwargs)
+                if _is_empty(raw_data):
+                    if cached_rows and kind not in _MAY_BE_EMPTY:
+                        raise RuntimeError(f"The vendor returned no {kind} for {key or 'the market'}")
+                    return self._format_result(kind, key, cached_rows, stale=False)
                 # One transaction: a crash halfway must not leave a partial answer that looks fresh.
                 with self.db.transaction():
                     self._upsert(kind, key, raw_data)

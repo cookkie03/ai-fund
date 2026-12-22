@@ -639,4 +639,12 @@ MIGRATIONS: list[tuple[int, str, str]] = [
               AND SUBSTR(json_extract(data_json, '$.ts'), 1, 10) <> date;
         """,
     ),
+    (
+        16,
+        "016_wrong_bar_times_and_nameless_events",
+        """
+        DELETE FROM prices_ohlcv WHERE source = 'openbb:yfinance' AND interval GLOB '*[mh]';
+        DELETE FROM econ_calendar WHERE event_name = 'Event';
+        """,
+    ),
 ]

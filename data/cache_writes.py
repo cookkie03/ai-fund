@@ -3,8 +3,37 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 from datetime import datetime
 from typing import Any
+
+
+def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
+    """Check OfficeDB schema and dynamically add any missing columns.
+
+    Returns a list of schema mismatch messages describing added columns.
+    """
+    mismatches: list[str] = []
+
+    # 1. prices_ohlcv: check for stale column
+    ohlcv_cols = {row[1] for row in conn.execute("PRAGMA table_info(prices_ohlcv)").fetchall()}
+    if "stale" not in ohlcv_cols:
+        conn.execute("ALTER TABLE prices_ohlcv ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
+        mismatches.append("prices_ohlcv: added missing 'stale' column")
+
+    # 2. securities: check for source, fetched_at, stale
+    sec_cols = {row[1] for row in conn.execute("PRAGMA table_info(securities)").fetchall()}
+    if "source" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN source TEXT NOT NULL DEFAULT ''")
+        mismatches.append("securities: added missing 'source' column")
+    if "fetched_at" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN fetched_at TEXT NOT NULL DEFAULT ''")
+        mismatches.append("securities: added missing 'fetched_at' column")
+    if "stale" not in sec_cols:
+        conn.execute("ALTER TABLE securities ADD COLUMN stale INTEGER NOT NULL DEFAULT 0")
+        mismatches.append("securities: added missing 'stale' column")
+
+    return mismatches
 
 
 def price_row(bar: Any, symbol: str, interval: str) -> dict[str, Any]:
@@ -117,9 +146,6 @@ class CacheWritesMixin:
                     )
                     data_dict[str(metric)] = str(val) if val is not None else ""
 
-            if not data_dict:
-                # An empty answer stored as the newest row would hide the last good data.
-                raise ValueError(f"The vendor returned no {kind} for {key}")
             data_json = json.dumps(data_dict, default=str)
             conn.execute(
                 f"""
@@ -268,10 +294,11 @@ class CacheWritesMixin:
         elif kind == "econ_calendar":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
             for item in items:
-                name = item.get("event_name", item.get("name", "Event"))
-                ts = item.get("event_ts", item.get("ts", now_iso))
-                event_id = item.get("event_id", item.get("id", f"{name}_{ts}"))
-                impact = item.get("impact", "medium")
+                name = item["title"]
+                ts = item["ts"]
+                # The country is part of the identity: "GDP" can come out in two countries at once.
+                event_id = f"{name}_{item.get('country') or ''}_{ts}"
+                impact = item.get("importance")  # None when the vendor does not rate its events
                 source = item.get("source", "provider")
                 data_json = json.dumps(item, default=str)
                 conn.execute(

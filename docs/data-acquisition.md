@@ -42,19 +42,27 @@ from the `schedule` settings; times are stored in UTC.
 | `insider` | same symbol, date, source and content |
 | `earnings` | same symbol, date and source |
 | `macro_series` | same series and date |
-| `econ_calendar`, `calendar_events` | same event and time |
+| `econ_calendar` | same event, country and time |
+| `calendar_events` | same event, time and ticker |
 | `fundamentals`, `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+
+## Macro events and agents
+
+`MacroAlertJob` wakes the Market Analyst 30 minutes before an event (`alerts.calendar.*` settings) when the country and a
+whole word of the name match, and the importance is high enough if the vendor rates its events. Nasdaq, the only calendar
+in OpenBB that needs no key, does not. Figures published at the same minute are one run; past events are skipped.
 
 ## Errors, crashes, old data
 
 - An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
 - A failed fetch keeps the old rows, marked `stale`, and the reader gets them marked. With nothing stored, the error reaches the reader.
-- An empty answer for fundamentals, ratios, ratings, or prices we already have is an error: it never hides the last good data.
+- An empty answer over data we already have counts as a failure, so the old rows come back marked `stale`; with nothing
+  stored it means "no data". News and earnings are the exception: no news this week is a normal answer.
 - A failing item waits its normal interval. A rate limit pauses that kind for 1 minute, doubling up to 1 hour, also across restarts.
 - `GET /v1/read/extractors` shows last success, next fetch, last error, pause and tickers without data for each kind;
   `news_sources` shows the last success and error of each news source.
 
-Known limits: holidays count as open days; an earnings date moved by the vendor leaves the old date stored too;
+Known limits: Yahoo intraday times are read as New York time, right for US listings only (#84); holidays count as open days; an earnings date moved by the vendor leaves the old date stored too;
 prices and news are polled.
 
 ## Checking the real vendors
@@ -65,7 +73,11 @@ Opt-in, read-only, on a temporary database, without orders.
 2. On a running account, after an update: `GET /v1/read/extractors` has no `last_error`, and `missing` is empty.
 3. Refresh prices twice: the row count per ticker and interval grows only by the new bars.
 4. Alpaca news: each source shows status `ok` and a recent `last_fetch_ts`; after a stop of some hours the articles of the gap appear.
-5. With a FRED key: `macro_series` rows have `source = openbb:fred`.
+5. Macro calendar: compare one known event with its official time (CPI comes out at 8:30 New York, 13:30 UTC in winter).
+   Nasdaq calls its time field `gmt`, and only a real answer can prove that it is. Read the event names too, and tune the
+   keywords: "Fed" also matches every speech with "Fed" in the title.
+6. Hourly bars: the first one of a US session starts at 14:30 UTC in winter, 13:30 in summer.
+7. With a FRED key: `macro_series` rows have `source = openbb:fred`.
 
 ## Streams: what Alpaca offers (for issue #85)
 
