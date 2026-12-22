@@ -332,7 +332,7 @@ class _FakeVendor:
         self.requests = 0
         self.down = False
 
-    def __call__(self, symbol: str, interval: str = "1d"):
+    def __call__(self, symbol: str, interval: str, start: datetime, end: datetime):
         self.requests += 1
         if self.down:
             raise ConnectionError("vendor unreachable")
