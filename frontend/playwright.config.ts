@@ -8,5 +8,10 @@ export default defineConfig({
   timeout: 45_000,
   expect: { timeout: 20_000 },
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
-  use: { viewport: { width: 1400, height: 900 }, screenshot: "only-on-failure" },
+  use: {
+    // GitHub's machines already have Chrome: downloading Playwright's own browser took minutes there.
+    channel: process.env.CI ? "chrome" : undefined,
+    viewport: { width: 1400, height: 900 },
+    screenshot: "only-on-failure",
+  },
 })
