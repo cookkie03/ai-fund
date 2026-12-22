@@ -23,7 +23,7 @@ confidence: high
 
 # Universo investibile, Watchlist dinamica, Gerarchia agenti
 
-> **Design attivo:** universo, watchlist e portafoglio sono insiemi distinti. Il benchmark dinamico è esplicitamente **Post-MVP**; questa pagina non attesta implementazioni nel repository esterno.
+> **Design attivo:** universo, watchlist e portafoglio sono insiemi distinti. Il benchmark dinamico è esplicitamente **Post-MVP**; questa pagina non attesta implementazioni nel codice.
 
 ## Modello a tre insiemi concentrici
 

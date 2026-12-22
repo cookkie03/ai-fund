@@ -20,8 +20,8 @@ source: estrazione diretta da `tradingagents/` + graphify-out (2026-05-26)
 
 Ricognizione esaustiva del grafo LangGraph implementato in `tradingagents/graph/` e degli agenti in `tradingagents/agents/`. Tutto ciò che segue è verificato leggendo direttamente il sorgente, non inferito.
 
-> Entry point: `TradingAgentsGraph.propagate(company_name, trade_date, asset_type)` in [`tradingagents/graph/trading_graph.py`](../../../../Desktop/trading-agent/tradingagents/graph/trading_graph.py).
-> Grafo LangGraph: `StateGraph(AgentState)` montato da `GraphSetup.setup_graph()` in [`setup.py`](../../../../Desktop/trading-agent/tradingagents/graph/setup.py).
+> Entry point: `TradingAgentsGraph.propagate(company_name, trade_date, asset_type)` in `tradingagents/graph/trading_graph.py`.
+> Grafo LangGraph: `StateGraph(AgentState)` montato da `GraphSetup.setup_graph()` in `setup.py`.
 
 Artifact visuale collegato: [[tradingagents-graph-finance.canvas]] (vista business del sistema TradingAgents)
 
@@ -48,7 +48,7 @@ Reflection è **differita**: al run successivo sullo stesso ticker, `Reflector.r
 
 ## 2. Stato globale — `AgentState`
 
-Definito in [`tradingagents/agents/utils/agent_states.py`](../../../../Desktop/trading-agent/tradingagents/agents/utils/agent_states.py). Estende `langgraph.graph.MessagesState`.
+Definito in `tradingagents/agents/utils/agent_states.py`. Estende `langgraph.graph.MessagesState`.
 
 ### Campi principali (`AgentState`)
 
@@ -82,11 +82,11 @@ Definito in [`tradingagents/agents/utils/agent_states.py`](../../../../Desktop/t
 
 ## 3. Nodi del grafo (label LangGraph)
 
-Registrati in `GraphSetup.setup_graph` ([`setup.py:69-86`](../../../../Desktop/trading-agent/tradingagents/graph/setup.py)). Per ogni analyst attivo vengono creati 3 nodi: agente, tool, message-clear.
+Registrati in `GraphSetup.setup_graph` (`setup.py:69-86`). Per ogni analyst attivo vengono creati 3 nodi: agente, tool, message-clear.
 
 ### Nodi analisti (per ogni `selected_analyst`)
 
-Da `ANALYST_NODE_SPECS` in [`analyst_execution.py`](../../../../Desktop/trading-agent/tradingagents/graph/analyst_execution.py):
+Da `ANALYST_NODE_SPECS` in `analyst_execution.py`:
 
 | Key | `agent_node` | `tool_node` | `clear_node` | `report_key` |
 |---|---|---|---|---|
@@ -132,7 +132,7 @@ Da `ANALYST_NODE_SPECS` in [`analyst_execution.py`](../../../../Desktop/trading-
 
 ## 4. Agenti — factory e responsabilità
 
-Tutti i factory sono importati in [`tradingagents/agents/__init__.py`](../../../../Desktop/trading-agent/tradingagents/agents/__init__.py).
+Tutti i factory sono importati in `tradingagents/agents/__init__.py`.
 
 | Agente | Factory | LLM | Output di stato | Output strutturato |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ Tutti i factory sono importati in [`tradingagents/agents/__init__.py`](../../../
 | Neutral Analyst | `create_neutral_debator` | quick | `risk_debate_state` aggiornato | — |
 | Portfolio Manager | `create_portfolio_manager` | **deep** | `final_trade_decision`, `risk_debate_state.judge_decision` | `PortfolioDecision` |
 
-I message-clear node sono creati da `create_msg_delete()` in [`agent_utils.py`](../../../../Desktop/trading-agent/tradingagents/agents/utils/agent_utils.py): rimuovono tutti i `messages` e iniettano un placeholder `HumanMessage("Continue")` per compatibilità Anthropic.
+I message-clear node sono creati da `create_msg_delete()` in `agent_utils.py`: rimuovono tutti i `messages` e iniettano un placeholder `HumanMessage("Continue")` per compatibilità Anthropic.
 
 ---
 
@@ -169,7 +169,7 @@ Render helper: `render_research_plan`, `render_trader_proposal`, `render_pm_deci
 
 ## 6. Tool — `ToolNode` e funzioni
 
-`TradingAgentsGraph._create_tool_nodes()` in [`trading_graph.py:158-192`](../../../../Desktop/trading-agent/tradingagents/graph/trading_graph.py):
+`TradingAgentsGraph._create_tool_nodes()` in `trading_graph.py:158-192`:
 
 | Tool node | Tool LangChain (`@tool`) | Modulo |
 |---|---|---|
@@ -178,7 +178,7 @@ Render helper: `render_research_plan`, `render_trader_proposal`, `render_pm_deci
 | `tools_news` | `get_news`, `get_global_news`, `get_insider_transactions` | `news_data_tools` |
 | `tools_fundamentals` | `get_fundamentals`, `get_balance_sheet`, `get_cashflow`, `get_income_statement` | `fundamental_data_tools` |
 
-Tutti i tool delegano al **dataflows layer** ([`tradingagents/dataflows/`](../../../../Desktop/trading-agent/tradingagents/dataflows/)) che instrada al vendor scelto in `config["data_vendors"]` (default `yfinance`, alternativa `alpha_vantage`) con override per-tool in `config["tool_vendors"]`.
+Tutti i tool delegano al **dataflows layer** (`tradingagents/dataflows/`) che instrada al vendor scelto in `config["data_vendors"]` (default `yfinance`, alternativa `alpha_vantage`) con override per-tool in `config["tool_vendors"]`.
 
 ### Moduli dataflows
 
@@ -210,7 +210,7 @@ Kwargs provider-specifici (`_get_provider_kwargs`): `thinking_level` (Google), `
 
 ## 8. Configurazione — `DEFAULT_CONFIG`
 
-[`tradingagents/default_config.py`](../../../../Desktop/trading-agent/tradingagents/default_config.py). Override via env var `TRADINGAGENTS_*`.
+`tradingagents/default_config.py`. Override via env var `TRADINGAGENTS_*`.
 
 ### Chiavi di runtime
 
@@ -277,7 +277,7 @@ reports/MONC.MI_20260526_162528/
 
 ## 10. CLI
 
-[`cli/`](../../../../Desktop/trading-agent/cli/). Entry point `main.py`. Auto-detect `asset_type` dal ticker (suffisso `-USD` → crypto). Cartella `cli/static/` contiene asset UI; `assets/cli/` documentazione.
+`cli/`. Entry point `main.py`. Auto-detect `asset_type` dal ticker (suffisso `-USD` → crypto). Cartella `cli/static/` contiene asset UI; `assets/cli/` documentazione.
 
 ---
 
@@ -326,4 +326,4 @@ tradingagents/
 - Estrazione 83% EXTRACTED, 17% INFERRED, 0% AMBIGUOUS
 - Token cost: 0 (run con LLM fallback)
 
-Vedere [`graphify-out/GRAPH_REPORT.md`](../../../../Desktop/trading-agent/graphify-out/GRAPH_REPORT.md) per la lista completa di community hubs (Portfolio Management & Graph Execution, Analyst Sub-Agents, Multi-Provider LLM Support, ecc.).
+Vedere `graphify-out/GRAPH_REPORT.md` per la lista completa di community hubs (Portfolio Management & Graph Execution, Analyst Sub-Agents, Multi-Provider LLM Support, ecc.).

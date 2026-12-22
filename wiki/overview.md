@@ -22,7 +22,7 @@ Wiki operativa del progetto `trading-agent`. Raccoglie fonti, documenta il softw
 
 Un sistema multi-agente che replica e automatizza il workflow di un trader professionale: raccogliere informazioni, analizzare segnali quantitativi, decidere con un LLM, eseguire ordini deterministicamente.
 
-**Fase attuale**: specificazione ordinata dell'architettura multi-agente **stock-only / USD-only** per paper trading equity. La wiki definisce requisiti, decisioni e priorità; il repository è esterno e il suo stato non viene attestato qui. Framework documentato: LangGraph + LangSmith; topologia e confini restano in revisione con Luca e Salvatore.
+**Fase attuale**: specificazione ordinata dell'architettura multi-agente **stock-only / USD-only** per paper trading equity. La wiki definisce requisiti, decisioni e priorità; il codice vive nello stesso repository `ai-fund` e la sua struttura è descritta in `docs/architecture.md`. Gli agenti girano su Pi (ADR 0010).
 
 ---
 
