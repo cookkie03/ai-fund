@@ -67,7 +67,7 @@ Before a pull request:
 ```bash
 uv run pytest -q
 uv run ruff check .
-cd frontend && npm run build
+cd frontend && npm run build && npm run e2e   # browser tests, see docs/frontend.md
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for contributing, for people and coding agents.

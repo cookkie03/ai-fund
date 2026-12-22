@@ -120,3 +120,30 @@ Not on the timeline, because the Runtime does not store it: the next run of its 
 A read that failed is never drawn as an empty list or as 0. `readFailed(query)` in `src/app/data/read.ts` tells the two apart; a failed refresh keeps the last data. `src/app/data/not-loaded.tsx` has the two notices: `NotLoaded` takes the place of one list, `MissingReads` names the failed reads of a view built from several. A number that was not read is shown as "—".
 
 When the Runtime does not answer before sign-in, the cockpit shows "Runtime unreachable" and asks again every 5 seconds. When only the event stream drops, the badge in the top bar says "Reconnecting…" until the stream is open again.
+
+## Browser tests (2026-12-22)
+
+`frontend/e2e/` checks the path browser → API → Runtime → database on the synthetic host (`scripts/e2e_cockpit_server.py`): the broker, the market data and the model are fake, everything between them and the browser is the production code.
+
+```bash
+cd frontend
+npm run build                       # the host serves frontend/dist
+npx playwright install chromium     # only the first time
+npm run e2e                         # about 35 seconds; E2E_PORT changes the port (default 8791)
+```
+
+The suite starts the host on a new temporary database and deletes it at the end. Its five tests are the steps of one visit, in order: access refused without a session; password created, a wrong one refused, sign-in; an alert rule saved and read back from the database file; a task that becomes an order, sent only after the approval; the Runtime killed and started again, with the page catching up without a reload. Keep it this small: a detail of one page belongs in a cheaper test.
+
+What it does not cover: a real broker, a real model, real vendors, and access from another device.
+
+## What the cockpit does not have yet
+
+Every page reads the Runtime; only the demo build has data of its own. These parts are missing and say so on the page:
+
+| Page | Missing |
+|---|---|
+| Home | A limit for the open risk |
+| Decisions | A stored register of decisions: the history is rebuilt from orders, proposals and Assistant actions |
+| Markets, Instrument, News | Alert rules for a single instrument or story (the general rules are in Settings › Alert rules) |
+| Agents | Cost per day against the daily budget; cancel, run now or move a queued task |
+| Settings | Notification settings |
