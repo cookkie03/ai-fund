@@ -1,5 +1,7 @@
-"""Swappable agent-runtime interface and OpenAI-compatible backend."""
-# Allora, nell'ipotesi in cui effettivamente, secondo la issue di Pi Agent, il runtime dovrà essere sostituito con dei runtime che derivano da harness già costruiti, come appunto P Agent sul quale baseremo l'intero codice. Ho appena notato che Trading Agents di Tauric Research è diventata una CLI molto più utilizzabile. Mi piace molto il loro approccio agli agenti, quindi trarò ispirazione da loro. Diciamo che trasformare gli agenti nostri con un runtime P Agent fa sì che appunto noi dovremmo sviluppare poi tutta una serie di skill preimpostate di potenziali strumenti simili MCP, possibilmente più efficienti per fare questo. Cosa, dare dei workspace in cui possono scrivere dei file, ma mantenendo allo stesso modo l'autocompilazione di determinati per esempio dell'investment state in modo diciamo con dei guardrails che li guidano nel appunto creare questi file ma leggendo il sito di Tauric Research mi piace molto il loro approccio che ti descrivo qui e che è quello che vorrei tenere anch'io: Harness Data, tools, and checks around each model, so its work can be verified. Runtime and memory Specialized agents that keep their own context and coordinate on long tasks. Continual learning Agents that learn from realized market outcomes. Ho quasi pensato di comunque prendere da loro tutti i prompt, tutte le skill e tutti i tool, sicuramente, per poi fare una nostra versione, cioè implementare le loro soluzioni all'interno del nostro codice. quasi letteralmente prendendolo e mettendolo sul nostro codice perché per esempio ho visto che fanno anche il DCF e questa roba è fondamentale per noi, cioè fare il DCF. 
+"""Swappable agent-runtime interface and OpenAI-compatible backend.
+
+The hand-written loop here is replaced by Pi in #78 (docs/adr/0010-pi-agent-harness.md).
+"""
 
 from __future__ import annotations
 
@@ -16,10 +18,12 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 logger = logging.getLogger(__name__)
 
-EffortLevel = Literal["low", "medium", "high"] # Immagino che ciò significhi che il livello di effort che vedrò sull'applicazione sarà low, medium e high. Quando in realtà mi piacerebbe che i livelli di effort vengono estratti nel momento in cui l'utente li seleziona, oppure tipo quando il software ha bisogno di sapere quali siano e prende quello più simile al medium, high, quindi tipo il secondo o terzo livello. 
+# Luca, to do in #78: read the levels from the provider and pick the closest one, instead of these fixed three.
+EffortLevel = Literal["low", "medium", "high"]
 
-# Funzione inutile se si considera che per ora accettiamo esclusivamente OpenAI compatible. 
-def translate_effort( 
+
+# Luca, to do in #78: remove it, only OpenAI-compatible endpoints are supported.
+def translate_effort(
     effort: EffortLevel | str,
     provider: str = "openai-compatible",
 ) -> dict[str, Any]:
@@ -36,7 +40,7 @@ def translate_effort(
     p = provider.lower().strip()
     if p in ("openai", "openrouter", "azure", "openai-compatible"):
         return {"reasoning_effort": str(effort)}
-    return {} 
+    return {}
 
 
 class ToolCall(BaseModel):
@@ -57,7 +61,10 @@ class ToolSpec(BaseModel):
     input_model: type[BaseModel]
     fn: Callable[..., Any]
 
-    def execute(self, tool_call: ToolCall) -> Any: # What is the purpose of this function? 
+    # Luca asks: what is the purpose of this function?
+    # The model only writes the tool's name and arguments, as text. This checks the arguments against
+    # input_model (right names, right types) and only then calls the Python function that does the work.
+    def execute(self, tool_call: ToolCall) -> Any:
         """Validate input arguments against input_model and execute fn."""
         validated = self.input_model.model_validate(tool_call.args)
         if hasattr(validated, "model_dump"):
@@ -69,6 +76,9 @@ class ToolSpec(BaseModel):
         return self.fn(**tool_call.args)
 
 
+# Luca asks: why is "name, role, model, endpoint, effort, API key" repeated so many times?
+# AgentConfig (config/office_settings.py) is what you choose in Settings, where the model can be "default".
+# AgentSpec is the same agent ready to run: real model, real endpoint, prompt loaded.
 class AgentSpec(BaseModel):
     """Specification and runtime configuration of an agent."""
 
@@ -80,7 +90,7 @@ class AgentSpec(BaseModel):
     api_key_env: str = "LLM_API_KEY"
     system_prompt: str = ""
     prompt_hash: str = ""
-# Cazzo, ma quante volte effettivamente viene ripetuto questo schema: name, role, model, endpoint, effort, API key? Cioè, ma perché così tante volte? 
+
     def model_post_init(self, __context: Any) -> None:
         if not self.prompt_hash and self.system_prompt:
             self.prompt_hash = hashlib.sha256(self.system_prompt.encode("utf-8")).hexdigest()
@@ -136,9 +146,10 @@ class AgentBackend(Protocol):
         """Execute a single reasoning step for an agent."""
         ...
 
-# Mi sembra di percepire, leggendo questo backend.py, che stiamo costruendo degli agenti custom, quando in realtà ti avevo chiesto di usare l'Anggraph. o comunque altre librerie di agenti, se non vuoi usare Langraph utilizza pi agent o Open Code o quel cazzo che vuoi. ma non di costruire un framework custom di agenti non serve a un cazzo, usiamo le librerie già presenti. 
 
-# Scusa, ma a che servono queste classi? Queste tre classi qui, che non hanno codice all'interno. 
+# Luca asks: what are these three classes for, if they contain no code?
+# The name is the content. An error of class NonTransient (wrong key) is not worth retrying, a Transient one
+# (provider overloaded) is; the code that catches it tells them apart by class, not by reading the text.
 class BackendError(Exception):
     """Base exception for backend communication errors."""
 
@@ -160,12 +171,15 @@ class OpenAICompatibleBackend:
         provider: str = "openai",
         http_client: httpx.Client | None = None,
         transport: httpx.BaseTransport | None = None,
-        max_retries: int = 2, # questo significa che se il provider fallisce nella risposta per qualsiasi motivo, dopo 2 retry tutto il sistema si blocca? mi auguro di no
+        max_retries: int = 2,  # Luca asks: does everything stop after 2 retries? See below.
         initial_retry_wait: float = 0.5,
         backoff_factor: float = 2.0,
         sleep_fn: Callable[[float], None] = time.sleep,
         timeout: float = 60.0,
     ) -> None:
+        # No, only this call fails. The cycle tries twice more; then a failing analyst is skipped, and if the
+        # ticker agent or the PM fails only that ticker is postponed. Other tickers and orders go on.
+        # Full answer: wiki/artifacts/audit-codice/agents.md
         self.api_key = api_key
         self.provider = provider
         self.http_client = http_client
@@ -194,8 +208,7 @@ class OpenAICompatibleBackend:
     ) -> list[dict[str, Any]]:
         messages: list[dict[str, Any]] = []
 
-        has_system = any(m.role == "system" for m in chat_context)
-        if agent.system_prompt and not has_system:
+        if agent.system_prompt:
             messages.append({"role": "system", "content": agent.system_prompt})
 
         for msg in chat_context:
@@ -409,5 +422,3 @@ def _float_or_none(value: Any) -> float | None:
         return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
-
-# Definitivamente mi sembra un runtime custom e ti ripeto se riusciamo ad evitare di dover gestire anche questa cosa prendendo i runtime di PI AGENT e costruendo un'architettura modulare. Che permette di selezionare il runtime tenendo come base di default P Agent in modalità anche nascosta, come se fosse un white label top, stile runtime no label su paperclip. 

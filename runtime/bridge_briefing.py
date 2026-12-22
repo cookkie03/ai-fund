@@ -76,7 +76,7 @@ class BridgeBriefingMixin:
         if items:
             from bootstrap import build_agent_spec
 
-            spec = build_agent_spec("bridge", self.runtime.office.settings, self.runtime.env)
+            spec = build_agent_spec("bridge", self.runtime.office.settings, self.runtime.env, self.runtime.office.db)
             started = time.monotonic()
             try:
                 result = self.backend.step(spec, [ChatMessage(role="user", content=_SUMMARY_REQUEST + facts)], [])

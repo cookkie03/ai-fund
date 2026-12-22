@@ -6,7 +6,7 @@ import concurrent.futures
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from datetime import UTC, date, datetime
 from typing import Any
@@ -50,6 +50,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
         registry: RegistryWriter | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         event_log: Any = None,
+        llm_env: Mapping[str, str] | None = None,
     ) -> None:
         self.db = db
         self.backend = backend
@@ -62,6 +63,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
         self.registry = registry
         self.sleep_fn = sleep_fn
         self.event_log = event_log
+        self.llm_env = llm_env
 
         self.halt = getattr(order_flow, "halt", None) or SystemHalt(db, event_log=event_log)
         if getattr(self.order_flow, "event_log", None) is None and event_log is not None:
@@ -286,6 +288,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
                 cycle_id=cycle_id,
                 sleep_fn=self.sleep_fn,
                 event_log=self.event_log,
+                llm_env=self.llm_env,
             )
             return runner.run()
         except Exception:
