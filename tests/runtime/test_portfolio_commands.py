@@ -307,3 +307,33 @@ def test_stream_fill_of_pending_manual_sell_reduces_or_closes(env):
         t = db.get_trade(tid)
         assert (t["closed_ts"] is not None) is expect_closed
     assert t["exit_reason"] == "pm_sell" and t["realized_pnl"] == pytest.approx(1000.0)
+
+
+# --- prices in cents: the broker refuses fractions of a cent ----------------------------------
+
+def test_exit_levels_typed_with_many_decimals_are_rounded(env):
+    tid = seed_trade(env)
+    res = post(env["client"], "modify_exit",
+               {"ticker": "AAPL", "stop_price": 97.12345, "target_price": 121.98765, "confirm": True}).json()
+    assert res["ok"], res
+    trade = env["db"].get_trade(tid)
+    assert (trade["stop_price"], trade["target_price"]) == (97.12, 121.99)
+
+
+def test_limit_close_with_many_decimals_is_rounded_before_the_bracket_is_cancelled(env):
+    tid = seed_trade(env)
+    res = post(env["client"], "close_position",
+               {"ticker": "AAPL", "order_type": "limit", "limit_price": 105.12345, "confirm": True}).json()
+    assert res["ok"], res
+    assert env["db"].get_trade(tid)["exit_price"] == 105.12
+
+
+def test_partial_close_rounds_a_stop_stored_with_many_decimals(env):
+    """A trade opened without a readable stop stores one calculated from the average fill price."""
+    tid = seed_trade(env)
+    env["db"].update_trade_levels(tid, stop_price=95.12345)
+    res = post(env["client"], "close_position",
+               {"ticker": "AAPL", "qty": 40, "order_type": "market", "confirm": True}).json()
+    assert res["ok"], res
+    entry = env["db"].get_order(env["db"].get_trade(tid)["entry_order_id"])
+    assert env["broker"].orders[entry["broker_order_id"]].stop_loss == Decimal("95.12")

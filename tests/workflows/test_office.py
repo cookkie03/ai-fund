@@ -1310,7 +1310,7 @@ def test_analyst_reply_is_relayed_to_pm_when_not_addressed(db, broker, env, orde
 def test_stored_legacy_draft_prices_are_rounded_to_cents():
     from decimal import Decimal
 
-    from workflows.cycle_rules import round_to_cents
+    from execution.order_draft import round_to_cents
 
     assert round_to_cents(350.03732650705064) == Decimal("350.04")
     assert round_to_cents("338.505") == Decimal("338.51")
