@@ -26,7 +26,7 @@ import { useDossier, useDossierHistory, useProposals } from "@/features/dossier/
 import { usePositions } from "@/features/portfolio/hooks"
 import { useTimeline } from "@/features/timeline/hooks"
 import { timelineView } from "@/app/timeline/events"
-import { useBars, useCommand, useCycles, useOrders } from "@/lib/runtime/hooks"
+import { useBars, useCommand, useCycles, useOrders, useWatchlist } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { useBridge } from "@/features/bridge/state"
 import { orderFigures, STATUS_LABEL } from "@/lib/orders"
@@ -40,7 +40,7 @@ import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/mark
 import { useUi } from "@/app/ui-state"
 import { PATH } from "@/app/routes"
 
-const SPECIALISTS = ["technical_analyst", "fundamental_analyst", "sentiment_analyst", "market_analyst", "risk_manager"]
+const SPECIALISTS = ["technical_analyst", "fundamental_analyst", "sentiment_analyst", "market_analyst", "risk_analyst"]
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? "—" : `${(f * 100).toFixed(d)}%`)
 
 /** Instrument — everything we know and decide about one instrument, updated in real time (DECISIONS §12). */
@@ -56,6 +56,7 @@ export function InstrumentPage() {
   const proposals = useProposals({ ticker: symbol, status: "pending" })
   const cycles = useCycles(symbol)
   const orders = useOrders()
+  const watchlist = useWatchlist()
   const timelineQ = useTimeline({ ticker: symbol })
   const bars = useBars(symbol, "1d", 5)
   const [tab, setTab] = useState("overview")
@@ -71,6 +72,9 @@ export function InstrumentPage() {
 
   const d = okData(dossierQ.data)
   const pos = (sourced(positions.data) ?? []).find((p) => p.ticker === symbol) ?? null
+  // Say only what was read: an unread position is not "not in portfolio", and the watchlist is checked.
+  const onWatchlist = watchlist.data?.some((w) => w.ticker === symbol)
+  const notHeld = positions.isPending ? "Loading…" : !sourced(positions.data) ? "Position not available" : onWatchlist ? "Not in portfolio · on the watchlist" : "Not in portfolio"
   const proposal = (okData(proposals.data) ?? [])[0] ?? null
   const running = (cycles.data ?? []).find((c) => !c.closed_ts) ?? null
   const b = bars.data ?? []
@@ -182,7 +186,7 @@ export function InstrumentPage() {
 
         <aside className="flex w-full shrink-0 flex-col gap-4 lg:sticky lg:top-0 lg:w-80">
           <Card size="sm">
-            <CardHeader><CardTitle>Position</CardTitle><CardDescription>{pos ? `${fmtQty(pos.qty)} shares · ${pct(pos.weight)} of value` : "Not in portfolio · on the watchlist"}</CardDescription></CardHeader>
+            <CardHeader><CardTitle>Position</CardTitle><CardDescription>{pos ? `${fmtQty(pos.qty)} shares · ${pct(pos.weight)} of value` : notHeld}</CardDescription></CardHeader>
             {pos && <CardContent><dl className="grid grid-cols-2 gap-3 text-sm tabular-nums"><div><dt className="text-xs text-muted-foreground">Value</dt><dd className="font-medium">{pos.market_value != null ? money(pos.market_value) : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">P&L</dt><dd>{pos.unrealized_pnl != null ? <Delta value={pos.unrealized_pnl} kind="amount" /> : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Stop</dt><dd className="font-medium">{pos.stop_price != null ? `$${fmtPrice(pos.stop_price)}` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Target</dt><dd className="font-medium">{pos.target_price != null ? `$${fmtPrice(pos.target_price)}` : "—"}</dd></div></dl></CardContent>}
             <CardFooter className="grid grid-cols-3 gap-2">
               <Button variant="outline" size="sm" onClick={() => setOrder(true)}>New order</Button>
