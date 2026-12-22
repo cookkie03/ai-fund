@@ -61,7 +61,7 @@ class ScriptedOffice:
     def reply(self, agent: AgentSpec, chat_context: list[ChatMessage], tools: Sequence[ToolSpec], turn: int) -> StepResult:
         """Reply as ``agent`` would, after a short pause so that the browser can watch it work."""
         time.sleep(self.step_seconds)
-        cycle = self._cycle_of(chat_context)
+        cycle = self._cycle_of(agent)
         ticker = cycle["ticker"]
         after_tools = chat_context[-1].role == "tool"
         if agent.name.startswith("ticker:"):
@@ -75,9 +75,9 @@ class ScriptedOffice:
         calls.append(("write_analysis", {"ticker": ticker, "section_text": f"Synthetic {agent.name} view on {ticker}."}))
         return self._reply(calls, None, done=False)
 
-    def _cycle_of(self, chat_context: list[ChatMessage]) -> dict[str, Any]:
-        header = next(m.content for m in chat_context if "Cycle #" in m.content)  # "... Cycle #12 on ticker NVDA. ..."
-        return self.db.get_cycle(int(header.split("Cycle #")[1].split(" ")[0]))
+    def _cycle_of(self, agent: AgentSpec) -> dict[str, Any]:
+        header = agent.system_prompt.split("Cycle #")[1]  # "... Cycle #12 on ticker NVDA. ..."
+        return self.db.get_cycle(int(header.split(" ")[0]))
 
     def _desk_calls(self, cycle: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
         ticker = cycle["ticker"]
@@ -161,9 +161,10 @@ def create_e2e_app(data_dir: Path, step_seconds: float = 0.3, empty: bool = Fals
     """The cockpit host with one synthetic account, its data under ``data_dir``."""
     store = ControlStore(data_dir)
     if not store.list_accounts():
+        # The folder is made after the account: an id whose folder exists is never given out again.
         path = account_db_path("acc_1", data_dir)
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
         account = store.create_account(ACCOUNT_NAME, "alpaca", "https://broker.invalid", str(path))
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         store.set_secret(account.id, SECRET_KIND_BROKER, "api_key", "synthetic")
         store.set_secret(account.id, SECRET_KIND_BROKER, "secret_key", "synthetic")
         store.upsert_llm_endpoint(account.id, "synthetic", "https://model.invalid", "scripted", is_default=True)

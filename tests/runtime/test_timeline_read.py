@@ -86,3 +86,22 @@ def test_filters_by_ticker_and_agent(tmp_path):
     nvda = rt.read.timeline(ticker="nvda")
     assert [item["ticker"] for item in nvda["planned"] + nvda["past"]] == ["NVDA", "NVDA"]
     assert rt.read.timeline(agent="technical_analyst")["planned"] == []
+
+
+def test_an_order_carries_the_reason_of_the_proposal_it_comes_from(tmp_path):
+    rt = _runtime(tmp_path)
+    db = rt.office.db
+    proposal = db.connection.execute(
+        "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason) "
+        "VALUES ('NVDA', 'ticker:NVDA', 'accepted', 'buy', 0.7, ?, 'Trend intact')",
+        (_iso(NOW),),
+    ).lastrowid
+    order = db.insert_order(
+        ticker="NVDA", side="buy", draft={}, draft_hash="h", approval_status="pending",
+        client_order_id="test-order", status="queued", proposal_id=proposal,
+    )
+    rt.event_log.append("order.created", f"order:{order}", {"order_id": order, "ticker": "NVDA"}, "office")
+
+    (past,) = rt.read.timeline()["past"]
+
+    assert past["reason"] == "Trend intact"

@@ -44,7 +44,7 @@ function pastEvent(e: PastEvent): TimelineEvent | null {
     case "proposal.decided":
       return { ...base, kind: "decision", title: `Proposal${on} ${e.status ?? "decided"}`, detail: e.reason ?? undefined, actor: e.actor ?? undefined }
     case "order.created":
-      return { ...base, kind: "order", highlight: true, title: `${side(e.side)}${on ? ` ${e.ticker}` : ""}: order #${e.order_id ?? "?"} created` }
+      return { ...base, kind: "order", highlight: true, title: `${side(e.side)}${on ? ` ${e.ticker}` : ""}: order #${e.order_id ?? "?"} created`, detail: e.reason ?? undefined }
     case "order.approved":
       return { ...base, kind: "order", highlight: true, title: `Order #${e.order_id ?? "?"}${on} approved`, status: { label: "Approved", tone: "success" } }
     case "order.rejected":

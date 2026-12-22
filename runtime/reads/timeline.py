@@ -97,7 +97,9 @@ def _past_events(conn: Any, ticker: str | None, agent: str | None, limit: int) -
             LEFT JOIN orders o ON o.id = json_extract(e.payload, '$.order_id')
             LEFT JOIN scheduled_tasks t
                 ON e.type = 'task.delivered' AND t.id = CAST(json_extract(e.payload, '$.task_id') AS INTEGER)
-            LEFT JOIN proposals p ON e.type LIKE 'proposal.%' AND p.id = json_extract(e.payload, '$.id')
+            -- proposal events name their proposal; order events reach it through the order (#99)
+            LEFT JOIN proposals p
+                ON p.id = CASE WHEN e.type LIKE 'proposal.%' THEN json_extract(e.payload, '$.id') ELSE o.proposal_id END
             WHERE e.type IN ({marks})
         )
         WHERE (? IS NULL OR ticker = ?) AND (? IS NULL OR agent = ?)
