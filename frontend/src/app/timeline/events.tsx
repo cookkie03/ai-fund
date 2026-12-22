@@ -1,0 +1,99 @@
+import { Link } from "react-router-dom"
+import type { TimelineEvent, TimelineRule } from "@/ds/blocks/timeline"
+import { resolveActor } from "@/ds/identity/agent-avatar"
+import type { ArmedRule, PastEvent, PlannedItem, TimelineRead } from "@/features/timeline/api"
+import { num, str } from "@/lib/runtime/contract-read"
+import { isSymbol, parseTs } from "@/lib/format"
+import { STATUS_LABEL } from "@/lib/orders"
+import { instrumentPath, settingsPath } from "@/app/routes"
+
+/** Who put a task in the queue, in the words of the source filter (DECISIONS AG4). */
+const SOURCE: Record<string, { group: string; label: string }> = {
+  agent: { group: "Agents", label: "Scheduled by an agent" },
+  market_message: { group: "Agents", label: "Message from the Market Analyst" },
+  alert_price: { group: "Rules", label: "Price alert" },
+  alert_earnings: { group: "Rules", label: "Earnings alert" },
+  alert_calendar: { group: "Rules", label: "Macro alert" },
+  fixed_base: { group: "Schedule", label: "Fixed schedule" },
+  recovery: { group: "Schedule", label: "Restarted after an interruption" },
+  manual: { group: "You", label: "Added by you" },
+}
+const OUTCOME: Record<string, string> = { accepted: "Order accepted", deferred: "Deferred by the Portfolio Manager", auto_deferred: "Closed without a trade", interrupted: "Interrupted" }
+const EXIT: Record<string, string> = { tp: "Target reached", sl: "Stop hit", pm_sell: "Sold", expired: "Expired", reconciled_unknown: "Found closed at the broker" }
+
+/** The instrument an item is about. The Market Analyst's tasks are about a theme ("Macro"), not an instrument. */
+function tagOf({ ticker, agent, source }: PastEvent | PlannedItem) {
+  if (!ticker || !isSymbol(ticker) || agent === "market_analyst" || source === "alert_calendar") return undefined
+  return { label: ticker, link: <Link to={instrumentPath(ticker)} /> }
+}
+const side = (s: string | null) => (s === "sell" ? "Sell" : s === "buy" ? "Buy" : "Order")
+
+function pastEvent(e: PastEvent): TimelineEvent | null {
+  const ts = parseTs(e.ts)
+  if (ts === null) return null
+  const on = e.ticker ? ` on ${e.ticker}` : ""
+  const base = { id: `e${e.id}`, ts, tag: tagOf(e) }
+  const src = e.source ? SOURCE[e.source] : undefined
+  switch (e.type) {
+    case "task.delivered":
+      return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: e.reason ?? `Task${on}`, detail: src?.label, source: src?.group, actor: e.agent ?? undefined, status: { label: "Delivered", tone: "outline" } }
+    case "cycle.closed":
+      return { ...base, kind: "analysis", title: `Analysis #${e.cycle_id ?? "?"}${on}`, detail: e.status ? OUTCOME[e.status] ?? e.status : undefined, status: e.status === "interrupted" ? { label: "Interrupted", tone: "warning" } : undefined }
+    case "proposal.submitted":
+      return { ...base, kind: "decision", title: `Proposal${on}`, detail: e.reason ?? undefined, actor: e.actor ?? undefined }
+    case "proposal.decided":
+      return { ...base, kind: "decision", title: `Proposal${on} ${e.status ?? "decided"}`, detail: e.reason ?? undefined, actor: e.actor ?? undefined }
+    case "order.created":
+      return { ...base, kind: "order", highlight: true, title: `${side(e.side)}${on ? ` ${e.ticker}` : ""}: order #${e.order_id ?? "?"} created` }
+    case "order.approved":
+      return { ...base, kind: "order", highlight: true, title: `Order #${e.order_id ?? "?"}${on} approved`, status: { label: "Approved", tone: "success" } }
+    case "order.rejected":
+      return { ...base, kind: "order", highlight: true, title: `Order #${e.order_id ?? "?"}${on} rejected`, detail: e.reason ?? undefined, status: { label: "Rejected", tone: "destructive" } }
+    case "order.status_changed":
+      return { ...base, kind: "order", highlight: true, title: `Order #${e.order_id ?? "?"}${on}`, status: e.status ? { label: STATUS_LABEL[e.status] ?? e.status, tone: e.status === "filled" ? "success" : "outline" } : undefined }
+    case "trade.opened":
+      return { ...base, kind: "order", highlight: true, title: `Position${on} opened` }
+    case "trade.reduced":
+      return { ...base, kind: "order", highlight: true, title: `Position${on} reduced` }
+    case "trade.closed":
+      return { ...base, kind: "order", highlight: true, title: `Position${on} closed`, detail: e.status ? EXIT[e.status] ?? e.status : undefined }
+    case "halt.changed":
+      return { ...base, kind: "system", title: e.halted === null ? "Trading state changed" : e.halted ? "Trading halted" : "Trading resumed", detail: e.reason ?? undefined, status: e.halted ? { label: "Halted", tone: "destructive" } : undefined }
+    case "runtime.started":
+      return { ...base, kind: "system", title: "Runtime started" }
+    case "runtime.stopped":
+      return { ...base, kind: "system", title: "Runtime stopped" }
+    default:
+      return null
+  }
+}
+
+function plannedEvent(p: PlannedItem, now: number): TimelineEvent | null {
+  const ts = parseTs(p.ts)
+  if (ts === null) return null
+  const base = { id: p.id, ts, planned: true, tag: tagOf(p) }
+  if (p.type !== "task") return { ...base, kind: "market", title: p.reason ?? "Market event", detail: p.type === "earnings" ? "Earnings date" : "Macro release", source: "Calendar" }
+  const src = p.source ? SOURCE[p.source] : undefined
+  const status = p.attempts > 0 ? { label: `Retry ${p.attempts}`, tone: "warning" as const } : ts <= now ? { label: "Due, waiting to start", tone: "warning" as const } : { label: "Queued", tone: "outline" as const }
+  return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: p.reason ?? "Task", detail: [src?.label, p.agent ? `for the ${resolveActor(p.agent).name}` : null].filter(Boolean).join(", "), source: src?.group, actor: p.agent ?? undefined, status }
+}
+
+const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`)
+
+function rule(r: ArmedRule): TimelineRule {
+  const s = r.settings
+  const n = (key: string) => num(s[key]) ?? "?"
+  const on = s.enabled === true
+  const link = <Link to={settingsPath("alerts")} />
+  if (r.kind === "price")
+    return { id: r.kind, title: "Price alert", on, tickers: r.tickers, link, condition: `At each bar close in market hours: a move of ${n("atr_k")}× ATR, volume ${n("volume_multiplier")}× the usual, an opening gap of ${n("gap_g")}× ATR, or a price within ${n("level_distance_d")}× ATR of entry, stop or target.` }
+  if (r.kind === "earnings") return { id: r.kind, title: "Earnings alert", on, tickers: r.tickers, link, condition: `A held company reports within ${n("window_days")} trading days.` }
+  const words = (str(s.keywords) ?? "").split(",").map((w) => w.trim()).filter(Boolean)
+  return { id: r.kind, title: "Macro alert", on, tickers: [], link, condition: `${n("lead_minutes")} minutes before a release in ${str(s.countries) ?? "any country"} that names ${and(words) || "anything"}. It joins the queue once the calendar publishes the date.` }
+}
+
+/** The Runtime's timeline as the shared Timeline block draws it. */
+export function timelineView(read: TimelineRead, now: number): { events: TimelineEvent[]; rules: TimelineRule[] } {
+  const events = [...read.planned.map((p) => plannedEvent(p, now)), ...read.past.map(pastEvent)].filter((e): e is TimelineEvent => !!e)
+  return { events, rules: read.armed.map(rule) }
+}

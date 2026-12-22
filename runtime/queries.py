@@ -22,6 +22,7 @@ from runtime.reads.office import OfficeReads
 from runtime.reads.portfolio import PortfolioReads
 from runtime.reads.settings import SettingsReads
 from runtime.reads.tickers import TickerReads
+from runtime.reads.timeline import TimelineReads
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
@@ -39,6 +40,7 @@ class ReadModel(
     NewsReads,
     BridgeReads,
     BriefingReads,
+    TimelineReads,
 ):
     """Read-only view over the Office SQLite database."""
 
