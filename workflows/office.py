@@ -21,7 +21,6 @@ from scheduling.tasks import (
     ensure_next_check_task,
     make_external_alert_task,
     merge_tasks,
-    record_task_failure,
     translate_task,
 )
 from storage.office_db import OfficeDB
@@ -31,7 +30,7 @@ from workflows.cycle import CycleRunner
 from workflows.market_analyst_activation import MarketAnalystActivationMixin
 from workflows.office_maintenance import OfficeMaintenanceMixin
 from workflows.pm_context import PmContextMixin
-from workflows.task_rows import log_task_failure, row_to_scheduled_task
+from workflows.task_rows import log_task_failure, record_delivery_failure, row_to_scheduled_task
 from workflows.trade_review import TradeReviewMixin
 
 logger = logging.getLogger(__name__)
@@ -192,18 +191,20 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
             if active_cycle is not None:
                 cycle_id = active_cycle["id"]
                 prompt_text = translate_task(task)
-                for recipient in ("portfolio_manager", f"ticker:{ticker}"):
-                    c_id = self.db.get_or_create_chat(recipient, ticker)
-                    self.db.append_message(
-                        chat_id=c_id,
-                        author="system",
-                        text=f"[New task during open cycle]\n{prompt_text}",
-                        kind="original",
-                        cycle_id=cycle_id,
-                        ts=now_iso,
-                    )
-                if task.task_id:
-                    self.db.mark_scheduled_task(int(task.task_id), status="delivered")
+                # All or nothing: a delivery that fails halfway is retried and must not repeat a message.
+                with self.db.transaction():
+                    for recipient in ("portfolio_manager", f"ticker:{ticker}"):
+                        c_id = self.db.get_or_create_chat(recipient, ticker)
+                        self.db.append_message(
+                            chat_id=c_id,
+                            author="system",
+                            text=f"[New task during open cycle]\n{prompt_text}",
+                            kind="original",
+                            cycle_id=cycle_id,
+                            ts=now_iso,
+                        )
+                    if task.task_id:
+                        self.db.mark_scheduled_task(int(task.task_id), status="delivered")
                 return cycle_id
 
             # Open a new cycle and hand it to the worker pool (non-blocking).
@@ -215,16 +216,15 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
             )
             self._active_cycles_by_ticker[ticker] = cycle_id
 
-        if self.event_log is not None:
-            self.event_log.append(
-                type="cycle.opened",
-                subject=f"cycle:{cycle_id}",
-                payload={"cycle_id": cycle_id, "ticker": ticker},
-                actor="office",
-            )
-
         # Run the cycle body on the persistent worker pool; do not await unless asked.
         try:
+            if self.event_log is not None:
+                self.event_log.append(
+                    type="cycle.opened",
+                    subject=f"cycle:{cycle_id}",
+                    payload={"cycle_id": cycle_id, "ticker": ticker},
+                    actor="office",
+                )
             future = self._executor.submit(self._run_cycle, task, ticker, cycle_id, now_iso)
         except Exception:
             # A cycle row that was opened but never handed to a worker must not stay open.
@@ -326,7 +326,8 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
         `free = max_parallel - <cycles currently running>`. Each started cycle runs on
         the persistent worker pool and is NOT awaited here, so this method returns
         quickly. Tasks for a ticker that already has a running cycle are appended to
-        that cycle and consume no slot. Delivery errors use record_task_failure / backoff.
+        that cycle and consume no slot. A failed delivery is retried later, a limited number
+        of times (record_delivery_failure).
         """
         if self.halt.is_halted():
             return []
@@ -368,17 +369,8 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
             try:
                 res = self.deliver(task, wait=False)
             except Exception as exc:
-                logger.error(f"Failed delivering task {task.task_id}: {exc}")
-                failed_task = record_task_failure(task, now_dt)
-                next_iso = (
-                    failed_task.next_attempt_not_before.isoformat().replace("+00:00", "Z")
-                    if failed_task.next_attempt_not_before
-                    else None
-                )
-                if task.task_id:
-                    self.db.mark_scheduled_task(
-                        int(task.task_id), status="failed", next_attempt_ts=next_iso
-                    )
+                logger.exception("Failed delivering task %s", task.task_id)
+                record_delivery_failure(self.db, task, exc, now_dt)
                 continue
 
             if active_cycle is None:
