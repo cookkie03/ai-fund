@@ -52,3 +52,5 @@ Quindi il *substrato dati* esiste; manca il **layer di recupero/sintesi** sopra.
 
 ## Stato
 **Aperto / da discutere.** Card in [[artifacts/project-board]]; decisione aperta in [[system/foundation/decision-log]]. Prerequisito comodo: la **deduplicazione DB** (anch'essa da fare) per una memoria pulita.
+
+> Lezioni dai trade chiusi, all'inizio del ciclo e su richiesta (issue #25): [[system/quant/trade-reviews]].

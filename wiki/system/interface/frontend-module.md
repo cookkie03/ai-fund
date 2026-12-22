@@ -207,3 +207,5 @@ Una UI TypeScript futura deve poter riusare gli stessi contratti:
 - o tramite un service layer condiviso.
 
 La scelta tecnica si decide quando la dashboard diventa prodotto, non nel primo harness.
+
+> App native macOS e iOS (issue #77): idea futura, dopo la PWA → [[system/interface/native-apple-apps]].
