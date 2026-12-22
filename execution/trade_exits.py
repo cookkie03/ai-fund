@@ -253,10 +253,7 @@ class TradeExitsMixin:
             self.broker.modify_stop(broker_order_id, res.state.stop)
         except Exception as exc:
             logger.warning("Trailing stop of %s to %s failed at the broker: %s", sym, res.state.stop, exc)
-            self.db.insert_order_event(
-                order_id, "modify_stop_failed",
-                {"new_stop": str(res.state.stop), "price": str(price_dec), "error": str(exc)},
-            )
+            self._record_stop_failure(order_id, trade_id, sym, res.state.stop, price_dec, str(exc))
             return None
 
         self._trailing_states[sym] = res.state
@@ -282,6 +279,34 @@ class TradeExitsMixin:
                 )
                 self._emit_position_changed(sym, trade_id, "trailing_stop")
         return res
+
+    def _record_stop_failure(
+        self, order_id: int, trade_id: int | None, ticker: str, stop: Decimal, price: Decimal, error: str
+    ) -> None:
+        """Record a stop the broker did not move, without repeating it at every sync; tell the user if it goes on."""
+        failures = self.db.connection.execute(
+            "SELECT event, detail_json FROM order_events WHERE order_id = ? "
+            "AND event IN ('modify_stop_failed', 'modify_stop_reported') "
+            "AND id > (SELECT COALESCE(MAX(id), 0) FROM order_events WHERE order_id = ? AND event = 'modify_stop') "
+            "ORDER BY id",
+            (order_id, order_id),
+        ).fetchall()
+        details = [json.loads(row["detail_json"]) for row in failures if row["event"] == "modify_stop_failed"]
+        if not details or (details[-1]["new_stop"], details[-1]["error"]) != (str(stop), error):
+            self.db.insert_order_event(
+                order_id, "modify_stop_failed", {"new_stop": str(stop), "price": str(price), "error": error}
+            )
+        # The first failure is only a delay: the next sync tries again.
+        if details and not any(row["event"] == "modify_stop_reported" for row in failures):
+            trade = self.db.get_trade(trade_id) if trade_id is not None else None
+            current = trade["stop_price"] if trade else "unknown"
+            with self.db.transaction():
+                self.db.insert_order_event(order_id, "modify_stop_reported", {"new_stop": str(stop)})
+                self.db.add_inbox(
+                    "stop_not_moved",
+                    f"The stop of {ticker} should rise to {stop}, but the broker keeps refusing or not answering: "
+                    f"it stays at {current}. The engine keeps trying. Last error: {error}",
+                )
 
     def get_trailing_state(self, ticker: str) -> TrailingState | None:
         """Get active trailing state for a ticker."""

@@ -195,13 +195,20 @@ def _dec_or_none(value: Any) -> Any:
     return Decimal(str(value)) if value is not None else None
 
 
+def _price_or_none(value: Any) -> Any:
+    """A price typed by the user, in cents: the broker refuses more decimals."""
+    from execution.order_draft import round_to_cents
+
+    return round_to_cents(value) if value is not None else None
+
+
 def handle_close_position(ctx: RuntimeContext, cmd: ClosePosition, actor: str) -> CommandResult:
     trade, price = _open_trade_and_price(ctx, cmd.ticker)
     if trade is None:
         return CommandResult(ok=False, reasons=[f"No open position on {cmd.ticker.upper()}"])
     exits = _position_exits(ctx)
     gate_ctx = ctx.office.build_risk_gate_context()
-    qty, limit = _dec_or_none(cmd.qty), _dec_or_none(cmd.limit_price)
+    qty, limit = _dec_or_none(cmd.qty), _price_or_none(cmd.limit_price)
     if cmd.dry_run:
         preview = exits.preview_close(trade, qty, cmd.order_type, limit, price, gate_ctx)
         if ctx.office.halt.is_halted():
@@ -218,7 +225,7 @@ def handle_modify_exit(ctx: RuntimeContext, cmd: ModifyExit, actor: str) -> Comm
         return CommandResult(ok=False, reasons=[f"No open position on {cmd.ticker.upper()}"])
     exits = _position_exits(ctx)
     gate_ctx = ctx.office.build_risk_gate_context()
-    stop, target = _dec_or_none(cmd.stop_price), _dec_or_none(cmd.target_price)
+    stop, target = _price_or_none(cmd.stop_price), _price_or_none(cmd.target_price)
     if cmd.dry_run:
         preview = exits.preview_modify(trade, stop, target, price, gate_ctx)
         return CommandResult(ok=True, data={"dry_run": True, **preview})

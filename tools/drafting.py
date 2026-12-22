@@ -284,6 +284,7 @@ class DraftingMixin:
                 "risk_reward": float(draft.risk_reward) if draft.risk_reward is not None else None,
                 "risk_amount": float(draft.risk_amount) if draft.risk_amount is not None else None,
                 "notional": float(draft.notional),
+                "atr": float(draft.atr) if draft.atr is not None else None,
                 "draft_hash": draft.draft_hash,
             }
         except (DraftNotViable, ValueError):
