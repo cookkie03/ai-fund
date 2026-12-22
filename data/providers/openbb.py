@@ -63,7 +63,9 @@ class OpenBBProvider(OpenBBMacroMixin):
         provider: str = "yfinance",
         credentials: Mapping[str, str] | None = None,
         symbol_resolver: SymbolResolver | None = None,
+        fx_provider: str = "yfinance",
     ) -> None:
+        self._fx_provider = fx_provider  # FX rates ride along with the macro series, from their own vendor
         self._client = client if client is not None else _load_openbb_client()
         self._clock = clock
         # ``credentials``: OpenBB keys of the account, applied on every call.
