@@ -123,7 +123,7 @@ function Workstation({ member, x, y }: { member: Member; x: number; y: number })
   const state = status ? STATE[status] : "State not available"
   const [lampX, lampY] = project(x + width - 0.2, y + 0.3, 0.75)
   return (
-    <Link to={agentPath(member.name)} aria-label={`${labelOf(member)}: ${member.now ?? state}`} className="group outline-none">
+    <Link to={agentPath(member.name)} aria-label={`${labelOf(member)}: ${member.now ?? state}`} className={cn("group outline-none", !status && "opacity-40")}>
       <title>{`${labelOf(member)} · ${member.now ?? state}`}</title>
       {lead && <polygon points={polygon(project(x - 0.4, y - 0.4), project(x + 2.7, y - 0.4), project(x + 2.7, y + 2.3), project(x - 0.4, y + 2.3))} fill="var(--rug)" />}
       <polygon points={polygon(project(x - 0.15, y - 0.1), project(x + width + 0.2, y - 0.1), project(x + width + 0.2, y + 1.9), project(x - 0.15, y + 1.9))} className="fill-[var(--ink)] opacity-0 transition-opacity group-hover:opacity-10 group-focus-visible:opacity-20" />
@@ -212,7 +212,7 @@ export function OfficeScene({ members }: { members: Member[] }) {
           {byDistance.map((d) => <NamePlate key={d.member.name} {...d} />)}
         </svg>
       </div>
-      <figcaption className="text-center text-sm text-muted-foreground">Lit screen: working. Amber lamp: waiting. Empty chair: idle. Choose a desk to open its agent.</figcaption>
+      <figcaption className="text-center text-sm text-muted-foreground">Lit screen: working. Amber lamp: waiting. Empty chair: idle.{staff.some((m) => !m.status) && " Faded desk: state not available."} Choose a desk to open its agent.</figcaption>
     </figure>
   )
 }
