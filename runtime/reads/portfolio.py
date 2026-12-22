@@ -7,6 +7,7 @@ import logging
 import sqlite3
 from typing import TYPE_CHECKING, Any
 
+from analysis.trade_results import trade_pnl, trade_r_multiple
 from execution.order_draft import parse_draft_json
 from execution.risk_limits import (
     BOUNDS,
@@ -369,7 +370,7 @@ class PortfolioReads:
     def _trade_extras(conn: sqlite3.Connection, r: sqlite3.Row) -> dict[str, Any]:
         keys = r.keys()
         closed = r["closed_ts"] is not None
-        pnl = portfolio.trade_pnl(r) if closed and "realized_pnl" in keys else None
+        pnl = trade_pnl(r) if closed and "realized_pnl" in keys else None
         opened = portfolio._parse(r["opened_ts"])
         end = portfolio._parse(r["closed_ts"]) if closed else None
         stop, target = portfolio.trade_levels(conn, r)
@@ -377,7 +378,7 @@ class PortfolioReads:
         done = float(r["closed_qty"] or 0.0) if "closed_qty" in keys else 0.0
         return {
             "pnl": pnl,
-            "r_multiple": portfolio.trade_r_multiple(r, pnl) if closed else None,
+            "r_multiple": trade_r_multiple(r, pnl) if closed else None,
             "duration_s": (end - opened).total_seconds() if opened and end else None,
             "proposed_by": r["proposed_by"] if "proposed_by" in keys else None,
             "stop_price": stop,

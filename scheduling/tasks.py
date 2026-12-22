@@ -29,6 +29,7 @@ class TaskSource(StrEnum):
     MANUAL = "manual"
     FIXED_BASE = "fixed_base"
     RECOVERY = "recovery"
+    TRADE_REVIEW = "trade_review"
 
 
 @dataclass(frozen=True)
@@ -208,6 +209,7 @@ _SOURCE_LABELS: dict[TaskSource, str] = {
     TaskSource.MANUAL: "Manual Request",
     TaskSource.FIXED_BASE: "Fixed Base Activation",
     TaskSource.RECOVERY: "Recovery after interruption",
+    TaskSource.TRADE_REVIEW: "Trade Review",
 }
 
 

@@ -8,13 +8,12 @@ from datetime import datetime
 from typing import Any
 
 from analysis.portfolio_metrics import TradeStat, compute_performance, period_start
+from analysis.trade_results import trade_pnl, trade_r_multiple
 from runtime.portfolio import (
     UNKNOWN_SECTOR,
     iso,
     open_positions,
     sector_map,
-    trade_pnl,
-    trade_r_multiple,
 )
 
 

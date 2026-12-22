@@ -13,6 +13,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
+from analysis.trade_results import trade_pnl
 from execution.order_draft import parse_draft_json
 
 UNKNOWN_SECTOR = "Unknown"
@@ -217,23 +218,6 @@ def current_price(conn: sqlite3.Connection, ticker: str) -> float | None:
 
 def _day_start(now: datetime) -> datetime:
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
-
-
-def trade_pnl(t: sqlite3.Row) -> float | None:
-    """Realized PnL of a closed trade (partials included); fallback for earlier rows."""
-    if t["realized_pnl"] is not None:
-        return float(t["realized_pnl"])
-    if t["exit_price"] is None:
-        return None
-    return (float(t["exit_price"]) - float(t["entry_price"])) * float(t["qty"])
-
-
-def trade_r_multiple(t: sqlite3.Row, pnl: float | None) -> float | None:
-    stop = t["initial_stop"] if "initial_stop" in t.keys() else None
-    if pnl is None or stop is None:
-        return None
-    risk = (float(t["entry_price"]) - float(stop)) * float(t["qty"])
-    return pnl / risk if risk > 0 else None
 
 
 def _partials(t: sqlite3.Row) -> list[tuple[str, float]]:

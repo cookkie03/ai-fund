@@ -660,4 +660,23 @@ MIGRATIONS: list[tuple[int, str, str]] = [
                          FROM events WHERE type = 'proposal.decided');
         """,
     ),
+    (
+        18,
+        "018_trade_reviews",
+        # Rows are only added. The exit, the profit and the duration are not copied here: they are in `trades`.
+        """
+        CREATE TABLE trade_reviews (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            trade_id INTEGER NOT NULL REFERENCES trades(id),
+            author TEXT NOT NULL,
+            version INTEGER NOT NULL,
+            ts TEXT NOT NULL,
+            decision_quality TEXT NOT NULL CHECK (decision_quality IN ('good', 'mixed', 'poor', 'not_assessable')),
+            reasoning TEXT NOT NULL,
+            lesson TEXT CHECK (LENGTH(lesson) <= 300),
+            evidence_json TEXT NOT NULL,
+            UNIQUE (trade_id, author, version)
+        );
+        """,
+    ),
 ]

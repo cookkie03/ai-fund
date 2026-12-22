@@ -23,6 +23,7 @@ from storage.office.cycles import CyclesMixin
 from storage.office.logs import LogsMixin
 from storage.office.news import NewsMixin
 from storage.office.orders import OrdersMixin
+from storage.office.reviews import ReviewsMixin
 from storage.office.tickers import TickersMixin
 from storage.office.versions import VersionsMixin
 from storage.timestamps import utc_now_iso
@@ -42,6 +43,7 @@ class OfficeDB(
     CyclesMixin,
     TickersMixin,
     OrdersMixin,
+    ReviewsMixin,
     VersionsMixin,
     LogsMixin,
     NewsMixin,

@@ -32,11 +32,12 @@ from workflows.market_analyst_activation import MarketAnalystActivationMixin
 from workflows.office_maintenance import OfficeMaintenanceMixin
 from workflows.pm_context import PmContextMixin
 from workflows.task_rows import log_task_failure, row_to_scheduled_task
+from workflows.trade_review import TradeReviewMixin
 
 logger = logging.getLogger(__name__)
 
 
-class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixin):
+class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixin, TradeReviewMixin):
     """The Agent Office engine coordinating triggers, cycles, and agents."""
 
     def __init__(
@@ -162,6 +163,14 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
                 payload={"task_id": task.task_id, "chat": task.chat, "agent": task.agent},
                 actor="office",
             )
+
+        if task.source == TaskSource.TRADE_REVIEW:
+            # Marked first: a review that fails puts its own task back in the queue.
+            self.db.mark_scheduled_task(int(task.task_id), status="delivered")
+            future = self._executor.submit(self._run_trade_review, task)
+            if wait:
+                future.result()
+            return "trade_review_started"
 
         # If Market Analyst activation outside cycles
         if self._is_market_analyst(task.agent):

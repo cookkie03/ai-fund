@@ -19,7 +19,7 @@ confidence: medium
 
 # Storico e autovalutazione dei trade
 
-> Specifica della issue #25. **Il passo 1 (#99) è in `main` dal 2026-12-22; gli altri no.** Le scelte di Luca sono in «Deciso»; il resto è proposta.
+> Specifica della issue #25. **Stato 2026-12-22: passi 1 e 2 implementati** (#99, `workflows/trade_review.py`, migrazioni 017 e 018); mancano 3 e 4. Le scelte di Luca sono in «Deciso».
 
 ## Deciso da Luca (2026-12-22)
 
@@ -73,9 +73,9 @@ proposta ──▶ ordine ──▶ trade chiuso ──▶ fatti (codice) ──
 
 - La chiusura **completa** del trade mette in coda un'attività per l'agente del ticker. Le chiusure parziali no.
 - È una chiamata breve con un contesto nuovo, non un ciclo di analisi. Non può creare ordini né proposte.
-- Se fallisce o il budget è finito, si riprova come per le altre attività. Il trade resta «da valutare», visibile nel cockpit, e il lavoro dell'ufficio continua.
+- Se fallisce o il budget è finito, si riprova: dopo 1 minuto, 2, 4… fino a una volta al giorno. Il trade resta «da valutare», visibile nel cockpit, e il lavoro dell'ufficio continua.
 - Dopo un riavvio, i trade chiusi senza valutazione tornano in coda: il vincolo di unicità evita i doppioni.
-- Se l'uscita è `reconciled_unknown` o manca il prezzo, il giudizio è `not_assessable`. Non si stima nulla.
+- Se l'uscita è `reconciled_unknown` o manca il prezzo, oppure non c'è né tesi né proposta di prima dell'ingresso, il giudizio è `not_assessable`: lo scrive il codice, senza chiamare il modello. Non si stima nulla.
 
 ## Contro il «senno di poi»
 
