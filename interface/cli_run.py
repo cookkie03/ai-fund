@@ -26,7 +26,11 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
     from runtime.http import create_app
 
     host = getattr(args, "host", None) or env_value(env_names.API_HOST, default=DEFAULT_API_HOST)
-    port = int(getattr(args, "port", None) or env_value(env_names.API_PORT, default=str(DEFAULT_API_PORT)))
+    port_text = str(getattr(args, "port", None) or env_value(env_names.API_PORT, default=str(DEFAULT_API_PORT)))
+    if not port_text.isdecimal() or not 1 <= int(port_text) <= 65535:
+        out.write(f"Error: the API port must be a number between 1 and 65535, not {port_text!r}\n")
+        return 1
+    port = int(port_text)
     token = getattr(args, "token", None) or env_value(env_names.API_TOKEN) or read_internal_token()
 
     # Backwards-compatible single-runtime path (used by the CLI test hook).

@@ -149,17 +149,17 @@ class ControlStore(ControlSecretsMixin):
 
     # -- accounts ---------------------------------------------------------
 
-    def _next_account_id(self, conn: sqlite3.Connection) -> str:
-        max_n = 0
-        for row in conn.execute("SELECT id FROM accounts WHERE id LIKE ?", (ACCOUNT_ID_PREFIX + "%",)):
-            rid = row["id"]
-            try:
-                n = int(rid[len(ACCOUNT_ID_PREFIX):])
-            except (ValueError, TypeError):
-                continue
-            if n > max_n:
-                max_n = n
-        return f"{ACCOUNT_ID_PREFIX}{max_n + 1}"
+    def next_account_id(self) -> str:
+        """The first unused id after the highest one, for example ``acc_3``.
+
+        Deleting an account keeps its folder on disk: skip it, or a new account would open
+        the orders and trades of the deleted one.
+        """
+        numbers = [int(a.id.removeprefix(ACCOUNT_ID_PREFIX)) for a in self.list_accounts()]
+        number = max(numbers, default=0) + 1
+        while (accounts_dir(self.data_dir) / f"{ACCOUNT_ID_PREFIX}{number}").exists():
+            number += 1
+        return f"{ACCOUNT_ID_PREFIX}{number}"
 
     def list_accounts(self) -> list[AccountRow]:
         with self._connect() as conn:
@@ -202,7 +202,7 @@ class ControlStore(ControlSecretsMixin):
             with self._connect() as conn:
                 if self.get_account_by_name(name):
                     raise ValueError(f"Account name already exists: {name!r}")
-                aid = self._next_account_id(conn)
+                aid = self.next_account_id()
                 now = utc_now_iso()
                 conn.execute(
                     """
