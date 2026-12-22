@@ -9,6 +9,15 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-22 — Prima ondata unita in `main`
+
+- **Chiuse**: #16, #17, #54, #66, #77, #87, #100. Unite le PR #86, #88–#91, #94–#97, #102, #104, #105 e #108.
+- **Agenti su Pi**: unito con la PR #105; il ciclo scritto a mano non esiste più.
+- **In corso**: audit di config e broker (PR #92), deploy e login, cockpit, MCP e CLI.
+- **In attesa della macchina Debian**: taratura dei `k` degli alert (#21), vendor reali (#18, #27), notizie in tempo reale (PR #93), immagine Docker con Node, un ciclo reale con Pi, prova sul conto paper (#22).
+- **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.
+- Le decisioni del giorno sono nel decision-log. Risposte ai commenti dell'audit in `wiki/artifacts/audit-codice/`.
+
 ## Sessione 2026-12-21 — Chiusura delle issue aperte, divise per area
 
 - Luca ha chiesto di portare a termine tutte le issue aperte in sotto-sessioni e di aggiornare `main`. Una PR per gruppo; la sessione coordinatrice controlla, unisce e aggiorna la wiki.

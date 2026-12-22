@@ -198,6 +198,7 @@ _AGENT_ALIASES: dict[str, str] = {
 class OfficeSettings(BaseModel):
     """Complete office configuration loaded from config/office.toml."""
 
+    agent_harness: str = "pi"  # the program that runs the agents: "pi" is the only one (ADR 0010)
     agents: dict[str, AgentConfig] = Field(default_factory=default_agents)
     limits: RiskGateLimits = Field(default_factory=RiskGateLimits)
     schedule: ScheduleHours = Field(default_factory=ScheduleHours)
@@ -261,7 +262,12 @@ def resolve_agent_llm(
     agent_name: str,
     env: Mapping[str, str] | None = None,
 ) -> tuple[str, str]:
-    """Resolve an agent's LLM model and endpoint.
+    """The model and endpoint a configured agent really uses, by name (see ``resolve_llm``)."""
+    return resolve_llm(settings.get_agent(agent_name), env)
+
+
+def resolve_llm(cfg: AgentConfig, env: Mapping[str, str] | None = None) -> tuple[str, str]:
+    """The model and endpoint an agent really uses.
 
     ``model`` equal to ``"default"`` (case-insensitive) or empty means: use the
     account default endpoint's model (``LLM_MODEL`` from ``env``). ``endpoint``
@@ -276,8 +282,6 @@ def resolve_agent_llm(
     Returns ``(resolved_model, resolved_endpoint)``.
     """
     env_map = os.environ if env is None else env
-    cfg = settings.get_agent(agent_name)
-
     default_model = env_map.get("LLM_MODEL", "").strip()
     default_base_url = env_map.get("LLM_BASE_URL", "").strip()
 

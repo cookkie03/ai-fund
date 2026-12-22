@@ -57,6 +57,12 @@ def resolve_data_dir(path: Path | str | None = None) -> Path:
     return data_dir()
 
 
+def backup_dir(directory: Path) -> Path:
+    """Where automatic backups go: ``AI_FUND_BACKUP_DIR``, or ``backups/`` in the data directory."""
+    explicit = (env_value(env_names.BACKUP_DIR) or "").strip()
+    return Path(explicit) if explicit else directory / "backups"
+
+
 def control_db_path(env: Mapping[str, str] | None | Path = None) -> Path:
     return data_dir(env) / "control.db"
 

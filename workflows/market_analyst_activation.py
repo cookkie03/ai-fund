@@ -5,7 +5,8 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from agents.backend import ChatMessage, OutgoingMessage, StepResult
+from agents.backend import ChatMessage, ToolCall
+from agents.harness import HarnessError, ModelReply, execute_tool
 from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
@@ -13,7 +14,7 @@ from scheduling.tasks import (
     premarket_at,
     translate_task,
 )
-from workflows.agent_specs import build_agent_spec
+from workflows.agent_specs import build_agent_spec, llm_call_record
 
 logger = logging.getLogger(__name__)
 
@@ -41,97 +42,71 @@ class MarketAnalystActivationMixin:
         )
 
         env = self.get_env()
-        budget_limit = self.settings.budgets.market_analyst_activation_budget
-        budget_used = 0
+        tools = env.tools_for("market_analyst", chat_id=chat_id)
+        monitored = {w["ticker"].upper() for w in self.db.list_watchlist()}
+        for position in env.broker_reader.get_positions():
+            symbol = position.symbol if hasattr(position, "symbol") else position.get("symbol", "")
+            monitored.add(symbol.upper())
 
-        # Monitored tickers: watchlist + portfolio
-        watchlist_tickers = {w["ticker"].upper() for w in self.db.list_watchlist()}
-        positions = env.broker_reader.get_positions()
-        portfolio_tickers = {
-            (getattr(p, "symbol", "") if hasattr(p, "symbol") else p.get("symbol", "")).upper()
-            for p in positions
-        }
-        monitored = watchlist_tickers | portfolio_tickers
+        def run_tool(call: ToolCall) -> str:
+            text = execute_tool(tools, call)
+            if text.startswith("Error:"):
+                logger.warning("Tool %s of the Market Analyst: %s", call.name, text)
+            elif call.name == "send_message" and self._is_pm_agent(call.args["to_agent"]):
+                self._wake_pm(monitored, call.args["ticker_or_theme"], call.args["text"])
+            return text
 
-        while budget_used < budget_limit:
-            budget_used += 1
-            tools = env.tools_for("market_analyst", chat_id=chat_id)
-            tool_map = {t.name: t for t in tools}
+        spec = build_agent_spec("market_analyst", self.settings, self.llm_env, self.db)
+        messages = [
+            ChatMessage(
+                role="assistant" if m["author"] == "market_analyst" else "user",
+                content=m["text"],
+                name=m["author"],
+            )
+            for m in self.db.list_messages(chat_id)
+        ]
 
-            msgs = self.db.list_messages(chat_id)
-            chat_context = [
-                ChatMessage(
-                    role="assistant" if m["author"] == "market_analyst" else "user",
-                    content=m["text"],
-                    name=m["author"],
+        def log_reply(reply: ModelReply) -> None:
+            if self.registry:
+                self.registry.enqueue(llm_call_record(spec, chat_id, reply, self.get_now_iso()))
+
+        self.db.set_agent_status("market_analyst", "working", {"theme": theme})
+        try:
+            self.backend.run(
+                spec,
+                messages,
+                tools,
+                run_tool=run_tool,
+                max_replies=self.settings.budgets.market_analyst_activation_budget,
+                on_reply=log_reply,
+                labels={"theme": theme, "chat_id": chat_id},
+            )
+        except HarnessError as exc:
+            logger.warning("Market Analyst run on %s failed: %s", theme, exc)
+        finally:
+            self.db.set_agent_status("market_analyst", "idle")
+
+    def _wake_pm(self, monitored: set[str], topic: str, text: str) -> None:
+        """Schedule a PM task for each monitored ticker the Market Analyst's message is about.
+
+        The scheduler starts it when a slot is free, or adds it to the ticker's running cycle.
+        """
+        for symbol in sorted(s for s in monitored if s == topic.upper().strip() or s in text.upper()):
+            task_id = self.db.enqueue_scheduled_task(
+                agent="portfolio_manager",
+                chat=symbol,
+                when_ts=self.get_now_iso(),
+                source=TaskSource.MARKET_MESSAGE.value,
+                reason=f"Market Analyst message: {text[:80]}",
+                data={"ticker": symbol, "market_message": text},
+            )
+            if self.event_log is not None:
+                self.event_log.append(
+                    type="task.enqueued",
+                    subject=f"task:{task_id}",
+                    payload={"task_id": task_id, "chat": symbol, "source": "market_message"},
+                    actor="market_analyst",
                 )
-                for m in msgs
-            ]
-
-            spec = build_agent_spec("market_analyst", self.settings, self.llm_env, self.db)
-
-            self.db.set_agent_status("market_analyst", "working", {"theme": theme})
-            try:
-                res: StepResult = self.backend.step(spec, chat_context, tools)
-            except Exception as e:
-                logger.warning(f"Market analyst step failed: {e}")
-                break
-            finally:
-                self.db.set_agent_status("market_analyst", "idle")
-
-            # Execute tools
-            for tc in res.tool_calls:
-                if tc.name in tool_map:
-                    try:
-                        tool_map[tc.name].execute(tc)
-                    except Exception as e:
-                        logger.warning(f"Error in market analyst tool {tc.name}: {e}")
-
-            # Check messages to PM
-            all_outgoing = list(res.outgoing_messages)
-            for tc in res.tool_calls:
-                if tc.name == "send_message" and isinstance(tc.args, dict):
-                    all_outgoing.append(
-                        OutgoingMessage(
-                            to_agent=str(tc.args.get("to_agent", "")),
-                            chat=str(tc.args.get("ticker_or_theme", "")),
-                            text=str(tc.args.get("text", "")),
-                        )
-                    )
-
-            for out in all_outgoing:
-                if self._is_pm_agent(out.to_agent):
-                    # Check which monitored tickers are touched
-                    touched: set[str] = set()
-                    out_chat = out.chat.upper().strip()
-                    if out_chat in monitored:
-                        touched.add(out_chat)
-                    for sym in monitored:
-                        if sym in out.text.upper():
-                            touched.add(sym)
-
-                    # Produce scheduled task source=market_message per ticker
-                    for sym in sorted(touched):
-                        t_id = self.db.enqueue_scheduled_task(
-                            agent="portfolio_manager",
-                            chat=sym,
-                            when_ts=self.get_now_iso(),
-                            source=TaskSource.MARKET_MESSAGE.value,
-                            reason=f"Market Analyst message: {out.text[:80]}",
-                            data={"ticker": sym, "market_message": out.text},
-                        )
-                        # The scheduler starts it as soon as a slot is free (or appends
-                        # it to the ticker's running cycle); never start cycles from here.
-                        if self.event_log is not None:
-                            self.event_log.append(
-                                type="task.enqueued",
-                                subject=f"task:{t_id}",
-                                payload={"task_id": t_id, "chat": sym, "source": "market_message"},
-                                actor="market_analyst",
-                            )
-
-            if res.done or (not res.tool_calls and not res.outgoing_messages):
-                break
 
     def ensure_fixed_market_analyst_activations(
         self, now: datetime | None = None

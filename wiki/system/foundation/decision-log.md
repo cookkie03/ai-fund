@@ -6,7 +6,7 @@ tags:
   - architecture
   - roadmap
 created: 2026-04-30T00:00:00.000Z
-updated: 2026-12-14T00:00:00.000Z
+updated: 2026-12-22T00:00:00.000Z
 status: active
 related:
   - '[[system/foundation/architecture]]'
@@ -23,6 +23,22 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Mappa di un'analisi: prima la versione piccola (issue #69)** | Percorso di una sola analisi, dai dati letti all'ordine, solo con ciò che il Runtime già salva e senza nuove librerie. Ciò che manca viene detto |
+| 2026-12-22 | **Pi come motore degli agenti (ADR 0010, issue #78)** | Solo il motore di Pi (`pi-agent-core`), un processo Node breve per ogni turno; gli strumenti restano in Python. L'impostazione `agent_harness` lascia aperta la strada al Pi completo. Il passaggio automatico a un altro modello è eliminato: se il modello non risponde il ciclo si rimanda; versione più semplice in #103 |
+| 2026-12-22 | **SQLite resta il database (issue #17)** | Con il carico dell'Ufficio è stato più veloce di PostgreSQL. Si riapre solo alle soglie misurate in `docs/research/sqlite-or-postgresql.md` |
+| 2026-12-22 | **Copie automatiche che si diradano nel tempo** | Più fitte per i giorni recenti, più rade per i mesi passati. Comprendono il file che apre le chiavi salvate; la cartella si sceglie sulla macchina Debian |
+| 2026-12-22 | **Embargo sugli utili: spento di default, prudente se acceso** | 0 giorni = spento. Se acceso: data nota → blocca; nessuna data nota → permette con avviso; lettura fallita → blocca. Prima non era mai stato applicato |
+| 2026-12-22 | **Nomi `trading-agent` e `TRADING_AGENT_*` rimossi** | Si usano solo il comando `ai-fund` e le variabili `AI_FUND_*`. File del database e volume Docker non cambiano nome (ADR 0009). In attesa della PR #92 |
+| 2026-12-22 | **Analisti e agente del ticker con effort `medium`** | Costa meno; Portfolio Manager e Bridge restano a `high`. Il livello reale è il più vicino tra quelli dichiarati dal provider |
+| 2026-12-22 | **Eventi macro: solo i più importanti** | Svegliano solo il Market Analyst: eventi USA che corrispondono alle parole chiave delle impostazioni, un'attivazione per orario di pubblicazione. Calendario da Nasdaq, senza chiave, che non fornisce il livello di importanza |
+| 2026-12-22 | **Notizie Alpaca in tempo reale (issue #85)** | Progetto approvato; la PR #93 si unisce dopo la prova sulla macchina Debian. I prezzi restano periodici per ora |
+| 2026-12-22 | **Prezzi incrementali e nessun «nessun dato» finto** | Primo scarico di 2 anni di barre giornaliere e 90 giorni di orarie, poi solo le barre mancanti. Un errore del vendor non viene mai mostrato agli agenti come assenza di dati |
+| 2026-12-22 | **Valutazione dei trade (issue #25)** | Fatti calcolati dal codice, giudizio dell'agente del ticker, una volta alla chiusura. Le ultime lezioni sul ticker arrivano da sole all'inizio del ciclo. La valutazione di Luca è facoltativa e non blocca nulla → [[system/quant/trade-reviews]] |
+| 2026-12-22 | **Quaderni degli agenti: prima la memoria (issue #35)** | Prima appunti di testo persistenti, poi analisi più libere appoggiate a #44; codice scritto dagli agenti escluso per ora. Tutti leggono, scrive solo il proprietario; nello spazio di un ticker scrivono tutti gli agenti di quel ticker, con firma e versioni → [[system/agents/agent-notebooks]] |
+| 2026-12-22 | **Ricerca web rimandata (issue #19)** | Si riapre con un bisogno concreto. Allora: ricerca e testo delle pagine, niente browser, solo siti approvati da Luca, spesa zero, solo analisti Market, Sentiment e Fundamental → [[system/tools/web-research]] |
+| 2026-12-22 | **App native dopo la PWA (issue #77)** | Prima il cockpit web installato come app. App native macOS e iOS insieme, prototipi solo con nome, icona e API stabili (#101) → [[system/interface/native-apple-apps]] |
+| 2026-12-22 | **Bilanci per il Fundamental analyst (issue #98)** | Stato patrimoniale, conto economico e flussi di cassa nella prossima ondata |
+| 2026-12-22 | **Nome e brand in pausa (issue #73, #74, #75, #76)** | Luca ha sospeso la scelta. Criteri raccolti finora: ufficio sempre attivo, giorno e notte; tono calmo e professionale; inglese, o inglese con una coda latina o italiana; non deve far pensare a un fondo, a una banca, solo al trading, all'AI o ai soldi facili. Dei primi nomi gli piaceva solo il suono di Volano, già usato nella finanza. Seconda rosa, non ancora commentata: Loomano, Tidemill, Steadano, Evenola, Tidano, Evenmill, Rolano |
 | 2026-12-21 | **Tema chiaro di default, più scuro** | Vale `DESIGN.md`; `PRODUCT.md` corretto. Nessun ritorno al tema solo scuro |
 | 2026-12-21 | **Conviction a 5 livelli** | Confermata la decisione del 2026-06-04: Strong Buy / Buy / Hold / Sell / Strong Sell. Il codice, che oggi usa un float 0–1, va allineato con migrazione, insieme alle issue #79 e #80 → [[system/investment/rating-scoring]] |
 | 2026-12-21 | **Indicatori creati dagli agenti: uso immediato (issue #44)** | Un nuovo indicatore si usa appena supera i controlli automatici, senza conferma di Luca. Restano obbligatori motivo, autore e versione; Luca lo vede nello storico e può eliminarlo |

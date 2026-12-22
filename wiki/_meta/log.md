@@ -7,6 +7,19 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-22] IMPLEMENTAZIONE — Prima ondata di chiusura delle issue
+
+- **Type**: implementation + decision
+- **Owner**: 🛠 Luca / Agent (Claude)
+- **Ordini**: dopo una vendita del Portfolio Manager il sync chiudeva il trade nel DB al prezzo d'entrata, con la posizione ancora aperta: corretto (#87). `submitted` è l'unico stato locale di un ordine vivo al broker (#54).
+- **Alert**: il controllo dei prezzi gira alla chiusura di ogni barra su barre appena scaricate; la riconciliazione parte anche quando alpaca-py si riconnette da solo (#21).
+- **Dati**: scarico solo delle barre mancanti, niente duplicati, errori dei vendor visibili. Le barre intraday di Yahoo erano salvate con l'ora di New York scambiata per UTC: corretto, la migrazione 016 le cancella e si riscaricano.
+- **Agenti**: nei cicli lavoravano senza il prompt di sistema e con il modello «default» non tradotto: corretto (PR #89). Prova di Pi funzionante; passaggio completo unito con la PR #105. Un ciclo interrotto da uno stop riparte al riavvio. `call_subagent` non è più offerto (#100).
+- **Storage**: matrice delle verifiche e ripristino in `docs/storage-verification.md`; corretti due difetti dei backup (#16).
+- **Studi**: valutazione dei trade, ricerca web, app native, quaderni degli agenti.
+- **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
+- **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
+
 ## [2026-12-21] REGOLE — Python semplice, Ponytail, Codex; avvio chiusura issue
 
 - **Type**: process
