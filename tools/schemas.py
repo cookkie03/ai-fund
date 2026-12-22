@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -48,10 +49,13 @@ class WriteThesisInput(BaseModel):
     next_check_date: str | None = None
 
 
-class WriteLessonInput(BaseModel):
-    ticker: str
-    text: str = Field(min_length=1, max_length=1000)
-    exit_reason: str | None = None
+class SearchTradesInput(BaseModel):
+    trade_id: int | None = Field(default=None, gt=0)
+    ticker: str | None = None
+    exit_reason: Literal["tp", "sl", "pm_sell", "expired", "reconciled_unknown"] | None = None
+    result: Literal["win", "loss"] | None = None
+    closed_from: date | None = Field(default=None, description="First closing day, YYYY-MM-DD")
+    closed_to: date | None = Field(default=None, description="Last closing day, YYYY-MM-DD")
 
 
 class ReadPortfolioInput(BaseModel):

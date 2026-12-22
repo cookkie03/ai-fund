@@ -7,7 +7,7 @@ with the tools.
 
 ## Flow of Every Cycle
 1. **First turn**
-   - If the opening message asks for it, record a one-line lesson with `write_lesson`.
+   - If the opening message has lessons from closed trades, weigh them; `search_trades` finds the others.
    - Read `read_dossier` (previous theses, notes from the senior colleague) and `read_state`.
    - Write with `send_message` to each of `market_analyst`, `sentiment_analyst`, `technical_analyst`,
      `fundamental_analyst` and `risk_analyst` (one message each, `ticker_or_theme` = the ticker),

@@ -23,6 +23,7 @@ from tools.agent_tools.sentiment_analyst import add_sentiment_analyst_tools
 from tools.agent_tools.shared_reads import add_shared_read_tools
 from tools.agent_tools.technical_analyst import add_technical_analyst_tools
 from tools.agent_tools.ticker_agent import add_ticker_agent_tools
+from tools.agent_tools.trade_history import add_trade_history_tools
 from tools.agent_tools.watchlist import add_watchlist_tools
 from tools.drafting import DraftingMixin
 from tools.protocols import BrokerReader, MarketData
@@ -278,6 +279,8 @@ class AgentEnvironment(DraftingMixin):
         if role != "subagent":
             add_watchlist_tools(self, tools, make_tool, **context)
             add_messaging_tools(self, tools, make_tool, **context)
+        if role in ("ticker_agent", "pm"):
+            add_trade_history_tools(self, tools, make_tool, **context)
         if role == "ticker_agent":
             add_ticker_agent_tools(self, tools, make_tool, **context)
         if is_analyst:
