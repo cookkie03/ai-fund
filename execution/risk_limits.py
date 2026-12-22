@@ -72,7 +72,7 @@ RULE_METADATA: dict[str, dict[str, Any]] = {
     },
     "rule.earnings_embargo.enabled": {
         "label": "Earnings embargo",
-        "description": "Blocks new buys in the trading days before an earnings release.",
+        "description": "Blocks new buys in the trading days before an earnings release. 0 days turns it off.",
         "thresholds": ["earnings_embargo_days"],
         "locked": False,
     },

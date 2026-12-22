@@ -43,12 +43,11 @@ class ControlSecretsMixin:
                     """,
                     (account_id, kind, name, enc, utc_now_iso()),
                 )
-                # LLM key changes alter LLM resolution: bump config_version.
-                if kind == SECRET_KIND_LLM:
-                    conn.execute(
-                        "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
-                        (account_id,),
-                    )
+                # The running account keeps the old key until it restarts.
+                conn.execute(
+                    "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                    (account_id,),
+                )
                 conn.commit()
         return {"name": name, "last4": last4(value)}
 
@@ -75,6 +74,10 @@ class ControlSecretsMixin:
                     WHERE account_id = ? AND kind = ? AND name = ?
                     """,
                     (account_id, kind, name),
+                )
+                conn.execute(
+                    "UPDATE accounts SET config_version = config_version + 1 WHERE id = ?",
+                    (account_id,),
                 )
                 conn.commit()
 

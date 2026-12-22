@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+from execution.earnings_embargo import earnings_fields
 from execution.order_draft import OrderDraft
 from execution.order_types import Outcome
 from execution.risk_gate import RiskGateContext
@@ -202,6 +203,7 @@ class CycleDecisionsMixin:
             limits=limits,
             enabled=enabled,
             today=self.get_now().date(),
+            **earnings_fields(self.env.market_data, self.ticker, self.get_now().date(), limits),
         )
 
         return self.order_flow.process_accepted_order(

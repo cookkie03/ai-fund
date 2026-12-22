@@ -45,7 +45,7 @@ def _runtime_not_available(account_id: str | None = None) -> HTTPException:
 # ---------------------------------------------------------------------------
 
 # Custom key names must be a valid identifier and must not collide with the
-# account-scoped env prefixes (ALPACA_*, LLM_*, AI_FUND_* and the legacy TRADING_AGENT_*, OPENBB_*).
+# account-scoped env prefixes (ALPACA_*, LLM_*, AI_FUND_*, OPENBB_*).
 def create_app(
     runtime: Runtime | None = None,
     supervisor: Supervisor | None = None,

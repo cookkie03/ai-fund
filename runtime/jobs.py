@@ -8,6 +8,7 @@ from abc import ABC, abstractmethod
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+from config.defaults import BAR_TIMEFRAMES
 from execution.order_draft import parse_draft_json
 from scheduling.tasks import add_trading_days, premarket_at
 
@@ -69,9 +70,6 @@ class Job(ABC):
         ...
 
 
-_BAR_MINUTES = {"1m": 1, "5m": 5, "15m": 15, "1h": 60, "1d": 1440}
-
-
 class DataRefreshJob(Job):
     """Adaptive market and portfolio data extraction.
 
@@ -98,7 +96,8 @@ class DataRefreshJob(Job):
             settings = self.runtime.office.settings
             self._scheduler = AdaptiveScheduler(
                 cache.db.connection,
-                bar_interval=timedelta(minutes=_BAR_MINUTES.get(settings.market.bar_timeframe, 60)),
+                # Prices are refreshed at least once a day, also when the chosen bar lasts a week.
+                bar_interval=min(BAR_TIMEFRAMES[settings.market.bar_timeframe], timedelta(days=1)),
                 hours=settings.schedule,
             )
         return self._scheduler

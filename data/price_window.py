@@ -8,14 +8,8 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 # Days of history per bar size. Intraday sizes are capped by Yahoo, the default vendor (1m: 7 days,
-# 5m/15m: 60 days); 1h matches the 90 days kept by retention; two years of daily bars cover a 200-day average.
-HISTORY_DAYS: dict[str, int] = {"1m": 6, "5m": 58, "15m": 58, "1h": 90, "1d": 730, "1w": 1825}
-BAR_LENGTH: dict[str, timedelta] = {
-    "1m": timedelta(minutes=1),
-    "5m": timedelta(minutes=5),
-    "15m": timedelta(minutes=15),
-    "1h": timedelta(hours=1),
-}
+# 5m/15m/30m: 60 days); 1h matches the 90 days kept by retention; two years of daily bars cover a 200-day average.
+HISTORY_DAYS: dict[str, int] = {"1m": 6, "5m": 58, "15m": 58, "30m": 58, "1h": 90, "1d": 730, "1w": 1825}
 # The last stored bars are asked again: the newest was still open, the others reveal a vendor restatement.
 OVERLAP_BARS = 5
 # First bars can start a few days after the window does (weekend, holidays).

@@ -220,6 +220,13 @@ class Supervisor:
                     "Error stopping the Runtime of account %s", ar.account_id
                 )
 
+    def stop(self, account_id: str) -> None:
+        """Stops the account's Runtime and forgets it, so no request can reach it any more."""
+        with self._lock:
+            ar = self._runtimes.pop(account_id, None)
+            if ar is not None:
+                self._stop_account_runtime(ar)
+
     # ------------------------------------------------------------------ stop all
 
     def stop_all(self) -> None:

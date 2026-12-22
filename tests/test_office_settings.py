@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from config.defaults import BAR_TIMEFRAMES
 from config.office_settings import (
+    AgentConfig,
     OfficeSettings,
     check_config,
     load_office_settings,
@@ -38,7 +40,7 @@ def test_load_default_office_toml() -> None:
     assert settings.limits.max_open_positions == 30
     assert settings.limits.min_cash_reserve_fraction == 0.05
     assert settings.limits.min_risk_reward_ratio == 1.5
-    assert settings.limits.earnings_embargo_days == 2
+    assert settings.limits.earnings_embargo_days == 0
 
     # Retention
     assert settings.retention.daily_prices_days == 1825
@@ -64,15 +66,23 @@ def test_market_timeframe_loaded_and_validated(tmp_path):
     path = tmp_path / "office.toml"
     path.write_text('[market]\nbar_timeframe = "5m"\n')
     assert load_office_settings(path).market.bar_timeframe == "5m"
+    for timeframe in BAR_TIMEFRAMES:  # the list of sizes and the accepted values are the same
+        assert OfficeSettings(market={"bar_timeframe": timeframe}).market.bar_timeframe == timeframe
     path.write_text('[market]\nbar_timeframe = "2h"\n')
     with pytest.raises(ValidationError):
         load_office_settings(path)
+
+
+def test_agent_without_an_effort_reasons_at_high():
+    assert AgentConfig().effort == "high"
+    assert OfficeSettings(agents={"new_agent": {"model": "m"}}).get_agent("new_agent").effort == "high"
 
 
 def test_agent_alias_lookup() -> None:
     settings = load_office_settings("config/office.toml")
 
     assert settings.get_agent("pm") == settings.get_agent("portfolio_manager")
+    assert settings.get_agent("portfolio") == settings.get_agent("portfolio_manager")
     assert settings.get_agent("market") == settings.get_agent("market_analyst")
     assert settings.get_agent("sentiment") == settings.get_agent("sentiment_analyst")
     assert settings.get_agent("technical") == settings.get_agent("technical_analyst")

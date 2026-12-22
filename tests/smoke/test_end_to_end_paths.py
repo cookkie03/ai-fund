@@ -40,7 +40,7 @@ def test_smoke_second_runtime_refused_before_touching_db(tmp_path, monkeypatch):
     lock_file = open(lock_path, "w")
     fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
 
-    monkeypatch.setenv("TRADING_AGENT_DB", str(db_path))
+    monkeypatch.setenv("AI_FUND_DB", str(db_path))
 
     office_built = False
 

@@ -43,7 +43,12 @@ class OrderQuery:
     ``after`` and ``until`` are exclusive time bounds; the limit protects the
     contract from unintentionally unlimited requests.
     """
-    # a che serve questo? è il contratto per fare gli ordini? spiegami meglio, spiegami anche le motiviazioni per cui è qui, inche altri posizioni nel codice ha senso metterlo, pro e contro di ognuno
+
+    # Q (Luca): is this the contract for placing orders? Why does it live here?
+    # A: no, it is the filter for reading orders: OrderQuery(status="all", symbols=("AAPL",), limit=50)
+    #    asks for the last 50 AAPL orders. It sits next to Order because every broker adapter accepts it
+    #    and it contains nothing of Alpaca's. Other places it could live, pros and cons:
+    #    wiki/artifacts/audit-codice/config-brokers-analysis.md
 
     status: Literal["open", "closed", "all"] = "open"
     symbols: tuple[str, ...] = ()

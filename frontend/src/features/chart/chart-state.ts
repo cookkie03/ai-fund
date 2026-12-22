@@ -134,8 +134,10 @@ export function toRuntimeDrawing(d: Pick<ChartDrawing, "kind" | "points" | "text
 
 export const TIMEFRAMES = [
   { id: "15m", label: "15m" },
+  { id: "30m", label: "30m" },
   { id: "1h", label: "1H" },
   { id: "1d", label: "1D" },
+  { id: "1w", label: "1W" },
 ] as const;
 
 const STORAGE = "cockpit.chart";
