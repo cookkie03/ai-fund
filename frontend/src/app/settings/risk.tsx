@@ -8,7 +8,8 @@ import { Field, FieldDescription, FieldLabel } from "@/ds/ui/field"
 import { Input } from "@/ds/ui/input"
 import { Separator } from "@/ds/ui/separator"
 import { Switch } from "@/ds/ui/switch"
-import { sourced } from "@/app/data/read"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { readFailed, sourced } from "@/app/data/read"
 import { useRiskGateHistory, useRiskGateRules, useUpdateRiskGateRules } from "@/features/settings/hooks"
 import type { RiskGateRule } from "@/features/settings/types"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
@@ -129,14 +130,7 @@ export function RiskGateSection() {
   }
 
   if (q.isPending) return <div className="flex h-64 items-center justify-center"><span className="text-muted-foreground">Loading risk gate…</span></div>
-  if (q.data?.source === "unavailable") {
-    const m = q.data.note.match(/\/v1\/read\/([a-z_]+)/)
-    return (
-      <div className="rounded-xl border p-6 text-muted-foreground">
-        The Risk gate section arrives with {`/v1/read/${m?.[1] ?? "risk_gate_rules"}`}, which the Runtime does not expose yet.
-      </div>
-    )
-  }
+  if (readFailed(q)) return <NotLoaded what="The risk gate" query={q} className="border py-10" />
 
   return (
     <div className="flex flex-col gap-6">
@@ -239,7 +233,8 @@ export function RiskGateSection() {
               </div>
             </div>
           ))}
-          {history.length === 0 && <p className="text-xs text-muted-foreground">No changes yet.</p>}
+          {readFailed(historyQ) && <NotLoaded what="The history" query={historyQ} />}
+          {sourced(historyQ.data)?.length === 0 && <p className="text-xs text-muted-foreground">No changes yet.</p>}
         </div>
       </div>
 

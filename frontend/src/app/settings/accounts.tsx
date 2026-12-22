@@ -30,6 +30,8 @@ import {
   useUpsertVendorCredential,
 } from "@/features/accounts/hooks"
 import { SettingsGroup, useDraft } from "@/app/settings/draft"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { readFailed } from "@/app/data/read"
 import { useRuntime } from "@/lib/runtime/provider"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/ds/ui/accordion"
@@ -58,6 +60,7 @@ export default function AccountsSection() {
 
   if (q.isPending) return <Skeleton className="h-64" />
 
+  if (readFailed(q)) return <NotLoaded what="The accounts" query={q} className="border py-10" />
   if (accounts.length === 0) {
     return (
       <div className="flex flex-col gap-6">
@@ -91,6 +94,7 @@ export default function AccountsSection() {
         <AccountSheet
           account={accounts.find((a) => a.id === editing)!}
           vendors={vendors}
+          vendorsFailed={readFailed(vendorsQ)}
           open={editing !== null}
           onOpenChange={(o) => { if (!o) setEditing(null) }}
         />
@@ -238,11 +242,13 @@ function CreateAccountDialog({ open, onOpenChange }: { open: boolean; onOpenChan
 function AccountSheet({
   account,
   vendors,
+  vendorsFailed,
   open,
   onOpenChange,
 }: {
   account: Account
   vendors: Vendor[]
+  vendorsFailed: boolean
   open: boolean
   onOpenChange: (o: boolean) => void
 }) {
@@ -487,7 +493,7 @@ function AccountSheet({
             />
           </div>
           {vendors.length === 0 ? (
-            <p className="text-xs text-muted-foreground">No data vendors expose credentials.</p>
+            <p className="text-xs text-muted-foreground">{vendorsFailed ? "The data vendors could not be loaded." : "No data vendors expose credentials."}</p>
           ) : (
             <ScrollArea className="h-[320px] flex flex-col gap-1">
               <Accordion>

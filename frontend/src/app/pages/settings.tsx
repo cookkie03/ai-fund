@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { ActivityIcon, BellIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, DatabaseIcon, ListChecksIcon, NewspaperIcon, ShieldCheckIcon, SirenIcon, UsersRoundIcon, WalletCardsIcon, WalletIcon, type LucideIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Alert, AlertDescription, AlertTitle } from "@/ds/ui/alert"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/ds/ui/card"
@@ -21,7 +20,8 @@ import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { PATH, settingsPath } from "@/app/routes"
-import { sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
+import { readFailed, sourced } from "@/app/data/read"
 import { RiskGateSection } from "@/app/settings/risk"
 import { DraftBar, DraftProvider, PendingRestart, ReviewDialog, SettingsGroup, useDraft } from "@/app/settings/draft"
 import { backupDb, commandFailure, lineDiff, restorePrompt, updatePrompt } from "@/features/settings/api"
@@ -74,7 +74,7 @@ export function SettingsPage() {
             <p className="text-sm text-muted-foreground">How the fund runs. Every change is checked by the Runtime and kept with your reason.</p>
           </div>
         )}
-        {q.data?.source === "unavailable" && <Alert><AlertTitle>Settings are not exposed yet</AlertTitle><AlertDescription>{q.data.note}</AlertDescription></Alert>}
+        <MissingReads reads={{ settings: q }} />
         <PendingRestart />
         {mobile ? (
           current ? (
@@ -152,7 +152,8 @@ function KeyedGroups({ section, loading, filter, labelOf, untitled }: { section:
 
 function AgentsSection({ loading }: { loading: boolean }) {
   const { settings } = useDraft()
-  const configs = sourced(useAgentConfigs().data) ?? []
+  const configsQ = useAgentConfigs()
+  const configs = sourced(configsQ.data) ?? []
   const fromKeys = [...new Set((settings?.sections ?? []).flatMap((s) => s.items).filter((i) => i.key.startsWith("agents.")).map((i) => i.key.split(".")[1]))]
   const agents = configs.length ? configs.map((c) => c.agent) : fromKeys
   const [params] = useSearchParams()
@@ -162,6 +163,7 @@ function AgentsSection({ loading }: { loading: boolean }) {
   const name = (a: string) => (a === "ticker_agent" ? "Instrument desks" : resolveActor(a).name)
   return (
     <div className="flex flex-col gap-6">
+      <MissingReads reads={{ agents: configsQ }} />
       <KeyedGroups section="agents" loading={loading} filter={(i) => i.key.startsWith("budgets.")} />
       <div className="grid items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <div className="flex gap-1 overflow-x-auto lg:flex-col">
@@ -196,7 +198,7 @@ function PromptPanel({ agent }: { agent: string }) {
   const [editing, setEditing] = useState(false)
   const [restoring, setRestoring] = useState<number | null>(null)
   if (promptQ.isPending) return <Skeleton className="h-64" />
-  if (!prompt) return <NotExposed title="The prompt is not exposed yet" text={promptQ.data?.source === "unavailable" ? promptQ.data.note : "The Runtime did not answer."} />
+  if (!prompt) return <NotLoaded what="The prompt" query={promptQ} className="border py-10" />
   const restore = async (version: number, reason: string) => {
     try {
       const r = await restorePrompt(client, { agent, version, reason })
@@ -216,6 +218,7 @@ function PromptPanel({ agent }: { agent: string }) {
         <Button size="sm" disabled={!connection.reachable} onClick={() => setEditing(true)}>New version</Button>
       </div>
       <pre className="max-h-96 overflow-auto rounded-xl border bg-muted/40 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap">{prompt.text || "—"}</pre>
+      {readFailed(historyQ) && <NotLoaded what="The earlier versions" query={historyQ} />}
       {history.length > 0 && (
         <section className="flex flex-col gap-1">
           <h3 className="text-sm font-medium">Versions</h3>
@@ -287,7 +290,8 @@ function PromptEditor({ agent, current, open, onOpenChange }: { agent: string; c
 
 /** Accounts (ST5): rendered by the imported AccountsSection from accounts.tsx. */
 function DataSection({ loading }: { loading: boolean }) {
-  const health = sourced(useRuntimeHealth().data)
+  const healthQ = useRuntimeHealth()
+  const health = sourced(healthQ.data)
   const backupsQ = useBackups()
   const backups = sourced(backupsQ.data) ?? []
   const { client, connection } = useRuntime()
@@ -305,6 +309,7 @@ function DataSection({ loading }: { loading: boolean }) {
   }
   return (
     <div className="flex flex-col gap-6">
+      <MissingReads reads={{ "database size": healthQ, backups: backupsQ }} />
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
         <Card size="sm"><CardHeader><CardDescription>Database</CardDescription><CardTitle className="text-xl font-semibold tabular-nums">{mb(db?.size_bytes)}</CardTitle><span className={cn("text-xs", over ? "text-warning" : "text-muted-foreground")}>{db?.alert_mb ? `Alert at ${db.alert_mb} MB` : db?.path_label ?? ""}</span></CardHeader></Card>
         <Card size="sm"><CardHeader><CardDescription>Write-ahead log</CardDescription><CardTitle className="text-xl font-semibold tabular-nums">{mb(db?.wal_bytes)}</CardTitle></CardHeader></Card>
@@ -328,7 +333,7 @@ function ExtractorsSection() {
   const data = sourced(q.data)
   const rows = data?.rows ?? []
   if (q.isPending && !data) return <Skeleton className="h-32" />
-  if (!data) return <NotExposed title="Extractors are not exposed yet" text={q.data?.source === "unavailable" ? q.data.note : "The Runtime did not answer."} />
+  if (!data) return <NotLoaded what="The extractors" query={q} className="border py-10" />
   return (
     <section className="flex flex-col gap-1">
       <h3 className="px-3 text-sm font-medium text-muted-foreground">Extractors</h3>
@@ -370,7 +375,7 @@ function HealthSection() {
   const q = useRuntimeHealth()
   const h = sourced(q.data)
   if (q.isPending) return <Skeleton className="h-48" />
-  if (!h) return <NotExposed title="Runtime health is not exposed yet" text={q.data?.source === "unavailable" ? q.data.note : "The Runtime did not answer."} />
+  if (!h) return <NotLoaded what="The Runtime health" query={q} className="border py-10" />
   const days = h.uptime_s != null ? Math.floor(h.uptime_s / 86400) : null
   const hours = h.uptime_s != null ? Math.floor((h.uptime_s % 86400) / 3600) : null
   const tiles: [string, string, string | null, boolean][] = [
