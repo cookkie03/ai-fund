@@ -200,7 +200,7 @@ class OpenBBGateway:
                 f"(provider {provider!r}): {exc}"
             ) from exc
 
-        return self._to_records(response)
+        return _without_estimates(self._to_records(response), response)
 
     def _resolve_command(self, route_clean: str) -> Any:
         """Resolves the callable ``obb.<route>`` from a dotted route."""
@@ -216,6 +216,8 @@ class OpenBBGateway:
     @staticmethod
     def _to_records(response: Any) -> list[dict[str, Any]]:
         """Converts an OpenBB response into a list of plain dicts."""
+        if getattr(response, "results", None) == []:  # to_df() raises on an empty answer
+            return []
         dataframe = getattr(response, "to_df", None)
         if dataframe is None:
             raise OpenBBGatewayError("OpenBB response has no to_df() method")
@@ -230,6 +232,23 @@ class OpenBBGateway:
             return [_normalize_record(record) for record in records]
         # to_df() already returned a list of records.
         return [_normalize_record(record) for record in df]
+
+
+def _without_estimates(records: list[dict[str, Any]], response: Any) -> list[dict[str, Any]]:
+    """Blanks the statement lines OpenBB's ``sec`` vendor worked out by itself, zeros included.
+
+    It fills the lines a company did not report and says so only in the metadata, e.g.
+    ``fields["goodwill"]["sources"]["2025-09-30"] = "imputed-zero: ..."``.
+    """
+    metadata = (getattr(response, "extra", None) or {}).get("results_metadata") or {}
+    for name, field in (metadata.get("fields") or {}).items():
+        for day, source in (field.get("sources") or {}).items():
+            if not source.startswith("imputed"):
+                continue
+            for record in records:
+                if str(record.get("period_ending"))[:10] == day:
+                    record[name] = None
+    return records
 
 
 def _normalize_record(record: dict[str, Any]) -> dict[str, Any]:

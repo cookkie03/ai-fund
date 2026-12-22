@@ -98,7 +98,8 @@ class RetentionConfig(BaseModel):
 class DataVendorConfig(BaseModel):
     """OpenBB vendor per data type.
 
-    ``yfinance`` is the default keyless vendor for prices and fundamentals.
+    ``yfinance`` is the default keyless vendor for prices, ``sec`` for the
+    financial statements (``fundamentals``).
     Calendars use the OpenBB ``nasdaq`` extension (keyless): ``macro_calendar``
     accepts multiple comma-separated vendors, merged and deduplicated (default
     ``nasdaq``, USA + 19 countries). ``fred`` is selectable but its
@@ -117,7 +118,7 @@ class DataVendorConfig(BaseModel):
     """
 
     prices: str = "yfinance"
-    fundamentals: str = "yfinance"
+    fundamentals: str = "sec"
     news: str = "alpaca"
     macro_calendar: str = "nasdaq"
     earnings_calendar: str = "nasdaq"

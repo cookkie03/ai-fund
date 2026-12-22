@@ -19,6 +19,7 @@ from data.contracts import DataVendor
 from data.issuer_siblings import IssuerSiblings
 from data.openbb_gateway import openbb_credentials
 from data.price_window import parse_ts
+from data.statement_summary import summarize_statements
 from data.symbols import SymbolResolver
 from storage.office_db import OfficeDB
 
@@ -68,9 +69,9 @@ class CacheMarketDataAdapter:
     def insiders(self, symbol: str, limit: int = 20) -> list[dict[str, Any]]:
         return self._rows("insider", symbol.upper())[:limit]
 
-    def financials(self, symbol: str) -> dict[str, Any] | list[dict[str, Any]]:
-        rows = self._rows("fundamentals", symbol.upper())
-        return rows[0] if rows else {}
+    def financials(self, symbol: str) -> dict[str, Any]:
+        """Key lines of the latest balance sheet, income statement and cash flow; a ticker without them says so."""
+        return summarize_statements(symbol.upper(), self._rows("fundamentals", symbol.upper()))
 
     def ratios(self, symbol: str) -> dict[str, Any]:
         """Latest valuation, margin and debt ratios; a ticker without ratios says so."""
@@ -194,7 +195,7 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         providers["prices_ohlcv"] = adapt_market_data_provider(prov)
         logger.info("provider prices: openbb:%s", vendor_prices)
 
-        # Fundamentals (default yfinance, keyless).
+        # Financial statements (default sec, keyless).
         fund_prov = make_provider(vendor_fundamentals)
         providers["fundamentals"] = fund_prov.get_fundamentals
         logger.info("provider fundamentals: openbb:%s", vendor_fundamentals)

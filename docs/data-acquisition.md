@@ -44,7 +44,22 @@ from the `schedule` settings; times are stored in UTC.
 | `macro_series` | same series and date |
 | `econ_calendar` | same event, country and time |
 | `calendar_events` | same event, time and ticker |
-| `fundamentals`, `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+| `fundamentals` | same symbol, source and content as the last one: only `fetched_at` moves |
+| `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+
+## Financial statements
+
+`data/providers/openbb_statements.py` asks for the income statement, balance sheet and cash flow of 5 years and 8
+quarters (5 with Yahoo) and stores every line in the `fundamentals` table. The `financials` tool shows about 20 key lines of
+3 years and 5 quarters, with the same names for both vendors, plus the free cash flow (`data/statement_summary.py`).
+
+- The six calls are all or nothing: if one fails, the last complete answer stays, marked `stale`.
+- A value the company did not report is `null`; a statement the vendor does not have is the text `missing: ...`.
+- A foreign company may have annual statements only at the SEC, or none: the answer names the setting to change.
+- OpenBB fills some lines of the SEC statements by itself, zeros included. We blank them: only what the company reported
+  is shown (a fourth quarter is the year minus the first nine months, because companies do not file it).
+- The SEC answers for an ETF as it does for a failure, so the type is read from Yahoo's profile: a fund is stored as
+  `not_applicable`. If the type cannot be read either, it stays an error.
 
 ## Macro events and agents
 
@@ -63,6 +78,7 @@ fund, written in the inbox. On a holiday the broker's clock says that no price i
 
 - An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
 - A failed fetch keeps the old rows, marked `stale`, and the reader gets them marked. With nothing stored, the error reaches the reader.
+- The macro basket goes on when one series or all the FX rates fail: only the series that did not answer are marked `stale`.
 - An empty answer over data we already have counts as a failure, so the old rows come back marked `stale`; with nothing
   stored it means "no data". News and earnings are the exception: no news this week is a normal answer.
 - A failing item waits its normal interval. A rate limit pauses that kind for 1 minute, doubling up to 1 hour, also across restarts.

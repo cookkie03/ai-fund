@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from data.cache import DataCache
-from data.market_data_setup import build_data_cache
+from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
 from storage.office_db import OfficeDB
 
 pytestmark = pytest.mark.integration
@@ -27,6 +27,23 @@ def cache(tmp_path_factory) -> DataCache:
 def test_ticker_data(cache: DataCache, kind: str) -> None:
     rows = cache.get(kind, "AAPL")
     assert rows and not rows.stale and rows.source.startswith("openbb:")
+
+
+def test_statements_of_a_company_and_of_an_etf(cache: DataCache) -> None:
+    company = cache.get("fundamentals", "AAPL")[0]["data"]
+    for period in ("annual", "quarterly"):
+        for name, line in (
+            ("income_statement", "net_income"), ("balance_sheet", "total_assets"),
+            ("cash_flow", "net_cash_from_operating_activities"),
+        ):
+            assert company[period][name][line][0], f"{period} {name}"
+    assert "not_applicable" in cache.get("fundamentals", "SPY")[0]["data"]
+
+
+def test_a_foreign_company_has_statements_or_says_what_to_change(cache: DataCache) -> None:
+    answer = CacheMarketDataAdapter(cache).financials("TSM")
+    print(answer)
+    assert "annual" in answer or "data.vendor.fundamentals" in answer["missing"]
 
 
 @pytest.mark.parametrize("kind", ["econ_calendar", "macro_series", "sector_performance"])
