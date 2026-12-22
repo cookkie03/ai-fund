@@ -23,6 +23,12 @@ jobs:
         with:
           version: '0.13.9'
           python-version: '3.11'
+      # Pi runs the agents: its tests start the real process (agents/pi)
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+        working-directory: agents/pi
       - run: uv sync --locked
       # Build OpenBB's extension package up front, as Dockerfile.engine does. Otherwise the
       # first `import openbb` happens inside a request worker thread and its build step

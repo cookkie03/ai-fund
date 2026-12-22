@@ -12,6 +12,7 @@ from agents.backend import (
     StepResult,
 )
 from config.defaults import DEFAULT_LLM_EFFORT, DEFAULT_LLM_ENDPOINT, DEFAULT_LLM_MODEL
+from config.office_settings import resolve_agent_llm
 from storage.registry import LlmCallRecord
 from workflows.cycle_rules import (
     ANALYST_AGENTS,
@@ -24,6 +25,9 @@ logger = logging.getLogger(__name__)
 
 class CycleContextMixin:
     """What each agent sees in a cycle: its spec, chat context, the situation header and coordinator nudges."""
+
+    # Account variables with the default LLM (LLM_BASE_URL, LLM_MODEL); None reads the process ones.
+    llm_env: Mapping[str, str] | None = None
 
     def _init_last_seen(self) -> None:
         """Initialize seen message pointers so analysts only read new messages."""
@@ -85,8 +89,7 @@ class CycleContextMixin:
     def _get_agent_spec(self, agent_name: str) -> AgentSpec:
         try:
             cfg = self.settings.get_agent(agent_name)
-            model = cfg.model
-            endpoint = cfg.endpoint
+            model, endpoint = resolve_agent_llm(self.settings, agent_name, self.llm_env)
             effort = cfg.effort
             prompt = ""
             if cfg.system_prompt_path:
