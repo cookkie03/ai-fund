@@ -70,7 +70,7 @@ Tests:
 
 ```bash
 uv run pytest -q                              # offline suite (broker, LLM and data faked)
-uv run pytest -m integration -q               # opt-in: real LLM, fake broker (Alpaca paper marker)
+uv run pytest tests/integration/test_office_smoke.py --alpaca-paper -q -s   # opt-in: real LLM, fake broker (ADR 0010)
 ```
 
 Lint:

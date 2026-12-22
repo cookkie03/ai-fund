@@ -614,4 +614,37 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         UPDATE cycles SET outcome = 'auto_deferred' WHERE outcome = 'rimando';
         """,
     ),
+    (
+        15,
+        "015_data_cache_deduplication",
+        """
+        CREATE TABLE insider_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            symbol TEXT NOT NULL,
+            transaction_date TEXT NOT NULL,
+            source TEXT NOT NULL,
+            fetched_at TEXT NOT NULL,
+            stale INTEGER NOT NULL DEFAULT 0,
+            data_json TEXT NOT NULL,
+            UNIQUE(symbol, transaction_date, source, data_json)
+        );
+        INSERT INTO insider_new (symbol, transaction_date, source, fetched_at, stale, data_json)
+            SELECT symbol, SUBSTR(transaction_date, 1, 10), source, MAX(fetched_at), MIN(stale), data_json
+            FROM insider
+            GROUP BY symbol, SUBSTR(transaction_date, 1, 10), source, data_json;
+        DROP TABLE insider;
+        ALTER TABLE insider_new RENAME TO insider;
+        DELETE FROM earnings
+            WHERE json_extract(data_json, '$.ts') IS NOT NULL
+              AND SUBSTR(json_extract(data_json, '$.ts'), 1, 10) <> date;
+        """,
+    ),
+    (
+        16,
+        "016_wrong_bar_times_and_nameless_events",
+        """
+        DELETE FROM prices_ohlcv WHERE source = 'openbb:yfinance' AND interval GLOB '*[mh]';
+        DELETE FROM econ_calendar WHERE event_name = 'Event';
+        """,
+    ),
 ]

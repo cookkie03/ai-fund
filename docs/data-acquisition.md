@@ -1,0 +1,88 @@
+# Data acquisition
+
+How data goes from a vendor to the database and to whoever reads it (issues #18 and #27). Which vendor serves
+what, with keys, limits and gaps, is in the generated [data-matrix.md](data-matrix.md).
+
+## The path
+
+```text
+vendor -> adapter (data/providers/) -> DataCache (data/cache.py) -> office.db -> agents, cockpit
+              ^                             ^
+   contract: data/contracts.py    who calls: DataRefreshJob, NewsIngestionJob, or a reader
+                                             that finds the data too old
+```
+
+The Runtime of each account is the only process that writes its database.
+
+## When
+
+| Data | Who fetches | When |
+|---|---|---|
+| Daily prices | `DataRefreshJob` | every bar timeframe (1 h by default) for held tickers or near a level, up to 4x slower otherwise or while the market is closed |
+| Intraday prices | the reader (alerts, agents, chart) | when one bar has passed since the last fetch |
+| News | `NewsIngestionJob` | every `news.interval_minutes` |
+| Everything else | `DataRefreshJob` | fixed interval per kind (`BASE_INTERVALS` in `data/adaptive.py`) |
+
+Tickers are the watchlist, the positions in the latest portfolio snapshot and the open trades. The session comes
+from the `schedule` settings; times are stored in UTC.
+
+## What is asked, and duplicates
+
+- **Prices, first fill:** two years of daily bars, 90 days of hourly bars, less for shorter bars (Yahoo limits).
+  A database with a shorter history is filled backwards by itself.
+- **Prices, later:** from the fifth-last stored bar to now. The overlap completes the bar that was open and
+  reveals a restatement (stock split): then the whole window is fetched again and replaces the stored one.
+- **News:** from the last successful fetch, at least 24 hours and at most 7 days back.
+- **Other kinds:** the vendors return the current state or a fixed window, so there is no range to narrow.
+
+| Table | A row is the same when |
+|---|---|
+| `prices_ohlcv` | same symbol, time and interval |
+| `news` | same URL |
+| `insider` | same symbol, date, source and content |
+| `earnings` | same symbol, date and source |
+| `macro_series` | same series and date |
+| `econ_calendar` | same event, country and time |
+| `calendar_events` | same event, time and ticker |
+| `fundamentals`, `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+
+## Macro events and agents
+
+`MacroAlertJob` wakes the Market Analyst 30 minutes before an event (`alerts.calendar.*` settings) when the country and a
+whole word of the name match, and the importance is high enough if the vendor rates its events. Nasdaq, the only calendar
+in OpenBB that needs no key, does not. Figures published at the same minute are one run; past events are skipped.
+
+## Errors, crashes, old data
+
+- An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
+- A failed fetch keeps the old rows, marked `stale`, and the reader gets them marked. With nothing stored, the error reaches the reader.
+- An empty answer over data we already have counts as a failure, so the old rows come back marked `stale`; with nothing
+  stored it means "no data". News and earnings are the exception: no news this week is a normal answer.
+- A failing item waits its normal interval. A rate limit pauses that kind for 1 minute, doubling up to 1 hour, also across restarts.
+- `GET /v1/read/extractors` shows last success, next fetch, last error, pause and tickers without data for each kind;
+  `news_sources` shows the last success and error of each news source.
+
+Known limits: Yahoo intraday times are read as New York time, right for US listings only (#84); holidays count as open days; an earnings date moved by the vendor leaves the old date stored too;
+prices and news are polled.
+
+## Checking the real vendors
+
+Opt-in, read-only, on a temporary database, without orders.
+
+1. Keyless vendors: `uv run pytest -m integration tests/integration/test_data_vendors.py -q`.
+2. On a running account, after an update: `GET /v1/read/extractors` has no `last_error`, and `missing` is empty.
+3. Refresh prices twice: the row count per ticker and interval grows only by the new bars.
+4. Alpaca news: each source shows status `ok` and a recent `last_fetch_ts`; after a stop of some hours the articles of the gap appear.
+5. Macro calendar: compare one known event with its official time (CPI comes out at 8:30 New York, 13:30 UTC in winter).
+   Nasdaq calls its time field `gmt`, and only a real answer can prove that it is. Read the event names too, and tune the
+   keywords: "Fed" also matches every speech with "Fed" in the title.
+6. Hourly bars: the first one of a US session starts at 14:30 UTC in winter, 13:30 in summer.
+7. With a FRED key: `macro_series` rows have `source = openbb:fred`.
+
+## Streams: what Alpaca offers (for issue #85)
+
+- **News:** `NewsDataStream` sends every article as published (to confirm on our plan). The SDK reconnects by itself
+  but does not send again what was missed: a poll must fill the gap.
+- **Prices:** `alpaca-py` 0.44 has `StockDataStream` with trades, quotes, minute, updated and daily bars. The free Basic plan
+  sends the IEX exchange only, for 30 symbols; the whole market (SIP) needs the paid plan. IEX volume is a small part of
+  the total, so its bars must not be mixed with the Yahoo ones used by indicators and volume alerts.

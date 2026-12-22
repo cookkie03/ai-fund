@@ -71,3 +71,36 @@ Pi comes in two layers:
 5. Run the tests of `tests/agents/test_pi_harness.py` on the new class too, above all the sandbox, cancellation and no-orphan ones.
 
 Cycle, Bridge, tools and Risk Gate do not change.
+
+## Checks on a real installation
+
+The tests use a fake provider. These need Docker Hub, a real endpoint or sigstore. Run them from the repository root; no order reaches a broker. Set `LLM_API_KEY`, `LLM_MODEL` and `ENDPOINT` (for example `https://openrouter.ai/api/v1`) in the shell first.
+
+1. **Image.** Node runs inside the image, and Pi loads:
+
+   ```bash
+   docker build -f Dockerfile.engine -t ai-fund-engine .
+   docker run --rm ai-fund-engine node --version
+   docker run --rm --entrypoint node ai-fund-engine --permission "--allow-fs-read=/app/agents/pi/*" \
+     --input-type=module -e 'await import("/app/agents/pi/node_modules/@earendil-works/pi-agent-core/dist/index.js"); console.log("Pi loads")'
+   ```
+
+2. **Effort levels** the provider declares for the model (`null` means it declares none):
+
+   ```bash
+   curl -s "$ENDPOINT/models" -H "Authorization: Bearer $LLM_API_KEY" \
+     | jq --arg m "$LLM_MODEL" '.data[] | select(.id == $m) | .reasoning'
+   ```
+
+3. **A whole cycle and the benchmark.** Repeat it for each endpoint. Each `RUN` line has the replies, tokens, cost, duration and error of one agent turn:
+
+   ```bash
+   # --alpaca-paper only unlocks opt-in tests; this one uses a fake broker
+   OFFICE_SMOKE_ENDPOINT="$ENDPOINT" uv run pytest tests/integration/test_office_smoke.py --alpaca-paper -q -s
+   ```
+
+4. **Signatures** of the npm packages:
+
+   ```bash
+   (cd agents/pi && npm ci --ignore-scripts && npm audit signatures)
+   ```

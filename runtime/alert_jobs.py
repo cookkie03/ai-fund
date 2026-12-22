@@ -114,7 +114,7 @@ class PriceAlertJob(Job):
         settings: Any,
         interval: str,
     ) -> None:
-        # The cache keeps intraday bars for a day: ask the vendor for the bar that has just closed.
+        # The cached bars can be a few minutes old, from before this close: ask the vendor for the bar that has just closed.
         cache = self.runtime.office.data_cache
         if cache is not None and cache.get("prices_ohlcv", key=ticker, interval=interval, force=True).stale:
             logger.warning("Price alert of %s skipped: its %s bars could not be refreshed", ticker, interval)

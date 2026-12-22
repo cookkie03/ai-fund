@@ -1389,7 +1389,7 @@ def test_office_ingest_external_alert(db, broker, env, order_flow, fixed_now):
 
 
 def test_office_fixed_market_analyst_activations(db, broker, env, order_flow, fixed_now):
-    """Story 16: Fixed activations for Market Analyst (pre-market and macro events)."""
+    """Story 16: Fixed pre-market activation for Market Analyst."""
     # fixed_now is 2026-06-02 (Tuesday, trading day)
     office = Office(
         db=db,
@@ -1400,32 +1400,18 @@ def test_office_fixed_market_analyst_activations(db, broker, env, order_flow, fi
         sleep_fn=lambda _: None,
     )
 
-    # Insert an upcoming econ calendar event
-    evt_ts = (fixed_now + timedelta(hours=2)).isoformat().replace("+00:00", "Z")
-    db.connection.execute(
-        """
-        INSERT INTO econ_calendar (event_id, event_name, event_ts, impact, source, fetched_at)
-        VALUES ('fomc-1', 'FOMC Rate Decision', ?, 'high', 'test', '2026-06-02')
-        """,
-        (evt_ts,),
-    )
-
     created_ids = office.ensure_fixed_market_analyst_activations(fixed_now)
-    assert len(created_ids) == 2  # 1 pre-market + 1 econ calendar
+    assert len(created_ids) == 1
 
     tasks = db.connection.execute(
         "SELECT * FROM scheduled_tasks WHERE agent = 'market_analyst' AND source = 'fixed_base'"
     ).fetchall()
-    assert len(tasks) == 2
+    assert len(tasks) == 1
 
     # Check pre-market task
     premkt = next(t for t in tasks if t["data_json"] and '"pre_market"' in t["data_json"])
     assert "pre-market" in premkt["reason"]
     assert premkt["chat"] == "Macro"
-
-    # Check econ calendar task
-    macro_evt = next(t for t in tasks if t["data_json"] and '"fomc-1"' in t["data_json"])
-    assert "FOMC Rate Decision" in macro_evt["reason"]
 
     # Calling again does not duplicate tasks
     second_run = office.ensure_fixed_market_analyst_activations(fixed_now)

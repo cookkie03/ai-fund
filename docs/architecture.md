@@ -27,7 +27,7 @@ leaf packages        agents (harness that runs them), analysis (pure calculation
 ```
 
 Rules:
-- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
+- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
 - `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
 - No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
 - Environment variables (`AI_FUND_*`, old `TRADING_AGENT_*` names as a deprecated fallback, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
@@ -45,7 +45,7 @@ Rules:
 
 **Reads.** `GET /v1/read/*` (`runtime/api/reads.py`) is served by `ReadModel` (`runtime/queries.py`) over read-only connections; one mixin per cockpit area lives in `runtime/reads/`.
 
-**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind.
+**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind; `data/contracts.py` says what a vendor adapter must offer. Prices are fetched incrementally (`data/price_window.py`). See [data-acquisition.md](data-acquisition.md) and the generated [data-matrix.md](data-matrix.md).
 
 ## Code conventions
 
@@ -58,8 +58,7 @@ Rules:
 
 Kept on purpose:
 - `storage/migrations.py`: append-only list of applied schema migrations; editing or splitting applied entries is forbidden.
-- `runtime/core.py`, `storage/retention.py`, `data/providers/openbb.py` (405–456 lines): each is dominated by one long method (command execution, the retention job, the provider reads). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
-- `data/refresh.py` (402 lines): at the threshold after the error logging of Track B; one refresh pipeline per data kind.
+- `runtime/core.py`, `storage/retention.py` (417–444 lines): each is dominated by one long method (command execution, the retention job). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
 - `scripts/dev_cockpit_scenario.py` and test modules over 400 lines: scenario data and test cases grouped by the behavior they cover.
 - Frontend: `src/lib/runtime/demo-data.ts` (demo fixtures), `src/ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages/components under redesign (`src/app/settings/accounts.tsx`, `src/app/pages/settings.tsx`, `src/features/chart/chart-view.tsx`), which are not restructured without Luca's approval.
 

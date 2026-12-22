@@ -8,7 +8,6 @@ import pytest
 
 from data.cache import DataCache
 from data.refresh import (
-    adapt_fundamentals_provider,
     adapt_market_data_provider,
     adapt_news_provider,
     refresh_watchlist_and_portfolio,
@@ -401,7 +400,7 @@ def test_adapter_protocols_with_fake_providers(db: OfficeDB) -> None:
         db=db,
         providers={
             "prices_ohlcv": adapt_market_data_provider(FakeMarketDataProvider()),
-            "fundamentals": adapt_fundamentals_provider(FakeFundamentalsProvider()),
+            "fundamentals": FakeFundamentalsProvider().get_fundamentals,
             "news": adapt_news_provider(FakeNewsProvider()),
         },
     )

@@ -20,7 +20,7 @@ class FakeVendor:
         self.closes = [100.0, 101.0]
         self.error: Exception | None = None
 
-    def __call__(self, symbol: str, interval: str = "1d") -> list[dict]:
+    def __call__(self, symbol: str, interval: str, start: datetime, end: datetime) -> list[dict]:
         if self.error is not None:
             raise self.error
         return [
