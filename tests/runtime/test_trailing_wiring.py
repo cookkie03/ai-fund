@@ -12,6 +12,7 @@ from runtime.events import EventBus, EventLog
 from runtime.portfolio_handlers import sync_portfolio
 from storage.office_db import OfficeDB
 from tests.fakes.bracket_broker import FakeBracketBroker
+from workflows.cycle import CycleRunner
 
 
 class _Reader:
@@ -113,3 +114,56 @@ def test_a_failed_broker_modify_changes_nothing_and_is_retried(tmp_path):
     sync_portfolio(office, log, "test")  # same price, broker back: the move is retried
     assert broker.modified_stops == [(broker_id, Decimal("55.0"))]
     assert db.get_trade(trade_id)["stop_price"] == 55.0
+
+
+class _MarketData:
+    """Thirty daily bars at 50 with a range of 3, so ATR is 3."""
+
+    def quote(self, symbol):
+        return {"symbol": symbol, "price": 50.0}
+
+    def ohlcv(self, symbol, interval="1d", limit=100):
+        return [{"o": 50.0, "h": 51.5, "l": 48.5, "c": 50.0, "v": 1000.0}] * 30
+
+    def earnings_dates(self, symbol):
+        return []
+
+
+def test_the_stop_trails_on_a_trade_opened_through_the_whole_path(tmp_path):
+    """Proposal, draft, cycle, order and fill: nobody passes the ATR by hand, as in production."""
+    db = OfficeDB(tmp_path / "office.db")
+    broker, reader = FakeBracketBroker(), _Reader()
+    log = EventLog(db=db, bus=EventBus())
+    office = build_test_office(
+        db=db, broker=broker, broker_reader=reader, event_log=log, market_data=_MarketData(),
+    )
+    env = office.get_env()
+    db.set_ticker_state("MSFT", {"decision": {"action": "buy"}, "coefficients": {"k_entry": 0}})
+    runner = CycleRunner(
+        db=db, backend=office.backend, env=env, order_flow=office.order_flow, clock=office.clock,
+        settings=office.settings, registry=None, ticker="MSFT", cycle_id=0,
+    )
+    outcome = runner._process_order_flow("buy", env.current_draft("MSFT"))
+    assert outcome.status == "submitted", outcome.reasons
+    broker.fill_order(outcome.broker_order_id)
+
+    _price(reader, 58.0)  # activation: entry 50 + 1.5 x ATR = 54.5; stop = 58 - 1 x ATR = 55
+    sync_portfolio(office, log, "test")
+
+    assert broker.modified_stops == [(outcome.broker_order_id, Decimal("55.0"))]
+
+
+def test_a_restart_says_once_that_an_old_trade_does_not_trail(tmp_path, caplog):
+    db, _, broker, reader, log, _, _ = _open_trade(tmp_path, atr=None)
+    db.connection.execute("UPDATE orders SET draft_json = json_remove(draft_json, '$.atr')")
+    db.connection.execute(
+        "UPDATE trades SET events_json = json_set(events_json, '$[0].atr_source', 'fallback')"
+    )
+    office = build_test_office(db=db, broker=broker, broker_reader=reader, event_log=log)
+
+    _price(reader, 80.0)
+    sync_portfolio(office, log, "test")
+    sync_portfolio(office, log, "test")
+
+    assert broker.modified_stops == []
+    assert len([r for r in caplog.records if "never trails" in r.getMessage() and "MSFT" in r.getMessage()]) == 1

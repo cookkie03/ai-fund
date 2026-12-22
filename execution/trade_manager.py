@@ -108,6 +108,8 @@ class TradeManager(TradeExitsMixin):
 
             events = json.loads(row["events_json"]) if row["events_json"] else []
             if not _levels_known(events, draft_atr_known):
+                if ticker not in self._untrailed:
+                    logger.warning("Trade %s on %s has no real stop or ATR: its stop never trails", trade_id, ticker)
                 self._untrailed.add(ticker)
             else:
                 self._untrailed.discard(ticker)

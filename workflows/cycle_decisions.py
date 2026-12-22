@@ -179,6 +179,7 @@ class CycleDecisionsMixin:
                 else None
             ),
             notional=Decimal(str(draft_dict["notional"])),
+            atr=Decimal(str(draft_dict["atr"])) if draft_dict.get("atr") is not None else None,
         )
 
         account = self.env.broker_reader.get_account()

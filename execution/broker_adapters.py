@@ -93,6 +93,8 @@ class AlpacaBracketAdapter:
 
     def __init__(self, trading_client: Any) -> None:
         self._client = trading_client
+        # Latest leg of each moved bracket, by (bracket id, "stop" or "tp"): saves one request for each past move.
+        self._moved_legs: dict[tuple[str, str], str] = {}
 
     def submit_bracket(
         self,
@@ -124,6 +126,9 @@ class AlpacaBracketAdapter:
 
     def _leg(self, parent_id: str, kind: str) -> Any | None:
         """The latest stop-loss or take-profit order of a bracket or OCO; None when it has none."""
+        moved_id = self._moved_legs.get((parent_id, kind))
+        if moved_id is not None:
+            return self._latest(self._client.get_order_by_id(moved_id))
         parent = self.get_order(parent_id)  # asks for the nested legs
         orders = list(getattr(parent, "legs", None) or [])
         order_class = getattr(parent, "order_class", None)
@@ -133,17 +138,26 @@ class AlpacaBracketAdapter:
             order_type = str(getattr(leg, "order_type", getattr(leg, "type", ""))).lower()
             is_stop = "stop" in order_type
             if (kind == "stop") == is_stop:
-                # A moved leg is a new order: follow it, the replaced one can no longer change.
-                while getattr(leg, "replaced_by", None):
-                    leg = self._client.get_order_by_id(str(leg.replaced_by))
-                return leg
+                return self._latest(leg)
         return None
+
+    def _latest(self, leg: Any) -> Any:
+        """A moved leg is a new order: follow it, the replaced one can no longer change."""
+        while getattr(leg, "replaced_by", None):
+            leg = self._client.get_order_by_id(str(leg.replaced_by))
+        return leg
 
     def _leg_id(self, parent_id: str, kind: str) -> str:
         leg = self._leg(parent_id, kind)
         if leg is None:
             raise RuntimeError(f"leg {kind} not found for order {parent_id}")
         return str(leg.id)
+
+    def _move_leg(self, parent_id: str, kind: str, req: Any) -> str:
+        """Change a leg; Alpaca answers with a new order, whose id is remembered and returned."""
+        moved_id = str(self._client.replace_order_by_id(self._leg_id(parent_id, kind), req).id)
+        self._moved_legs[(parent_id, kind)] = moved_id
+        return moved_id
 
     def live_stop_quantity(self, broker_order_id: str) -> Decimal:
         """Shares protected by the live stop of a bracket or OCO order; an unreadable broker raises."""
@@ -158,14 +172,14 @@ class AlpacaBracketAdapter:
         from alpaca.trading.requests import ReplaceOrderRequest
 
         req = ReplaceOrderRequest(stop_price=float(stop))
-        self._client.replace_order_by_id(self._leg_id(broker_order_id, "stop"), req)
+        self._move_leg(broker_order_id, "stop", req)
 
     def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> str:
-        """Move the take profit; Alpaca answers with a new order, whose id is returned."""
+        """Move the take profit and return the id of the new take-profit order."""
         from alpaca.trading.requests import ReplaceOrderRequest
 
         req = ReplaceOrderRequest(limit_price=float(take_profit))
-        return str(self._client.replace_order_by_id(self._leg_id(broker_order_id, "tp"), req).id)
+        return self._move_leg(broker_order_id, "tp", req)
 
     def cancel(self, broker_order_id: str) -> None:
         self._client.cancel_order_by_id(broker_order_id)

@@ -107,6 +107,7 @@ def draft_to_dict(draft: OrderDraft) -> dict[str, Any]:
         "risk_reward": str(draft.risk_reward) if draft.risk_reward is not None else None,
         "risk_amount": str(draft.risk_amount) if draft.risk_amount is not None else None,
         "notional": str(draft.notional),
+        "atr": str(draft.atr) if draft.atr is not None else None,
     }
 
 
@@ -121,6 +122,7 @@ def draft_from_dict(d: dict[str, Any]) -> OrderDraft:
         risk_reward=Decimal(str(d["risk_reward"])) if d.get("risk_reward") is not None else None,
         risk_amount=Decimal(str(d["risk_amount"])) if d.get("risk_amount") is not None else None,
         notional=Decimal(str(d["notional"])),
+        atr=Decimal(str(d["atr"])) if d.get("atr") is not None else None,
     )
 
 

@@ -124,6 +124,9 @@ class OrderDraft:
     risk_reward: Decimal | None
     risk_amount: Decimal | None
     notional: Decimal
+    # ATR the levels were computed with: the trailing stop uses the same measure. Not part of the hash,
+    # because it does not change what is sent to the broker.
+    atr: Decimal | None = None
 
     @property
     def limit_price(self) -> Decimal:
@@ -205,6 +208,7 @@ def build_order_draft(inputs: OrderDraftInputs) -> OrderDraft:
             risk_reward=risk_reward,
             risk_amount=risk_amount,
             notional=notional,
+            atr=inputs.atr,
         )
 
     if inputs.side == "sell":
