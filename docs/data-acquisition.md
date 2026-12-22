@@ -76,6 +76,7 @@ fund, written in the inbox. On a holiday the broker's clock says that no price i
 
 - An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
 - A failed fetch keeps the old rows, marked `stale`, and the reader gets them marked. With nothing stored, the error reaches the reader.
+- The macro basket goes on when one series or all the FX rates fail: only the series that did not answer are marked `stale`.
 - An empty answer over data we already have counts as a failure, so the old rows come back marked `stale`; with nothing
   stored it means "no data". News and earnings are the exception: no news this week is a normal answer.
 - A failing item waits its normal interval. A rate limit pauses that kind for 1 minute, doubling up to 1 hour, also across restarts.

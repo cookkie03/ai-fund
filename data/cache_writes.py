@@ -275,6 +275,12 @@ class CacheWritesMixin:
         elif kind == "macro_series":
             series_id = key
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
+            if key is None:
+                # The basket goes on when one vendor is down (e.g. FX): the series that did not answer are old.
+                answered = {item["series_id"] for item in items}
+                for (stored,) in conn.execute("SELECT DISTINCT series_id FROM macro_series").fetchall():
+                    if stored not in answered:
+                        conn.execute("UPDATE macro_series SET stale = 1 WHERE series_id = ?", (stored,))
             for item in items:
                 sid = (
                     item.get("series_id", series_id) if isinstance(item, dict) else series_id

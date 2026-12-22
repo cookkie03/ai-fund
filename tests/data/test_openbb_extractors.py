@@ -2,8 +2,10 @@
 
 from datetime import UTC, date, datetime
 
+from data.cache import DataCache
 from data.openbb_gateway import OpenBBGatewayError
 from data.providers.openbb import OpenBBProvider
+from storage.office_db import OfficeDB
 
 _NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)
 
@@ -138,3 +140,25 @@ def test_fx_rates_come_from_the_configured_vendor() -> None:
     provider._gateway = gw
     provider.get_macro_series()
     assert {call[1] for call in gw.calls if call[0] == "currency.price.historical"} == {"fmp"}
+
+
+def test_macro_series_missing_from_the_basket_are_marked_stale(tmp_path) -> None:
+    db = OfficeDB(tmp_path / "office.db")
+    gateway = _Gateway()
+    cache = DataCache(db, {"macro_series": _provider(gateway).get_macro_series}, clock=lambda: _NOW)
+
+    def stale(series_id: str) -> bool:
+        return cache.get("macro_series", series_id).stale
+
+    cache.get("macro_series")
+    assert not stale("FX_EURUSD")
+
+    gateway.failing = {"currency.price.historical", "economy.cpi"}
+    cache.get("macro_series", force=True)
+    assert stale("FX_EURUSD") and stale("CPI")
+    assert not stale("DGS10")
+
+    gateway.failing = set()
+    cache.get("macro_series", force=True)
+    assert not stale("FX_EURUSD") and not stale("CPI")
+    db.close()
