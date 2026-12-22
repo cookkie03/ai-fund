@@ -27,10 +27,13 @@ uv run pytest tests/storage tests/data/test_cache.py tests/data/test_vendor_to_a
 | Empty answer | No data stays an empty list, distinct from an error | `test_vendor_to_api.py::test_an_empty_answer…` |
 | Indicators | Calculated from the bars, never stored | `test_cache.py::test_indicators_not_stored` |
 | Backup | A backup taken while the database is in use opens on a separate copy with the same data | `test_integrity.py::test_backup_taken_while_in_use…` |
-| Backup | Two backups in the same second are two files; rotation also removes their records | `test_integrity.py::test_two_backups_in_a_row…` |
+| Backup by hand | Private files, one per request, never deleted by the program | `test_integrity.py::test_backups_made_by_hand…` |
+| Automatic backup | A set restores accounts, saved keys and databases together | `test_backup_sets.py::test_a_set_restores…` |
+| Automatic backup | Copies thin out over 500 simulated days; the newest one and files made by hand always stay | `test_backup_sets.py::test_a_year_of_copies…`, `::test_the_newest_copy…`, `::test_thinning_never_touches…` |
+| Automatic backup | A damaged database, a wrong key, a missing database or a full disk refuse the new copy and keep the old ones | `test_backup_sets.py::test_a_bad_copy_is_refused…` |
+| Automatic backup | A failure reaches the inbox once and is tried again after an hour | `test_backup_loop.py::test_a_failed_copy_reaches_the_inbox…` |
 | Round trip | Vendor bars reach `/v1/read/bars` and survive a restart with the vendor down | `test_vendor_to_api.py::test_bars_reach_the_read_api…` |
 
-The last backup row was a defect in both parts, fixed with this verification: two backups in the same second overwrote each other, and the list kept showing deleted files.
 
 ## Gaps
 
@@ -39,17 +42,58 @@ The last backup row was a defect in both parts, fixed with this verification: tw
 | `/v1/read/bars` does not say that its bars are stale | The chart shows old prices as if they were current |
 | An empty vendor answer over expired data returns the old rows as fresh (`data/cache.py`) | A vendor that stops covering a symbol goes unnoticed |
 | 1h bars are requested once a day; Yahoo's intraday times are stored as UTC but are New York times | See [alerts-and-atr-calibration.md](research/alerts-and-atr-calibration.md) and #27 |
-| Backups cover each `office.db`, not `control.db` and `master.key` | Without those two files, accounts and saved keys must be entered again |
-| Backups start only from the cockpit or CLI, and restoring is manual | No recent copy unless someone asks for one |
+| The backup button in the cockpit copies only that account's database | For a full set, use the automatic copies |
+| Copies on the same disk as the data | A broken disk takes both: set `AI_FUND_BACKUP_DIR` to another disk |
 | Futures and options are not stored | There is no derivatives path to verify |
 | The page rendered by the cockpit is not covered | The round trip stops at the API |
 
-## Restoring a backup
+## Automatic backups
 
-1. Stop the engine: it must not have the database open.
-2. Keep the damaged files: move `office.db`, `office.db-wal` and `office.db-shm` to another folder. A leftover `-wal` must never stay next to a restored file.
-3. Copy `backups/backup_<date>.db` to `office.db` in the account's folder.
-4. Check the copy: `sqlite3 office.db "PRAGMA integrity_check; PRAGMA foreign_key_check;"` must print only `ok`.
-5. Start the engine. It applies any newer migration, then realigns orders with the broker.
+The engine copies everything when it starts and then every 6 hours, also when an account is stopped or halted. The rhythm is the `KEEP` table in `storage/backup_sets.py`:
 
-Not run here: a restore of the real database. On Luca's machine, do it on a copy in a temporary folder (steps 3 and 4) and compare `SELECT COUNT(*)` of `orders`, `trades` and `events` with the live database.
+| One copy every | Kept for |
+|---|---|
+| 6 hours | 2 days |
+| day | 2 weeks |
+| week | 2 months |
+| 30 days | 1 year |
+
+- After a year there are about 40 sets. Each is as large as all the databases together, so check the space: 40 × 500 MB is 20 GB. A copy is refused if it would leave less free space than its own size.
+- They go to `backups/` in the data directory, or to the folder in `AI_FUND_BACKUP_DIR`. In Docker, that folder must also be mounted in the container:
+
+  ```yaml
+      environment:
+        AI_FUND_BACKUP_DIR: /backups
+      volumes:
+        - /path/on/debian:/backups
+  ```
+
+- **A set contains `master.key`: whoever can read it can read the saved broker and LLM keys.** Files are readable only by their owner; keep the folder off shared or synced storage unless it is encrypted.
+- To keep a set forever, copy it under any other name. Only folders named exactly `auto_<date>T<time>Z` are ever deleted.
+
+## Restoring a set
+
+A set is a folder like `auto_20261222T120000Z` with `control.db`, `master.key`, one `<account id>.db` per account and `manifest.json`, which says where each file came from. Restore all of it: the keys in `control.db` open only with their own `master.key`.
+
+1. Stop the engine: it must not have the databases open.
+2. Copy the whole data directory somewhere else, damaged or not.
+3. Put every file back in its place. In Docker, run this in a container with the same volumes:
+
+   ```bash
+   python3 - /backups/auto_20261222T120000Z <<'PY'
+   import json, pathlib, shutil, sys
+   copy = pathlib.Path(sys.argv[1])
+   for name, original in json.loads((copy / "manifest.json").read_text()).items():
+       pathlib.Path(original).parent.mkdir(parents=True, exist_ok=True)
+       for leftover in ("-wal", "-shm"):  # never leave these next to a restored database
+           pathlib.Path(original + leftover).unlink(missing_ok=True)
+       shutil.copy(copy / name, original)
+       print("restored", original)
+   PY
+   ```
+
+4. Start the engine. It applies newer migrations, then realigns orders with the broker.
+
+To restore only one account from a copy made by hand, do steps 1 and 2, delete that account's `-wal` and `-shm` files, and copy `backup_<date>.db` over its database.
+
+Not run here: a restore of the real data. On Luca's machine, try it first in a temporary folder: edit the paths in a copy of `manifest.json`, run step 3, then compare `SELECT COUNT(*)` of `orders`, `trades` and `events` with the live database.

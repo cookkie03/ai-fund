@@ -10,7 +10,8 @@ Everything the product persists is SQLite in the data directory (`/data` in the 
 | `<data_dir>/master.key` | `storage/secret_crypto.py` | Fernet key generated on first use (0600); secrets are encrypted at rest with it and only their last 4 characters are ever returned |
 | `<data_dir>/accounts/<id>/office.db` | `storage/office_db.py` | one office database per account, written only by that account's Runtime |
 | `<db dir>/secrets.env` | `storage/secrets.py` | legacy single-account secret store (0600), read once by the first-boot migration (`storage/account_env.py`) |
-| `backups/` next to each office database | `storage/backup.py` | online backups via the SQLite backup API, with rotation and a `backup_records` row each |
+| `backups/auto_<date>/` in the data directory, or in `AI_FUND_BACKUP_DIR` | `storage/backup_sets.py`, run by `runtime/backup_loop.py` | automatic sets of all the files above, fewer as they get older |
+| `backups/` next to each office database | `storage/backup.py` | copies of that database made by hand, never deleted by the program |
 
 ## Office database
 
