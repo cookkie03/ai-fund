@@ -255,7 +255,7 @@ export function PortfolioPage() {
             <CardHeader><CardTitle>Closed trades</CardTitle><CardDescription>What happened, and how the agent and you judge the decision</CardDescription></CardHeader>
             <CardContent className="px-0">
               {(() => {
-                const closed = (trades.data?.trades ?? []).filter((t) => t.closed_ts)
+                const closed = (trades.data?.trades ?? []).filter((t) => t.closed_ts).sort((a, b) => (parseTs(b.closed_ts) ?? 0) - (parseTs(a.closed_ts) ?? 0))
                 if (readFailed(trades)) return <NotLoaded what="The trades" query={trades} />
                 if (trades.isPending) return <Skeleton className="mx-6 h-24" />
                 if (!closed.length) return <p className="px-6 text-sm text-muted-foreground">No closed trades yet.</p>

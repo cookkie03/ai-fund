@@ -29,21 +29,23 @@ test("without signing in nothing is readable and no command runs", async ({ play
   await visitor.dispose()
 })
 
-test("the first visit creates the password, a wrong one is refused, the right one signs in", async () => {
+test("the first visit creates the password, a wrong one is refused, the right one signs in", async ({ browser }) => {
   await page.goto("/")
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD)
   await page.getByLabel("Confirm password").fill(PASSWORD)
   await page.getByRole("button", { name: "Create password" }).click()
   await expect(page.getByText("Live", { exact: true })).toBeVisible()
 
-  await page.context().clearCookies()
-  await page.reload()
-  await page.getByLabel("Password").fill("not the password")
-  await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(page.getByText("Wrong password.")).toBeVisible()
-  await page.getByLabel("Password").fill(PASSWORD)
-  await page.getByRole("button", { name: "Sign in" }).click()
-  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+  // Another browser, not this one without its cookies: any answer still on its way would set the session again.
+  const other = await browser.newPage({ baseURL: host.url })
+  await other.goto("/")
+  await other.getByLabel("Password").fill("not the password")
+  await other.getByRole("button", { name: "Sign in" }).click()
+  await expect(other.getByText("Wrong password.")).toBeVisible()
+  await other.getByLabel("Password").fill(PASSWORD)
+  await other.getByRole("button", { name: "Sign in" }).click()
+  await expect(other.getByText("Live", { exact: true })).toBeVisible()
+  await other.close()
 })
 
 test("an alert rule saved in the cockpit reaches the database and comes back", async () => {

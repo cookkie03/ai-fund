@@ -31,7 +31,7 @@ export function TradeReviewsSheet({ trade, onClose }: { trade: { id: number; tic
   const detail = okData(q.data)
   return (
     <Sheet open={trade !== null} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
         <SheetHeader>
           <SheetTitle>{trade?.ticker} · trade #{trade?.id}</SheetTitle>
           <SheetDescription>A good decision can lose money and a poor one can earn it: the result and the decision are judged apart.</SheetDescription>
