@@ -180,12 +180,13 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
 
         account_credentials = openbb_credentials(env_map)
 
-        def make_provider(vendor_name: str) -> DataVendor:
+        def make_provider(vendor_name: str, **options: str) -> DataVendor:
             return OpenBBProvider(
                 client=obb,
                 provider=vendor_name,
                 credentials=account_credentials,
                 symbol_resolver=symbol_resolver,
+                **options,
             )
 
         # OHLCV prices (default yfinance, keyless).
@@ -208,13 +209,13 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
 
         # Macro series basket: FRED (fred_series) when the account holds a
         # fred_api_key, otherwise keyless OECD / Federal Reserve / IMF.
-        ms_prov = make_provider(vendor_macro_series)
+        # FX rates come with the same basket, stored as series ids FX_*, from their own vendor.
+        ms_prov = make_provider(vendor_macro_series, fx_provider=vendor_fx)
         providers["macro_series"] = ms_prov.get_macro_series
-        logger.info("provider macro_series: openbb:%s (fred=%s)", vendor_macro_series, bool(account_credentials.get("fred_api_key")))
-
-        # FX rates (yfinance, keyless) stored as macro series ids FX_*.
-        providers["fx"] = make_provider(vendor_fx).get_fx_rates
-        logger.info("provider fx: openbb:%s", vendor_fx)
+        logger.info(
+            "provider macro_series: openbb:%s (fred=%s), fx openbb:%s",
+            vendor_macro_series, bool(account_credentials.get("fred_api_key")), vendor_fx,
+        )
 
         # Per-ticker fundamental/ownership/profile kinds.
         providers["insider"] = make_provider(vendor_insider).get_insider

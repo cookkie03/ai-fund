@@ -226,3 +226,23 @@ def test_earnings_keep_the_vendor_date_and_reach_the_calendar(world) -> None:
     rows = world.cache.get("earnings", "AAPL")
     assert [r["date"] for r in rows] == ["2026-12-17"]
     assert [e["title"] for e in world.db.query_calendar("earnings", tickers=["AAPL"])] == ["Earnings: AAPL"]
+
+
+def _report_on(day: str) -> dict:
+    return {"kind": "earnings", "ts": f"{day}T00:00:00+00:00", "title": "Earnings: AAPL", "ticker": "AAPL",
+            "source": "openbb:nasdaq"}
+
+
+def test_a_moved_earnings_date_replaces_the_old_one(world) -> None:
+    def fetch(*days: str) -> list[str]:
+        world.cache.providers["earnings"] = lambda symbol: [_report_on(day) for day in days]
+        rows = world.cache.get("earnings", "AAPL", force=True)
+        calendar = world.db.query_calendar("earnings", tickers=["AAPL"])
+        assert sorted(e["ts"][:10] for e in calendar) == sorted(r["date"] for r in rows)
+        return [r["date"] for r in rows]
+
+    fetch("2026-09-10")  # the last report, already published
+    assert fetch("2026-12-17") == ["2026-12-17", "2026-09-10"]
+    assert fetch("2026-12-15") == ["2026-12-15", "2026-09-10"]
+    # An answer that names no date (moved past the vendor's window, or a gap) erases nothing.
+    assert fetch() == ["2026-12-15", "2026-09-10"]
