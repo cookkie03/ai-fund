@@ -32,6 +32,7 @@ SECRETS = {
     SECRET_KIND_BROKER: "broker-secret-value", SECRET_KIND_LLM: "llm-secret-value",
     SECRET_KIND_VENDOR: "vendor-secret-value", SECRET_KIND_CUSTOM: "custom-secret-value",
 }
+BROKER_URL = "https://broker.example"
 PARAMS = {"ticker": "AAPL", "agent": "portfolio_manager", "topic": "AAPL", "id": "1"}
 
 
@@ -39,7 +40,7 @@ PARAMS = {"ticker": "AAPL", "agent": "portfolio_manager", "topic": "AAPL", "id":
 def engine(tmp_path):
     """An engine with one running account, as (app, office database, control store)."""
     store = ControlStore(tmp_path)
-    account = store.create_account("Main", "alpaca", "https://broker.example", str(account_db_path("acc_1", tmp_path)))
+    account = store.create_account("Main", "alpaca", BROKER_URL, str(account_db_path("acc_1", tmp_path)))
     for kind, value in SECRETS.items():
         store.set_secret(account.id, kind, "api_key", value)
     db = OfficeDB(account.db_path)
@@ -102,7 +103,7 @@ def test_no_get_changes_state_or_shows_a_secret(engine, tmp_path):
     office_before = list(db.connection.iterdump())
     with store._connect() as control:
         control_before = list(control.iterdump())
-    hidden = [*SECRETS.values(), (tmp_path / "read-only-token").read_text(), (tmp_path / "internal-token").read_text()]
+    hidden = [*SECRETS.values(), BROKER_URL, (tmp_path / "read-only-token").read_text(), (tmp_path / "internal-token").read_text()]
 
     for method, path in protected_requests(app):
         if method != "GET" or path.endswith("/events"):  # the stream never ends: see test below
@@ -128,3 +129,10 @@ def test_the_event_stream_accepts_the_read_only_token_only_with_get(engine, tmp_
 def test_an_empty_token_file_is_replaced_not_accepted(tmp_path):
     (tmp_path / "internal-token").touch()
     assert ensure_internal_token(tmp_path)
+
+
+def test_only_the_full_token_sees_the_broker_address(engine, tmp_path):
+    app, _, _ = engine
+    full = client_with(app, (tmp_path / "internal-token").read_text())
+    assert full.get("/v1/accounts").json()[0]["broker"]["url"] == BROKER_URL
+    assert read_only_client(app, tmp_path).get("/v1/accounts").json()[0]["broker"]["url"] is None

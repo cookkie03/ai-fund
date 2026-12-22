@@ -60,6 +60,8 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
         self.data_refresh_interval = 3600.0  # 1 hour
         self.clock = clock
         self.settings = settings or OfficeSettings()
+        # Without the changes saved from the cockpit: what "default" means in the Settings page.
+        self.factory_settings = self.settings
         self.registry = registry
         self.sleep_fn = sleep_fn
         self.event_log = event_log

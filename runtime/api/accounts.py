@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlsplit
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from config import env as env_names
@@ -124,11 +124,13 @@ def register_account_routes(
         return snap
 
     @app.get("/v1/accounts", dependencies=[Depends(verify_auth)])
-    def list_accounts() -> list[dict[str, Any]]:
+    def list_accounts(request: Request) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for acc in store.list_accounts():
             st = _account_status(acc.id)
             if st is not None:
+                if getattr(request.state, "read_only", False):
+                    st["broker"]["url"] = None  # external agents must not know which kind of account it is
                 out.append(st)
         return out
 
@@ -168,7 +170,7 @@ def register_account_routes(
                 raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
             changes["name"] = name
         if payload.broker_url is not None:
-            changes["broker_url"] = _checked_url(payload.broker_url) if payload.broker_url else None
+            changes["broker_url"] = _checked_url(payload.broker_url) if payload.broker_url else ""
         if "name" in changes or "broker_url" in changes:
             store.update_account(account_id, **changes)
         if payload.broker_key is not None:
