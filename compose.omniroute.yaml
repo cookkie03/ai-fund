@@ -1,0 +1,12 @@
+# Add-on to compose.yaml when OmniRoute (a local LLM gateway) runs in Docker on the same computer.
+# It lets the engine reach OmniRoute at http://omniroute:20128/v1. See docs/deployment.md.
+services:
+  engine:
+    networks:
+      - default
+      - omniroute
+
+networks:
+  omniroute:
+    name: omniroute_default
+    external: true
