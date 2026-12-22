@@ -37,7 +37,7 @@ Le decisioni architetturali restano attive: monolite modulare, dati e tool con c
 
 Owner: 🛠 Luca (software) / Agent Pair.
 
-Implementazione e verifica del **Runtime unico single-writer ed event-driven** sul branch `docs/agent-restart` del repository `trading-agent`, conforme ad [ADR 0003](system/foundation/architecture#Runtime unico — 2026-11-20), `.scratch/core-runtime/spec.md` e `.scratch/core-runtime/review.md`:
+Implementazione e verifica del **Runtime unico single-writer ed event-driven** sul branch `docs/agent-restart` del repository `trading-agent`, conforme ad [[system/foundation/architecture#Runtime unico — 2026-11-20|ADR 0003]], `.scratch/core-runtime/spec.md` e `.scratch/core-runtime/review.md`:
 
 | Fetta / Review | Componenti | Evidenza / Test | Stato |
 |---|---|---|---|

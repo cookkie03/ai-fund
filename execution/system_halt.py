@@ -72,12 +72,14 @@ class SystemHalt:
                 )
 
         if cancel_open and self._broker is not None:
-            # Cancel open orders
+            # Cancel open orders, except a PM sell: it is the bracket's take profit, and
+            # cancelling it would cancel the stop too and leave the position unprotected.
             rows = self._db.connection.execute(
                 """
                 SELECT id, broker_order_id, client_order_id, status
                 FROM orders
                 WHERE status IN ('submitted', 'open', 'queued')
+                  AND id NOT IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')
                 """
             ).fetchall()
             for row in rows:

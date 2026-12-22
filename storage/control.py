@@ -29,7 +29,7 @@ from storage.control_secrets import (
     ControlSecretsMixin,
 )
 from storage.secret_crypto import last4
-from storage.sqlite import connect
+from storage.sqlite import connect, make_private
 from storage.timestamps import utc_now_iso
 
 logger = logging.getLogger(__name__)
@@ -94,6 +94,7 @@ class ControlStore(ControlSecretsMixin):
         self.data_dir = resolve_data_dir(data_dir)
         self.db_path = self.data_dir / "control.db"
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        make_private(self.db_path)
         self._lock = threading.RLock()
         self._init_db()
 
@@ -241,7 +242,7 @@ class ControlStore(ControlSecretsMixin):
                     params.append(broker_kind)
                 if broker_url is not None:
                     fields.append("broker_url = ?")
-                    params.append(broker_url)
+                    params.append(broker_url or None)  # "" clears the address
                 if fields:
                     params.append(account_id)
                     conn.execute(

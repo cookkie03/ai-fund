@@ -232,3 +232,20 @@ def test_api_schema_is_not_public(runtime, data_dir):
     client = browser(runtime, data_dir)
     for path in ("/openapi.json", "/docs", "/redoc"):
         assert client.get(path).status_code == 404
+
+
+def test_control_db_is_readable_only_by_its_owner(tmp_path):
+    db_path = tmp_path / "control.db"
+    auth.AuthStore(db_path)
+    assert db_path.stat().st_mode & 0o777 == 0o600
+
+    db_path.chmod(0o644)  # a file made by an older version is corrected at the next start
+    auth.AuthStore(db_path)
+    assert db_path.stat().st_mode & 0o777 == 0o600
+
+
+def test_events_stream_refuses_a_position_that_is_not_a_number(runtime, data_dir):
+    client = browser(runtime, data_dir)
+    client.post("/v1/auth/setup", json={"password": PASSWORD})
+    assert client.get("/v1/events?after=abc").status_code == 422
+    assert client.get("/v1/events", headers={"Last-Event-ID": "abc"}).status_code == 422

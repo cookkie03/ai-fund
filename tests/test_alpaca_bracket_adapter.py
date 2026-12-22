@@ -4,7 +4,10 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from requests.adapters import HTTPAdapter
+from requests.exceptions import ConnectionError
 
+from brokers.alpaca import alpaca_client
 from execution.broker_adapters import AlpacaBracketAdapter
 
 
@@ -25,6 +28,7 @@ class _Client:
 
     def replace_order_by_id(self, order_id, request):
         self.replaced.append((order_id, request))
+        return SimpleNamespace(id=f"{order_id}-moved")
 
 
 def test_reconciliation_requests_nested_bracket_legs():
@@ -37,14 +41,26 @@ def test_modify_stop_targets_stop_leg():
     client = _Client()
     AlpacaBracketAdapter(client).modify_stop("parent", Decimal("320.42"))
     assert client.replaced[0][0] == "sl-leg"
+    assert client.order_filter is not None and client.order_filter.nested
     assert client.replaced[0][1].stop_price == 320.42
 
 
 def test_modify_take_profit_targets_limit_leg():
     client = _Client()
-    AlpacaBracketAdapter(client).modify_take_profit("parent", Decimal("394.36"))
+    assert AlpacaBracketAdapter(client).modify_take_profit("parent", Decimal("394.36")) == "tp-leg-moved"
     assert client.replaced[0][0] == "tp-leg"
     assert client.replaced[0][1].limit_price == 394.36
+
+
+def test_a_leg_already_moved_is_followed_to_its_live_order():
+    client = _Client()
+    moved = SimpleNamespace(id="tp-leg-2", order_type="limit", replaced_by=None)
+    client.parent.legs[0].replaced_by = "tp-leg-2"
+    client.get_order_by_id = lambda order_id, filter=None: moved if order_id == "tp-leg-2" else client.parent
+
+    AlpacaBracketAdapter(client).modify_take_profit("parent", Decimal("390"))
+
+    assert client.replaced[0][0] == "tp-leg-2"
 
 
 def test_missing_leg_raises():
@@ -137,3 +153,18 @@ def test_market_clock_error_fails_closed():
 
     with pytest.raises(ConnectionError):
         AlpacaBracketAdapter(_ClockDown()).is_market_open()
+
+
+def test_a_connection_error_does_not_name_the_broker_address(monkeypatch, caplog):
+    """Agents read this text in their chats: it must not tell them which account is used."""
+
+    def unreachable(self, *args, **kwargs):
+        raise ConnectionError("HTTPSConnectionPool(host='secret-broker.example', port=443): Max retries exceeded")
+
+    monkeypatch.setattr(HTTPAdapter, "send", unreachable)
+    adapter = AlpacaBracketAdapter(alpaca_client("key", "secret", "https://secret-broker.example"))
+    # Same type as before: the order flow must still read it as "outcome unknown", not as a refusal.
+    with pytest.raises(ConnectionError) as error:
+        adapter.cancel("61e69015-8549-4bfd-b9c3-01e75843f47d")
+    assert str(error.value) == "Broker unreachable (ConnectionError)"
+    assert "secret-broker" in caplog.text  # the full error stays in the log

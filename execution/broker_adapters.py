@@ -123,12 +123,15 @@ class AlpacaBracketAdapter:
         return str(res.id)
 
     def _leg_id(self, parent_id: str, kind: str) -> str:
-        """Id of the stop-loss or take-profit leg of a bracket (the parent has neither)."""
-        parent = self._client.get_order_by_id(parent_id)
+        """Id of the live stop-loss or take-profit leg of a bracket (the parent has neither)."""
+        parent = self.get_order(parent_id)  # asks for the nested legs
         for leg in getattr(parent, "legs", None) or []:
             order_type = str(getattr(leg, "order_type", getattr(leg, "type", ""))).lower()
             is_stop = "stop" in order_type
             if (kind == "stop") == is_stop:
+                # A moved leg is a new order: follow it, the replaced one can no longer change.
+                while getattr(leg, "replaced_by", None):
+                    leg = self._client.get_order_by_id(str(leg.replaced_by))
                 return str(leg.id)
         raise RuntimeError(f"leg {kind} not found for order {parent_id}")
 
@@ -138,11 +141,12 @@ class AlpacaBracketAdapter:
         req = ReplaceOrderRequest(stop_price=float(stop))
         self._client.replace_order_by_id(self._leg_id(broker_order_id, "stop"), req)
 
-    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> None:
+    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> str:
+        """Move the take profit; Alpaca answers with a new order, whose id is returned."""
         from alpaca.trading.requests import ReplaceOrderRequest
 
         req = ReplaceOrderRequest(limit_price=float(take_profit))
-        self._client.replace_order_by_id(self._leg_id(broker_order_id, "tp"), req)
+        return str(self._client.replace_order_by_id(self._leg_id(broker_order_id, "tp"), req).id)
 
     def cancel(self, broker_order_id: str) -> None:
         self._client.cancel_order_by_id(broker_order_id)

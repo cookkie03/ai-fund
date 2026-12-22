@@ -33,6 +33,7 @@ class FakeBracketBroker:
     modified_take_profits: list[tuple[str, Decimal]] = field(default_factory=list)
     market_prices: dict[str, Decimal] = field(default_factory=dict)
     closed_positions: list[dict] = field(default_factory=list)
+    take_profit_legs: dict[str, str] = field(default_factory=dict)  # bracket id -> live take-profit order id
     _order_counter: int = 0
 
     def is_market_open(self) -> bool:
@@ -74,11 +75,25 @@ class FakeBracketBroker:
         self.orders[broker_order_id].stop_loss = Decimal(str(stop))
         self.modified_stops.append((broker_order_id, Decimal(str(stop))))
 
-    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> None:
+    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> str:
+        """Like Alpaca: the old take-profit order becomes "replaced" and a new one takes its place."""
         if broker_order_id not in self.orders:
             raise KeyError(f"Broker order {broker_order_id} not found")
-        self.orders[broker_order_id].take_profit = Decimal(str(take_profit))
+        bracket = self.orders[broker_order_id]
+        bracket.take_profit = Decimal(str(take_profit))
         self.modified_take_profits.append((broker_order_id, Decimal(str(take_profit))))
+        old_leg = self.take_profit_legs.get(broker_order_id)
+        if old_leg is not None:
+            self.orders[old_leg].status = "replaced"
+        self._order_counter += 1
+        leg_id = f"b_leg_{self._order_counter:04d}"
+        self.orders[leg_id] = FakeBrokerOrder(
+            broker_order_id=leg_id, client_order_id=f"broker-{leg_id}", symbol=bracket.symbol, side="sell",
+            quantity=bracket.quantity, limit_price=bracket.take_profit, take_profit=None, stop_loss=None,
+            status="submitted",
+        )
+        self.take_profit_legs[broker_order_id] = leg_id
+        return leg_id
 
     def cancel(self, broker_order_id: str) -> None:
         if broker_order_id not in self.orders:
@@ -109,6 +124,9 @@ class FakeBracketBroker:
         if bracket_order_id and bracket_order_id in self.orders:
             self.orders[bracket_order_id].status = "cancelled"
             self.cancelled_orders.append(bracket_order_id)
+            leg_id = self.take_profit_legs.pop(bracket_order_id, None)
+            if leg_id is not None:
+                self.orders[leg_id].status = "cancelled"
         self._order_counter += 1
         sell_id = f"b_ord_{self._order_counter:04d}"
         self.orders[sell_id] = FakeBrokerOrder(

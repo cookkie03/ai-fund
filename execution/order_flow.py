@@ -12,13 +12,16 @@ from execution.broker_sync import BrokerSyncMixin
 from execution.order_approvals import OrderApprovalsMixin
 from execution.order_submission import OrderSubmissionMixin
 from execution.order_types import BracketBroker
+from execution.sell_submission import SellSubmissionMixin
 from execution.system_halt import SystemHalt
 from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)
 
 
-class OrderFlow(OrderSubmissionMixin, ActiveOrdersMixin, OrderApprovalsMixin, BrokerSyncMixin):
+class OrderFlow(
+    OrderSubmissionMixin, SellSubmissionMixin, ActiveOrdersMixin, OrderApprovalsMixin, BrokerSyncMixin
+):
     """Coordinates accepted order processing, risk gating, approval, and broker submission."""
 
     def __init__(

@@ -59,12 +59,17 @@ class BrokerSyncMixin:
             price = update.get("price")
         if price is None:
             price = _get_val("filled_avg_price") or _get_val("limit_price")
+        # A fill event describes only the last piece; the order carries its average price and total.
+        if event_str == "fill":
+            price = _get_val("filled_avg_price") or price
 
         qty = getattr(update, "qty", None)
         if qty is None and isinstance(update, dict):
             qty = update.get("qty")
         if qty is None:
             qty = _get_val("filled_qty") or _get_val("quantity") or _get_val("qty")
+        if event_str == "fill":
+            qty = _get_val("filled_qty") or qty
 
         # 1. Find local order
         local_order = None
@@ -209,8 +214,10 @@ class BrokerSyncMixin:
         rows = self.db.connection.execute(
             "SELECT id, status, broker_order_id, client_order_id, ticker, side FROM orders "
             "WHERE status IN ('submitted', 'submitting') "
-            # A PM sell carries the id of the bracket it moved: that order's status is the entry's.
-            "AND id NOT IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
+            # PM sells stored before #138 carry the id of the entry bracket: its status is not theirs.
+            "AND NOT EXISTS (SELECT 1 FROM order_events e WHERE e.order_id = orders.id "
+            "AND e.event = 'tp_modified_for_sell' "
+            "AND json_extract(e.detail_json, '$.target_broker_order_id') = orders.broker_order_id)"
         ).fetchall()
         changed: list[int] = []
         for row in rows:
@@ -237,6 +244,13 @@ class BrokerSyncMixin:
                 ).fetchone()
             raw = getattr(broker_order, "status", None)
             raw = str(getattr(raw, "value", raw)).split(".")[-1].lower()
+            if raw == "replaced" and row["side"] == "sell":
+                # The take profit was moved again, by the user or at the broker: this sell is over.
+                with self.db.transaction():
+                    self.db.update_order_status(row["id"], status="superseded")
+                    self.db.insert_order_event(row["id"], "superseded", {"reason": "Take profit moved again"})
+                changed.append(int(row["id"]))
+                continue
             new_status = self._BROKER_STATUS_MAP.get(raw)
             if new_status is None:
                 continue
@@ -363,13 +377,16 @@ class BrokerSyncMixin:
     def _finish_sells_of_closed_trades(self) -> None:
         """Give a final status to PM sells (a moved take profit) once their trade is closed."""
         sells = self.db.connection.execute(
-            "SELECT id, ticker FROM orders WHERE status = 'submitted' "
+            "SELECT id, ticker, created_ts FROM orders WHERE status = 'submitted' "
             "AND id IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
         ).fetchall()
         for sell in sells:
             trade = self.db.connection.execute(
-                "SELECT closed_ts, exit_reason FROM trades WHERE ticker = ? ORDER BY id DESC LIMIT 1",
-                (sell["ticker"],),
+                # The trade that was open when the sell was created, not a newer one. julianday
+                # because the broker and the office write times in different formats.
+                "SELECT closed_ts, exit_reason FROM trades WHERE ticker = ? "
+                "AND julianday(opened_ts) <= julianday(?) ORDER BY id DESC LIMIT 1",
+                (sell["ticker"], sell["created_ts"]),
             ).fetchone()
             if trade is None or trade["closed_ts"] is None:
                 continue

@@ -26,11 +26,11 @@ def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any)
     async def stream_events(request: Request) -> StreamingResponse:
         after_param = request.query_params.get("after")
         last_id_hdr = request.headers.get("Last-Event-ID")
-        after_id = (
-            int(after_param)
-            if after_param is not None
-            else (int(last_id_hdr) if last_id_hdr else None)
-        )
+        start = after_param if after_param is not None else (last_id_hdr or None)
+        try:
+            after_id = None if start is None else int(start)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="The event to start from must be a number") from None
 
         rt = _resolve_runtime(request)
         queue: asyncio.Queue[Event | None] = asyncio.Queue(maxsize=100)
