@@ -971,7 +971,7 @@ def test_market_analyst_send_message_tool_call_activates_watchlist_ticker(
 
 def test_halt_stops_delivery(db, broker, env, order_flow, fixed_now):
     """Story 114: Halt stops delivery immediately."""
-    halt = SystemHalt(db, broker)
+    halt = SystemHalt(db)
     halt.halt()
     assert halt.is_halted()
 

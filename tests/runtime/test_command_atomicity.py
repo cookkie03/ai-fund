@@ -95,7 +95,8 @@ def test_network_commands_keep_tx_depth_zero_during_network(tmp_path):
     fake_broker.submit_bracket = MagicMock(side_effect=_submit)
     fake_broker.cancel = MagicMock(side_effect=_cancel)
 
-    # Insert an open order with broker_order_id so cancel is called
+    # Insert an open order the broker knows, so cancel is called
+    broker_id = orig_submit("cid_n3_open", "AAPL", "buy", 10, 100, 110, 90)
     db.insert_order(
         ticker="AAPL",
         side="buy",
@@ -105,7 +106,7 @@ def test_network_commands_keep_tx_depth_zero_during_network(tmp_path):
         client_order_id="cid_n3_open",
         status="submitted",
     )
-    db.connection.execute("UPDATE orders SET broker_order_id = 'b_n3_open' WHERE client_order_id = 'cid_n3_open'")
+    db.connection.execute("UPDATE orders SET broker_order_id = ? WHERE client_order_id = 'cid_n3_open'", (broker_id,))
 
     office = build_test_office(db=db, broker=fake_broker, approval_mode="auto")
     rt = Runtime(office=office)

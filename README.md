@@ -26,7 +26,7 @@ The agents, driven by the language model you choose, propose and decide. Ordinar
 4. **The Risk Gate checks an accepted order.** It is plain code, not an agent, and it can only block. You can change its limits or switch them off.
 5. **The order goes to Alpaca** with an entry price, a target and a stop loss. When the trade closes, an agent writes what it learned.
 
-**Halt**, at the top of every page, blocks new orders and asks the broker to cancel the open ones. It does not sell what you already own.
+**Halt**, at the top of every page, blocks new orders and cancels every order still working at the broker, sells included. An order that cannot be cancelled at once is tried again until you resume, and the Inbox says so. It does not sell what you already own: the stop and target that protect a position stay. If the cancelled order was a sale you had asked for, its shares are left without a stop, and the Inbox tells you which ones.
 
 | The decisions waiting for you | The agents at work and their cost |
 |---|---|
