@@ -17,8 +17,12 @@ tags:
 - **Agenti esterni e login**: uniti con le PR #114 e #117. Restano da provare su Debian Claude Code e Codex reali e l'accesso da un altro dispositivo con Tailscale; OmniRoute va protetto a parte.
 - **Unite nel pomeriggio**: valutazione dei trade (#119), installazione (#120), timeline (#122), scossoni di mercato (#124), comando di sviluppo (#125), difetti sui dati (#126).
 - **Unite la sera**: lezioni nei cicli (#127), README (#129), consegne ritentate (#132), stato del Runtime con soli valori veri (#131), prompt senza paper/live (#133), bilanci (#135), scelta «Order approval» (#139), vendite ripetute (#140), difetti del backend (#142), letture fallite dichiarate (#143), link (#144).
-- **In corso**: Halt su tutti gli ordini, stop e target GTC, trailing stop, taratura (#21); prova nel browser (#14), mappa dell'analisi (#69), #46, #36, valutazioni nel cockpit (#25).
-- **Difetti aperti sugli ordini**: il trailing stop non parte sui trade reali, perché la bozza salvata non contiene l'ATR; le bozze usano l'ATR giornaliero e non quello a 1h deciso il 2026-11-20, da cambiare insieme ai `k` tarati.
+- **Unite dopo**: Halt su tutti gli ordini (#147), stop e target GTC (#149), un controllo per ogni ciclo (#150), trailing stop e prezzi in centesimi (#154), script di taratura (#156), prova nel browser (#146), mappa dell'analisi (#152), pannelli separati (#153). Chiuse #14, #46, #148, #151.
+- **In corso**: valutazioni di Luca nel cockpit (#25, PR #155) e filtri; #36, bozza mostrata a Luca, in attesa della sua scelta.
+- **Ordini, da provare su un conto**: stop e target ancora attivi il giorno dopo, scadenza dei GTC dopo circa 90 giorni, lettura dello stop dopo una chiusura parziale. Uno stop messo a mano su Alpaca non viene riconosciuto.
+- **Ordini, ancora aperto**: le bozze usano l'ATR giornaliero e non quello a 1h deciso il 2026-11-20; si cambia insieme ai `k` tarati.
+- **Da cercare su Debian**: cicli con esito `interrupted` subito dopo l'invio di un ordine (difetto corretto in #150).
+- `cd frontend && npm run e2e` prova browser, API, Runtime e database su dati sintetici; `docs/frontend.md` elenca ciò che manca al cockpit.
 - `scripts/e2e_cockpit_server.py` avvia il cockpit vero su dati sintetici per le prove nel browser.
 - **In attesa della macchina Debian**: taratura dei `k` degli alert (#21), vendor reali (#18, #27), notizie in tempo reale (PR #93), immagine Docker con Node, un ciclo reale con Pi, prova sul conto paper (#22).
 - **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; se OmniRoute gira in Docker, aggiungere `COMPOSE_FILE=compose.yaml:compose.omniroute.yaml` al `.env`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.

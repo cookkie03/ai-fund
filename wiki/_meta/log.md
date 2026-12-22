@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-22] IMPLEMENTAZIONE — Protezione delle posizioni e cockpit
+
+- Ordini: Halt su tutti gli ordini (PR #147), stop e target GTC e avviso se manca lo stop (#149), un controllo per ogni ciclo e correzione del ciclo interrotto dopo l'invio dell'ordine (#150), trailing stop e prezzi in centesimi (#154), script di taratura (#156).
+- Cockpit: prova nel browser (#146), mappa di un'analisi (#152), pannelli separati (#153).
+- Verificato con i test offline e in CI; nulla è stato ancora provato su un conto Alpaca.
+- Aggiornati decision-log, hot-cache e board.
+
 ## [2026-12-22] IMPLEMENTAZIONE — Prima ondata di chiusura delle issue
 
 - **Type**: implementation + decision

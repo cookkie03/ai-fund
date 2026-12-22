@@ -61,7 +61,10 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 - [ ] 🛠 **Prove sulla macchina Debian** — vendor reali, taratura dei `k`, notizie Alpaca in tempo reale (PR #93), immagine Docker con Node, un ciclo con Pi, ripristino di un backup (#18, #21, #22, #27, #78, #85)
 - [x] 🛠 **Bilanci per il Fundamental analyst** *(fatto 2026-12-22, PR #135)* — lettura reale da SEC e Yahoo da provare su Debian (#98)
-- [ ] 🛠 **Protezione delle posizioni** — stop e target GTC, avviso se manca lo stop, Halt su tutti gli ordini, trailing stop che parte davvero (#21)
+- [x] 🛠 **Protezione delle posizioni** — stop e target GTC, avviso se manca lo stop, Halt su tutti gli ordini, trailing stop, prezzi in centesimi (PR #147, #149, #150, #154); resta la prova sul conto, tra le prove Debian
+- [ ] 🛠 **ATR a 1h nelle bozze e nuovi `k`** — eseguire `scripts/calibrate_atr.py` su Debian, poi la scelta di Luca e una sola PR (#21)
+- [x] 🛠 **Cockpit: prova nel browser, mappa di un'analisi, pannelli separati** — PR #146, #152, #153 (#14, #46; di #69 resta aperta la mappa più ampia)
+- [ ] 🛠 **Ufficio illustrato** — bozza mostrata a Luca, in attesa della sua scelta (#36)
 - [ ] 🛠 **Container del motore senza permessi di amministratore** — prova su una copia del volume (#141)
 - [x] 🛠 **Collegare ogni ordine alla sua proposta** *(fatto 2026-12-22, #99)*
 - [ ] 🛠 **Valutazione dei trade** — giudizio in due passaggi, lezioni a inizio ciclo e `search_trades` in `main` (PR #119, #127); resta il cockpit → [[system/quant/trade-reviews]] (#25)
