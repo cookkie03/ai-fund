@@ -61,7 +61,8 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 - [ ] 🛠 **Prove sulla macchina Debian** — vendor reali, taratura dei `k`, notizie Alpaca in tempo reale (PR #93), immagine Docker con Node, un ciclo con Pi, ripristino di un backup (#18, #21, #22, #27, #78, #85)
 - [ ] 🛠 **Bilanci per il Fundamental analyst** (#98)
-- [ ] 🛠 **Collegare ogni ordine alla sua proposta** — primo passo della valutazione dei trade → [[system/quant/trade-reviews]] (#99, #25)
+- [x] 🛠 **Collegare ogni ordine alla sua proposta** *(fatto 2026-12-22, #99)*
+- [ ] 🛠 **Valutazione dei trade** — tabella e giudizio in due passaggi, poi lezioni a inizio ciclo e `search_trades`, poi cockpit → [[system/quant/trade-reviews]] (#25)
 - [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
 - [x] 🛠 **Copie automatiche del database** *(fatto 2026-12-22, #109)* — su Debian resta da scegliere la cartella (`AI_FUND_BACKUP_DIR`) e provare un ripristino
 - [ ] 🛠 **Avviso quando il prezzo si avvicina all'ingresso di un acquisto rimandato** — dopo la taratura dei `k` (#21)

@@ -19,7 +19,7 @@ confidence: medium
 
 # Storico e autovalutazione dei trade
 
-> Specifica della issue #25. **Implementazione avviata il 2026-12-22, a partire dal passo 1 (#99): nulla è ancora in `main`.** Le scelte di Luca sono in «Deciso»; il resto è proposta.
+> Specifica della issue #25. **Il passo 1 (#99) è in `main` dal 2026-12-22; gli altri no.** Le scelte di Luca sono in «Deciso»; il resto è proposta.
 
 ## Deciso da Luca (2026-12-22)
 

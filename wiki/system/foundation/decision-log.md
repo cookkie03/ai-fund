@@ -23,6 +23,8 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Il codice lo scrive Sonnet 5.6, effort high** | Vale per le chat secondarie della chiusura delle issue; la chat principale coordina, rilegge e unisce |
+| 2026-12-22 | **Agenti esterni in sola lettura (issue #63, #64)** | CLI `--non-interactive` e server `ai-fund mcp` leggono soltanto, con il token dedicato. Ogni futura scrittura va prima proposta a Luca → [[system/interface/external-agents]] |
 | 2026-12-22 | **Scossoni di mercato: svegliano il Market Analyst (issue #27)** | Controllo ogni ora: SPY oltre il 2% o TLT oltre l'1,5% rispetto alla chiusura precedente. Al massimo una volta al giorno per fondo, due se il movimento raddoppia |
 | 2026-12-22 | **Valutazione dei trade in due passaggi (issue #25)** | Prima l'agente giudica la decisione solo con ciò che si sapeva allora, poi vede il risultato e scrive la lezione. Si parte dal collegamento tra ordine e proposta (#99) |
 | 2026-12-22 | **Avviso per gli acquisti rimandati (issue #21)** | Quando il prezzo si avvicina a quello d'ingresso proposto. Si costruisce dopo la taratura dei `k` sulla macchina Debian |

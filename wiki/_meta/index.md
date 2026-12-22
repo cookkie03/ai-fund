@@ -53,6 +53,7 @@
 - [[system/interface/frontend-module]] — confine del frontend sostituibile
 - [[system/interface/observability-dashboard]] — spec del cockpit operativo completo
 - [[system/interface/telegram-claude-bridge]] — bridge Telegram project-scoped per Claude Code
+- [[system/interface/external-agents]] — CLI e server MCP per Claude Code, Codex e script
 - [[system/interface/native-apple-apps]] — app native macOS e iOS (futuro)
 
 ### Reference design
