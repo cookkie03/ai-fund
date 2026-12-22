@@ -625,7 +625,8 @@ function proposals() {
       submitted_ts: d.proposal.submitted_ts,
       decided_ts: decided?.decided_ts ?? (pending ? null : iso(NOW - 12 * MIN)),
       decided_by: decided?.decided_by ?? (pending ? null : "luca"),
-      reason: decided?.reason ?? (pending ? null : "I approve: risk is within limits."),
+      reason: "The trend is intact and the stop is close.",
+      decision_reason: decided?.reason ?? (pending ? null : "I approve: risk is within limits."),
       cycle_id: 2,
     };
   });

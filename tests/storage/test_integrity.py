@@ -86,6 +86,30 @@ def test_upgrade_removes_duplicate_news_and_renames_the_old_outcome(tmp_path, mo
         assert upgraded.connection.execute("SELECT outcome FROM cycles").fetchone()["outcome"] == "auto_deferred"
 
 
+def test_upgrade_separates_the_pm_reason_only_where_the_pm_really_gave_one(tmp_path, monkeypatch):
+    """Before version 17 a decision overwrote `reason`; a proposal closed by the system kept the agent's."""
+    path = tmp_path / "old.db"
+    monkeypatch.setattr(office_db_module, "MIGRATIONS", MIGRATIONS[:16])
+    with OfficeDB(path) as old:
+        for reason in ("PM: too risky", "Agent: trend"):
+            old.connection.execute(
+                "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, decided_ts, "
+                "decided_by, reason) VALUES ('AAPL', 'ticker:AAPL', 'deferred', 'buy', 0.5, ?, ?, 'portfolio_manager', ?)",
+                (NOW, NOW, reason),
+            )
+        old.connection.execute(
+            "INSERT INTO events (ts, type, actor, subject, payload) "
+            "VALUES (?, 'proposal.decided', 'portfolio_manager', 'proposal:1', '{}')", (NOW,)
+        )
+        _add_filled_trade(old)
+    monkeypatch.setattr(office_db_module, "MIGRATIONS", MIGRATIONS)
+
+    with OfficeDB(path) as upgraded:
+        rows = upgraded.connection.execute("SELECT reason, decision_reason FROM proposals ORDER BY id")
+        assert [tuple(row) for row in rows] == [("PM: too risky", "PM: too risky"), ("Agent: trend", None)]
+        assert upgraded.connection.execute("SELECT proposal_id FROM orders").fetchone()["proposal_id"] is None
+
+
 def test_failed_migration_leaves_the_previous_version_untouched(tmp_path, monkeypatch):
     path = tmp_path / "office.db"
     OfficeDB(path).close()

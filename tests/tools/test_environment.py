@@ -387,7 +387,9 @@ def test_pm_can_defer_proposal_and_cannot_decide_it_twice(test_setup):
         "proposal_id": proposal["id"], "action": "defer", "reason": "Wait", "when": "2026-06-10T10:00:00Z",
     })
     decide.execute(decision)
-    assert ReadModel(db.path).proposals()[0]["status"] == "deferred"
+    decided = ReadModel(db.path).proposals()[0]
+    assert decided["status"] == "deferred"
+    assert (decided["reason"], decided["decision_reason"]) == ("Trend", "Wait")
     assert db.due_scheduled_tasks("2026-06-11T00:00:00Z")
     with pytest.raises(ValueError):
         decide.execute(decision)

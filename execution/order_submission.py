@@ -31,6 +31,7 @@ class OrderSubmissionMixin:
         draft: OrderDraft,
         ctx: RiskGateContext,
         client_order_id: str | None = None,
+        proposal_id: int | None = None,
     ) -> Outcome:
         """Process PM-accepted order through Risk Gate, approval queue, and serialized send.
 
@@ -105,6 +106,7 @@ class OrderSubmissionMixin:
                     approval_status="pending",
                     client_order_id=cid,
                     status="pending",
+                    proposal_id=proposal_id,
                 )
                 self.db.insert_order_event(
                     order_id,
@@ -140,6 +142,7 @@ class OrderSubmissionMixin:
                 approval_status="auto",
                 client_order_id=cid,
                 status="pending",
+                proposal_id=proposal_id,
             )
             self.db.insert_order_event(
                 order_id,

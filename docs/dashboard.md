@@ -56,7 +56,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `/v1/read/tool_calls?agent=&cycle=&after=&limit=`: Audit trail of tool calls with tool name, `params`, `result`, `duration_ms`, `success`, `error`, `chat_id`, `topic`, `cycle_id`, `ts`, and explicit `compacted` boolean flag (true if pruned by retention, false otherwise).
     - `/v1/read/usage?agent=&from=&to=`: Aggregated LLM token usage and cost from `llm_calls` grouped by agent and filtered by ISO UTC date range (`from`, `to`).
     - `/v1/read/portfolio`: Latest portfolio snapshot (`ts`, `equity`, `cash`, `positions`).
-    - `/v1/read/orders?status=&limit=`: List orders with optional filters.
+    - `/v1/read/orders?status=&limit=`: List orders with optional filters. `proposal_id` is the proposal behind the order (null for orders made by hand or before migration 017).
     - `/v1/read/order?id=`: Detailed order with draft and lifecycle events.
     - `/v1/read/trades?ticker=&status=&limit=`: Trade records with entry/exit fills and PnL. Besides the stored fields each trade has `pnl` (realized; open: null), `r_multiple`, `duration_s`, `proposed_by`, `exit_reason`, `stop_price`, `target_price`, `qty_remaining` (see §2.5).
     - `/v1/read/cycles?ticker=&status=&limit=`: Analysis cycles.
@@ -66,7 +66,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `/v1/read/dossier?ticker=`: Latest structured dossier; `version` optionally reads a historical document snapshot. Missing dossiers return 404.
     - `/v1/read/dossier_history?ticker=&limit=`: Version, timestamp, author and changed sections, newest first.
     - `/v1/read/dossiers?limit=`: Latest dossier summaries.
-    - `/v1/read/proposals?status=&ticker=&limit=`: Proposals for the PM and Cockpit proposal queue.
+    - `/v1/read/proposals?status=&ticker=&limit=`: Proposals for the PM and Cockpit proposal queue. `reason` is the agent's, `decision_reason` the PM's (null when the system closed the proposal).
     - `/v1/read/watchlist`: Current watchlist symbols, notes and author (`added_by`).
     - `/v1/read/bars?ticker=&timeframe=&start=&end=&limit=`: OHLCV bars for lightweight-charts (`time` as UTC epoch s). If omitted, `timeframe` uses `[market].bar_timeframe` in `config/office.toml` (default `1h`).
     - `/v1/read/indicators?ticker=&timeframe=1h&names=ema20,rsi14,atr14,sma20,macd,pivot`: Series aligned with bars.
