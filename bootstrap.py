@@ -20,7 +20,6 @@ from agents.fallback import FallbackBackend, RoutingBackend, _llm_fallbacks
 from config.office_settings import (
     OfficeSettings,
     load_office_settings,
-    resolve_agent_llm,
 )
 from config.paths import resolve_db_path
 from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
@@ -28,10 +27,10 @@ from execution.broker_adapters import AlpacaBracketAdapter, SafeBrokerReader
 from execution.order_flow import OrderFlow
 from execution.order_types import BracketBroker
 from execution.trade_manager import TradeManager
-from prompts.loader import load_prompt
 from storage.office_db import OfficeDB
 from storage.registry import RegistryWriter
 from tools.environment import AgentEnvironment, BrokerReader, MarketData
+from workflows.agent_specs import build_agent_spec
 from workflows.office import Office
 
 logger = logging.getLogger(__name__)
@@ -73,36 +72,6 @@ def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, Bro
         url_override=_sdk_base_url(trading_url),
     )
     return AlpacaBracketAdapter(client), SafeBrokerReader(AlpacaBroker(client))
-
-
-def build_agent_spec(
-    agent_name: str,
-    settings: OfficeSettings,
-    env: Mapping[str, str] | None = None,
-) -> AgentSpec:
-    """Build a fully-populated AgentSpec for an agent using load_prompt.
-
-    ``model``/``endpoint`` equal to ``"default"`` (or empty) resolve to the
-    account default endpoint's model/base_url via ``resolve_agent_llm``;
-    explicit values are kept unchanged.
-    """
-    cfg = settings.get_agent(agent_name)
-    resolved_model, resolved_endpoint = resolve_agent_llm(settings, agent_name, env)
-    db = getattr(settings, "db", None)
-    try:
-        prompt_text, prompt_hash = load_prompt(agent_name, db=db)
-    except FileNotFoundError:
-        prompt_text, prompt_hash = "", ""
-    return AgentSpec(
-        name=agent_name,
-        role=agent_name,
-        model=resolved_model,
-        endpoint=resolved_endpoint,
-        effort=cfg.effort,
-        api_key_env=cfg.api_key_env,
-        system_prompt=prompt_text,
-        prompt_hash=prompt_hash,
-    )
 
 
 def build_office(
@@ -200,6 +169,7 @@ def build_office(
         settings=settings,
         registry=registry,
         event_log=event_log,
+        llm_env=env_map,
     )
 
     # Attach convenience references for CLI

@@ -283,6 +283,30 @@ def test_apply_broker_update_canceled_and_rejected(stream_setup):
     )
 
 
+def test_broker_accepted_keeps_the_order_submitted_and_logs_the_event(stream_setup):
+    """'submitted' means live at the broker: 'accepted' is kept as an event, not as a new status."""
+    flow = stream_setup["office"].order_flow
+    db: OfficeDB = stream_setup["db"]
+    order_id, broker_id = _create_submitted_order(stream_setup)
+
+    flow.apply_broker_update(FakeTradeUpdate(event="accepted", broker_order_id=broker_id, symbol="AAPL"))
+
+    assert db.get_order(order_id)["status"] == "submitted"
+    assert "accepted" in [event["event"] for event in db.list_order_events(order_id)]
+
+
+@pytest.mark.parametrize("final_status", ["filled", "cancelled", "superseded"])
+def test_late_accepted_event_does_not_reopen_a_finished_order(stream_setup, final_status):
+    flow = stream_setup["office"].order_flow
+    db: OfficeDB = stream_setup["db"]
+    order_id, broker_id = _create_submitted_order(stream_setup)
+    db.update_order_status(order_id, status=final_status)
+
+    flow.apply_broker_update(FakeTradeUpdate(event="accepted", broker_order_id=broker_id, symbol="AAPL"))
+
+    assert db.get_order(order_id)["status"] == final_status
+
+
 def test_stream_reconnect_triggers_reconciliation(stream_setup):
     from tests.fakes.broker_stream import FakeBrokerStream
 

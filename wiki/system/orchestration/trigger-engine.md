@@ -6,7 +6,7 @@ tags:
   - build
   - architecture
 created: 2026-06-06T00:00:00.000Z
-updated: 2026-07-13T00:00:00.000Z
+updated: 2026-12-22T00:00:00.000Z
 status: draft
 priority: high
 area: software
@@ -71,4 +71,6 @@ Tutte le sorgenti producono lo stesso oggetto → la coda è omogenea e ordinabi
 - **Cooldown**: 3 ore per ticker (configurabile), calcolato dall'Event log. Se il ticker è in analisi, l'Alert entra come messaggio (Q31).
 - **Trimestrali**: Alert al PM 3 giorni di borsa prima, solo per titoli in posizione. Il calendario macro resta al Market Analyst.
 - **ATR**: calcolato sul timeframe globale anche per ordini e trailing. Con 1h gli stop si stringono, quindi i coefficienti `k` vanno ritarati prima di ordini reali.
-- Stato: **deciso, non implementato** (fetta S9 della spec del Runtime nel repository codice).
+- Stato (2026-12-22): **implementato e verificato offline** (issue #21). Il job gira a ogni chiusura di barra e richiede ogni volta le barre al vendor; prima le barre 1h restavano in cache un giorno e l'Alert valutava dati vecchi. Il movimento si misura dal close della seduta precedente.
+- **Mancano**: taratura dei `k` su dati reali, da fare sulla macchina di Luca; fuso orario delle barre intraday di Yahoo (salvate come UTC ma in ora di New York); livello d'entrata proposto in un Rimando; festività di borsa. Dettagli e procedura: `docs/research/alerts-and-atr-calibration.md`.
+- **Trailing**: segue il prezzo del broker a ogni sync del portafoglio (15 s), non la chiusura di barra.

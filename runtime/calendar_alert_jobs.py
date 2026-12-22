@@ -83,7 +83,7 @@ class EarningsAlertJob(Job):
             except ValueError:
                 continue
             trading_days = _trading_days_between(today, earn_date, db)
-            if trading_days < 0 or trading_days > window_days:
+            if earn_date < today or trading_days > window_days:
                 continue
             # Dedupe per ticker per earnings date.
             if self._earnings_alert_exists(db, ticker, date_str):

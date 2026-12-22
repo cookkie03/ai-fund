@@ -96,6 +96,10 @@ class BrokerSyncMixin:
                     getattr(_get_val("status"), "value", _get_val("status")) or ""
                 ).lower()
                 new_status = self._BROKER_STATUS_MAP.get(raw_status, local_order["status"])
+            # A late "accepted" or "new" event must not reopen an order that is already finished.
+            finished = ("filled", "cancelled", "superseded", "expired")
+            if new_status == "submitted" and local_order["status"] in finished:
+                new_status = local_order["status"]
 
             with self.db.transaction():
                 if new_status and new_status != local_order["status"]:
@@ -182,7 +186,9 @@ class BrokerSyncMixin:
                         reason = explicit_exit_reason
                     elif order_type in ("stop", "stop_limit"):
                         reason = "sl"
-                    elif price is not None and float(price) <= float(open_trade["entry_price"]):
+                    elif order_type != "limit" and price is not None and float(price) <= float(
+                        open_trade["entry_price"]
+                    ):
                         reason = "sl"
                     else:
                         reason = "tp"
@@ -202,7 +208,9 @@ class BrokerSyncMixin:
         """
         rows = self.db.connection.execute(
             "SELECT id, status, broker_order_id, client_order_id, ticker, side FROM orders "
-            "WHERE status IN ('submitted', 'submitting')"
+            "WHERE status IN ('submitted', 'submitting') "
+            # A PM sell carries the id of the bracket it moved: that order's status is the entry's.
+            "AND id NOT IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
         ).fetchall()
         changed: list[int] = []
         for row in rows:
@@ -298,6 +306,8 @@ class BrokerSyncMixin:
                 }
                 self.apply_broker_update(update)
 
+        self._finish_sells_of_closed_trades()
+
         # 2. Check open trades: if a trade is open in DB, but no position exists at broker, close trade!
         reader = (
             self.broker_reader
@@ -349,6 +359,24 @@ class BrokerSyncMixin:
                     )
 
         return changed
+
+    def _finish_sells_of_closed_trades(self) -> None:
+        """Give a final status to PM sells (a moved take profit) once their trade is closed."""
+        sells = self.db.connection.execute(
+            "SELECT id, ticker FROM orders WHERE status = 'submitted' "
+            "AND id IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
+        ).fetchall()
+        for sell in sells:
+            trade = self.db.connection.execute(
+                "SELECT closed_ts, exit_reason FROM trades WHERE ticker = ? ORDER BY id DESC LIMIT 1",
+                (sell["ticker"],),
+            ).fetchone()
+            if trade is None or trade["closed_ts"] is None:
+                continue
+            status = "filled" if trade["exit_reason"] == "tp" else "cancelled"
+            with self.db.transaction():
+                self.db.update_order_status(sell["id"], status=status)
+                self.db.insert_order_event(sell["id"], status, {"exit_reason": trade["exit_reason"]})
 
     def _find_exit_fill_for_trade(self, trade: Any) -> tuple[float | None, str, str | None]:
         """Try to reconstruct real exit fill from broker orders (legs / closed orders).

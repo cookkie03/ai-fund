@@ -1,5 +1,9 @@
 """Deterministic fake backend for office engine tests."""
-# Given the third-party runtime with the new implementation, I don't know if this is still useful for something, maybe we can delete it after the implementation of the Pi AGENT runtime. 
+
+# Luca asks: is this still useful once Pi runs the agents, or can we delete it?
+# Useful: it plays the part of the model with answers written in advance, so the tests of the Office and the
+# development cockpit run in seconds, offline and at no cost. Nothing in production uses it.
+
 from __future__ import annotations
 
 from collections import defaultdict
