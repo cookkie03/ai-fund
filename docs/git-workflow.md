@@ -6,7 +6,7 @@
 
 - Use the current checkout when free; use a separate worktree if Luca asks or to isolate another activity. Do not move or include files foreign to the task.
 - At the end of the task, code and wiki must be aligned with `origin`, without `ahead` nor `behind` (procedure in `AGENTS.md`).
-- Use Conventional Commits. To verify a PR on GitHub: `gh pr checks --watch`. CI checks are `Backend tests (offline)` and `Frontend build`.
+- Use Conventional Commits. To verify a PR on GitHub: `gh pr checks --watch`. CI checks are `Backend tests (offline)`, `Frontend build` and `Docker image`.
 - To align the wiki, update pages relevant to decisions and procedures. Do not publish credentials, local databases or transcripts.
 
 ## Publishing a version

@@ -11,7 +11,7 @@ import pytest
 from agents.backend import AgentSpec
 from bootstrap import build_agent_spec
 from config.office_settings import OfficeSettings
-from prompts.loader import ROLE_ALIASES, load_prompt
+from prompts.loader import PROMPTS_DIR, ROLE_ALIASES, load_prompt
 from storage.office_db import OfficeDB
 from tools.environment import AgentEnvironment
 
@@ -204,9 +204,13 @@ def test_prompt_content_and_domain_rules():
     for agent in EXPECTED_AGENTS:
         txt, _ = load_prompt(agent)
         txt_lower = txt.lower()
-        assert "paper" in txt_lower
-        assert "live" in txt_lower
         assert "token" in txt_lower or "costs" in txt_lower
+
+
+def test_no_prompt_talks_about_paper_or_live_accounts():
+    """The kind of account is not the agents' business: naming it, even to deny it, only makes them think of it."""
+    for path in PROMPTS_DIR.glob("*.md"):
+        assert not re.search(r"\bpaper\b|\blive (account|trading)\b", path.read_text(), re.IGNORECASE), path.name
 
 
 def test_ticker_agent_never_announces_pm_decision():

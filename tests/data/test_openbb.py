@@ -5,7 +5,6 @@ from decimal import Decimal
 
 import pytest
 
-from data.models import FundamentalObservation
 from data.openbb_gateway import OpenBBGatewayError
 from data.providers.openbb import OpenBBProvider
 
@@ -229,31 +228,6 @@ def test_openbb_history_uses_vendor_per_call():
     calls = obb.equity.price.calls
     assert calls[0][3] == "yfinance"  # default instance
     assert calls[1][3] == "fmp"       # override per call
-
-
-def test_openbb_fundamentals_shape_matches_yahoo_contract():
-    """get_fundamentals returns FundamentalObservation like the former Yahoo adapter."""
-    obb = _FakeObb()
-    provider = OpenBBProvider(client=obb, provider="yfinance")
-
-    observations = provider.get_fundamentals("AAPL")
-
-    assert len(observations) == 1
-    obs = observations[0]
-    assert isinstance(obs, FundamentalObservation)
-    assert obs.symbol == "AAPL"
-    assert obs.metric == "market_cap"
-    assert obs.value == Decimal("350000000000.0")
-    assert obs.source == "openbb:yfinance"
-    assert obs.observed_at.tzinfo is not None
-    assert obb.equity.fundamental.calls == [("AAPL", "yfinance")]
-
-
-def test_openbb_fundamentals_uses_configured_vendor():
-    obb = _FakeObb()
-    provider = OpenBBProvider(client=obb, provider="sec")
-    provider.get_fundamentals("AAPL")
-    assert obb.equity.fundamental.calls == [("AAPL", "sec")]
 
 
 def test_openbb_econ_calendar_uses_configured_vendor():

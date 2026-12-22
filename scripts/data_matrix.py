@@ -22,7 +22,7 @@ DOC = Path(__file__).resolve().parents[1] / "docs" / "data-matrix.md"
 KINDS: dict[str, tuple[str, list[str], list[str], str]] = {
     "prices_ohlcv": ("prices", ["yfinance"], ["equity.price.historical"], "Technical, Risk, price and market shock alerts, chart, Risk Gate context"),
     "news": ("news", ["alpaca"], ["news.company"], "Sentiment, Market, News page"),
-    "fundamentals": ("fundamentals", ["yfinance"], ["equity.fundamental.metrics"], "Fundamental (`financials`)"),
+    "fundamentals": ("fundamentals", ["sec"], ["equity.fundamental.balance", "equity.fundamental.income", "equity.fundamental.cash"], "Fundamental (`financials`)"),
     "ratios": ("ratios", ["yfinance"], ["equity.fundamental.metrics"], "Fundamental (`ratios`)"),
     "ratings": ("ratings", ["yfinance"], ["equity.estimates.consensus"], "Sentiment"),
     "insider": ("insider", ["sec"], ["equity.ownership.insider_trading"], "Sentiment"),
@@ -58,11 +58,11 @@ KEYLESS_USE = {"nasdaq"}
 GAPS = """\
 | Priority | Gap | Effect | Proposed step |
 |---|---|---|---|
-| 1 | `fundamentals` holds the market capitalisation only | the Fundamental analyst has no balance sheet, income or cash flow | fetch `equity.fundamental.balance`, `.income`, `.cash` (keyless from `sec` or `yfinance`) |
-| 2 | Nasdaq, the only keyless macro calendar, does not rate the events | the keywords in the alert settings decide which ones wake the Market Analyst | check the real names and times (see data-acquisition.md) and tune the keywords |
-| 3 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
-| 4 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
-| 5 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
+| 1 | Nasdaq, the only keyless macro calendar, does not rate the events | the keywords in the alert settings decide which ones wake the Market Analyst | check the real names and times (see data-acquisition.md) and tune the keywords |
+| 2 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
+| 3 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
+| 4 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
+| 5 | `sec` covers US filers; a foreign company under IFRS may have no statements there | the Fundamental analyst reads "missing" | set `data.vendor.fundamentals` to `yfinance` (it applies to every ticker) |
 """
 
 

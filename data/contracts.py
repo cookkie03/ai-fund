@@ -12,7 +12,7 @@ from typing import Any, Protocol
 #
 # Q (Luca): what if a vendor has no get_fundamentals, or calls it something else?
 # A: our names are ours, not the vendor's. The adapter translates: OpenBBProvider.get_fundamentals calls
-# OpenBB's `equity.fundamental.metrics`. If the vendor does not serve that data, OpenBBGateway raises an
+# OpenBB's `equity.fundamental.balance`, `.income` and `.cash`. If the vendor does not serve that data, OpenBBGateway raises an
 # error that lists the vendors that do; the refresh reports it and the other data keep flowing.
 
 

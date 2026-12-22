@@ -116,6 +116,8 @@ class Runtime:
     ) -> None:
 
         self.office = office
+        # A setting that needs a restart keeps this value until then (the Settings page compares them).
+        self.settings_at_start = office.settings
         self.broker_stream = broker_stream
         # One Runtime per broker account: the label tells clients which account this is.
         self.account_label = (

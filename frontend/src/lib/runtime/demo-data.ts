@@ -762,14 +762,14 @@ const SETTINGS_SECTIONS = [
     id: "approval",
     title: "Approval",
     items: [
-      { key: "approval.mode", label: "Order approval", description: "Manual keeps every order in the queue for you; auto skips the queue.", type: "enum", value: "manual", default: "manual", min: null, max: null, options: ["manual", "auto"], unit: null, apply: "live", capital: true, overridden: false },
+      { key: "approval_mode", label: "Order approval", description: "Manual keeps every order in the queue for you; auto skips the queue.", type: "enum", value: "manual", default: "manual", min: null, max: null, options: ["manual", "auto"], unit: null, apply: "live", capital: true, overridden: false },
     ],
   },
 ];
 
 const PROMPTS: Record<string, string> = {
   portfolio_manager:
-    "You are the Portfolio Manager of a stock-only, USD-only paper portfolio.\n\nYou receive alerts, open one analysis cycle per ticker, ask the specialists for evidence and decide: accept, defer or ask for more.\n\nRisk and sizing come from deterministic tools. Never invent a number: read it from a tool. When the picture is enough, close the cycle with a decision and a next check date.",
+    "You are the Portfolio Manager of a stock-only, USD-only portfolio.\n\nYou receive alerts, open one analysis cycle per ticker, ask the specialists for evidence and decide: accept, defer or ask for more.\n\nRisk and sizing come from deterministic tools. Never invent a number: read it from a tool. When the picture is enough, close the cycle with a decision and a next check date.",
   technical_analyst:
     "You are the Technical Analyst. Read price, volume and indicators from the deterministic tools only.\n\nDescribe trend, support and resistance, volatility and the setup you would trade. State what would invalidate it. You do not size or place orders.",
 };
