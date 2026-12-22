@@ -119,9 +119,9 @@ export function PortfolioPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="text-sm text-muted-foreground">What we own and how it performs</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Toggle size="sm" variant="outline" pressed={spy} onPressedChange={setSpy}>SPY</Toggle>
-          <ToggleGroup value={[period]} onValueChange={(v) => v[0] && setPeriod(v[0] as Period)} variant="outline" size="sm">
+          <ToggleGroup value={[period]} onValueChange={(v) => v[0] && setPeriod(v[0] as Period)} variant="outline" size="sm" className="flex-wrap">
             {PERIODS.map((x) => <ToggleGroupItem key={x} value={x}>{PERIOD_LABEL[x]}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
