@@ -36,6 +36,8 @@ The LLM endpoint to enter in the cockpit is `http://omniroute:20128/v1`. The net
 
 **Update from a version before this page:** the OmniRoute network was part of `compose.yaml`. If you use OmniRoute, add the line above before updating, or the engine will not reach it. `compose.engine.yaml` no longer exists: use `compose.yaml`, which has the same data.
 
+**Update from a version called "Trading Agent":** rename the `TRADING_AGENT_*` variables in `.env` to `AI_FUND_*` and use the command `ai-fund`: the old names no longer work ([ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)). The volume and the database file keep their old names, so the data stays where it is.
+
 ## Every day
 
 | To | Run |
