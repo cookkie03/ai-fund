@@ -216,7 +216,7 @@ class BrokerSyncMixin:
         changed = self._sync_order_statuses()
         self._finish_sells_of_closed_trades()
         # The stops first: one that fills in between belongs to a position that is already gone below.
-        missing_stops = self._shares_without_stop()
+        missing_stops = self._shares_without_stop() if self._stop_check_is_due() else {}
         held = self._held_tickers()
         if held is not None:
             self._close_trades_without_position(held)

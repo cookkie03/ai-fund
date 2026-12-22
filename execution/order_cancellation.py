@@ -126,6 +126,7 @@ class OrderCancellationMixin:
         """Record the filled part of an order that ended early; the next check of the stops says if it has none."""
         if self.trade_manager is None:
             return
+        self._stops_checked_at = None  # its shares may have lost their stop: check at this sync
         order_id, ticker = int(order["id"]), order["ticker"]
         if order["side"] == "buy":
             known = self.db.connection.execute("SELECT 1 FROM trades WHERE entry_order_id = ?", (order_id,)).fetchone()

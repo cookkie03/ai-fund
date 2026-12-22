@@ -4,18 +4,29 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from decimal import Decimal
 
 from storage.office_db import utc_now_iso
 
 logger = logging.getLogger(__name__)
 
+# Each check costs at least one broker request for every open position, and the broker limits the requests.
+STOP_CHECK_SECONDS = 300
+
 
 class PositionStopsMixin:
     """Finding the open positions that no stop protects at the broker, and telling the user once."""
 
+    # time.monotonic() of the last check; None asks for a check at the next broker sync.
+    _stops_checked_at: float | None = None
+
+    def _stop_check_is_due(self) -> bool:
+        return self._stops_checked_at is None or time.monotonic() - self._stops_checked_at >= STOP_CHECK_SECONDS
+
     def _shares_without_stop(self) -> dict[int, Decimal]:
         """Shares of each open trade that no live stop protects, by trade id; what cannot be read is left out."""
+        self._stops_checked_at = time.monotonic()
         missing: dict[int, Decimal] = {}
         rows = self.db.connection.execute(
             "SELECT t.id, t.ticker, t.qty, t.closed_qty, o.broker_order_id FROM trades t "

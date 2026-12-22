@@ -31,6 +31,12 @@ def _check(desk, when: str, ticker: str = "AAPL", source: str = "agent") -> int:
     )
 
 
+def _sync_with_stop_check(desk) -> None:
+    """A broker sync late enough to look at the stops again."""
+    desk.flow._stops_checked_at = None
+    desk.flow.sync_broker_orders()
+
+
 def _warnings(desk) -> list[str]:
     return [item["text"] for item in desk.db.list_inbox() if item["kind"] == "position_without_stop"]
 
@@ -110,7 +116,7 @@ def test_the_filled_part_stays_in_the_trade_with_one_warning(desk):
 
 def test_no_warning_while_the_stop_is_live(desk):
     desk.buy()
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
 
     assert _warnings(desk) == []
 
@@ -120,8 +126,8 @@ def test_an_expired_stop_is_reported_once_and_again_only_after_it_came_back(desk
     bracket = desk.broker.orders[bought.broker_order_id]
 
     bracket.stop_loss = None  # the exits expired
-    desk.flow.sync_broker_orders()
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
+    _sync_with_stop_check(desk)
     restarted = Desk(desk.db)
     restarted.broker.orders = desk.broker.orders
     restarted.flow.sync_broker_orders()
@@ -130,9 +136,9 @@ def test_an_expired_stop_is_reported_once_and_again_only_after_it_came_back(desk
     assert "10 shares of AAPL" in _warnings(desk)[0]
 
     bracket.stop_loss = Decimal("140")
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
     bracket.stop_loss = None
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
 
     assert len(_warnings(desk)) == 2
 
@@ -145,10 +151,10 @@ def test_nothing_is_said_about_the_stop_when_the_broker_cannot_be_read(desk, mon
 
     with monkeypatch.context() as patch:
         patch.setattr(desk.broker, "live_stop_quantity", unreadable)
-        desk.flow.sync_broker_orders()
+        _sync_with_stop_check(desk)
     desk.broker.orders["b_ord_0001"].stop_loss = None
     monkeypatch.setattr(desk.flow, "broker_reader", SimpleNamespace(get_positions=unreadable))
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
 
     assert _warnings(desk) == []
 
@@ -158,7 +164,7 @@ def test_a_position_closed_at_the_broker_gives_no_warning(desk):
     desk.broker.orders[bought.broker_order_id].stop_loss = None
     desk.flow.broker_reader = SimpleNamespace(get_positions=lambda: [])
 
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
 
     assert desk.last_trade()["closed_ts"] is not None
     assert _warnings(desk) == []
@@ -172,7 +178,7 @@ def test_a_manual_close_at_work_is_not_a_missing_stop_but_a_failed_one_is(desk):
         ticker="AAPL", side="sell", draft={"side": "sell", "kind": "manual_close", "quantity": "10"},
         draft_hash="manual", approval_status="approved", client_order_id="close-aapl-1", status="submitting",
     )
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
     assert _warnings(desk) == []
 
     # The same close, but the sale never reached the broker.
@@ -180,5 +186,25 @@ def test_a_manual_close_at_work_is_not_a_missing_stop_but_a_failed_one_is(desk):
     desk.db.connection.execute(
         "UPDATE orders SET status = 'submitting', broker_order_id = NULL WHERE id = ?", (close_id,)
     )
-    desk.flow.sync_broker_orders()
+    _sync_with_stop_check(desk)
     assert len(_warnings(desk)) == 1
+
+
+def test_the_stops_are_read_at_most_every_five_minutes(desk, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr("execution.position_stops.time.monotonic", lambda: clock[0])
+    desk.buy()
+    reads = []
+    read = desk.broker.live_stop_quantity
+    monkeypatch.setattr(desk.broker, "live_stop_quantity", lambda order_id: reads.append(order_id) or read(order_id))
+
+    clock[0] += 299
+    desk.flow.sync_broker_orders()
+    assert reads == []
+
+    clock[0] += 1
+    desk.flow.sync_broker_orders()
+    assert len(reads) == 1
+
+    desk.flow.halt.halt()
+    assert len(reads) == 2
