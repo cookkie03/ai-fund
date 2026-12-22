@@ -44,7 +44,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🔀 **Conviction: cinque livelli** *(deciso 2026-12-21; codice da allineare con #79/#80)* — la wiki ha deciso un enum a 5 livelli (Strong Buy…Strong Sell) che scala il budget di rischio; il codice usa `conviction: float` 0–1 (`tools/schemas.py`) e il sizing non ne dipende. Scegliere e allineare codice o wiki → [[system/investment/position-sizing]] · [[syntheses/feature-gap-2026-12-11]] §8
 - [x] 🔀 **Direzione visiva: `DESIGN.md`, chiaro + scuro** *(deciso 2026-12-21, `PRODUCT.md` corretto)* — `PRODUCT.md` dice tema scuro unico stile Legend; `DESIGN.md`, `docs/design-system/DECISIONS.md` e il codice seguono una banking app chiara (default) + scura. Confermare e aggiornare `PRODUCT.md` → [[syntheses/feature-gap-2026-12-11]] §8
 - [ ] 🔀 **Nome e brand** — *in pausa per scelta di Luca (2026-12-22)*; criteri e rose nel decision-log (#73, #74, #75, #76)
-- [x] 🔀 **Allarme per scossoni di mercato e tassi** *(deciso 2026-12-22: sì)* — SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente; da costruire (#27)
+- [x] 🔀 **Allarme per scossoni di mercato e tassi** — SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente; in `main` (PR #124), prova reale sulla macchina Debian da fare (#27)
 - [x] 🛠 **SQLite o PostgreSQL** *(deciso 2026-12-22: SQLite)* → `docs/research/sqlite-or-postgresql.md` (#17)
 - [ ] 🔀 **Rivedere prompt e investment state insieme** — convalidare ruoli, fonti, stop e campi obbligatori → [[system/agents/system-prompts]]
 - [ ] 🔀 **Rivedere il catalogo esteso dell'investment state** — Luca e Salvatore potano insieme campi core, opzionali e fuori scope → [[system/investment/investment-state-template]]
@@ -62,7 +62,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Prove sulla macchina Debian** — vendor reali, taratura dei `k`, notizie Alpaca in tempo reale (PR #93), immagine Docker con Node, un ciclo con Pi, ripristino di un backup (#18, #21, #22, #27, #78, #85)
 - [ ] 🛠 **Bilanci per il Fundamental analyst** (#98)
 - [x] 🛠 **Collegare ogni ordine alla sua proposta** *(fatto 2026-12-22, #99)*
-- [ ] 🛠 **Valutazione dei trade** — tabella e giudizio in due passaggi, poi lezioni a inizio ciclo e `search_trades`, poi cockpit → [[system/quant/trade-reviews]] (#25)
+- [ ] 🛠 **Valutazione dei trade** — giudizio in due passaggi in `main` (PR #119); poi lezioni a inizio ciclo e `search_trades`, poi cockpit → [[system/quant/trade-reviews]] (#25)
 - [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
 - [x] 🛠 **Copie automatiche del database** *(fatto 2026-12-22, #109)* — su Debian resta da scegliere la cartella (`AI_FUND_BACKUP_DIR`) e provare un ripristino
 - [ ] 🛠 **Avviso quando il prezzo si avvicina all'ingresso di un acquisto rimandato** — dopo la taratura dei `k` (#21)

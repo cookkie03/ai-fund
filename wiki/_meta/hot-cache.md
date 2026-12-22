@@ -15,9 +15,11 @@ tags:
 - **Agenti su Pi**: unito con la PR #105; il ciclo scritto a mano non esiste più.
 - **Audit del codice**: unito con la PR #92. Comando `trading-agent`, variabili `TRADING_AGENT_*` e `config/settings.py` eliminati; una sola tabella delle barre, con 30m e 1w funzionanti ovunque.
 - **Agenti esterni e login**: uniti con le PR #114 e #117. Restano da provare su Debian Claude Code e Codex reali e l'accesso da un altro dispositivo con Tailscale; OmniRoute va protetto a parte.
-- **In corso**: valutazione dei trade (#25), scossoni di mercato (#27), deploy, cockpit.
+- **Unite nel pomeriggio**: valutazione dei trade (#119), installazione (#120), timeline (#122), scossoni di mercato (#124), comando di sviluppo (#125), difetti sui dati (#126).
+- **In corso**: lezioni nei cicli (#25), difetti e prova nel browser del cockpit (#14), mappa dell'analisi (#69), README (#32), bilanci (#98).
+- `scripts/e2e_cockpit_server.py` avvia il cockpit vero su dati sintetici per le prove nel browser.
 - **In attesa della macchina Debian**: taratura dei `k` degli alert (#21), vendor reali (#18, #27), notizie in tempo reale (PR #93), immagine Docker con Node, un ciclo reale con Pi, prova sul conto paper (#22).
-- **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.
+- **Prima di aggiornare l'istanza Debian**: copia del volume `/data`; se OmniRoute gira in Docker, aggiungere `COMPOSE_FILE=compose.yaml:compose.omniroute.yaml` al `.env`; rinominare `TRADING_AGENT_*` in `AI_FUND_*`; controllare l'embargo sugli utili salvato nei limiti di rischio (un vecchio 2 ora blocca davvero gli acquisti; 0 lo spegne); sapere che gli agenti ora leggono i loro prompt e quindi si comporteranno in modo diverso.
 - Le decisioni del giorno sono nel decision-log. Risposte ai commenti dell'audit in `wiki/artifacts/audit-codice/`.
 
 ## Sessione 2026-12-21 — Chiusura delle issue aperte, divise per area
