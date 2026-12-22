@@ -534,7 +534,40 @@ def test_accepted_proposal_goes_through_risk_gate(db, broker, env, order_flow, f
                          source=TaskSource.AGENT, reason="Analyze")
     assert office.deliver(task) == "accepted"
     assert len(broker.get_open_orders("AAPL")) == 1
-    assert db.connection.execute("SELECT status FROM proposals").fetchone()[0] == "accepted"
+    proposal = db.connection.execute("SELECT * FROM proposals").fetchone()
+    assert (proposal["status"], proposal["reason"], proposal["decision_reason"]) == ("accepted", "Opportunity", "Approve")
+    assert db.connection.execute("SELECT proposal_id FROM orders").fetchone()["proposal_id"] == proposal["id"]
+    # The next cycle is told why the PM decided, not why the ticker agent proposed.
+    opening = office._build_pm_opening_prompt(task, "AAPL")
+    assert "Outcome of previous decision: buy (accepted) - Approve" in opening
+
+
+@pytest.mark.parametrize(("tool", "args", "linked"), [
+    ("accept_order", {"ticker": "AAPL", "action": "buy", "reason": "Risk is small"}, True),
+    ("defer", {"ticker": "AAPL", "reason": "Risk is small"}, False),
+])
+def test_direct_pm_decision_is_linked_to_the_proposal_of_the_cycle(
+    db, broker, env, order_flow, fixed_now, tool, args, linked
+):
+    """accept_order and defer do not name a proposal: they answer the one pending in this cycle."""
+    db.set_ticker_state("AAPL", {"coefficients": {"risk_fraction": 0.003}})
+    script = {
+        **_DESK_REPLIES,
+        ("ticker:AAPL", 1): StepResult(tool_calls=[ToolCall(id="p", name="submit_proposal", args={
+            "ticker": "AAPL", "direction": "buy", "conviction": 0.8, "reason": "Opportunity"})], done=True),
+        ("portfolio_manager", 0): StepResult(tool_calls=[
+            ToolCall(id="s", name="schedule_next_check", args={"ticker": "AAPL", "when": "2026-06-10T10:00:00Z"}),
+            ToolCall(id="d", name=tool, args=args),
+        ], done=True),
+    }
+    office = Office(db=db, backend=ScriptedBackend(script), env_factory=env,
+                    order_flow=order_flow, clock=lambda: fixed_now, sleep_fn=lambda _: None)
+    office.deliver(ScheduledTask(agent="portfolio_manager", chat="AAPL", when=fixed_now,
+                                 source=TaskSource.AGENT, reason="Analyze"))
+    proposal = db.connection.execute("SELECT * FROM proposals").fetchone()
+    assert (proposal["reason"], proposal["decision_reason"]) == ("Opportunity", "Risk is small")
+    orders = [row["proposal_id"] for row in db.connection.execute("SELECT proposal_id FROM orders")]
+    assert orders == ([proposal["id"]] if linked else [])
 
 
 def test_risk_gate_blocks_accepted_ticker_proposal(db, broker, env, order_flow, fixed_now):

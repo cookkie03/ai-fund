@@ -111,7 +111,10 @@ export type Proposal = {
   submitted_ts: string | null;
   decided_ts: string | null;
   decided_by: string | null;
+  /** Why the agent proposed it. */
   reason: string | null;
+  /** Why it was decided that way; null when the system closed it. */
+  decision_reason: string | null;
   cycle_id: number | null;
 };
 

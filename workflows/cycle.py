@@ -156,7 +156,9 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
                         if p_status == "accepted":
                             try:
                                 draft = self.env.current_draft(self.ticker).get("draft")
-                                outcome = self._process_order_flow(proposal_row["direction"], {"draft": draft})
+                                outcome = self._process_order_flow(
+                                    proposal_row["direction"], {"draft": draft}, proposal_row["id"]
+                                )
                             except Exception as exc:
                                 logger.exception("Proposal order flow failed for %s", self.ticker)
                                 outcome = Outcome(status="deferred", reasons=(str(exc),), action=proposal_row["direction"])
@@ -194,12 +196,13 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
                             status = decision.get("status")
                             action = decision.get("action")
                             if status in ("accepted", "deferred"):
+                                proposal_id = self._record_direct_decision(decision)
                                 if action == "defer":
                                     self._ensure_future_scheduled_task()
                                     self._close_cycle("deferred")
                                     return "deferred"
                                 elif action in ("buy", "sell"):
-                                    outcome = self._process_order_flow(action, state_data)
+                                    outcome = self._process_order_flow(action, state_data, proposal_id)
                                     self._ensure_future_scheduled_task()
                                     if outcome.is_submitted or outcome.is_queued or outcome.is_pending:
                                         self._close_cycle("accepted")

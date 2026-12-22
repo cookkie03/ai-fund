@@ -647,4 +647,17 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         DELETE FROM econ_calendar WHERE event_name = 'Event';
         """,
     ),
+    (
+        17,
+        "017_order_proposal_and_decision_reason",
+        # The PM's decision used to overwrite `reason`. The event log tells which proposals were decided
+        # that way: only for those the text belongs to the PM.
+        """
+        ALTER TABLE orders ADD COLUMN proposal_id INTEGER REFERENCES proposals(id);
+        ALTER TABLE proposals ADD COLUMN decision_reason TEXT;
+        UPDATE proposals SET decision_reason = reason
+            WHERE id IN (SELECT CAST(SUBSTR(subject, LENGTH('proposal:') + 1) AS INTEGER)
+                         FROM events WHERE type = 'proposal.decided');
+        """,
+    ),
 ]
