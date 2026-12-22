@@ -181,6 +181,7 @@ class OpenBBMacroMixin:
                 return []
             _, fred_series_id, keyless = spec
             rows: list[dict[str, Any]] = []
+            errors: list[str] = []
             if fred_available and fred_series_id is not None:
                 # fred_series answers {date, <SERIES_ID>: value}; the transform keeps
                 # one unit per series (CPI as year-over-year percent, like OECD).
@@ -205,12 +206,15 @@ class OpenBBMacroMixin:
                         records = run_keyless(route, prov, params)
                     except OpenBBGatewayError as exc:
                         logger.warning("OpenBB vendor %s skipped for %s: %s", prov, sid, exc)
+                        errors.append(f"{prov}: {exc}")
                         continue
                     for record in records:
                         row = self._series_row(sid, record, f"openbb:{prov}", now_iso, field, scale)
                         if row is not None:
                             rows.append(row)
                     break  # first keyless vendor that answers
+            if errors and not rows:
+                raise RuntimeError(f"OpenBB macro series {sid} unavailable: " + "; ".join(errors))
             return rows
 
         if series_id is not None:
@@ -222,6 +226,8 @@ class OpenBBMacroMixin:
                 items.extend(fetch_one(sid))
             except Exception:  # a single series must never break the basket
                 logger.exception("Macro series %s unavailable", sid)
+        if not items:
+            raise RuntimeError("OpenBB macro series unavailable: no vendor answered")
         # Computed 10Y-2Y spread.
         try:
             d10 = self._latest_value(items, "DGS10")
@@ -293,6 +299,7 @@ class OpenBBMacroMixin:
         end = self._clock()
         start = end - timedelta(days=95)
         rows: list[dict[str, Any]] = []
+        errors: list[str] = []
         for symbol, sector in etfs:
             try:
                 records = self._gateway.run(
@@ -305,6 +312,7 @@ class OpenBBMacroMixin:
                 )
             except OpenBBGatewayError as exc:
                 logger.warning("OpenBB vendor yfinance skipped for sector %s: %s", sector, exc)
+                errors.append(f"{sector}: {exc}")
                 continue
             if len(records) < 2:
                 continue
@@ -340,4 +348,6 @@ class OpenBBMacroMixin:
                     "source": "openbb:yfinance",
                 }
             )
+        if errors and not rows:
+            raise RuntimeError(f"OpenBB sector performance unavailable: {errors[0]}")
         return rows

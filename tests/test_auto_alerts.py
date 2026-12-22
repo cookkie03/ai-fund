@@ -5,6 +5,7 @@ Offline, deterministic tests with fake clocks and fake bars/calendars.
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, date, datetime, timedelta
 
 from bootstrap import build_test_office
@@ -118,7 +119,7 @@ def _run_job(job_cls, office, now):
 
 def _alerts(db, source: str):
     rows = db.connection.execute(
-        "SELECT id, chat, source, reason, data_json, when_ts FROM scheduled_tasks WHERE source = ?",
+        "SELECT id, agent, chat, source, reason, data_json, when_ts FROM scheduled_tasks WHERE source = ?",
         (source,),
     ).fetchall()
     return [dict(r) for r in rows]
@@ -475,6 +476,47 @@ def test_macro_alert_dedupe_per_event():
     _run_job(MacroAlertJob, office, now)
     alerts = _alerts(db, TaskSource.ALERT_CALENDAR.value)
     assert len(alerts) == 1
+
+
+def _macro_alerts(events, now):
+    """Run the macro job twice on ``events`` = (name, country, importance, time) and return its tasks."""
+    data = FakeMarketData()
+    data.events = [
+        {"event_id": f"ev-{i}", "event_name": name, "event_ts": _iso(ts), "impact": importance,
+         "data_json": json.dumps({"country": country, "importance": importance})}
+        for i, (name, country, importance, ts) in enumerate(events)
+    ]
+    office, db, _ = _office_with(data, now)
+    _run_job(MacroAlertJob, office, now)
+    _run_job(MacroAlertJob, office, now)
+    return _alerts(db, TaskSource.ALERT_CALENDAR.value)
+
+
+def test_macro_alert_without_importance_uses_the_keywords_and_wakes_the_market_analyst():
+    """Nasdaq, our keyless vendor, gives no importance."""
+    now = _utc(2026, 1, 5, 10, 0)
+    ts = _utc(2026, 1, 6, 13, 30)
+    alerts = _macro_alerts(
+        [("CPI", "United States", None, ts), ("NFIB Business Optimism", "United States", None, ts)], now
+    )
+    assert [(a["agent"], a["chat"]) for a in alerts] == [("market_analyst", "Macro")]
+    assert "CPI" in alerts[0]["reason"] and "Optimism" not in alerts[0]["reason"]  # "ISM" is not inside a word
+
+
+def test_macro_figures_published_together_wake_the_agent_once():
+    now = _utc(2026, 1, 5, 10, 0)
+    first, second = _utc(2026, 1, 6, 13, 30), _utc(2026, 1, 7, 19, 0)
+    alerts = _macro_alerts(
+        [("CPI", "United States", None, first), ("Core CPI", "United States", None, first),
+         ("FOMC Statement", "United States", None, second)], now,
+    )
+    assert len(alerts) == 2
+    assert "CPI, Core CPI" in alerts[0]["reason"]
+
+
+def test_macro_event_already_published_does_not_wake_anyone():
+    now = _utc(2026, 1, 5, 10, 0)
+    assert _macro_alerts([("CPI", "United States", None, _utc(2026, 1, 2, 13, 30))], now) == []
 
 
 # ---------------------------------------------------------------------------
