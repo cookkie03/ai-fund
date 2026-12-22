@@ -28,6 +28,7 @@ class SettingsReads:
         db = office.db if office else self._with_conn(lambda c: c)
         store = SettingsStore(db, base)
         active_d = store.active_dict()
+        running = self._runtime.settings_at_start if office else base
         row = db.latest_settings_version() if hasattr(db, "latest_settings_version") else None
         
         overridden_keys = set()
@@ -169,7 +170,10 @@ class SettingsReads:
             "version": int(row["version"]) if row else 0,
             "updated_ts": row.get("ts") if row else None,
             "updated_by": row.get("actor") if row else None,
-            "pending_restart": [k for k in overridden_keys if SETTINGS_SCHEMA.get(k, {}).get("apply") == "restart"],
+            "pending_restart": [
+                key for key, meta in SETTINGS_SCHEMA.items()
+                if meta["apply"] == "restart" and get_nested(active_d, key) != get_nested(running, key)
+            ],
             "sections": list(sections_map.values()),
         }
 
