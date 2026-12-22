@@ -31,8 +31,8 @@ class BracketBroker(Protocol):
         """Modify stop loss price on an active bracket order."""
         ...
 
-    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> None:
-        """Modify take profit price on an active bracket order."""
+    def modify_take_profit(self, broker_order_id: str, take_profit: Decimal) -> str:
+        """Modify take profit price on an active bracket order; return the id of the take-profit order."""
         ...
 
     def cancel(self, broker_order_id: str) -> None:
