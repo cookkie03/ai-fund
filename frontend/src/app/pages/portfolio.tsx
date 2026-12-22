@@ -25,7 +25,8 @@ import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type P
 import { fmtDay, fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { sourced, unavailableNote } from "@/app/data/read"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
+import { readFailed, sourced } from "@/app/data/read"
 import { ExitsFlow, SellFlow, useCapitalOff, type PositionRef } from "@/app/data/capital"
 import { instrumentPath, PATH } from "@/app/routes"
 
@@ -114,6 +115,7 @@ export function PortfolioPage() {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageAlerts />
+      <MissingReads reads={{ "fund summary": summary, "value history": equity, "allocation and limits": allocation }} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
@@ -129,9 +131,9 @@ export function PortfolioPage() {
 
       <section className="flex flex-col gap-3">
         <span className="text-sm text-muted-foreground">Total value</span>
-        {summary.isPending ? <Skeleton className="h-10 w-56" /> : <AnimatedNumber value={value ?? 0} format={(v) => money(v)} className="text-4xl font-semibold tracking-tight tabular-nums" />}
+        {summary.isPending ? <Skeleton className="h-10 w-56" /> : value === null ? <span className="text-4xl font-semibold text-muted-foreground">—</span> : <AnimatedNumber value={value} format={(v) => money(v)} className="text-4xl font-semibold tracking-tight tabular-nums" />}
         <span className="flex items-center gap-2 text-sm">
-          {change !== null ? <><Delta value={change} kind="amount" /><Delta value={changePct ?? 0} /></> : <span className="text-muted-foreground">0.00%</span>}
+          {change !== null ? <><Delta value={change} kind="amount" /><Delta value={changePct ?? 0} /></> : <span className="text-muted-foreground">—</span>}
           <span className="text-muted-foreground">{SINCE[period]}</span>
           {spy && p?.benchmark?.return_fraction != null && <span className="text-muted-foreground">· SPY {pct(p.benchmark.return_fraction, 2)}</span>}
         </span>
@@ -161,8 +163,8 @@ export function PortfolioPage() {
         <TabsContent value="positions" className="mt-4">
           <Card>
             <CardContent className="px-0">
-              {positions.isPending ? <Skeleton className="mx-6 h-40" /> : pos.length === 0 ? (
-                <Empty className="py-10"><EmptyHeader><EmptyTitle>No positions</EmptyTitle><EmptyDescription>{unavailableNote(positions.data) ?? "Open positions appear here once an order fills."}</EmptyDescription></EmptyHeader></Empty>
+              {positions.isPending ? <Skeleton className="mx-6 h-40" /> : readFailed(positions) ? <NotLoaded what="The positions" query={positions} /> : pos.length === 0 ? (
+                <Empty className="py-10"><EmptyHeader><EmptyTitle>No positions</EmptyTitle><EmptyDescription>Open positions appear here once an order fills.</EmptyDescription></EmptyHeader></Empty>
               ) : (
                 <Table>
                   <TableHeader><TableRow><TableHead className="pl-6">Instrument</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Last</TableHead><TableHead className="text-right">Value</TableHead><TableHead className="text-right">Weight</TableHead><TableHead className="text-right">P&L</TableHead><TableHead className="text-right">Risk to stop</TableHead><TableHead className="w-12 pr-6" /></TableRow></TableHeader>
@@ -205,8 +207,8 @@ export function PortfolioPage() {
               <CardDescription>Every order on the broker account, newest first. Office marks the ones the agents placed; External ones came from the broker dashboard or an earlier install.</CardDescription>
             </CardHeader>
             <CardContent className="px-0">
-              {brokerOrders.isPending ? <Skeleton className="mx-6 h-40" /> : brokerRows.length === 0 ? (
-                <Empty className="py-10"><EmptyHeader><EmptyTitle>No broker orders</EmptyTitle><EmptyDescription>{unavailableNote(brokerOrders.data) ?? (brokerOrders.isError ? "The broker did not answer." : "Orders appear here once one is sent to the broker.")}</EmptyDescription></EmptyHeader></Empty>
+              {brokerOrders.isPending ? <Skeleton className="mx-6 h-40" /> : readFailed(brokerOrders) ? <NotLoaded what="The broker orders" query={brokerOrders} /> : brokerRows.length === 0 ? (
+                <Empty className="py-10"><EmptyHeader><EmptyTitle>No broker orders</EmptyTitle><EmptyDescription>Orders appear here once one is sent to the broker.</EmptyDescription></EmptyHeader></Empty>
               ) : (
                 <Table>
                   <TableHeader><TableRow><TableHead className="pl-6">Submitted</TableHead><TableHead>Instrument</TableHead><TableHead>Side</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Filled</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead><TableHead className="pr-6">Source</TableHead></TableRow></TableHeader>
@@ -240,16 +242,19 @@ export function PortfolioPage() {
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
                   {([["Return", pct(p.return_fraction, 2)], ["Max drawdown", pct(p.max_drawdown_fraction, 2)], ["Volatility", pct(p.volatility_annualized)], ["Sharpe", p.sharpe?.toFixed(2) ?? "—"], ["Win rate", pct(p.win_rate, 0)], ["Profit factor", p.profit_factor?.toFixed(2) ?? "—"], ["Expectancy", p.expectancy != null ? money(p.expectancy) : "—"], ["Closed trades", String(p.trades_closed)]] as [string, string][]).map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
                 </dl>
-              ) : <p className="text-sm text-muted-foreground">{unavailableNote(perf.data) ?? "Loading…"}</p>}
+              ) : readFailed(perf) ? <NotLoaded what="The metrics" query={perf} /> : <p className="text-sm text-muted-foreground">Loading…</p>}
               {p?.insufficient.length ? <p className="mt-3 text-xs text-muted-foreground">Not enough history for {p.insufficient.map((i) => i.metric).join(", ")}.</p> : null}
             </CardContent>
           </Card>
+          {readFailed(attribution) && <NotLoaded what="The attribution" query={attribution} className="border py-8" />}
           <Attribution data={sourced(attribution.data)} />
           <Card>
             <CardHeader><CardTitle>Closed trades</CardTitle><CardDescription>Each one leads to its decision history</CardDescription></CardHeader>
             <CardContent className="px-0">
               {(() => {
                 const closed = (trades.data?.trades ?? []).filter((t) => t.closed_ts).slice(0, 12)
+                if (readFailed(trades)) return <NotLoaded what="The trades" query={trades} />
+                if (trades.isPending) return <Skeleton className="mx-6 h-24" />
                 if (!closed.length) return <p className="px-6 text-sm text-muted-foreground">No closed trades yet.</p>
                 return (
                   <Table>
@@ -277,7 +282,7 @@ export function PortfolioPage() {
           <Card>
             <CardHeader>
               <CardTitle>Limits</CardTitle>
-              <CardDescription>{lim ? `Version ${lim.version}${lim.updated_ts ? ` · ${fmtWhen(lim.updated_ts)}` : ""}${lim.updated_by ? ` · ${lim.updated_by === "luca" ? "you" : lim.updated_by}` : ""}` : unavailableNote(limits.data) ?? "Loading…"}</CardDescription>
+              <CardDescription>{lim ? `Version ${lim.version}${lim.updated_ts ? ` · ${fmtWhen(lim.updated_ts)}` : ""}${lim.updated_by ? ` · ${lim.updated_by === "luca" ? "you" : lim.updated_by}` : ""}` : readFailed(limits) ? "The limits could not be loaded" : "Loading…"}</CardDescription>
               {lim && <CardAction><EditLimits current={lim.limits} bounds={lim.bounds} disabled={capitalOff} /></CardAction>}
             </CardHeader>
             <CardContent className="grid gap-6 md:grid-cols-2">
@@ -307,7 +312,8 @@ export function PortfolioPage() {
                   <span className="text-xs text-muted-foreground">“{h.reason}”</span>
                 </div>
               ))}
-              {!(sourced(history.data) ?? []).length && <p className="text-sm text-muted-foreground">No changes yet.</p>}
+              {readFailed(history) && <NotLoaded what="The history" query={history} />}
+              {sourced(history.data)?.length === 0 && <p className="text-sm text-muted-foreground">No changes yet.</p>}
             </CardContent>
           </Card>
         </TabsContent>

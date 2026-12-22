@@ -109,14 +109,14 @@ export function AppSidebar({
   )
 }
 
-export type Freshness = { state: "live" | "connecting" | "stale" | "unreachable"; age?: string }
+export type Freshness = { state: "live" | "connecting" | "reconnecting" | "stale" | "unreachable"; age?: string }
 
 export function freshnessLabel({ state, age }: Freshness) {
-  return state === "live" ? "Live" : state === "connecting" ? "Connecting…" : state === "stale" ? `Stale data${age ? ` · ${age}` : ""}` : "Runtime unreachable"
+  return state === "live" ? "Live" : state === "connecting" ? "Connecting…" : state === "reconnecting" ? "Reconnecting…" : state === "stale" ? `Stale data${age ? ` · ${age}` : ""}` : "Runtime unreachable"
 }
 
 function FreshDot({ state }: { state: Freshness["state"] }) {
-  return <span className={cn("size-1.5 shrink-0 rounded-full", state === "live" && "bg-success", state === "connecting" && "bg-muted-foreground ds-breathe", state === "stale" && "bg-warning", state === "unreachable" && "bg-destructive")} />
+  return <span className={cn("size-1.5 shrink-0 rounded-full", state === "live" && "bg-success", state === "connecting" && "bg-muted-foreground ds-breathe", (state === "stale" || state === "reconnecting") && "bg-warning", state === "unreachable" && "bg-destructive")} />
 }
 
 /** Always-visible data freshness: dot + word (+ age). */

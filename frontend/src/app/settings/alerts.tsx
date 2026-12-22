@@ -15,7 +15,7 @@ import { Switch } from "@/ds/ui/switch"
 import { sourced } from "@/app/data/read"
 import { commandFailure, updateSettings } from "@/features/settings/api"
 import { useAlerts, useSettings } from "@/features/settings/hooks"
-import type { Alert as AlertRow, SettingItem, SettingValue } from "@/features/settings/types"
+import type { Alert as AlertRow, SettingItem } from "@/features/settings/types"
 import { fmtDateTime, parseTs } from "@/lib/format"
 import { useRuntime } from "@/lib/runtime/provider"
 
@@ -86,36 +86,25 @@ export function AlertsSection() {
   const alerts: AlertRow[] = sourced(alertsQ.data) ?? []
   const { client, connection } = useRuntime()
   const [busy, setBusy] = useState(false)
+  // Only what the user changed, as typed: the Runtime converts and checks each value by its type.
+  const [draft, setDraft] = useState<Record<string, string | boolean>>({})
+  const change = (key: string, value: string | boolean) => setDraft((d) => ({ ...d, [key]: value }))
 
   if (q.isPending || alertsQ.isPending) return <div className="h-64" />
   if (!settings) return null
 
   const save = async () => {
-    const changes: Record<string, SettingValue> = {}
-    for (const kind of ALERT_KINDS) {
-      const enabledInput = document.getElementById(`enabled-${kind.key}`) as HTMLInputElement | null
-      changes[kind.enabledKey] = enabledInput ? enabledInput.checked : isEnabled(settings, kind.enabledKey)
-      for (const f of kind.fields) {
-        const input = document.getElementById(`set-${f.key}`) as HTMLInputElement | null
-        const value = input ? input.value.trim() : String(itemOf(settings, f.key)?.value ?? "")
-        if (value === "") continue
-        const n = Number(value.replace(/,/g, ""))
-        if (!value || Number.isNaN(n)) {
-          toast.error(`${f.label}: enter a number`)
-          return
-        }
-        changes[f.key] = n
-      }
-    }
     setBusy(true)
     try {
       const r = await updateSettings(client, {
-        changes,
+        changes: draft,
         reason: "Updated alert rules",
         confirm: false,
         dry_run: false,
       })
       if (!r.ok) { toast.error("Alert rules not saved", { description: r.reasons.join(" · ") }); return }
+      await q.refetch()
+      setDraft({})
       toast.success("Alert rules saved")
     } catch (e) {
       toast.error(commandFailure(e, "update_settings"))
@@ -125,7 +114,7 @@ export function AlertsSection() {
   }
 
   const kindCard = (kind: (typeof ALERT_KINDS)[number]) => {
-    const on = isEnabled(settings, kind.enabledKey)
+    const on = Boolean(draft[kind.enabledKey] ?? isEnabled(settings, kind.enabledKey))
     return (
       <Card key={kind.key}>
         <CardHeader className="flex flex-row items-center justify-between gap-2 p-3">
@@ -137,7 +126,7 @@ export function AlertsSection() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Switch id={`enabled-${kind.key}`} defaultChecked={on} disabled={!connection.reachable} aria-label={`Enable ${kind.label}`} />
+            <Switch checked={on} onCheckedChange={(v) => change(kind.enabledKey, v)} disabled={!connection.reachable} aria-label={`Enable ${kind.label}`} />
           </div>
         </CardHeader>
         <CardContent className="p-3 space-y-2">
@@ -149,7 +138,8 @@ export function AlertsSection() {
                 <FieldLabel className="text-sm w-48">{f.label}</FieldLabel>
                 <Input
                   id={`set-${f.key}`}
-                  defaultValue={String(value)}
+                  value={String(draft[f.key] ?? value)}
+                  onChange={(e) => change(f.key, e.target.value)}
                   disabled={!connection.reachable || !on}
                   className="w-32 text-sm"
                 />
@@ -213,7 +203,7 @@ export function AlertsSection() {
         )}
       </div>
       <div className="mt-4">
-        <Button disabled={!connection.reachable || busy} onClick={save} className="w-full md:w-auto">
+        <Button disabled={!connection.reachable || busy || Object.keys(draft).length === 0} onClick={save} className="w-full md:w-auto">
           {busy ? "Saving…" : "Save alert rules"}
         </Button>
       </div>

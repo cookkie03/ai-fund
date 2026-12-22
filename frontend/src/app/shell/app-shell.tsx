@@ -28,6 +28,8 @@ function useFreshness(): Freshness {
   const now = useNow(5000)
   if (connection.booting) return { state: "connecting" }
   if (!connection.reachable) return { state: "unreachable" }
+  // The Runtime answers but its live events do not arrive: the page is not live.
+  if (connection.stream !== "open") return { state: connection.stream === "connecting" ? "connecting" : "reconnecting" }
   if (connection.lastSyncAt && now - connection.lastSyncAt > STALE_AFTER_MS) return { state: "stale", age: fmtAge(connection.lastSyncAt, now) }
   return { state: "live" }
 }

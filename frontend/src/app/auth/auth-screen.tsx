@@ -70,3 +70,22 @@ export function AuthScreen({ mode }: { mode: "setup" | "login" }) {
     </div>
   )
 }
+
+/** Shown instead of the sign-in while the Runtime does not answer. */
+export function UnreachableScreen() {
+  const { retry } = useAuth()
+  return (
+    <div className="flex min-h-svh items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <AfMark className="mb-2 size-8" />
+          <CardTitle>Runtime unreachable</CardTitle>
+          <CardDescription>The cockpit can't reach the Runtime. It tries again every few seconds.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button variant="outline" onClick={retry}>Retry now</Button>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

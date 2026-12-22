@@ -24,7 +24,8 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
-import { okData, sourced, unavailableNote } from "@/app/data/read"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { okData, readFailed, sourced, unavailableNote } from "@/app/data/read"
 import { useBridge } from "@/features/bridge/state"
 import { useCalendar, useNewsFeed, useNewsFilters, useNewsHead, useNewsItem, useNewsLive, useNewsSources } from "@/features/news/hooks"
 import { IMPORTANCE_LABEL, SCOPE_LABEL, SOURCE_STATUS_LABEL, USAGE_VERB, dayKey, dayLabel, fmtClock, fmtFull, hostOf, providerLabel, safeUrl } from "@/features/news/labels"
@@ -101,7 +102,7 @@ function Feed() {
         <div className="flex flex-col gap-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16" />)}</div>
       ) : unavailable ? (
         <Empty className="border py-8"><EmptyHeader><EmptyTitle>The feed is not exposed yet</EmptyTitle><EmptyDescription>{unavailable}</EmptyDescription></EmptyHeader></Empty>
-      ) : items.length === 0 ? (
+      ) : readFailed(feed) ? <NotLoaded what="The news" query={feed} className="border py-8" /> : items.length === 0 ? (
         <Empty className="border py-8"><EmptyHeader><EmptyTitle>{active ? "No stories match" : "No news yet"}</EmptyTitle><EmptyDescription>{active ? "Try another filter." : `News is fetched every ${interval} minutes for your watchlist and open positions: add a symbol on Markets to widen the net.`}</EmptyDescription></EmptyHeader></Empty>
       ) : (
         <div className="flex flex-col gap-0.5">
@@ -157,7 +158,7 @@ function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
   const bridge = useBridge()
   const { connection } = useRuntime()
   const [sending, setSending] = useState(false)
-  if (!n) return q.isPending ? <Skeleton className="h-64" /> : <p className="text-sm text-muted-foreground">This story is no longer available.</p>
+  if (!n) return q.isPending ? <Skeleton className="h-64" /> : readFailed(q) ? <NotLoaded what="The story" query={q} /> : <p className="text-sm text-muted-foreground">This story is no longer available.</p>
   const url = safeUrl(n.url)
   const body = d?.full_text ?? n.summary
   return (
@@ -176,7 +177,7 @@ function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
       {body ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{body}</p> : <p className="text-sm text-muted-foreground">Only the headline is available{url ? ": open the original to read it." : "."}</p>}
       <section className="flex flex-col gap-2 border-t pt-4">
         <h3 className="text-sm font-medium">How the agents used it</h3>
-        {q.isPending ? <Skeleton className="h-10" /> : !d?.usage_detail.length ? <p className="text-sm text-muted-foreground">No agent has used it yet.</p> : (
+        {q.isPending ? <Skeleton className="h-10" /> : readFailed(q) ? <p className="text-sm text-muted-foreground">Its use could not be loaded.</p> : !d?.usage_detail.length ? <p className="text-sm text-muted-foreground">No agent has used it yet.</p> : (
           <div className="flex flex-col gap-2">
             {d.usage_detail.map((u, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
@@ -234,7 +235,7 @@ function Calendar() {
         </ToggleGroup>
         <Toggle variant="outline" size="sm" pressed={mine} onPressedChange={setMine}>Portfolio and watchlist only</Toggle>
       </div>
-      {q.isPending ? <Skeleton className="h-64" /> : q.data && q.data.state !== "ok" ? (
+      {q.isPending ? <Skeleton className="h-64" /> : q.data === undefined ? <NotLoaded what="The calendar" query={q} className="border py-8" /> : q.data.state !== "ok" ? (
         <Empty className="border py-8"><EmptyHeader><EmptyTitle>The calendar is not exposed yet</EmptyTitle><EmptyDescription>{unavailableNote(q.data) ?? "Earnings and macro events show here once the Runtime exposes them."}</EmptyDescription></EmptyHeader></Empty>
       ) : shown.length === 0 ? <p className="text-sm text-muted-foreground">Nothing scheduled in the next 7 days.</p> : (
         <Table>
@@ -278,7 +279,7 @@ function Sources() {
         <Button size="sm" variant="outline" disabled={off || refresh.isPending} onClick={() => refresh.mutate({ source_id: null })}><RefreshCwIcon />Refresh all</Button>
         <Button size="sm" disabled={off} onClick={() => setAdding(true)}><PlusIcon />Add RSS feed</Button>
       </div>
-      {q.isPending ? <Skeleton className="h-48" /> : q.data && q.data.state !== "ok" ? (
+      {q.isPending ? <Skeleton className="h-48" /> : q.data === undefined ? <NotLoaded what="The sources" query={q} className="border py-8" /> : q.data.state !== "ok" ? (
         <Empty className="border py-8"><EmptyHeader><EmptyTitle>Sources are not exposed yet</EmptyTitle><EmptyDescription>{unavailableNote(q.data) ?? "Providers and feeds show here once the Runtime exposes them."}</EmptyDescription></EmptyHeader></Empty>
       ) : sources.length === 0 ? <p className="text-sm text-muted-foreground">No sources yet. Add an RSS feed to start.</p> : (
         <Table>

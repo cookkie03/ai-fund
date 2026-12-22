@@ -23,7 +23,8 @@ import { useBriefing } from "@/features/bridge/hooks"
 import { fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useNeedsYou } from "@/app/data/needs-you"
-import { okData, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
+import { okData, readFailed, sourced } from "@/app/data/read"
 import { PATH, agentPath } from "@/app/routes"
 
 const DAY = 86_400_000
@@ -68,6 +69,7 @@ export function HomePage() {
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageAlerts />
+      <MissingReads reads={{ "fund summary": summary, "cash reserve": allocation, agents }} />
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
@@ -77,7 +79,7 @@ export function HomePage() {
             </Popover>
             {loading ? <Skeleton className="h-10 w-56" /> : value !== null ? <AnimatedNumber value={value} format={(v) => money(v)} className="text-4xl font-semibold tracking-tight tabular-nums" /> : <span className="text-4xl font-semibold text-muted-foreground">—</span>}
             <span className="flex items-center gap-2 text-sm">
-              {change !== null ? <><Delta value={change} kind="amount" /><Delta value={changePct ?? 0} /></> : <span className="text-muted-foreground">0.00%</span>}
+              {change !== null ? <><Delta value={change} kind="amount" /><Delta value={changePct ?? 0} /></> : <span className="text-muted-foreground">—</span>}
               <span className="text-muted-foreground">{SINCE[period]}</span>
             </span>
           </div>
@@ -85,26 +87,26 @@ export function HomePage() {
             {(["1D", "1W", "1M"] as const).map((p) => <ToggleGroupItem key={p} value={p}>{p}</ToggleGroupItem>)}
           </ToggleGroup>
         </div>
-        {history.isPending ? <Skeleton className="h-[120px]" /> : <MiniCurve data={curve} height={120} />}
+        {history.isPending ? <Skeleton className="h-[120px]" /> : readFailed(history) ? <NotLoaded what="The value history" query={history} /> : <MiniCurve data={curve} height={120} />}
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
         {loading ? [0, 1, 2].map((i) => <Skeleton key={i} className="h-36" />) : (
           <>
-            <StatCard label="Unrealized P&L" value={s ? money(s.unrealized_pnl) : "—"} delta={s && s.equity ? (s.unrealized_pnl / s.equity) * 100 : undefined} footer={s ? `${s.positions_count} open positions` : "Not exposed yet"} />
+            <StatCard label="Unrealized P&L" value={s ? money(s.unrealized_pnl) : "—"} delta={s && s.equity ? (s.unrealized_pnl / s.equity) * 100 : undefined} footer={s ? `${s.positions_count} open positions` : "Not available"} />
             <Card>
               <CardHeader><CardDescription>Cash vs reserve</CardDescription><CardTitle className="text-2xl font-semibold tabular-nums">{s ? money(s.cash) : "—"}</CardTitle></CardHeader>
-              <CardContent>{cashW !== null && reserve !== null ? <LimitBar label="Cash" value={cashW} limit={reserve} kind="min" /> : <p className="text-sm text-muted-foreground">Reserve not exposed yet.</p>}</CardContent>
+              <CardContent>{cashW !== null && reserve !== null ? <LimitBar label="Cash" value={cashW} limit={reserve} kind="min" /> : <p className="text-sm text-muted-foreground">Reserve not available.</p>}</CardContent>
             </Card>
             <Card>
               <CardHeader><CardDescription>Open risk</CardDescription><CardTitle className="text-2xl font-semibold tabular-nums">{pos.length ? `${openRisk.toFixed(1)}%` : "—"}</CardTitle></CardHeader>
-              <CardContent className="text-sm text-muted-foreground">{pos.length ? "Loss to every stop, as a share of the fund. A limit for it is not exposed yet." : "No open positions."}</CardContent>
+              <CardContent className="text-sm text-muted-foreground">{pos.length ? "Loss to every stop, as a share of the fund. A limit for it is not exposed yet." : positions.isPending ? "Loading…" : readFailed(positions) ? "The positions could not be loaded." : "No open positions."}</CardContent>
             </Card>
           </>
         )}
       </section>
 
-      <NeedsYouList items={needs.items} loading={needs.loading} limit={5} viewAll={<Link to={PATH.decisions} />} description={needs.items.length ? `${needs.items.length} item${needs.items.length === 1 ? "" : "s"} · most urgent first` : "Nothing waits for you"} />
+      <NeedsYouList items={needs.items} loading={needs.loading} missing={needs.missing} limit={5} viewAll={<Link to={PATH.decisions} />} description={needs.items.length ? `${needs.items.length} item${needs.items.length === 1 ? "" : "s"} · most urgent first` : needs.empty ? "Nothing waits for you" : undefined} />
       {needs.dialogs}
 
       <Card>
@@ -122,7 +124,7 @@ export function HomePage() {
           </CardAction>
         </CardHeader>
         <CardContent>
-          {briefing.isPending ? <Skeleton className="h-32" /> : feed.length ? <ActivityFeed entries={feed} /> : <Empty className="py-6"><EmptyHeader><EmptyTitle>No activity yet</EmptyTitle><EmptyDescription>Trades, decisions and analyses appear here as they happen.</EmptyDescription></EmptyHeader></Empty>}
+          {briefing.isPending ? <Skeleton className="h-32" /> : readFailed(briefing) ? <NotLoaded what="The activity" query={briefing} /> : feed.length ? <ActivityFeed entries={feed} /> : <Empty className="py-6"><EmptyHeader><EmptyTitle>No activity yet</EmptyTitle><EmptyDescription>Trades, decisions and analyses appear here as they happen.</EmptyDescription></EmptyHeader></Empty>}
         </CardContent>
       </Card>
     </div>

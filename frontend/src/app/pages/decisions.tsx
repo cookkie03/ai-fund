@@ -20,7 +20,8 @@ import { useBridgeActions } from "@/features/bridge/hooks"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { useNeedsYou } from "@/app/data/needs-you"
-import { okData } from "@/app/data/read"
+import { MissingReads } from "@/app/data/not-loaded"
+import { okData, readFailed } from "@/app/data/read"
 import { actionTitle } from "@/app/assistant/describe"
 import { instrumentPath } from "@/app/routes"
 
@@ -45,6 +46,8 @@ export function DecisionsPage() {
   const orders = useOrders()
   const proposals = useProposals()
   const actions = useBridgeActions()
+  const historyReads = { orders, proposals, "Assistant actions": actions }
+  const historyQueries = Object.values(historyReads)
   const [q, setQ] = useState(params.get("instrument") ?? "")
   const [who, setWho] = useState<"all" | "user" | "agents">("all")
   const [open, setOpen] = useState<HistoryRow | null>(null)
@@ -111,7 +114,7 @@ export function DecisionsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Decisions</h1>
-          <p className="text-sm text-muted-foreground">{pending.length ? `${pending.length} waiting for you${oldest ? ` · oldest ${oldest}` : ""}` : "Nothing waits for you"}</p>
+          <p className="text-sm text-muted-foreground">{pending.length ? `${pending.length} waiting for you${oldest ? ` · oldest ${oldest}` : ""}` : needs.missing ? "Some items could not be loaded" : needs.loading ? "Loading…" : "Nothing waits for you"}</p>
         </div>
         <div className="flex gap-6 text-sm">
           <div className="flex flex-col"><span className="text-xs text-muted-foreground">Decisions this week</span><span className="text-xl font-semibold tabular-nums">{week.length}</span></div>
@@ -120,9 +123,9 @@ export function DecisionsPage() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", String(v)); return n }, { replace: true })}>
-        <TabsList><TabsTrigger value="needs">Needs you <span className="text-muted-foreground tabular-nums">{pending.length}</span></TabsTrigger><TabsTrigger value="history">History</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="needs">Needs you <span className="text-muted-foreground tabular-nums">{pending.length || (needs.missing ? "—" : 0)}</span></TabsTrigger><TabsTrigger value="history">History</TabsTrigger></TabsList>
         <TabsContent value="needs" className="mt-4">
-          <NeedsYouList title="Needs you" description="Orders to approve, proposals waiting for the PM, Assistant actions to confirm. Alerts live in notifications." items={pending} loading={needs.loading} tabs={["all", "approve", "pm", "confirm"]} />
+          <NeedsYouList title="Needs you" description="Orders to approve, proposals waiting for the PM, Assistant actions to confirm. Alerts live in notifications." items={pending} loading={needs.loading} missing={needs.missing} tabs={["all", "approve", "pm", "confirm"]} />
         </TabsContent>
         <TabsContent value="history" className="mt-4">
           <Card>
@@ -135,7 +138,8 @@ export function DecisionsPage() {
                 <InputGroup className="max-w-xs"><InputGroupAddon><SearchIcon /></InputGroupAddon><InputGroupInput value={q} placeholder="Instrument or reason" onChange={(e) => setQ(e.target.value)} /></InputGroup>
                 <ToggleGroup value={[who]} onValueChange={(v) => v[0] && setWho(v[0] as typeof who)} variant="outline" size="sm"><ToggleGroupItem value="all">Everyone</ToggleGroupItem><ToggleGroupItem value="user">You</ToggleGroupItem><ToggleGroupItem value="agents">Agents</ToggleGroupItem></ToggleGroup>
               </div>
-              {orders.isPending && proposals.isPending ? <Skeleton className="h-40" /> : shown.length === 0 ? (
+              <MissingReads reads={historyReads} />
+              {shown.length === 0 && historyQueries.some((query) => query.isPending) ? <Skeleton className="h-40" /> : shown.length === 0 && historyQueries.some(readFailed) ? null : shown.length === 0 ? (
                 <Empty className="py-10"><EmptyHeader><EmptyTitle>No decisions yet</EmptyTitle><EmptyDescription>Approvals, rejections and the PM's decisions appear here with their outcome. A full decision register needs the Runtime (not exposed yet): this history is rebuilt from orders, proposals and Assistant actions.</EmptyDescription></EmptyHeader></Empty>
               ) : Object.entries(byDay).map(([day, rows]) => (
                 <div key={day} className="flex flex-col">

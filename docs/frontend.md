@@ -114,3 +114,9 @@ Examples: `{"type": "cycle.closed", "ts": "…", "ticker": "NVDA", "status": "de
 The view is read-only: a task is added with "Assign task" or "Add reminder", and a rule is changed in Settings › Alert rules. Times are in the browser's time zone, named on the Now line.
 
 Not on the timeline, because the Runtime does not store it: the next run of its recurring jobs, the expiry of an order that waits for approval, and when a task was merged or cancelled. There is no command to cancel a task, run it now or change its time.
+
+## Failed reads (2026-12-22)
+
+A read that failed is never drawn as an empty list or as 0. `readFailed(query)` in `src/app/data/read.ts` tells the two apart; a failed refresh keeps the last data. `src/app/data/not-loaded.tsx` has the two notices: `NotLoaded` takes the place of one list, `MissingReads` names the failed reads of a view built from several. A number that was not read is shown as "—".
+
+When the Runtime does not answer before sign-in, the cockpit shows "Runtime unreachable" and asks again every 5 seconds. When only the event stream drops, the badge in the top bar says "Reconnecting…" until the stream is open again.

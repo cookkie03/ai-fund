@@ -55,5 +55,5 @@ export function useTeam(period: UsagePeriod) {
     })
   }, [agentsQ.data, configsQ.data, usageQ.data, period])
   const notes = [agentsQ.data, configsQ.data, usageQ.data].flatMap((d) => (d && d.source !== "runtime" ? [d.note] : []))
-  return { members, loading: agentsQ.isPending || configsQ.isPending, usageLoading: usageQ.isPending, usageAvailable: !!usageQ.data && usageQ.data.source !== "unavailable", notes }
+  return { reads: { agents: agentsQ, "agent settings": configsQ, costs: usageQ }, agentsKnown: agentsQ.data !== undefined && agentsQ.data.source !== "unavailable", members, loading: agentsQ.isPending || configsQ.isPending, usageLoading: usageQ.isPending, usageAvailable: !!usageQ.data && usageQ.data.source !== "unavailable", notes }
 }

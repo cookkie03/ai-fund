@@ -18,3 +18,14 @@ export function unavailableNote(r: Sourced<unknown> | ReadLike<unknown> | undefi
   if ("source" in r) return r.source === "unavailable" ? r.note : r.source === "derived" ? r.note : null
   return r.state === "unavailable" ? `The Runtime does not expose ${r.endpoint} yet.` : null
 }
+
+/** The parts of a React Query result needed to tell a failed read from an empty one. */
+export type ReadQuery = { isPending: boolean; data: unknown; refetch: () => unknown }
+
+/** True when a read ended without data: it failed, or the Runtime does not expose it. A failed refresh keeps the last data. */
+export function readFailed({ isPending, data }: ReadQuery): boolean {
+  if (isPending) return false
+  if (data === undefined) return true
+  const read = (data ?? {}) as { source?: unknown; state?: unknown }
+  return read.source === "unavailable" || read.state === "unavailable"
+}

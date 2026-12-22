@@ -16,7 +16,8 @@ import { actionTitle, ORDER_COMMANDS } from "@/app/assistant/describe"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { useBridge } from "@/features/bridge/state"
-import { okData } from "./read"
+import { MissingReads } from "./not-loaded"
+import { okData, readFailed } from "./read"
 
 const age = (ts: string | null | undefined) => fmtAge(parseTs(ts ?? null))
 
@@ -168,6 +169,11 @@ export function useNeedsYou() {
     </>
   )
 
-  const loading = orders.isPending && proposals.isPending && briefing.isPending
-  return { items, loading, dialogs }
+  const reads = { orders, proposals, "Assistant actions": actions, alerts: briefing }
+  const queries = Object.values(reads)
+  const loading = items.length === 0 && queries.some((query) => query.isPending)
+  const failed = queries.some(readFailed)
+  /** Empty only when every read answered: a missing order to approve is not "nothing". */
+  const empty = items.length === 0 && !loading && !failed
+  return { items, loading, empty, missing: failed ? <MissingReads reads={reads} /> : null, dialogs }
 }
