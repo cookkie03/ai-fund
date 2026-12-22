@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import date
 from typing import Any
 
 from storage.timestamps import utc_now_iso
@@ -70,6 +71,47 @@ class ReviewsMixin:
                 reason=f"Review of closed trade #{trade_id} on {ticker}",
                 data={"trade_id": trade_id, "ticker": ticker},
             )
+
+    def latest_trade_reviews(self, trade_id: int) -> list[dict]:
+        """The current review of each author on a trade, the ticker agent's first."""
+        rows = self._connection.execute(
+            "SELECT author, version, ts, decision_quality, reasoning, lesson FROM trade_reviews r "
+            "WHERE trade_id = ? AND version = (SELECT MAX(version) FROM trade_reviews "
+            "WHERE trade_id = r.trade_id AND author = r.author) ORDER BY author NOT LIKE 'ticker:%', author",
+            (trade_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def closed_trades(
+        self,
+        trade_id: int | None = None,
+        ticker: str | None = None,
+        exit_reason: str | None = None,
+        closed_from: date | None = None,
+        closed_to: date | None = None,
+    ) -> list[dict]:
+        """Closed trades with the two reasons of their proposal, newest first; None means no filter."""
+        rows = self._connection.execute(
+            """
+            SELECT t.*, p.reason AS agent_reason, p.decision_reason
+            FROM trades t JOIN orders o ON o.id = t.entry_order_id LEFT JOIN proposals p ON p.id = o.proposal_id
+            WHERE t.closed_ts IS NOT NULL
+              AND (:trade_id IS NULL OR t.id = :trade_id)
+              AND (:ticker IS NULL OR t.ticker = UPPER(TRIM(:ticker)))
+              AND (:exit_reason IS NULL OR t.exit_reason = :exit_reason)
+              AND (:closed_from IS NULL OR DATE(t.closed_ts) >= :closed_from)
+              AND (:closed_to IS NULL OR DATE(t.closed_ts) <= :closed_to)
+            ORDER BY julianday(t.closed_ts) DESC, t.id DESC
+            """,
+            {
+                "trade_id": trade_id,
+                "ticker": ticker,
+                "exit_reason": exit_reason,
+                "closed_from": closed_from.isoformat() if closed_from else None,
+                "closed_to": closed_to.isoformat() if closed_to else None,
+            },
+        ).fetchall()
+        return [dict(row) for row in rows]
 
     # --- What was known before an entry (julianday compares timestamps written in different formats) ---
 

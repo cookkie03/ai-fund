@@ -72,6 +72,11 @@ class CacheMarketDataAdapter:
         rows = self._rows("fundamentals", symbol.upper())
         return rows[0] if rows else {}
 
+    def ratios(self, symbol: str) -> dict[str, Any]:
+        """Latest valuation, margin and debt ratios; a ticker without ratios says so."""
+        rows = self._rows("ratios", symbol.upper())
+        return rows[0] if rows else {"symbol": symbol.upper(), "missing": "no ratios available for this ticker"}
+
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("earnings", symbol.upper())
 

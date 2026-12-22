@@ -80,8 +80,10 @@ class FakeMarketData:
             "symbol": symbol,
             "revenue": 1000000,
             "net_income": 200000,
-            "ratios": {"pe": 25.0, "debt_to_equity": 0.5},
         }
+
+    def ratios(self, symbol: str) -> dict[str, Any]:
+        return {"pe": 25.0, "debt_to_equity": 0.5}
 
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         return [{"date": "2026-04-15", "estimate": 1.50}]
@@ -249,7 +251,7 @@ def test_deliver_task_opens_cycle_compacts_chat_and_translates_prompt(
     assert "Ticker: AAPL" in opening_text
     assert "Reason: Routine weekly review" in opening_text
     assert "Outcome of previous decision: defer (deferred)" in opening_text
-    assert "You can formulate a one-line lesson about the previous decision." in opening_text
+    assert "lesson" not in opening_text  # no closed trade on AAPL yet
 
 
 def test_deliver_to_active_cycle_appends_message_without_duplicate_cycle(

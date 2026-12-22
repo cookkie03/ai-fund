@@ -45,6 +45,9 @@ class DummyMarketData:
     def financials(self, symbol: str) -> dict[str, Any]:
         return {}
 
+    def ratios(self, symbol: str) -> dict[str, Any]:
+        return {}
+
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]]:
         return []
 

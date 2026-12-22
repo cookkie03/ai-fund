@@ -85,6 +85,16 @@ The GitHub Pages demo reuses the same UI and the same typed `RuntimeClient`, but
 
 The demo is not a production environment and does not demonstrate Runtime or broker operation.
 
+To try it locally, run this in `frontend/` and open `http://127.0.0.1:4173/ai-fund/`:
+
+```bash
+npm ci
+npm run build:demo
+npm run preview:demo
+```
+
+In a fork, set **Settings → Pages → Source** to **GitHub Actions** once: the workflow does not change repository settings.
+
 ## Access (2026-12-06)
 
 Outside the demo, `App` passes from `AuthProvider` (`src/app/auth/`): `/v1/auth/status` decides between password creation screen, login screen and cockpit. A 401 from the API returns to login; "Log out" is in the account menu. The demo build does not show login.

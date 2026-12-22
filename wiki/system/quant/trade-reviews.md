@@ -19,7 +19,7 @@ confidence: medium
 
 # Storico e autovalutazione dei trade
 
-> Specifica della issue #25. **Stato 2026-12-22: passi 1 e 2 implementati** (#99, `workflows/trade_review.py`, migrazioni 017 e 018); mancano 3 e 4. Le scelte di Luca sono in «Deciso».
+> Specifica della issue #25. **Stato 2026-12-22: passi 1, 2 e 3 implementati** (#99, `workflows/trade_review.py`, `tools/agent_tools/trade_history.py`, migrazioni 017 e 018); manca il 4, il cockpit. Le scelte di Luca sono in «Deciso».
 
 ## Deciso da Luca (2026-12-22)
 
@@ -90,7 +90,7 @@ Limite: il modello LLM può conoscere già gli eventi passati dal suo addestrame
 ## Uso da parte degli agenti e del cockpit
 
 - **All'inizio del ciclo:** le ultime 3 lezioni sullo stesso ticker, con data ed esito, aggiunte al messaggio di apertura. Se esiste una valutazione di Luca, compare accanto, con la sua firma.
-- **Ricerca:** uno strumento di sola lettura, `search_trades`, con filtri per ticker, motivo di uscita, esito e periodo. Restituisce al massimo 20 righe riassuntive; il dettaglio si chiede per un trade alla volta.
+- **Ricerca:** uno strumento di sola lettura, `search_trades`, con filtri per ticker, motivo di uscita, esito e periodo. Lo hanno l'agente del ticker e il Portfolio Manager. Restituisce al massimo 20 righe riassuntive; il dettaglio si chiede per un trade alla volta.
 - **Cockpit:** stessi filtri nella pagina Portfolio; il dettaglio mostra tesi, decisione, ordini, uscita, giudizio e campo per aggiungere il proprio. Ogni valore mancante è scritto come mancante.
 - Tutto resta dentro il conto: ogni conto ha il suo database.
 
