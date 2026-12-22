@@ -42,7 +42,7 @@ export type ChartLevel = { id: string; author: string; label: string; price: num
  * whose own styling stays untouched; drawings by every agent and by the user, streamed and signed; order and trade levels.
  * Same on Markets and Instrument.
  */
-export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus = null, onLevels }: { symbol: string; height: number; compact?: boolean; hiddenAuthors?: string[]; focus?: { id: string; nonce: number } | null; onLevels?: (levels: ChartLevel[], strike: (id: string) => void) => void }) {
+export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus = null, onLevels }: { symbol: string; height: number | string; compact?: boolean; hiddenAuthors?: string[]; focus?: { id: string; nonce: number } | null; onLevels?: (levels: ChartLevel[], strike: (id: string) => void) => void }) {
   const { connection } = useRuntime()
   const writable = connection.reachable
   const [prefs, setPrefs] = useState(loadPrefs)
