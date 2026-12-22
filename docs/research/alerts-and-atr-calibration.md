@@ -19,7 +19,7 @@ Bar alert tests are in `tests/test_auto_alerts.py`, the websocket one in `tests/
 
 ## Known limits
 
-- **Time zone of Yahoo's intraday bars.** OpenBB returns them in New York time without a zone and `data/providers/openbb_records.py` reads them as UTC, so a 10:30 bar is stored as `10:30Z` instead of `15:30Z` (winter). Until that is fixed, a bar that has just started can look complete. The fix belongs to the data area and also has to handle bars already stored.
+- **Time zone of Yahoo's intraday bars.** Fixed in `data/providers/openbb.py`: they arrive in New York time without a zone and are now stored in UTC. Bars stored before the fix may still be wrong; step 1 of the calibration shows it.
 - **Market holidays and half days** are not known: on a holiday the job evaluates the last stored bars.
 - **Level of a deferred thesis.** The decision also asks for an alert near the entry proposed in a deferral. Only open trades have levels today: `proposals` does not store the proposed entry.
 - **Trailing** follows the broker's price at each portfolio sync (15 s), finer than the bar close of the original decision.
@@ -38,12 +38,45 @@ Not run: it needs real 1h bars. The current values come from daily bars or from 
 1. **Check the data first.** On a copy of the office DB, run
    `sqlite3 office-copy.db "SELECT ts, c, v FROM prices_ohlcv WHERE symbol='AAPL' AND interval='1h' ORDER BY ts DESC LIMIT 8"`.
    In winter the bars of one session must read 14:30Z … 20:30Z. If they read 09:30Z … 15:30Z, fix the time zone before going on.
-2. **Collect the bars.** Take the watchlist's 1h bars for the longest period Yahoo serves (about two years) with `OpenBBProvider.get_ohlcv_history(symbol, start, end, interval="1h")`. Save them outside the operational DB.
+2. **Collect the bars.** Take the watchlist's 1h bars for the longest period Yahoo serves (about two years) with `OpenBBProvider.get_ohlcv_history(symbol, start, end, interval="1h")`. Save them outside the operational DB:
+
+   ```bash
+   mkdir -p var
+   uv run python - <<'EOF'
+   import json
+   from datetime import UTC, datetime, timedelta
+   from data.providers.openbb import OpenBBProvider
+
+   tickers = "AAPL MSFT".split()  # your watchlist
+   end = datetime.now(UTC) - timedelta(days=1)
+   provider, bars = OpenBBProvider(), {}
+   for ticker in tickers:
+       history = provider.get_ohlcv_history(ticker, end - timedelta(days=720), end, interval="1h")
+       bars[ticker] = [
+           [b.timestamp.isoformat(), str(b.open), str(b.high), str(b.low), str(b.close), str(b.volume)] for b in history
+       ]
+       print(ticker, len(history), "bars")
+   with open("var/bars-1h.json", "w") as file:
+       json.dump(bars, file)
+   EOF
+   ```
 3. **Split by date.** Choose the values on the first 70% of the period and use the last 30% only once, at the end.
 4. **Simulate.** For each bar, build a draft with `build_order_draft` at the closed bar's price and ATR(14). The entry fills only if a later bar's low reaches it. Then walk the bars: stop first when one bar touches both stop and target, target next, `next_trailing_stop` on the bar's close. Subtract the spread and slippage expected on the account.
 5. **Compare a small grid.** `k_stop` 1.5–4, `k_tp` 2–6, trailing start 1–3, trailing distance 1–3, step 0.5; skip pairs under the 1.5 risk/reward limit of the Risk Gate. For each: number of trades, average result in R (multiples of the initial risk), worst drawdown in R, share of exits by stop.
 6. **Choose a stable area,** not the single best point: its neighbours must be positive too, and the last 30% must confirm the sign. If nothing passes, the entries have no edge and changing `k` will not help.
 7. **Alerts.** Count how many alerts per ticker per week each `atr_k` (1.5, 2, 2.5, 3) would have raised, and choose the value that fits the analysis budget.
+
+`uv run python scripts/calibrate_atr.py var/bars-1h.json | tee var/calibration.txt` does steps 3 to 7. It reads only that file, prints the report and changes no setting. The file maps each ticker to its closed 1h bars, oldest first: `{"AAPL": [["2024-12-23T14:30:00Z", open, high, low, close, volume], ...]}`. Choices the steps leave open:
+
+- one position per ticker at a time; an entry waits 7 bars, one session, as when the next check of the ticker is the day after; then a new draft is made;
+- the entry distance is 0.6 (`--k-entry`), the cost 5 hundredths of a percent for each side (`--cost-bps`);
+- in the bar of the entry only the stop can be hit, and a bar that opens under the stop sells at its open;
+- a combination needs at least 30 trades; among the stable areas the one with the best average wins;
+- alerts count only the move from the previous session's close, with the cooldown of the settings.
+
+A good result is a line "Suggested: …" where both rows above it have a positive `average_R`, the second (the last 30%) is not much lower than the first, and both have at least 30 trades. "Keep the current values" is a valid answer too, not an error: these entries gave no reason to change.
+
+**The suggested values are multiples of the 1h ATR.** Order drafts still use the ATR of daily bars (`tools/drafting.py`), which is larger: do not apply the values before the drafts use 1h bars too.
 
 These entries are not the agents' real entries, so the result calibrates distances and says nothing about the agents' skill.
 
