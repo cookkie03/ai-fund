@@ -56,6 +56,34 @@ jobs:
       - run: npm run build
       - run: npm run build:demo
 
+  browser:
+    name: Cockpit in the browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+        with:
+          version: '0.13.9'
+          python-version: '3.11'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: uv sync --locked
+      - run: npm ci
+        working-directory: frontend
+      - run: npx playwright install --with-deps --only-shell chromium
+        working-directory: frontend
+      - run: npm run build
+        working-directory: frontend
+      # Synthetic data only: no broker, no model, no key (scripts/e2e_cockpit_server.py).
+      - run: npm run e2e
+        working-directory: frontend
+
   image:
     name: Docker image
     runs-on: ubuntu-latest

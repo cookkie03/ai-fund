@@ -1,0 +1,95 @@
+import { expect, test, type Page } from "@playwright/test"
+import { Host } from "./host"
+
+const PASSWORD = "synthetic-password"
+const API = "/acct/acc_1/v1"
+
+test.describe.configure({ mode: "serial" })
+
+const host = new Host()
+let page: Page
+
+test.beforeAll(async ({ browser }) => {
+  test.setTimeout(90_000)
+  await host.start()
+  page = await browser.newPage({ baseURL: host.url })
+})
+
+test.afterAll(async () => {
+  await page?.close()
+  await host.remove()
+})
+
+test("without signing in nothing is readable and no command runs", async ({ playwright }) => {
+  const visitor = await playwright.request.newContext({ baseURL: host.url })
+  expect((await visitor.get(`${API}/read/portfolio`)).status()).toBe(401)
+  expect((await visitor.get(`${API}/events`)).status()).toBe(401)
+  const command = await visitor.post(`${API}/commands/halt`, { headers: { "Idempotency-Key": "visitor" }, data: { reason: "no", confirm: true } })
+  expect(command.status()).toBe(401)
+  await visitor.dispose()
+})
+
+test("the first visit creates the password, a wrong one is refused, the right one signs in", async () => {
+  await page.goto("/")
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD)
+  await page.getByLabel("Confirm password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Create password" }).click()
+  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+
+  await page.context().clearCookies()
+  await page.reload()
+  await page.getByLabel("Password").fill("not the password")
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByText("Wrong password.")).toBeVisible()
+  await page.getByLabel("Password").fill(PASSWORD)
+  await page.getByRole("button", { name: "Sign in" }).click()
+  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+})
+
+test("an alert rule saved in the cockpit reaches the database and comes back", async () => {
+  await page.goto("/settings/alerts")
+  const cooldown = page.locator('[id="set-alerts.price.cooldown_hours"]')
+  await expect(cooldown).toHaveValue("3")
+  await cooldown.fill("7")
+  await page.getByRole("button", { name: "Save alert rules" }).click()
+  await expect(page.getByText("Alert rules saved")).toBeVisible()
+
+  const [saved] = host.rows("SELECT * FROM settings_versions ORDER BY rowid DESC LIMIT 1")
+  expect(JSON.stringify(saved)).toContain("alerts.price.cooldown_hours")
+  await page.reload()
+  await expect(cooldown).toHaveValue("7")
+})
+
+test("a task assigned in the cockpit becomes an order, sent only after the approval", async () => {
+  await page.goto("/agents/portfolio_manager")
+  await page.getByRole("button", { name: "Assign task" }).click()
+  await page.getByLabel("What").fill("Check the entry")
+  await page.getByLabel("Instrument").fill("AMZN")
+  await page.getByRole("button", { name: "Add to queue" }).click()
+  await expect(page.getByText("Task added to the agent's queue")).toBeVisible()
+
+  await page.goto("/decisions?tab=needs")
+  const order = page.locator("div", { hasText: /Buy .* AMZN/ }).filter({ has: page.getByRole("button", { name: "Approve" }) }).last()
+  await expect(order).toBeVisible()
+  const newest = "SELECT approval_status, broker_order_id FROM orders WHERE ticker = 'AMZN' ORDER BY id DESC LIMIT 1"
+  expect(host.rows(newest)).toEqual([{ approval_status: "pending", broker_order_id: null }])
+
+  await order.getByRole("button", { name: "Approve" }).click()
+  await expect(page.getByText("Order approved")).toBeVisible()
+  await expect.poll(() => host.rows(newest)[0].approval_status).toBe("approved")
+  await expect.poll(() => host.rows(newest)[0].broker_order_id).not.toBeNull()
+})
+
+test("when the Runtime stops the cockpit says so, then catches up without a reload", async () => {
+  await page.goto("/markets")
+  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+  await host.stop()
+  await expect(page.getByText("Showing the last known values.", { exact: false })).toBeVisible()
+
+  await host.start()
+  // Added while the page is still disconnected: it can only arrive through the replay of the events.
+  const added = await page.request.post(`${API}/commands/add_watchlist`, { headers: { "Idempotency-Key": "e2e-watch" }, data: { ticker: "TSLA", note: "Added during the disconnection" } })
+  expect(added.ok()).toBe(true)
+  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+  await expect(page.getByRole("button", { name: /^TSLA/ })).toBeVisible()
+})
