@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Callable, Sequence
-from typing import Protocol
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, Protocol
 
 from pydantic import BaseModel, Field
 
@@ -67,11 +67,13 @@ class AgentHarness(Protocol):
         on_reply: Callable[[ModelReply], None] | None = None,
         keep_going: Callable[[], bool] | None = None,
         cancel: threading.Event | None = None,
+        labels: Mapping[str, Any] | None = None,
     ) -> RunResult:
         """Run the agent. All callbacks run in the caller's thread, one at a time.
 
         ``run_tool`` executes a tool and returns the text for the model. ``keep_going`` is asked after
-        the tools of a reply: False stops the run before the next model call.
+        the tools of a reply: False stops the run before the next model call. ``labels`` say where the run
+        belongs (cycle, ticker, conversation) and are recorded with it.
         """
         ...
 

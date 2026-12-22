@@ -15,8 +15,8 @@ from __future__ import annotations
 import time
 from datetime import UTC, datetime
 
-from agents.backend import StepResult, ToolCall
-from agents.fake_backend import ScriptedBackend
+from agents.backend import ToolCall
+from agents.fake_backend import ScriptedBackend, StepResult
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from runtime.core import Runtime
@@ -284,12 +284,11 @@ def test_scheduler_step_returns_while_cycles_are_running(tmp_path):
     office = build_test_office(db=db, settings=settings, clock=lambda: now)
     release = threading.Event()
 
-    class SlowBackend:
-        def step(self, agent, context, tools):
-            release.wait(5.0)
-            return StepResult(done=True)
+    def slow(agent, context, tools, turn):
+        release.wait(5.0)
+        return StepResult(done=True)
 
-    office.backend = SlowBackend()
+    office.backend = ScriptedBackend(slow)
     rtp = Runtime(office=office)
     scheduler = Scheduler(runtime=rtp, clock=lambda: now, waiter=FakeWaiter(), jobs=[])
     scheduler.bind_events()

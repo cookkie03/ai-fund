@@ -229,3 +229,16 @@ def test_bootstrap_build_agent_spec():
         assert len(spec.prompt_hash) == 64
         expected_hash = hashlib.sha256(spec.system_prompt.encode("utf-8")).hexdigest()
         assert spec.prompt_hash == expected_hash
+
+
+@pytest.mark.parametrize("agent", [a for a in EXPECTED_AGENTS if a != "subagent"] + ["ticker:AAPL"])
+def test_prompts_list_only_tools_the_agent_really_has(agent):
+    """A prompt that names a missing tool makes the agent rely on work nobody does (issue #100)."""
+    from bootstrap import build_test_office
+
+    text, _ = load_prompt(agent)
+    listed = set(re.findall(r"^- `([a-z_]+)`:", text, flags=re.M))
+    offered = {tool.name for tool in build_test_office().get_env().tools_for(agent)}
+    assert "call_subagent" not in offered  # no subagent exists yet
+    assert "call_subagent" not in text
+    assert listed <= offered

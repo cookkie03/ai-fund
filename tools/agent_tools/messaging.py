@@ -87,13 +87,12 @@ def add_messaging_tools(
         )
     )
 
+    if env.subagent_caller is None:
+        return  # no subagent exists yet: a tool that pretends to delegate would mislead the agent
+
     def handle_call_subagent(task: str) -> dict[str, Any]:
         env._increment_cycle_budget(cycle_id, "subagents")
-        if env.subagent_caller is not None:
-            result = env.subagent_caller(task)
-        else:
-            result = f"Delegated subagent task: {task}"
-        return {"task": task, "result": serialize(result)}
+        return {"task": task, "result": serialize(env.subagent_caller(task))}
 
     tools.append(
         make_tool(

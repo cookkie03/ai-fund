@@ -9,12 +9,8 @@ import threading
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from agents.backend import (
-    AgentBackend,
-    ChatMessage,
-    StepResult,
-    Usage,
-)
+from agents.backend import AgentSpec, ChatMessage, ToolCall
+from agents.harness import AgentHarness, HarnessError, ModelReply, RunCancelled, execute_tool
 from runtime.bridge_briefing import UNREPORTED_CALL_COST, BridgeBriefingMixin
 from runtime.bridge_refs import extract_refs
 from runtime.bridge_tools import build_bridge_tools
@@ -31,7 +27,7 @@ class BridgeRunner(BridgeBriefingMixin):
     def __init__(
         self,
         runtime: Runtime,
-        backend: AgentBackend | None = None,
+        backend: AgentHarness | None = None,
         max_workers: int = 2,
         turn_budget_steps: int = 10,
     ) -> None:
@@ -42,22 +38,22 @@ class BridgeRunner(BridgeBriefingMixin):
         self._lock = threading.Lock()
         self._active_conversations: set[int] = set()
         self._queued_conversations: set[int] = set()
-        self._stop_requested: set[int] = set()
+        self._cancel: dict[int, threading.Event] = {}  # one per running conversation
 
     @property
-    def backend(self) -> AgentBackend:
+    def backend(self) -> AgentHarness:
         if self._backend is not None:
             return self._backend
         return self.runtime.office.backend
 
-    def set_backend(self, backend: AgentBackend) -> None:
+    def set_backend(self, backend: AgentHarness) -> None:
         self._backend = backend
 
     def request_stop(self, conversation_id: int) -> bool:
-        """Signal the running turn to halt at the next tool/reasoning step."""
+        """Interrupt the running turn, even while the model is answering."""
         with self._lock:
             if conversation_id in self._active_conversations:
-                self._stop_requested.add(conversation_id)
+                self._cancel[conversation_id].set()
                 return True
             return False
 
@@ -67,8 +63,13 @@ class BridgeRunner(BridgeBriefingMixin):
             if conversation_id in self._active_conversations:
                 self._queued_conversations.add(conversation_id)
                 return
-            self._active_conversations.add(conversation_id)
-            self._executor.submit(self._run_conversation_turn, conversation_id)
+            self._start_turn(conversation_id)
+
+    def _start_turn(self, conversation_id: int) -> None:
+        """Hand the turn to a worker thread; the caller holds the lock."""
+        self._active_conversations.add(conversation_id)
+        self._cancel[conversation_id] = threading.Event()
+        self._executor.submit(self._run_conversation_turn, conversation_id)
 
     def _get_daily_bridge_cost(self) -> float:
         conn = self.runtime.office.db.connection
@@ -79,6 +80,58 @@ class BridgeRunner(BridgeBriefingMixin):
         ).fetchone()
         return float(row["total_cost"] or 0.0) if row else 0.0
 
+    def _show_status(self, conversation_id: int, status: str, tool: str | None = None) -> None:
+        """Tell the cockpit what the Bridge is doing."""
+        event_log = getattr(self.runtime.office.db, "event_log", None)
+        if event_log:
+            event_log.append(
+                "bridge.status",
+                f"bridge_conv:{conversation_id}",
+                {"conversation_id": conversation_id, "status": status, "tool": tool},
+                actor="bridge",
+            )
+
+    def _say(self, conversation_id: int, kind: str, text: str) -> None:
+        """Save a plain message of the Bridge and show it in the cockpit."""
+        db = self.runtime.office.db
+        now_iso = self.runtime.office.get_now_iso()
+        msg_id = db.append_bridge_message(
+            conversation_id=conversation_id, author="bridge", kind=kind, text=text, ts=now_iso
+        )
+        event_log = getattr(db, "event_log", None)
+        if event_log:
+            message = {
+                "id": msg_id,
+                "conversation_id": conversation_id,
+                "author": "bridge",
+                "kind": kind,
+                "text": text,
+                "ts": now_iso,
+                "context": None,
+                "refs": [],
+                "action": None,
+            }
+            event_log.append(
+                "bridge.message",
+                f"bridge_conv:{conversation_id}",
+                {"conversation_id": conversation_id, "message": message},
+                actor="bridge",
+            )
+
+    def _log_reply(self, spec: AgentSpec, reply: ModelReply) -> None:
+        """Record tokens and cost; a cost the provider does not report is estimated, so the budget counts it."""
+        cost = reply.usage.cost
+        self.runtime.office.db.log_llm_call(
+            agent="bridge",
+            model=spec.model,
+            tokens_in=reply.usage.prompt_tokens,
+            tokens_out=reply.usage.completion_tokens,
+            cost=cost if cost is not None else UNREPORTED_CALL_COST,
+            duration_ms=reply.duration_ms,
+            prompt_hash=spec.prompt_hash,
+            ts=self.runtime.office.get_now_iso(),
+        )
+
     def _run_conversation_turn(self, conversation_id: int) -> None:
         db = self.runtime.office.db
         event_log = getattr(db, "event_log", None)
@@ -86,48 +139,18 @@ class BridgeRunner(BridgeBriefingMixin):
         try:
             # 1. Update status to thinking and broadcast
             db.update_bridge_conversation(conversation_id, status="thinking")
-            if event_log:
-                event_log.append(
-                    "bridge.status",
-                    f"bridge_conv:{conversation_id}",
-                    {"conversation_id": conversation_id, "status": "thinking", "tool": None},
-                    actor="bridge",
-                )
+            self._show_status(conversation_id, "thinking")
 
             # 2. Check daily budget
             cfg = self.runtime.office.settings.get_agent("bridge")
             daily_limit = getattr(cfg, "daily_budget", 10.0) or 10.0
             current_cost = self._get_daily_bridge_cost()
             if current_cost >= daily_limit:
-                now_iso = self.runtime.office.get_now_iso()
-                err_text = f"Bridge agent daily budget reached (${current_cost:.2f} / ${daily_limit:.2f})."
-                msg_id = db.append_bridge_message(
-                    conversation_id=conversation_id,
-                    author="bridge",
-                    kind="error",
-                    text=err_text,
-                    ts=now_iso,
+                self._say(
+                    conversation_id,
+                    "error",
+                    f"Bridge agent daily budget reached (${current_cost:.2f} / ${daily_limit:.2f}).",
                 )
-                if event_log:
-                    event_log.append(
-                        "bridge.message",
-                        f"bridge_conv:{conversation_id}",
-                        {
-                            "conversation_id": conversation_id,
-                            "message": {
-                                "id": msg_id,
-                                "conversation_id": conversation_id,
-                                "author": "bridge",
-                                "kind": "error",
-                                "text": err_text,
-                                "ts": now_iso,
-                                "context": None,
-                                "refs": [],
-                                "action": None,
-                            },
-                        },
-                        actor="bridge",
-                    )
                 return
 
             # 3. Build toolset and spec
@@ -160,148 +183,31 @@ class BridgeRunner(BridgeBriefingMixin):
                     content = f"[Relay from {m['author']}]: {content}"
                 chat_context.append(ChatMessage(role=role, content=content))
 
-            # 5. Reasoning loop up to turn_budget_steps
-            step_count = 0
-            final_content: str | None = None
+            # 5. Let the agent work
+            def run_tool(call: ToolCall) -> str:
+                self._show_status(conversation_id, "tool", call.name)
+                text = execute_tool(tools, call)
+                self._show_status(conversation_id, "thinking")
+                return text
 
-            while step_count < self.turn_budget_steps:
-                step_count += 1
-
-                # Check stop request
-                with self._lock:
-                    if conversation_id in self._stop_requested:
-                        now_iso = self.runtime.office.get_now_iso()
-                        stop_text = "Turn interrupted on request."
-                        msg_id = db.append_bridge_message(
-                            conversation_id=conversation_id,
-                            author="bridge",
-                            kind="text",
-                            text=stop_text,
-                            ts=now_iso,
-                        )
-                        if event_log:
-                            event_log.append(
-                                "bridge.message",
-                                f"bridge_conv:{conversation_id}",
-                                {
-                                    "conversation_id": conversation_id,
-                                    "message": {
-                                        "id": msg_id,
-                                        "conversation_id": conversation_id,
-                                        "author": "bridge",
-                                        "kind": "text",
-                                        "text": stop_text,
-                                        "ts": now_iso,
-                                        "context": None,
-                                        "refs": [],
-                                        "action": None,
-                                    },
-                                },
-                                actor="bridge",
-                            )
-                        break
-
-                started = datetime.now(UTC)
-                try:
-                    step_result: StepResult = self.backend.step(spec, chat_context, tools)
-                except Exception as exc:
-                    logger.exception("Error executing bridge reasoning step")
-                    now_iso = self.runtime.office.get_now_iso()
-                    err_text = f"Error while processing the turn: {exc}"
-                    msg_id = db.append_bridge_message(
-                        conversation_id=conversation_id,
-                        author="bridge",
-                        kind="error",
-                        text=err_text,
-                        ts=now_iso,
-                    )
-                    if event_log:
-                        event_log.append(
-                            "bridge.message",
-                            f"bridge_conv:{conversation_id}",
-                            {
-                                "conversation_id": conversation_id,
-                                "message": {
-                                    "id": msg_id,
-                                    "conversation_id": conversation_id,
-                                    "author": "bridge",
-                                    "kind": "error",
-                                    "text": err_text,
-                                    "ts": now_iso,
-                                    "context": None,
-                                    "refs": [],
-                                    "action": None,
-                                },
-                            },
-                            actor="bridge",
-                        )
-                    break
-
-                # Log LLM Call
-                dur_ms = int((datetime.now(UTC) - started).total_seconds() * 1000)
-                # Tokens as reported (none -> 0); an unreported cost is booked so the budget counts it.
-                usage = step_result.usage or Usage()
-                db.log_llm_call(
-                    agent="bridge",
-                    model=spec.model,
-                    tokens_in=usage.prompt_tokens,
-                    tokens_out=usage.completion_tokens,
-                    cost=usage.cost if usage.cost is not None else UNREPORTED_CALL_COST,
-                    duration_ms=dur_ms,
-                    prompt_hash=spec.prompt_hash,
-                    ts=self.runtime.office.get_now_iso(),
-                )
-
-                # Process Tool Calls
-                if step_result.tool_calls:
-                    for tc in step_result.tool_calls:
-                        if event_log:
-                            event_log.append(
-                                "bridge.status",
-                                f"bridge_conv:{conversation_id}",
-                                {
-                                    "conversation_id": conversation_id,
-                                    "status": "tool",
-                                    "tool": tc.name,
-                                },
-                                actor="bridge",
-                            )
-
-                        # Find matching tool spec
-                        tool_matched = next((t for t in tools if t.name == tc.name), None)
-                        tool_res = {}
-                        if tool_matched:
-                            try:
-                                tool_res = tool_matched.fn(**tc.args)
-                            except Exception as texc:
-                                tool_res = {"error": str(texc)}
-                        else:
-                            tool_res = {"error": f"Tool '{tc.name}' not found"}
-
-                        chat_context.append(
-                            ChatMessage(
-                                role="system",
-                                content=f"Tool result {tc.name}: {json.dumps(tool_res)}",
-                            )
-                        )
-
-                    if event_log:
-                        event_log.append(
-                            "bridge.status",
-                            f"bridge_conv:{conversation_id}",
-                            {
-                                "conversation_id": conversation_id,
-                                "status": "thinking",
-                                "tool": None,
-                            },
-                            actor="bridge",
-                        )
-
-                if step_result.content:
-                    final_content = step_result.content
-
-                if step_result.done or not step_result.tool_calls:
-                    break
+            try:
+                final_content = self.backend.run(
+                    spec,
+                    chat_context,
+                    tools,
+                    run_tool=run_tool,
+                    max_replies=self.turn_budget_steps,
+                    on_reply=lambda reply: self._log_reply(spec, reply),
+                    cancel=self._cancel[conversation_id],
+                    labels={"conversation_id": conversation_id},
+                ).content
+            except RunCancelled as exc:
+                self._say(conversation_id, "text", "Turn interrupted on request.")
+                final_content = _last_text(exc.messages)
+            except HarnessError as exc:
+                logger.exception("Bridge turn failed")
+                self._say(conversation_id, "error", f"Error while processing the turn: {exc}")
+                final_content = _last_text(exc.messages)
 
             # 6. Save final message if any content was returned
             if final_content:
@@ -409,19 +315,17 @@ class BridgeRunner(BridgeBriefingMixin):
         finally:
             # 7. Reset status to idle and handle queued turns
             db.update_bridge_conversation(conversation_id, status="idle")
-            if event_log:
-                event_log.append(
-                    "bridge.status",
-                    f"bridge_conv:{conversation_id}",
-                    {"conversation_id": conversation_id, "status": "idle", "tool": None},
-                    actor="bridge",
-                )
+            self._show_status(conversation_id, "idle")
 
             with self._lock:
                 self._active_conversations.discard(conversation_id)
-                self._stop_requested.discard(conversation_id)
+                self._cancel.pop(conversation_id, None)
                 if conversation_id in self._queued_conversations:
                     self._queued_conversations.discard(conversation_id)
-                    self._active_conversations.add(conversation_id)
-                    self._executor.submit(self._run_conversation_turn, conversation_id)
+                    self._start_turn(conversation_id)
 
+
+def _last_text(messages: list[ChatMessage]) -> str:
+    """The last thing the agent said in an interrupted run: it may explain an action it proposed."""
+    texts = [m.content for m in messages if m.role == "assistant" and m.content]
+    return texts[-1] if texts else ""

@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from agents.backend import StepResult, ToolCall
-from agents.fake_backend import ScriptedBackend, ScriptedBridgeBackend
+from agents.backend import ToolCall
+from agents.fake_backend import ScriptedBackend, ScriptedBridgeBackend, StepResult
 from bootstrap import build_test_office
 from runtime.commands import (
     BridgeActionDecide,
@@ -747,7 +747,7 @@ def test_scripted_bridge_backend_handles_user_followup_after_action_execution():
     # 2. Turn 2: tool result returned -> assistant explains proposal
     ctx2 = ctx1 + [
         ChatMessage(role="assistant", content="Proposal prepared"),
-        ChatMessage(role="system", content="Tool result: ok"),
+        ChatMessage(role="tool", content="ok"),
     ]
     res2 = backend.step(agent, ctx2, [])
     assert res2.done is True

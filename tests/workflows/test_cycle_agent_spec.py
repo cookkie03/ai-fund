@@ -2,43 +2,25 @@
 
 import logging
 from pathlib import Path
-from types import SimpleNamespace
 
+from config.office_settings import AgentConfig, OfficeSettings
 from storage.office_db import OfficeDB
-from workflows.cycle_context import CycleContextMixin
-
-
-class _Settings:
-    def __init__(self, agents: dict) -> None:
-        self._agents = agents
-
-    def get_agent(self, name: str):
-        return self._agents[name]
-
-
-class _Cycle(CycleContextMixin):
-    def __init__(self, db: OfficeDB, settings: _Settings) -> None:
-        self.db = db
-        self.settings = settings
+from workflows.agent_specs import build_agent_spec
 
 
 def test_unconfigured_agent_falls_back_with_a_warning(tmp_path: Path, caplog) -> None:
-    db = OfficeDB(tmp_path / "office.db")
-    try:
-        with caplog.at_level(logging.WARNING, logger="workflows.cycle_context"):
-            spec = _Cycle(db, _Settings({}))._get_agent_spec("ghost_agent")
-        assert spec.model
-        assert any("ghost_agent" in r.getMessage() and "default" in r.getMessage() for r in caplog.records)
-    finally:
-        db.close()
+    with caplog.at_level(logging.WARNING, logger="workflows.agent_specs"):
+        spec = build_agent_spec("ghost_agent", OfficeSettings(agents={}), {"LLM_MODEL": "account-model"})
+    assert spec.model == "account-model"
+    assert any("ghost_agent" in r.getMessage() and "default" in r.getMessage() for r in caplog.records)
 
 
 def test_unreadable_prompt_file_is_logged(tmp_path: Path, caplog) -> None:
     db = OfficeDB(tmp_path / "office.db")
-    cfg = SimpleNamespace(model="m", endpoint="e", effort="low", system_prompt_path=str(tmp_path / "missing.md"))
+    cfg = AgentConfig(model="m", endpoint="e", effort="low", system_prompt_path=str(tmp_path / "missing.md"))
     try:
-        with caplog.at_level(logging.WARNING, logger="workflows.cycle_context"):
-            _Cycle(db, _Settings({"pm": cfg}))._get_agent_spec("pm")
+        with caplog.at_level(logging.WARNING, logger="workflows.agent_specs"):
+            build_agent_spec("pm", OfficeSettings(agents={"portfolio_manager": cfg}), {}, db)
         assert any("missing.md" in r.getMessage() for r in caplog.records)
     finally:
         db.close()

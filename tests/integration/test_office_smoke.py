@@ -1,7 +1,8 @@
 """Opt-in smoke test: a real cycle with real LLM, broker and fake data.
 
 Manual launch:
-    LLM_API_KEY=... uv run pytest tests/integration/test_office_smoke.py -m integration -q -s
+    LLM_API_KEY=... LLM_MODEL=... OFFICE_SMOKE_ENDPOINT=https://host/v1 \
+      uv run pytest tests/integration/test_office_smoke.py --alpaca-paper -q -s
 
 OFFICE_SMOKE_ENDPOINT overrides the endpoint (default http://localhost:20128/v1). The broker
 is fake: no order reaches Alpaca.
@@ -12,8 +13,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agents.backend import OpenAICompatibleBackend
-from agents.fallback import RoutingBackend
+from agents.pi_harness import PiHarness
 from bootstrap import build_test_office
 from config.office_settings import OfficeSettings
 from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
@@ -37,7 +37,8 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
             }
         }
     )
-    backend = OpenAICompatibleBackend(api_key=api_key, timeout=180.0)
+    runs: list[dict] = []  # one summary per agent turn: tokens, cost, duration, error
+    backend = PiHarness({"LLM_API_KEY": api_key}, on_run=runs.append, request_timeout=180.0, reply_timeout=600.0)
     db = OfficeDB(str(tmp_path / "smoke.db"))
     now = datetime.now(UTC)
     market_data = None
@@ -46,7 +47,7 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
     office = build_test_office(
         db=db,
         market_data=market_data,
-        backend=RoutingBackend({}, default_backend=backend),
+        backend=backend,
         settings=settings,
         clock=lambda: now,
     )
@@ -74,5 +75,6 @@ def test_real_llm_cycle_on_fake_broker(tmp_path):
         print("MSG", m["author"], "|", (m["text"] or "")[:400].replace("\n", " "))
     for t in db.connection.execute("SELECT tool, params_json, result_json FROM tool_calls"):
         print("TOOL", t["tool"], t["params_json"][:250], "->", t["result_json"][:250])
-    for r in db.connection.execute("SELECT agent, model, tokens_in, tokens_out FROM llm_calls"):
-        print("LLM", dict(r))
+    for run in runs:
+        print("RUN", run)
+    assert runs and all(run["status"] == "ok" for run in runs)
