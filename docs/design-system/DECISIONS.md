@@ -357,6 +357,7 @@ Draft 1 below (first rush) is material for the next rounds, not decided:
 | AG5 | Costs → cost per day against the daily budget (days over it in warning), tokens, share by agent |
 | AG6 | Errors → Error status on the desk row and in the counts; it leads to the agent's Tool calls filtered on errors |
 | AG7 | Phone → list of agents with status and cost, same three tabs |
+| AG8 | Office tab (2026-12-22, cookkie03/ai-fund#36) → an illustrated room seen from above at an angle, one desk per agent, daylight in the light theme and evening in the dark one. Lit screen: working; amber lamp: waiting; empty chair: idle. Only stored states; a desk opens its agent. It has its own colours, apart from the operational views |
 
 ## 17. Page design log — Agent detail (draft 1 accepted for the MVP by the user on 2026-12-05)
 

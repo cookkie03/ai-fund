@@ -14,6 +14,7 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { MissingReads } from "@/app/data/not-loaded"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
+import { OfficeScene } from "@/app/agents/office-scene"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
 import { OperationalTimeline } from "@/app/timeline/operational-timeline"
 import { CORE, DAYS, useTeam, type Member } from "@/app/agents/team"
@@ -80,7 +81,7 @@ export function AgentsPage() {
       {notes.length > 0 && <p className="text-xs text-muted-foreground">{notes.join(" ")}</p>}
 
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { p.set("tab", String(v)); return p }, { replace: true })}>
-        <TabsList><TabsTrigger value="team">Team</TabsTrigger><TabsTrigger value="queue">Queue</TabsTrigger><TabsTrigger value="costs">Costs</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="team">Team</TabsTrigger><TabsTrigger value="office">Office</TabsTrigger><TabsTrigger value="queue">Queue</TabsTrigger><TabsTrigger value="costs">Costs</TabsTrigger></TabsList>
 
         <TabsContent value="team" className="mt-4 flex flex-col gap-6">
           {mobile ? (
@@ -131,6 +132,10 @@ export function AgentsPage() {
               </div>
             </section>
           )}
+        </TabsContent>
+
+        <TabsContent value="office" className="mt-4">
+          {loading ? <Skeleton className="h-96" /> : agentsKnown ? <OfficeScene members={members} /> : <p className="text-sm text-muted-foreground">The state of the agents could not be loaded.</p>}
         </TabsContent>
 
         <TabsContent value="queue" className="mt-4 flex flex-col gap-6">
