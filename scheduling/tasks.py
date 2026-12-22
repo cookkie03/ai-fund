@@ -10,12 +10,16 @@ Requirements:
 import logging
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from typing import Any
+from zoneinfo import ZoneInfo
 
 logger = logging.getLogger(__name__)
+
+_NEW_YORK = ZoneInfo("America/New_York")
+_SESSION_CLOSE = time(16, 0)
 
 # With record_task_failure's delays (1, 2, 4... minutes, at most 1 hour) this is about 2 hours of retries.
 MAX_DELIVERY_ATTEMPTS = 8
@@ -84,19 +88,33 @@ def add_trading_days(start_date: date, count: int, calendar: TradingCalendar) ->
     return current
 
 
+def next_session_day(now: datetime, calendar: TradingCalendar) -> date:
+    """Day of the session open now, or of the next one: Thursday at 17:00 in New York gives Friday.
+
+    The checks of a ticker count from here. They fall at 00:00 UTC, the evening before in New York, and a
+    check ends the buys not filled: counted from today, a buy of the evening would never see the market open.
+    """
+    local = now.astimezone(_NEW_YORK)
+    if _is_trading_day(calendar, local.date()) and local.time() < _SESSION_CLOSE:
+        return local.date()
+    return add_trading_days(local.date(), 1, calendar)
+
+
 def clamp_schedule_date(
     requested: datetime,
     now: datetime,
     min_trading_days: int,
     max_trading_days: int,
     calendar: TradingCalendar,
+    first_day: date | None = None,
 ) -> datetime:
-    """Limits an agent-chosen date between min and max trading days from now."""
+    """Limits an agent-chosen date between min and max trading days from ``first_day`` (default: today)."""
     if requested.utcoffset() is None or now.utcoffset() is None:
         raise ValueError("Dates must be timezone-aware (UTC)")
 
-    min_date = add_trading_days(now.date(), min_trading_days, calendar)
-    max_date = add_trading_days(now.date(), max_trading_days, calendar)
+    first_day = first_day or now.date()
+    min_date = add_trading_days(first_day, min_trading_days, calendar)
+    max_date = add_trading_days(first_day, max_trading_days, calendar)
 
     req_date = requested.date()
 

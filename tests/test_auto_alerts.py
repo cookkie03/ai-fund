@@ -578,9 +578,7 @@ def test_cycle_end_schedules_thesis_next_check_date():
     runner.db = db
     runner.event_log = None
     runner.ticker = "AAPL"
-    runner.min_trading_days = 1
-    runner.max_trading_days = 20
-    runner.env = SimpleNamespace(calendar=None)
+    runner.env = SimpleNamespace(calendar=None, min_trading_days=1, max_trading_days=20)
     runner.get_now = lambda: now
     runner.get_now_iso = lambda: now.isoformat().replace("+00:00", "Z")
     runner._ensure_future_scheduled_task()

@@ -17,6 +17,7 @@ from scheduling.tasks import (
     add_trading_days,
     clamp_schedule_date,
     ensure_next_check_task,
+    next_session_day,
 )
 from storage.office_db import parse_state_json
 from workflows.cycle_rules import (
@@ -67,6 +68,7 @@ class CycleDecisionsMixin:
     def _ensure_future_scheduled_task(self) -> None:
         now_ts = self.get_now_iso()
         sym = self.ticker.upper().strip()
+        first_day = next_session_day(self.get_now(), self.env.calendar)
         # Prefer the investment state's next_check_date (Dynamic Temporal Checkpoint).
         next_check_iso = None
         doc = self._ticker_state(sym)
@@ -86,9 +88,10 @@ class CycleDecisionsMixin:
             clamped = clamp_schedule_date(
                 requested=requested,
                 now=self.get_now(),
-                min_trading_days=self.min_trading_days,
-                max_trading_days=self.max_trading_days,
+                min_trading_days=self.env.min_trading_days,
+                max_trading_days=self.env.max_trading_days,
                 calendar=self.env.calendar,
+                first_day=first_day,
             )
             created = ensure_next_check_task(
                 self.db, self.event_log, sym, clamped, note=f"Next scheduled check on {sym}"
@@ -109,7 +112,7 @@ class CycleDecisionsMixin:
             (sym, TaskSource.AGENT.value, now_ts),
         ).fetchone()
         if not row:
-            next_date = add_trading_days(self.get_now().date(), 1, self.env.calendar)
+            next_date = add_trading_days(first_day, 1, self.env.calendar)
             next_dt = datetime.combine(next_date, datetime.min.time(), tzinfo=UTC)
             next_iso = next_dt.isoformat().replace("+00:00", "Z")
             self.db.enqueue_scheduled_task(
