@@ -121,6 +121,14 @@ A read that failed is never drawn as an empty list or as 0. `readFailed(query)` 
 
 When the Runtime does not answer before sign-in, the cockpit shows "Runtime unreachable" and asks again every 5 seconds. When only the event stream drops, the badge in the top bar says "Reconnecting…" until the stream is open again.
 
+## Map of an analysis (2026-12-22)
+
+Instrument › Analysis shows one analysis at a time, the latest first: who spoke to whom, the tools each agent used, the decision and the order. It is read-only, drawn with plain SVG, and refreshed by the live events while the analysis runs. On a phone the same facts are a list.
+
+It uses `GET /v1/read/analysis_map?id=` (`runtime/reads/analysis_map.py`), which reads only stored rows: messages, tool calls, the proposal, its order, and the reason written when the system ends an analysis without a trade. Example of a link: `{"from": "ticker:NVDA", "to": "risk_analyst", "messages": 1}`.
+
+Not on the map, because it is not stored: the vendor behind each reading, and the order of an analysis older than the link between orders and proposals (#99).
+
 ## Browser tests (2026-12-22)
 
 `frontend/e2e/` checks the path browser → API → Runtime → database on the synthetic host (`scripts/e2e_cockpit_server.py`): the broker, the market data and the model are fake, everything between them and the browser is the production code.
@@ -132,7 +140,7 @@ npx playwright install chromium     # only the first time
 npm run e2e                         # about 35 seconds; E2E_PORT changes the port (default 8791)
 ```
 
-The suite starts the host on a new temporary database and deletes it at the end. Its five tests are the steps of one visit, in order: access refused without a session; password created, a wrong one refused, sign-in; an alert rule saved and read back from the database file; a task that becomes an order, sent only after the approval; the Runtime killed and started again, with the page catching up without a reload. Keep it this small: a detail of one page belongs in a cheaper test.
+The suite starts the host on a new temporary database and deletes it at the end. In the CI the suite uses the Chrome of the machine. Its five tests are the steps of one visit, in order: access refused without a session; password created, a wrong one refused, sign-in; an alert rule saved and read back from the database file; a task that becomes an order, sent only after the approval; the Runtime killed and started again, with the page catching up without a reload. Keep it this small: a detail of one page belongs in a cheaper test.
 
 What it does not cover: a real broker, a real model, real vendors, and access from another device.
 

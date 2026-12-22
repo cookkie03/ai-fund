@@ -217,6 +217,11 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
             if not c_obj:
                 raise HTTPException(status_code=404, detail="Cycle not found")
             return c_obj.model_dump()
+        elif norm == "analysis_map":
+            analysis = rt.read.analysis_map(int(q.get("id", 0)))
+            if analysis is None:
+                raise HTTPException(status_code=404, detail="Analysis not found")
+            return analysis
         elif norm == "chat":
             agent = q.get("agent", "")
             topic = q.get("topic", "")

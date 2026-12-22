@@ -13,6 +13,7 @@ from execution.risk_limits import (
     RiskLimitsStore,
     defaults_from_settings,
 )
+from runtime.reads.analysis_map import AnalysisMapReads
 from runtime.reads.bridge import BridgeReads
 from runtime.reads.briefing import BriefingReads
 from runtime.reads.extractors import ExtractorReads
@@ -31,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 class ReadModel(
+    AnalysisMapReads,
     HealthReads,
     ExtractorReads,
     PortfolioReads,
