@@ -13,8 +13,11 @@ if TYPE_CHECKING:
 class BriefingReads:
     """The briefing: what changed since the operator last looked."""
 
-    def briefing(self, since: str | None = None) -> dict[str, Any]:
+    def briefing(self, since: str | None = None, write_summary: bool = True) -> dict[str, Any]:
+        """What changed since ``since``; ``write_summary=False`` shows only a summary already written.
 
+        Writing one calls the Bridge LLM, which spends its budget, and saves the text.
+        """
         conn = self._get_connection()
         try:
             now_dt = self._now()
@@ -282,7 +285,7 @@ class BriefingReads:
             if cached_sum_row:
                 summary_text = str(cached_sum_row["value"])
                 summary_ts = str(cached_sum_row["updated_ts"])
-            elif getattr(self._runtime, "bridge_runner", None):
+            elif write_summary and getattr(self._runtime, "bridge_runner", None):
                 res = self._runtime.bridge_runner.generate_briefing_summary(
                     since=since_ts, items=capped_items, portfolio=portfolio_data
                 )

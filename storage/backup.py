@@ -1,8 +1,7 @@
-"""SQLite database backup utility with online backup API and rotation."""
+"""Backup of one account database made by hand; the automatic ones are in ``backup_sets.py``."""
 
 from __future__ import annotations
 
-import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -11,11 +10,9 @@ from config.paths import data_dir
 if TYPE_CHECKING:
     from storage.office_db import OfficeDB
 
-logger = logging.getLogger(__name__)
 
-
-def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_backups: int = 10) -> dict[str, Any]:
-    """Back up ``db`` online and keep the newest ``max_backups`` copies.
+def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None) -> dict[str, Any]:
+    """Back up ``db`` online, by hand. These copies are never deleted by the program.
 
     The default directory is ``backups/`` next to the database file, so backups live on
     the same volume as the data (``data_dir()/backups`` for an in-memory database).
@@ -34,6 +31,7 @@ def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_bac
     if db.path != Path(":memory:"):
         import sqlite3
         src_conn = sqlite3.connect(str(db.path))
+        dest.touch(mode=0o600)
         dest_conn = sqlite3.connect(str(dest))
         with dest_conn:
             src_conn.backup(dest_conn)
@@ -45,18 +43,5 @@ def create_db_backup(db: OfficeDB, backup_dir: Path | str | None = None, max_bac
 
     size_bytes = dest.stat().st_size if dest.is_file() else 0
     db.insert_backup_record(name, size_bytes)
-
-    # Rotation: keep latest max_backups
-    records = db.list_backup_records(limit=100)
-    if len(records) > max_backups:
-        to_delete = records[max_backups:]
-        for rec in to_delete:
-            old_file = bdir / rec["name"]
-            try:
-                old_file.unlink(missing_ok=True)
-            except OSError as err:
-                logger.warning("Removing an old backup failed: %s", err)
-                continue
-            db.delete_backup_record(rec["name"])
 
     return {"name": name, "size_bytes": size_bytes}
