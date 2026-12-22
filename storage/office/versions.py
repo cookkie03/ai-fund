@@ -143,6 +143,13 @@ class VersionsMixin:
         )
         return int(cursor.lastrowid)
 
+    def has_inbox_error(self, title: str) -> bool:
+        """True when an error whose text starts with ``title`` is already in the inbox, read or not."""
+        row = self._connection.execute(
+            "SELECT 1 FROM inbox WHERE kind = 'error' AND text LIKE ?", (f"{title}%",)
+        ).fetchone()
+        return row is not None
+
     def list_inbox(self, unread_only: bool = False, limit: int = 50) -> list[dict]:
         query = "SELECT * FROM inbox"
         params: list[Any] = []

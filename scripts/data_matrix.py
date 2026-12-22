@@ -20,7 +20,7 @@ DOC = Path(__file__).resolve().parents[1] / "docs" / "data-matrix.md"
 
 # What the code cannot say by itself. kind: (vendor setting, vendors that really answer, OpenBB commands, who reads it).
 KINDS: dict[str, tuple[str, list[str], list[str], str]] = {
-    "prices_ohlcv": ("prices", ["yfinance"], ["equity.price.historical"], "Technical, Risk, price alerts, chart, Risk Gate context"),
+    "prices_ohlcv": ("prices", ["yfinance"], ["equity.price.historical"], "Technical, Risk, price and market shock alerts, chart, Risk Gate context"),
     "news": ("news", ["alpaca"], ["news.company"], "Sentiment, Market, News page"),
     "fundamentals": ("fundamentals", ["yfinance"], ["equity.fundamental.metrics"], "Fundamental (`financials`)"),
     "ratios": ("ratios", ["yfinance"], ["equity.fundamental.metrics"], "nobody yet"),

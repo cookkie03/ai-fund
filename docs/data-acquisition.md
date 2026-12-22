@@ -52,6 +52,13 @@ from the `schedule` settings; times are stored in UTC.
 whole word of the name match, and the importance is high enough if the vendor rates its events. Nasdaq, the only calendar
 in OpenBB that needs no key, does not. Figures published at the same minute are one run; past events are skipped.
 
+## Market shocks
+
+`MarketShockJob` (`runtime/alert_jobs.py`) compares SPY and TLT with the previous close at every hour of the session and
+wakes the Market Analyst from the move set in `MARKET_SHOCK_THRESHOLDS` (`config/defaults.py`). Each fund wakes it once a
+day, and once more if the move doubles. A missing or old price never counts as "no move": it is logged and, once a day per
+fund, written in the inbox. On a holiday the broker's clock says that no price is due.
+
 ## Errors, crashes, old data
 
 - An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
@@ -77,7 +84,10 @@ Opt-in, read-only, on a temporary database, without orders.
    Nasdaq calls its time field `gmt`, and only a real answer can prove that it is. Read the event names too, and tune the
    keywords: "Fed" also matches every speech with "Fed" in the title.
 6. Hourly bars: the first one of a US session starts at 14:30 UTC in winter, 13:30 in summer.
-7. With a FRED key: `macro_series` rows have `source = openbb:fred`.
+7. Market shock: during a session, `SELECT payload FROM events WHERE type='job.ran' AND subject='job:alert_market'` shows
+   a run at 10:30, 11:30 … 15:30 and 16:00 New York, and the inbox has no "Market shock check … not possible".
+   `prices_ohlcv` has SPY and TLT bars at `1h` and `1d`, and their previous close matches the official one.
+8. With a FRED key: `macro_series` rows have `source = openbb:fred`.
 
 ## Streams: what Alpaca offers (for issue #85)
 
