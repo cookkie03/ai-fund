@@ -96,6 +96,10 @@ class BrokerSyncMixin:
                     getattr(_get_val("status"), "value", _get_val("status")) or ""
                 ).lower()
                 new_status = self._BROKER_STATUS_MAP.get(raw_status, local_order["status"])
+            # A late "accepted" or "new" event must not reopen an order that is already finished.
+            finished = ("filled", "cancelled", "superseded", "expired")
+            if new_status == "submitted" and local_order["status"] in finished:
+                new_status = local_order["status"]
 
             with self.db.transaction():
                 if new_status and new_status != local_order["status"]:

@@ -159,7 +159,7 @@ def handle_decide_proposal(ctx: RuntimeContext, cmd: DecideProposal, actor: str)
         runner._ensure_future_scheduled_task()
         if outcome.is_submitted or outcome.is_pending or outcome.is_queued:
             ctx.office.db.connection.execute("UPDATE proposals SET status='accepted' WHERE id=? AND status='processing'", (cmd.proposal_id,))
-            ctx.office.db.write_dossier_section(ticker, "risk", {"verdict": "approved", "rationale": "Risk Gate superato", "guardrails": []}, "risk_gate", ctx.office.get_now_iso())
+            ctx.office.db.write_dossier_section(ticker, "risk", {"verdict": "approved", "rationale": "Risk Gate passed", "guardrails": []}, "risk_gate", ctx.office.get_now_iso())
             return CommandResult(ok=True, data={**res, "order_id": outcome.order_id})
         reason = "; ".join(outcome.reasons) or outcome.status
         ctx.office.db.connection.execute("UPDATE proposals SET status='deferred' WHERE id=? AND status='processing'", (cmd.proposal_id,))
