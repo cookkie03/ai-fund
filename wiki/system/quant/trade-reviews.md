@@ -19,7 +19,7 @@ confidence: medium
 
 # Storico e autovalutazione dei trade
 
-> Specifica della issue #25. **Nulla di quanto segue è implementato.** Le scelte di Luca sono in «Deciso»; il resto è proposta.
+> Specifica della issue #25. **Implementazione avviata il 2026-12-22, a partire dal passo 1 (#99): nulla è ancora in `main`.** Le scelte di Luca sono in «Deciso»; il resto è proposta.
 
 ## Deciso da Luca (2026-12-22)
 
@@ -27,6 +27,7 @@ confidence: medium
 2. Si valuta **una volta**, quando il trade si chiude.
 3. Le ultime lezioni sullo stesso ticker arrivano da sole all'inizio del ciclo; il resto si cerca.
 4. Luca legge e, se vuole, aggiunge la sua valutazione. Non serve mai la sua conferma: il sistema va avanti senza di lui.
+5. Il giudizio è in due passaggi: prima la decisione, con ciò che si sapeva allora; poi il risultato e la lezione.
 
 ## Cosa c'è e cosa manca
 
@@ -76,7 +77,7 @@ proposta ──▶ ordine ──▶ trade chiuso ──▶ fatti (codice) ──
 - Dopo un riavvio, i trade chiusi senza valutazione tornano in coda: il vincolo di unicità evita i doppioni.
 - Se l'uscita è `reconciled_unknown` o manca il prezzo, il giudizio è `not_assessable`. Non si stima nulla.
 
-## Contro il «senno di poi» (proposta, da confermare con Luca)
+## Contro il «senno di poi»
 
 1. **Prima la decisione, poi il risultato.** L'agente riceve tesi, dati e rischi di allora e giudica la decisione; solo dopo vede l'esito e scrive la lezione. Sono due passaggi della stessa attività.
 2. **Solo ciò che si sapeva.** Il codice seleziona scheda, messaggi e notizie con data precedente all'ordine di ingresso. Le notizie si filtrano per data di acquisizione, non solo di pubblicazione.
