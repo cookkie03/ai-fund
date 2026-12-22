@@ -7,7 +7,7 @@ tags:
   - execution
   - architecture
 created: 2026-04-30T00:00:00.000Z
-updated: 2026-12-14
+updated: 2026-12-22
 status: active
 related:
   - "[[system/foundation/decision-log]]"
@@ -43,11 +43,14 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🔀 **Scegliere la strategia MVP** — trend following hourly, long-only, azioni USA, USD-only, swing trading; indicatori e protocollo di backtest da chiudere → [[strategy/index]]
 - [x] 🔀 **Conviction: cinque livelli** *(deciso 2026-12-21; codice da allineare con #79/#80)* — la wiki ha deciso un enum a 5 livelli (Strong Buy…Strong Sell) che scala il budget di rischio; il codice usa `conviction: float` 0–1 (`tools/schemas.py`) e il sizing non ne dipende. Scegliere e allineare codice o wiki → [[system/investment/position-sizing]] · [[syntheses/feature-gap-2026-12-11]] §8
 - [x] 🔀 **Direzione visiva: `DESIGN.md`, chiaro + scuro** *(deciso 2026-12-21, `PRODUCT.md` corretto)* — `PRODUCT.md` dice tema scuro unico stile Legend; `DESIGN.md`, `docs/design-system/DECISIONS.md` e il codice seguono una banking app chiara (default) + scura. Confermare e aggiornare `PRODUCT.md` → [[syntheses/feature-gap-2026-12-11]] §8
+- [ ] 🔀 **Nome del progetto** — seconda rosa pronta, prima scelta Loomano; blocca #74, #75 e #76 (#73)
+- [ ] 🔀 **Allarme per scossoni di mercato e tassi** — proposta: SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente (#27)
+- [x] 🛠 **SQLite o PostgreSQL** *(deciso 2026-12-22: SQLite)* → `docs/research/sqlite-or-postgresql.md` (#17)
 - [ ] 🔀 **Rivedere prompt e investment state insieme** — convalidare ruoli, fonti, stop e campi obbligatori → [[system/agents/system-prompts]]
 - [ ] 🔀 **Rivedere il catalogo esteso dell'investment state** — Luca e Salvatore potano insieme campi core, opzionali e fuori scope → [[system/investment/investment-state-template]]
 - [ ] 🛠 **Formalizzare la policy `next_check_date`** — fattori, intervallo massimo, eccezioni e spiegazione richiesta al PM → [[system/orchestration/trigger-engine]]
 - [ ] 🛠 **Decidere la retention di documenti e dati** — raw/object storage, metadata, derivati e criteri di conservazione → [[system/data/data-vendors]]
-- [ ] 🛠 **Studiare PostgreSQL, pgvector e FTS** — schema, migrazione eventuale da SQLite, ricerca ibrida e retention; nessuna migrazione prima di benchmark/review → [[artifacts/piano-operativo-trading-agent]]
+- [x] 🛠 **Studiare PostgreSQL, pgvector e FTS** — schema, migrazione eventuale da SQLite, ricerca ibrida e retention; nessuna migrazione prima di benchmark/review → [[artifacts/piano-operativo-trading-agent]]
 - [ ] 🛠 **Progettare RAG come feature futura prioritaria** — ingestion, chunking, embeddings, retrieval ibrido, citazioni e provenance nello state → [[artifacts/piano-operativo-trading-agent]]
 
 ## 🔴 Da fare
@@ -56,6 +59,12 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Substrato tesi ↔ esito per il learning loop** — collegare ogni tesi/proposta all'esito del trade (`exit_reason`, P&L) per lezioni e rating degli agenti → [[system/quant/learning-feedback-loop]] · [[system/investment/rating-scoring]]
 - [ ] 🛠 **Chiudere ADR 0007: slice 4 e 5** — togliere `config/office.toml` e `.env.example` come fonte dei default (ancora letti da `bootstrap.py` e `config/office_settings.py`); contratto `Vendor` comune per i provider → `docs/adr/0007-zero-config-multi-account.md`
 
+- [ ] 🛠 **Prove sulla macchina Debian** — vendor reali, taratura dei `k`, notizie Alpaca in tempo reale (PR #93), immagine Docker con Node, un ciclo con Pi, ripristino di un backup (#18, #21, #22, #27, #78, #85)
+- [ ] 🛠 **Bilanci per il Fundamental analyst** (#98)
+- [ ] 🛠 **Collegare ogni ordine alla sua proposta** — primo passo della valutazione dei trade → [[system/quant/trade-reviews]] (#99, #25)
+- [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
+- [ ] 🛠 **Copie automatiche del database** — più fitte per i giorni recenti, poi più rade
+- [ ] 🛠 **Calendari di mercato e più mercati aperti insieme** (#84)
 - [ ] 🛠 **Prova reale del Runtime su Minisforum** — container `engine` aggiornato, Alpaca paper + LLM reale: stream connesso, riconciliazione, un ciclo completo. Ultimo gate prima di ordini reali; Luca la rimanda a dopo il cockpit (frontend prima, per avere visibilità) → [[system/foundation/architecture#Runtime unico — 2026-11-20]]
 - [x] 🛠 **S9 Runtime: timeframe globale, trailing e Alert a chiusura barra** — deciso il 2026-11-20; *verificato nel codice 2026-12-11*: `PriceAlertJob` a chiusura barra su `market.bar_timeframe` con cooldown (`runtime/jobs.py`), trailing in `execution/trailing.py`. Resta aperto, prima di ordini reali: ritarare i coefficienti `k` sull'ATR orario → [[system/orchestration/trigger-engine]]
 - [x] 🛠 **Cockpit: sei pagine** — *verificato nel codice 2026-12-11: pagine in `frontend/src/app/pages`, annotazioni condivise, stream tool e Bridge agent presenti* — Assistente, Ufficio, Terminale, Notizie, Portafoglio, Configurazioni; collega jolly ovunque; prima i gap di backend per pagina (ambienti in lettura/scrittura per il frontend, annotazioni condivise, stream tool, equity, vincoli e config; Bridge agent dopo), poi shell e pagine con workflow Impeccable → [[system/interface/frontend-module#Pagine del cockpit — 2026-11-20]]
@@ -81,6 +90,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟡 In corso
 
+- [ ] 🛠 **Pi Agent (#78)** — prova offline unita; cicli, Market Analyst e Bridge nella PR #105. Poi prova reale su Debian
 - [ ] 🛠 **Refactoring e hardening del repo** — Track A e Track B (B1–B14 e trailing stop) completate su `refactor/61-repo-cleanup`; PR aperta verso `main`, in attesa di review e merge di Luca. Issue #61. → [[system/foundation/decision-log]]
 
 - [ ] 🛠 **Demo pubblica del cockpit su GitHub Pages** — build demo con toy data, `HashRouter`, base `/ai-fund/` e `DemoRuntimeClient` isolato dal Runtime; workflow di deploy da `main` e build demo in CI. In attesa di merge e prima pubblicazione; l'abilitazione di Pages con source «GitHub Actions» è manuale. → [[system/interface/frontend-module#Demo statica pubblica — 2026-12-06]] · [[system/foundation/decision-log]]

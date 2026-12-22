@@ -4,8 +4,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from agents.backend import StepResult
-from agents.fake_backend import ScriptedBackend
+from agents.fake_backend import ScriptedBackend, StepResult
 from bootstrap import build_agent_spec, build_test_office
 from config.office_settings import OfficeSettings
 from scheduling.tasks import ScheduledTask, TaskSource

@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from agents.backend import StepResult, ToolCall
-from agents.fake_backend import ScriptedBackend
+from agents.backend import ToolCall
+from agents.fake_backend import ScriptedBackend, StepResult
 from bootstrap import build_test_office
 from config.settings_store import SettingsStore
 from runtime.core import Runtime

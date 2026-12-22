@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-import time
 from typing import Any
 
-from agents.backend import ChatMessage, Usage
+from agents.backend import ChatMessage
+from agents.harness import HarnessError, ModelReply
 
 logger = logging.getLogger(__name__)
 
@@ -72,19 +72,26 @@ class BridgeBriefingMixin:
 
         facts = briefing_facts(items, portfolio)
         summary = facts
-        call: tuple[Any, Usage | None, int] | None = None
+        call: tuple[Any, ModelReply] | None = None
         if items:
             from bootstrap import build_agent_spec
 
             spec = build_agent_spec("bridge", self.runtime.office.settings, self.runtime.env, self.runtime.office.db)
-            started = time.monotonic()
+            replies: list[ModelReply] = []
             try:
-                result = self.backend.step(spec, [ChatMessage(role="user", content=_SUMMARY_REQUEST + facts)], [])
-            except Exception as exc:
+                self.backend.run(
+                    spec,
+                    [ChatMessage(role="user", content=_SUMMARY_REQUEST + facts)],
+                    [],
+                    run_tool=str,  # no tools
+                    max_replies=1,
+                    on_reply=replies.append,
+                )
+            except HarnessError as exc:
                 logger.warning("Bridge LLM briefing summary failed, showing the plain facts: %s", exc)
             else:
-                summary = (result.content or "").strip() or facts
-                call = (spec, result.usage, int((time.monotonic() - started) * 1000))
+                summary = replies[0].content.strip() or facts
+                call = (spec, replies[0])
 
         with db.transaction():
             db.connection.execute(
@@ -96,14 +103,15 @@ class BridgeBriefingMixin:
                 (f"summary:{since}", summary, now_iso),
             )
             if call is not None:
-                spec, usage, duration_ms = call
+                spec, reply = call
+                cost = reply.usage.cost
                 db.log_llm_call(
                     agent="bridge",
                     model=spec.model,
-                    tokens_in=usage.prompt_tokens if usage else 0,
-                    tokens_out=usage.completion_tokens if usage else 0,
-                    cost=usage.cost if usage and usage.cost is not None else UNREPORTED_CALL_COST,
-                    duration_ms=duration_ms,
+                    tokens_in=reply.usage.prompt_tokens,
+                    tokens_out=reply.usage.completion_tokens,
+                    cost=cost if cost is not None else UNREPORTED_CALL_COST,
+                    duration_ms=reply.duration_ms,
                     prompt_hash="briefing_summary",
                     ts=now_iso,
                 )

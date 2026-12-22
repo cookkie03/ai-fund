@@ -121,6 +121,35 @@ def test_ai_fund_stops_the_run_between_replies():
         assert len(server.requests) == 3
 
 
+def test_effort_is_the_closest_level_the_provider_declares():
+    with FakeLlmServer([{"content": "ok"}], efforts=["high", "medium"]) as server:
+        run(server)  # the agent is configured with "low"
+    assert server.requests[0]["reasoning_effort"] == "medium"
+
+
+def test_every_run_is_recorded_once():
+    runs = []
+    harness = PiHarness({"LLM_API_KEY": KEY}, on_run=runs.append)
+    with FakeLlmServer([ASK_ADD, {"content": "5"}, 401]) as server:
+        run(server, harness, labels={"cycle_id": 7})
+        with pytest.raises(ProviderError):
+            run(server, harness, labels={"cycle_id": 8})
+    good, bad = runs
+    assert (good["cycle_id"], good["status"], good["error"], good["replies"]) == (7, "ok", None, 2)
+    assert (good["prompt_tokens"], good["completion_tokens"], good["cost"]) == (110, 12, 0.002)
+    assert (good["harness"], good["harness_version"]) == ("pi", "1.8.0")
+    assert (bad["cycle_id"], bad["status"]) == (8, "ProviderError")
+    assert "401" in bad["error"]
+    assert good["run_id"] != bad["run_id"]
+    assert KEY not in json.dumps(runs)
+
+
+def test_an_agent_without_endpoint_says_what_to_do():
+    agent = AgentSpec(name="pm", role="pm", model="m", endpoint="")
+    with pytest.raises(HarnessError, match="choose them in Settings"):
+        PiHarness({}).run(agent, [], [], run_tool=str, max_replies=1)
+
+
 def test_temporary_provider_errors_are_retried():
     with FakeLlmServer([503, 429, {"content": "ok"}]) as server:
         assert run(server).content == "ok"

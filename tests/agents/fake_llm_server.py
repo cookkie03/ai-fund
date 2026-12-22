@@ -12,13 +12,21 @@ from typing import Any
 class FakeLlmServer:
     """Serves ``script`` in order: an int is an HTTP error, a float a delay in seconds, a dict a model reply."""
 
-    def __init__(self, script: list[Any]) -> None:
+    def __init__(self, script: list[Any], efforts: list[str] | None = None) -> None:
         self.script = list(script)
         self.requests: list[dict[str, Any]] = []
         self.headers: list[dict[str, str]] = []
         fake = self
 
         class Handler(BaseHTTPRequestHandler):
+            def do_GET(self) -> None:
+                model = {"id": "fake"} if efforts is None else {"id": "fake", "reasoning": {"supported_efforts": efforts}}
+                body = json.dumps({"data": [model]}).encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
             def do_POST(self) -> None:
                 fake.headers.append({name.lower(): value for name, value in self.headers.items()})
                 fake.requests.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
