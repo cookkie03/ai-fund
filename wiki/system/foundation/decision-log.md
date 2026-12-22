@@ -23,7 +23,12 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
-| 2026-12-22 | **Il codice lo scrive Sonnet 5.6, effort high** | Vale per le chat secondarie della chiusura delle issue; la chat principale coordina, rilegge e unisce |
+| 2026-12-22 | **Paper o live: il software non lo sa e agli agenti non deve interessare** | Nessun blocco e nessun interruttore per i conti reali: si opera sul conto di cui sono configurati indirizzo e chiavi. Vanno corretti README e testi che dicono «solo paper» |
+| 2026-12-22 | **La vecchia wiki resta un archivio separato (issue #28)** | La sua storia non entra in `ai-fund`; le fonti grezze restano solo in locale |
+| 2026-12-22 | **Accesso: basta la password (issue #13)** | Nessun altro codice per login o secondo fattore |
+| 2026-12-22 | **Installazione solo con Docker Compose, nessuna licenza per ora (issue #12, #32)** | Niente immagine pubblicata, installer o pacchetto npm |
+| 2026-12-22 | **Bilanci dalla SEC (issue #98)** | Scelta tecnica del coordinatore, modificabile: fonte ufficiale e gratuita; Yahoo selezionabile dalle impostazioni per le società estere |
+| 2026-12-22 | **Chat secondarie: Opus 5.6 con effort low** | Sostituisce la scelta precedente dello stesso giorno; la chat principale coordina, rilegge e unisce |
 | 2026-12-22 | **Agenti esterni in sola lettura (issue #63, #64)** | CLI `--non-interactive` e server `ai-fund mcp` leggono soltanto, con il token dedicato. Ogni futura scrittura va prima proposta a Luca → [[system/interface/external-agents]] |
 | 2026-12-22 | **Scossoni di mercato: svegliano il Market Analyst (issue #27)** | Controllo ogni ora: SPY oltre il 2% o TLT oltre l'1,5% rispetto alla chiusura precedente. Al massimo una volta al giorno per fondo, due se il movimento raddoppia |
 | 2026-12-22 | **Valutazione dei trade in due passaggi (issue #25)** | Prima l'agente giudica la decisione solo con ciò che si sapeva allora, poi vede il risultato e scrive la lezione. Si parte dal collegamento tra ordine e proposta (#99) |

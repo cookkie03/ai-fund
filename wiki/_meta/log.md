@@ -22,6 +22,12 @@ tags:
 - **Ordini (#99)**: ogni ordine nuovo ricorda la sua proposta; il motivo dell'agente non viene più sovrascritto da quello del Portfolio Manager. Per le proposte vecchie il testo originale è perso.
 - **Login (PR #117)**: chiusi i modi per aggirare il limite dei tentativi e per agire da un'altra pagina con la sessione di Luca. `docker stop` ora chiude in ordine conti e database.
 - **Audit (PR #92)**: embargo sugli utili collegato davvero al Risk Gate; se è acceso e il vendor non risponde, gli acquisti si bloccano. Una barra settimanale si considera completa alla chiusura del venerdì.
+- **Valutazione dei trade (#25, PR #119)**: alla chiusura di un trade l'agente giudica la decisione senza vedere il risultato, poi scrive una lezione. I trade chiusi prima di questa versione non vengono valutati.
+- **Scossoni di mercato (#27, PR #124)**: controllo ogni ora della seduta e alla chiusura. Un prezzo mancante o vecchio finisce nella inbox, mai «nessun movimento».
+- **Timeline (#26, PR #122)**: in Agenti > Coda, nella pagina di un titolo e in quella di un agente: passato, programmato e regole di alert. Ciò che il Runtime non salva ancora è nella issue #121.
+- **Installazione (#10, #12, PR #120)**: `docker compose up` parte da zero; la rete di OmniRoute è in `compose.omniroute.yaml`, da attivare nel `.env`. Guida in `docs/deployment.md`.
+- **Sviluppo (#11, PR #125)**: `uv run python scripts/dev.py` avvia motore e cockpit; `--synthetic` usa dati inventati.
+- **Difetti sui dati (PR #126)**: barre mensili `1mo` invece di `1m`; barre settimanali solo da settimane intere; una data degli utili spostata sostituisce la vecchia; il vendor dei cambi ora ha effetto.
 - **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
 - **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
 
