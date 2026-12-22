@@ -34,6 +34,35 @@ class ActiveOrdersMixin:
         ).fetchone()
         return dict(row) if row else None
 
+    def _is_spent_take_profit_move(self, active: dict, ticker: str, draft_hash: str) -> bool:
+        """True when ``active`` is an earlier PM sell that a new sell can simply overtake.
+
+        Such a sell has no order of its own at the broker: it carries the id of the bracket whose
+        take profit it moved. The exception is the same draft on the same bracket, already done.
+        """
+        moved = self.db.connection.execute(
+            "SELECT 1 FROM order_events WHERE order_id = ? AND event = 'tp_modified_for_sell'", (active["id"],)
+        ).fetchone()
+        if moved is None:
+            return False
+        if active["draft_hash"] != draft_hash:
+            return True
+        return active["broker_order_id"] != self._find_open_bracket_order_id(ticker)
+
+    def _supersede_take_profit_moves(self, ticker: str, new_order_id: int) -> None:
+        """Retire the earlier PM sells of a ticker, once the broker holds the new take profit."""
+        rows = self.db.connection.execute(
+            """
+            SELECT id FROM orders
+            WHERE ticker = ? AND side = 'sell' AND status = 'submitted' AND id != ?
+              AND id IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')
+            """,
+            (ticker.upper(), new_order_id),
+        ).fetchall()
+        for row in rows:
+            self.db.update_order_status(int(row["id"]), status="superseded")
+            self.db.insert_order_event(int(row["id"]), "superseded", {"replaced_by_order_id": new_order_id})
+
     def _replace_active_order(
         self,
         active: dict,

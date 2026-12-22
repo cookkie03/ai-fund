@@ -79,7 +79,7 @@ class OrderSubmissionMixin:
             # 5b. One active entry order per (ticker, side): deduplicate or replace.
             # A ticker+side may not have more than one active, unfilled order.
             active = self._find_active_order(ticker, draft.side)
-            if active is not None:
+            if active is not None and not self._is_spent_take_profit_move(active, ticker, draft.draft_hash):
                 active_id = int(active["id"])
                 if active["draft_hash"] == draft.draft_hash:
                     # Idempotent: same draft already active, return existing outcome.
@@ -239,8 +239,23 @@ class OrderSubmissionMixin:
                     action=action,
                 )
             if open_broker_order_id:
-                self.broker.modify_take_profit(open_broker_order_id, draft.limit_price)
+                try:
+                    self.broker.modify_take_profit(open_broker_order_id, draft.limit_price)
+                except Exception as exc:
+                    logger.warning("Take profit of %s not moved for sell %s: %s", ticker, client_order_id, exc)
+                    reason = f"Take profit not moved, or outcome unknown: {exc}"
+                    with self.db.transaction():
+                        self.db.update_order_status(order_id, status="deferred")
+                        self.db.insert_order_event(order_id, "deferred", {"reason": reason})
+                    return Outcome(
+                        status="deferred",
+                        order_id=order_id,
+                        client_order_id=client_order_id,
+                        reasons=(reason,),
+                        action=action,
+                    )
                 with self.db.transaction():
+                    self._supersede_take_profit_moves(ticker, order_id)
                     self.db.update_order_status(
                         order_id, status="submitted", broker_order_id=open_broker_order_id
                     )

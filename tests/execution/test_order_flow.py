@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from decimal import Decimal
 
 import pytest
@@ -608,6 +609,82 @@ def test_sell_on_open_position_moves_tp(db, broker, valid_buy_draft, valid_gate_
     assert new_tp == sell_draft.limit_price
 
 
+def _bought_position(db, broker, buy_draft, ctx):
+    """A filled entry bracket, and a function that sends a PM sell of it at ``price``."""
+    flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
+    bracket_id = flow.process_accepted_order("AAPL", "accept", buy_draft, ctx).broker_order_id
+    broker.fill_order(bracket_id)
+    held = dataclasses.replace(
+        ctx, positions={"AAPL": Decimal("8051.0")}, position_quantities={"AAPL": buy_draft.quantity},
+        open_positions_count=1,
+    )
+
+    def sell(price: str):
+        draft = build_order_draft(
+            OrderDraftInputs(
+                symbol="AAPL", side="sell", current_price=Decimal(price), atr=Decimal("3.0"),
+                equity=Decimal("100000.0"), risk_fraction=Decimal("0.01"), k_entry=Decimal("0.5"),
+                position_quantity=buy_draft.quantity,
+            )
+        )
+        return flow.process_accepted_order("AAPL", "sell", draft, held), draft
+
+    return flow, bracket_id, sell
+
+
+def test_a_second_sell_moves_the_take_profit_again(db, broker, valid_buy_draft, valid_gate_ctx):
+    _, bracket_id, sell = _bought_position(db, broker, valid_buy_draft, valid_gate_ctx)
+    first, _ = sell("55.0")
+
+    second, draft = sell("53.0")
+
+    assert second.status == "submitted", second.reasons
+    assert broker.modified_take_profits[-1] == (bracket_id, draft.limit_price)
+    assert db.get_order(first.order_id)["status"] == "superseded"
+    assert db.get_order(second.order_id)["status"] == "submitted"
+    assert broker.cancelled_orders == []  # the bracket still protects the position
+
+
+def test_the_same_sell_twice_changes_the_broker_once(db, broker, valid_buy_draft, valid_gate_ctx):
+    _, _, sell = _bought_position(db, broker, valid_buy_draft, valid_gate_ctx)
+    first, _ = sell("55.0")
+
+    again, _ = sell("55.0")
+
+    assert again.order_id == first.order_id
+    assert len(broker.modified_take_profits) == 1
+
+
+def test_the_same_sell_on_a_new_position_moves_the_new_bracket(db, broker, valid_buy_draft, valid_gate_ctx):
+    flow, old_bracket, sell = _bought_position(db, broker, valid_buy_draft, valid_gate_ctx)
+    sell("55.0")
+    db.connection.execute("UPDATE orders SET status = 'filled' WHERE side = 'buy'")  # first position closed
+    new_bracket = flow.process_accepted_order("AAPL", "accept", valid_buy_draft, valid_gate_ctx).broker_order_id
+    broker.fill_order(new_bracket)
+
+    outcome, _ = sell("55.0")
+
+    assert new_bracket != old_bracket
+    assert outcome.broker_order_id == new_bracket
+    assert broker.modified_take_profits[-1][0] == new_bracket
+
+
+def test_a_sell_the_broker_refuses_leaves_the_earlier_one_in_place(db, broker, valid_buy_draft, valid_gate_ctx):
+    _, _, sell = _bought_position(db, broker, valid_buy_draft, valid_gate_ctx)
+    first, _ = sell("55.0")
+
+    def refuse(broker_order_id, take_profit):
+        raise RuntimeError("order is not replaceable")
+
+    broker.modify_take_profit = refuse
+    second, _ = sell("53.0")
+
+    assert second.status == "deferred"
+    assert any("not replaceable" in reason for reason in second.reasons)
+    assert db.get_order(second.order_id)["status"] == "deferred"
+    assert db.get_order(first.order_id)["status"] == "submitted"
+
+
 class _RejectingBroker(FakeBracketBroker):
     def submit_bracket(self, *args, **kwargs) -> str:
         from alpaca.common.exceptions import APIError
@@ -689,7 +766,6 @@ def test_sell_is_deferred_with_the_real_reason_when_open_orders_cannot_be_read(d
 
 
 def test_buy_without_stop_is_deferred_and_never_reaches_the_broker(db, broker, valid_buy_draft, valid_gate_ctx):
-    import dataclasses
 
     flow = OrderFlow(db=db, broker=broker, approval_mode="auto")
     draft = dataclasses.replace(valid_buy_draft, stop=None)
