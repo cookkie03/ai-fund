@@ -118,6 +118,23 @@ def test_each_fund_has_its_own_limit(world):
     assert [a["fund"] for a in world.alerts()] == ["SPY", "TLT"]
 
 
+def test_both_funds_at_the_same_check_are_one_analyst_run(world):
+    world.check(SPY=97.0, TLT=98.0)
+    office = world.job.runtime.office
+    office.run_once(now=world.now)
+    office._executor.shutdown(wait=True)
+
+    (call,) = office.backend.calls
+    assert call.agent.name == "market_analyst"
+    assert "SPY -3.0%" in call.chat_context[-1].content and "TLT -2.0%" in call.chat_context[-1].content
+    statuses = world.db.connection.execute("SELECT status FROM scheduled_tasks ORDER BY id").fetchall()
+    assert [row["status"] for row in statuses] == ["delivered", "merged"]
+
+    world.later()
+    world.check()  # the merged task still counts: neither fund wakes the agent again today
+    assert len(world.alerts()) == 2
+
+
 def test_the_limit_survives_a_restart(world):
     world.check(SPY=97.5)
     world.restart()

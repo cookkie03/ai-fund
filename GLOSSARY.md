@@ -41,7 +41,7 @@ The only way an agent is called: the PM on a ticker or the Market Analyst on a t
 _Avoid_: next check date, controllo programmato, trigger
 
 **Alert**:
-Event from an external source (price, calendar, earnings) that is encapsulated in an immediate Scheduled task.
+Event from an external source (price, market shock, calendar, earnings) that is encapsulated in an immediate Scheduled task.
 
 **Trigger engine**:
 The part of the system that creates Scheduled tasks from sources and delivers them when they expire.

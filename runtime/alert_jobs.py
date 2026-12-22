@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -268,11 +267,7 @@ class MarketShockJob(Job):
 
     def _level_already_alerted(self, fund: str, today: str) -> int:
         """Highest level that woke the agent today, read from the DB: a restart does not reset it."""
-        rows = self.runtime.office.db.connection.execute(
-            "SELECT data_json FROM scheduled_tasks WHERE source = ? AND data_json LIKE ?",
-            (TaskSource.ALERT_MARKET.value, f'%"day": "{today}"%'),
-        ).fetchall()
-        alerts = [json.loads(row["data_json"]) for row in rows]
+        alerts = self.runtime.office.db.scheduled_task_data(TaskSource.ALERT_MARKET.value, f'%"day": "{today}"%')
         return max((a["level"] for a in alerts if a["fund"] == fund), default=0)
 
     def _wake_market_analyst(self, fund: str, today: str, now: datetime, move: Decimal, level: int) -> None:
@@ -304,10 +299,7 @@ class MarketShockJob(Job):
         except Exception:
             logger.exception("Broker clock unreadable: the missing price is reported anyway")
         title = f"Market shock check of {fund} not possible on {today}"
-        already = office.db.connection.execute(
-            "SELECT 1 FROM inbox WHERE kind = 'error' AND text LIKE ?", (f"{title}%",)
-        ).fetchone()
-        if not already:
+        if not office.db.has_inbox_error(title):
             office.db.add_inbox("error", f"{title}: {error}")
 
 
