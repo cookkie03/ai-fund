@@ -139,7 +139,7 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
         request: Request,
         agent: str | None = None,
         cycle: int | None = Query(default=None, ge=1),
-        after: int = Query(default=0, ge=0),
+        after: int | None = Query(default=None, ge=0),
         limit: int = Query(default=100, ge=1, le=1000),
     ) -> list[dict[str, Any]]:
         rt = _resolve_runtime(request)

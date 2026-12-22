@@ -51,6 +51,7 @@ def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any)
 
         async def event_generator():
             rt.bus.add_listener(_on_bus_event)
+            rt.sse_clients += 1
             seen_ids: set[int] = set()
             last_auth_check = time.monotonic()
             try:
@@ -91,6 +92,7 @@ def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any)
                         yield ": ping\n\n"
             finally:
                 rt.bus.remove_listener(_on_bus_event)
+                rt.sse_clients -= 1
 
         return StreamingResponse(
             event_generator(),

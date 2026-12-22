@@ -61,23 +61,27 @@ class OfficeReads:
 
     def tool_calls(
         self, agent: str | None = None, cycle: int | None = None,
-        after: int = 0, limit: int = 100,
+        after: int | None = None, limit: int = 100,
     ) -> list[dict[str, Any]]:
+        """Tool calls, oldest first: the latest ``limit`` ones, or the next ones after the id ``after``."""
         conn = self._get_connection()
         try:
             query = ("SELECT t.*, c.topic FROM tool_calls t LEFT JOIN chats c ON c.id = t.chat_id "
                      "WHERE t.id > ?")
-            params: list[Any] = [after]
+            params: list[Any] = [after or 0]
             if agent is not None:
                 query += " AND t.agent = ?"
                 params.append(agent)
             if cycle is not None:
                 query += " AND t.cycle_id = ?"
                 params.append(cycle)
-            query += " ORDER BY t.id ASC LIMIT ?"
+            query += f" ORDER BY t.id {'DESC' if after is None else 'ASC'} LIMIT ?"
             params.append(limit)
+            rows = conn.execute(query, params).fetchall()
+            if after is None:
+                rows.reverse()
             result = []
-            for row in conn.execute(query, params):
+            for row in rows:
                 item = dict(row)
                 item['params'] = json.loads(item.pop('params_json'))
                 item['result'] = json.loads(item.pop('result_json'))

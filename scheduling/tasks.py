@@ -17,6 +17,9 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
+# With record_task_failure's delays (1, 2, 4... minutes, at most 1 hour) this is about 2 hours of retries.
+MAX_DELIVERY_ATTEMPTS = 8
+
 
 class TaskSource(StrEnum):
     """Source of a scheduled task."""
@@ -195,6 +198,7 @@ def merge_tasks(tasks: Sequence[ScheduledTask]) -> tuple[ScheduledTask, ...]:
             reason=combined_reason,
             data=combined_data,
             merged_from=tuple(merged_ids),
+            attempts=max(t.attempts for t in group),  # a failing group keeps slowing down
         )
         merged.append(composite)
 

@@ -85,6 +85,23 @@ class CyclesMixin:
             (status, status, next_attempt_ts, merged_into, task_id),
         )
 
+    def record_failed_delivery(self, task_id: int, next_attempt_ts: str, max_attempts: int) -> bool:
+        """Count a failed delivery: the task waits for the next attempt, or ends 'failed' after the last one.
+
+        Returns True when it gave up.
+        """
+        self._connection.execute(
+            """
+            UPDATE scheduled_tasks
+            SET attempts = attempts + 1,
+                status = CASE WHEN attempts + 1 >= ? THEN 'failed' ELSE 'pending' END,
+                next_attempt_ts = CASE WHEN attempts + 1 >= ? THEN NULL ELSE ? END
+            WHERE id = ? AND status IN ('pending', 'delivered')
+            """,
+            (max_attempts, max_attempts, next_attempt_ts, task_id),
+        )
+        return self.get_scheduled_task(task_id)["status"] == "failed"
+
     def get_scheduled_task(self, task_id: int) -> dict | None:
         row = self._connection.execute(
             "SELECT * FROM scheduled_tasks WHERE id = ?", (task_id,)

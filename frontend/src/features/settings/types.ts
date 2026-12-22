@@ -119,8 +119,9 @@ export type RuntimeHealth = {
   jobs: JobHealth[];
   errors: { ts: string; source: string; message: string }[];
   sse_clients: number | null;
-  broker: { ok: boolean; detail: string | null };
-  llm: { ok: boolean; detail: string | null };
+  /** null: not checked yet. */
+  broker: { ok: boolean | null; detail: string | null };
+  llm: { ok: boolean | null; detail: string | null };
 };
 
 /** `GET /v1/read/backups` */

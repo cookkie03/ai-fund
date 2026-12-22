@@ -105,9 +105,9 @@ Agents › Queue shows one timeline for the whole office; an instrument's Timeli
 
 | List | What it holds | Time |
 |---|---|---|
-| `past` | Stored events: delivered tasks and alerts, closed analyses, proposals, orders, trades, halt, Runtime start and stop | When it happened |
+| `past` | Stored events: delivered tasks and alerts, closed analyses, proposals, orders, trades and their reviews, halt, Runtime start and stop | When it happened |
 | `planned` | Pending scheduled tasks, and macro and earnings dates of the next 14 days | The stored due time, or the next retry |
-| `armed` | The price, earnings and macro alert rules in force and the tickers they watch | None: they fire when their condition is met |
+| `armed` | The price, earnings, macro and market shock alert rules in force and the tickers they watch | None: they fire when their condition is met |
 
 Examples: `{"type": "cycle.closed", "ts": "…", "ticker": "NVDA", "status": "deferred"}`, `{"id": "task:12", "type": "task", "ts": "…", "ticker": "AMD", "source": "agent"}`, `{"kind": "price", "tickers": ["NVDA"], "settings": {"atr_k": 2.0}}`.
 

@@ -105,3 +105,36 @@ def test_an_order_carries_the_reason_of_the_proposal_it_comes_from(tmp_path):
     (past,) = rt.read.timeline()["past"]
 
     assert past["reason"] == "Trend intact"
+
+
+def test_a_market_shock_is_an_armed_rule_with_its_thresholds_and_no_instrument(tmp_path):
+    rt = _runtime(tmp_path)
+
+    armed = {rule["kind"]: rule for rule in rt.read.timeline()["armed"]}
+
+    assert armed["market"]["tickers"] == []
+    assert armed["market"]["settings"] == {"enabled": True, "thresholds": {"SPY": 0.02, "TLT": 0.015}}
+    assert "market" not in [rule["kind"] for rule in rt.read.timeline(ticker="SPY")["armed"]]
+
+
+def test_a_trade_review_is_about_the_ticker_of_the_trade_not_about_its_chat(tmp_path):
+    rt = _runtime(tmp_path)
+    db = rt.office.db
+    task = db.queue_trade_review(12, "NVDA", _iso(NOW - timedelta(minutes=1)))
+
+    (planned,) = rt.read.timeline(ticker="NVDA")["planned"]
+    assert (planned["ticker"], planned["source"]) == ("NVDA", "trade_review")
+
+    rt.event_log.append("task.delivered", f"task:{task}", {"task_id": str(task), "chat": "review:12"}, "office")
+    (delivered,) = rt.read.timeline(ticker="NVDA")["past"]
+    assert delivered["ticker"] == "NVDA"
+
+
+def test_a_written_review_is_a_past_event_with_its_judgement(tmp_path):
+    rt = _runtime(tmp_path)
+    payload = {"trade_id": 12, "ticker": "NVDA", "decision_quality": "good"}
+    rt.event_log.append("trade.reviewed", "trade:12", payload, "ticker:NVDA")
+
+    (past,) = rt.read.timeline(ticker="NVDA")["past"]
+
+    assert (past["type"], past["status"], past["agent"]) == ("trade.reviewed", "good", "ticker:NVDA")
