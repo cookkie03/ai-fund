@@ -11,7 +11,7 @@ import { PageMetaProvider } from "@/app/shell/page-meta"
 import { UiStateProvider } from "@/app/ui-state"
 
 import { AuthProvider, useAuth } from "@/app/auth/auth-provider"
-import { AuthScreen } from "@/app/auth/auth-screen"
+import { AuthScreen, UnreachableScreen } from "@/app/auth/auth-screen"
 
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
@@ -88,6 +88,7 @@ function CockpitShell({ Shell, onUnauthorized, onLogout }: { Shell: typeof Brows
 function AuthedContent({ Shell }: { Shell: typeof BrowserRouter | typeof HashRouter }) {
   const { status, logout, expire } = useAuth()
   if (status === "unknown") return <div className="min-h-svh bg-background" aria-busy />
+  if (status === "unreachable") return <UnreachableScreen />
   if (status !== "authenticated") return <AuthScreen mode={status} />
   return <CockpitShell Shell={Shell} onUnauthorized={expire} onLogout={() => void logout()} />
 }
