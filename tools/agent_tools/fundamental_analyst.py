@@ -30,7 +30,10 @@ def add_fundamental_analyst_tools(
     tools.append(
         make_tool(
             name="financials",
-            description="Fetch financial statements for a ticker.",
+            description=(
+                "Income statement, balance sheet and cash flow of a ticker: 3 years and 5 quarters, newest first. "
+                "null means the company did not report that value, not zero."
+            ),
             input_model=schemas.FinancialsInput,
             handler=handle_financials,
             agent_name=agent_name,

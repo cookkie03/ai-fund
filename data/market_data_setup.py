@@ -68,14 +68,13 @@ class CacheMarketDataAdapter:
     def insiders(self, symbol: str, limit: int = 20) -> list[dict[str, Any]]:
         return self._rows("insider", symbol.upper())[:limit]
 
-    def financials(self, symbol: str) -> dict[str, Any] | list[dict[str, Any]]:
-        rows = self._rows("fundamentals", symbol.upper())
-        return rows[0] if rows else {}
+    def financials(self, symbol: str) -> dict[str, Any]:
+        """Latest balance sheet, income statement and cash flow; a ticker without them says so."""
+        return self._latest("fundamentals", symbol.upper())
 
     def ratios(self, symbol: str) -> dict[str, Any]:
         """Latest valuation, margin and debt ratios; a ticker without ratios says so."""
-        rows = self._rows("ratios", symbol.upper())
-        return rows[0] if rows else {"symbol": symbol.upper(), "missing": "no ratios available for this ticker"}
+        return self._latest("ratios", symbol.upper())
 
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("earnings", symbol.upper())
@@ -90,6 +89,13 @@ class CacheMarketDataAdapter:
 
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("sector_performance")
+
+    def _latest(self, kind: str, symbol: str) -> dict[str, Any]:
+        """Newest row of a kind, or an explicit "missing"; ``data_json`` repeats ``data`` and is left out."""
+        rows = self._rows(kind, symbol)
+        if not rows:
+            return {"symbol": symbol, "missing": f"no {kind} available for this ticker"}
+        return {name: value for name, value in rows[0].items() if name != "data_json"}
 
     def _rows(self, kind: str, key: str | None = None) -> list[dict[str, Any]]:
         """Cached rows of a kind; empty when no vendor is configured for it."""
@@ -194,7 +200,7 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         providers["prices_ohlcv"] = adapt_market_data_provider(prov)
         logger.info("provider prices: openbb:%s", vendor_prices)
 
-        # Fundamentals (default yfinance, keyless).
+        # Financial statements (default sec, keyless).
         fund_prov = make_provider(vendor_fundamentals)
         providers["fundamentals"] = fund_prov.get_fundamentals
         logger.info("provider fundamentals: openbb:%s", vendor_fundamentals)

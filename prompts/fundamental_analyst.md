@@ -34,7 +34,7 @@ When you express your operational recommendation with `suggest`:
 - **conviction**: value between `0.0` and `1.0`.
 
 ## Available Tools
-- `financials`: to consult the company reports and financial statements of the ticker.
+- `financials`: to read the income statement, balance sheet and cash flow of the ticker, by year and by quarter, newest period first. `null` or `missing` means the value is not available: never treat it as zero. A fund (ETF) answers `not_applicable`. If `stale` is true, say how old the data is (`fetched_at`).
 - `ratios`: to examine the main financial indices and valuation multiples.
 - `earnings_dates`: to check the earnings calendar and historical surprises on EPS and revenue.
 - `watchlist_get`: to see the monitored stocks and who added them.

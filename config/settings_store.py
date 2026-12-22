@@ -42,7 +42,7 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."},
     "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "LLM log retention", "description": "Days of retention for LLM prompts and responses."},
     "data.vendor.prices": {"type": "string", "apply": "restart", "section": "data", "label": "OHLCV price vendor", "description": "OpenBB vendor for price history (default yfinance, keyless)."},
-    "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "data", "label": "Fundamentals vendor", "description": "OpenBB vendor for fundamentals data (default yfinance, keyless)."},
+    "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "data", "label": "Fundamentals vendor", "description": "OpenBB vendor for the financial statements (default sec, keyless)."},
     "data.vendor.news": {"type": "string", "apply": "restart", "section": "data", "label": "News vendor", "description": "OpenBB vendor for news; leave 'alpaca' for Alpaca + RSS (default)."},
     "data.vendor.macro_calendar": {"type": "string", "apply": "restart", "section": "data", "label": "Macro calendar vendor", "description": "OpenBB vendor for the macro calendar, comma-separated and merged (default nasdaq, keyless; fred is supported but very slow)."},
     "data.vendor.earnings_calendar": {"type": "string", "apply": "restart", "section": "data", "label": "Earnings calendar vendor", "description": "OpenBB vendor for the earnings calendar (default nasdaq, keyless)."},

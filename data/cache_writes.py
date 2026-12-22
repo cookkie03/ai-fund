@@ -150,21 +150,16 @@ class CacheWritesMixin:
             if isinstance(raw_data, dict):
                 source = raw_data.get("source", "provider")
                 data_dict = raw_data.get("data", raw_data)
-            elif isinstance(raw_data, (list, tuple)):
-                data_dict = {}
-                for obs in raw_data:
-                    metric = getattr(obs, "metric", None) or (
-                        obs.get("metric") if isinstance(obs, dict) else str(obs)
-                    )
-                    val = getattr(obs, "value", None) or (
-                        obs.get("value") if isinstance(obs, dict) else None
-                    )
-                    source = getattr(obs, "source", source) or (
-                        obs.get("source", source) if isinstance(obs, dict) else source
-                    )
-                    data_dict[str(metric)] = str(val) if val is not None else ""
 
             data_json = json.dumps(data_dict, default=str)
+            if kind == "fundamentals":
+                # Statements change four times a year: the same answer is the same row, seen again now.
+                last = conn.execute(
+                    "SELECT id, source, data_json FROM fundamentals WHERE symbol = ? ORDER BY id DESC LIMIT 1", (symbol,)
+                ).fetchone()
+                if last and (last["source"], last["data_json"]) == (source, data_json):
+                    conn.execute("UPDATE fundamentals SET fetched_at = ? WHERE id = ?", (now_iso, last["id"]))
+                    return
             conn.execute(
                 f"""
                 INSERT INTO {kind} (symbol, source, fetched_at, stale, data_json)

@@ -29,6 +29,17 @@ def test_ticker_data(cache: DataCache, kind: str) -> None:
     assert rows and not rows.stale and rows.source.startswith("openbb:")
 
 
+def test_statements_of_a_company_and_of_an_etf(cache: DataCache) -> None:
+    company = cache.get("fundamentals", "AAPL")[0]["data"]
+    for period in ("annual", "quarterly"):
+        for name, line in (
+            ("income_statement", "net_income"), ("balance_sheet", "total_assets"),
+            ("cash_flow", "net_cash_from_operating_activities"),
+        ):
+            assert company[period][name][line][0], f"{period} {name}"
+    assert "not_applicable" in cache.get("fundamentals", "SPY")[0]["data"]
+
+
 @pytest.mark.parametrize("kind", ["econ_calendar", "macro_series", "sector_performance"])
 def test_market_data(cache: DataCache, kind: str) -> None:
     rows = cache.get(kind)

@@ -44,7 +44,20 @@ from the `schedule` settings; times are stored in UTC.
 | `macro_series` | same series and date |
 | `econ_calendar` | same event, country and time |
 | `calendar_events` | same event, time and ticker |
-| `fundamentals`, `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+| `fundamentals` | same symbol, source and content as the last one: only `fetched_at` moves |
+| `ratios`, `ratings` | never: each fetch is a dated photo, and readers take the latest |
+
+## Financial statements
+
+`data/providers/openbb_statements.py` asks for the income statement, balance sheet and cash flow of 3 years and 5
+quarters (`fundamentals` table, `financials` tool).
+
+- The six calls are all or nothing: if one fails, the last complete answer stays, marked `stale`.
+- A value the company did not report is `null`; a statement the vendor does not have is the text `missing: ...`.
+- OpenBB fills some lines of the SEC statements by itself, zeros included. We blank them: only what the company reported
+  is shown (a fourth quarter is the year minus the first nine months, because companies do not file it).
+- The SEC answers for an ETF as it does for a failure, so the type is read from Yahoo's profile: a fund is stored as
+  `not_applicable`. If the type cannot be read either, it stays an error.
 
 ## Macro events and agents
 
