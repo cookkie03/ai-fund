@@ -17,6 +17,7 @@ import { PageAlerts } from "@/app/shell/page-alerts"
 import { instrumentPath, PATH, settingsPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
+import { AgentTasks } from "@/app/timeline/operational-timeline"
 import { DAYS, useTeam } from "@/app/agents/team"
 import { StatusBadge } from "@/app/pages/agents"
 import { useBridge } from "@/features/bridge/state"
@@ -135,8 +136,8 @@ function Activity({ agent, ticker, pm }: { agent: string; ticker: string | null;
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <section className="flex min-w-0 flex-col gap-3">
-        <h2 className="text-base font-medium">Recent tasks</h2>
-        {!ticker ? <p className="text-sm text-muted-foreground">Task history per core agent is not exposed yet; its tool calls and conversations are in the other tabs.</p> : cycles.isPending ? <Skeleton className="h-32" /> : recent.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (
+        <h2 className="text-base font-medium">Tasks</h2>
+        {!ticker ? <AgentTasks agent={agent} /> : cycles.isPending ? <Skeleton className="h-32" /> : recent.length === 0 ? <p className="text-sm text-muted-foreground">No tasks yet.</p> : (
           <div className="flex flex-col">
             {recent.map((c, i) => {
               const s = CYCLE[c.status] ?? { label: c.status, tone: "outline" as Tone }
