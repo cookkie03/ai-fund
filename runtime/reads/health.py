@@ -96,7 +96,7 @@ class HealthReads:
             logger.warning("Recent errors unreadable for health: %s", err)
 
         broker_ok = True
-        broker_detail = "Connesso"
+        broker_detail = "Connected"
         if office and hasattr(office, "order_flow") and office.order_flow:
             try:
                 acc = office.order_flow.broker.get_account()

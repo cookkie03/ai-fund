@@ -12,7 +12,7 @@ import pytest
 from mcp import Client, StdioServerParameters
 
 from interface.client import RuntimeCallError, RuntimeClient, connect
-from interface.mcp_server import build_server
+from interface.mcp_server import _INSTRUCTIONS, build_server
 from tests.interface.conftest import BROKER_SECRET
 
 
@@ -107,3 +107,8 @@ def test_research_workflow_over_stdio(instance):
     assert cycles.structured_content["result"][0]["outcome"] == "deferred"
     assert cycle.structured_content["messages"][0]["text"] == "Margins look solid"
     assert [o["approval_status"] for o in orders.structured_content["result"]] == ["pending"]
+
+
+def test_instructions_do_not_say_which_kind_of_account_is_used():
+    # The software does not know whether an account is paper or live, so it must not tell an agent.
+    assert "paper" not in _INSTRUCTIONS.lower()
