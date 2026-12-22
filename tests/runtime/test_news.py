@@ -523,23 +523,9 @@ def test_rss_malformed_xml_raises(tmp_path, monkeypatch):
 
     from data.providers.rss_news import RSSNewsProvider
 
-    class MockResponse:
-        content = b"<not-valid-xml>>"
-        status_code = 200
-        def raise_for_status(self):
-            pass
-
-    class MockClient:
-        def __init__(self, *args, **kwargs):
-            pass
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            pass
-        def get(self, url):
-            return MockResponse()
-
-    monkeypatch.setattr(httpx, "Client", MockClient)
+    real_client = httpx.Client
+    answer = httpx.MockTransport(lambda request: httpx.Response(200, content=b"<not-valid-xml>>"))
+    monkeypatch.setattr(httpx, "Client", lambda **kwargs: real_client(transport=answer, **kwargs))
     prov = RSSNewsProvider(url="https://example.com/malformed", name="Bad RSS")
     with pytest.raises(ValueError, match="Invalid XML"):
         prov.fetch_news()
