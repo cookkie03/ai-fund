@@ -117,11 +117,11 @@ class PmContextMixin:
         """
         from decimal import Decimal
 
+        from execution.earnings_embargo import earnings_fields
         from execution.risk_gate import RiskGateContext
         from execution.risk_limits import (
             active_gate_enabled,
             active_gate_limits,
-            next_earnings_date,
         )
 
         env = self.get_env()
@@ -173,5 +173,5 @@ class PmContextMixin:
             limits=limits,
             enabled=enabled,
             today=self.get_now().date(),
-            next_earnings_date=next_earnings_date(self.db, ticker, self.get_now().date()) if ticker else None,
+            **earnings_fields(env.market_data, ticker, self.get_now().date(), limits),
         )

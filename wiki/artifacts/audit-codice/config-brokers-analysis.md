@@ -192,20 +192,20 @@ Da sistemare quando arriverà Interactive Brokers (issue #62):
 
 | Commento | Esito |
 |---|---|
-| Embargo earnings a 0, scelto dall'utente | Fatto. 0 significa spento; si cambia da Portfolio → Risk limits. L'embargo **non aveva mai funzionato**: nessuno passava la data degli earnings al Risk Gate. Ora usa le date salvate nel database |
+| Embargo earnings a 0, scelto dall'utente | Fatto. 0 significa spento; si cambia da Portfolio → Risk limits. L'embargo **non aveva mai funzionato**: nessuno passava la data degli earnings al Risk Gate. Ora sì: con una data nota blocca l'acquisto; se nessuna data esiste (per esempio un ETF) lo permette e scrive un avviso; se la lettura **fallisce** lo blocca, perché «non lo so» non vuol dire «non c'è» (`execution/earnings_embargo.py`) |
 | Gli altri limiti modificabili | Lo erano già, dalla stessa pagina |
-| Togliere `legacy_name` | Fatto: i nomi `TRADING_AGENT_*` non si leggono più. Migrazione in ADR 0009 |
+| Togliere `legacy_name` | Fatto: i nomi `TRADING_AGENT_*` non si leggono più e il comando `trading-agent` non esiste più (si usa `ai-fund`). File del database e volume Docker non cambiano nome. Migrazione in ADR 0009 |
 | Valori di default «curiosi» (`my-combo`, `localhost`) | Tolti. Un agente senza configurazione usa il modello del conto |
-| `config/settings.py` incomprensibile | Riscritto: un campo per variabile, senza ripetizioni |
+| `config/settings.py` incomprensibile | Eliminato con i suoi test: nessun altro lo usava |
 | Orari e giorni di borsa, più mercati insieme | Issue #84 |
 | Dati live al posto degli scaricamenti periodici | Issue #85. Nota sui nomi: chiedere ogni tot minuti si chiama *polling*; il «tunnel sempre aperto» che descrivi si chiama *streaming* |
 | Indicatori creati dall'utente e dagli agenti | Già nella issue #44 |
 
 **Un difetto trovato lungo la strada.** Gli agenti lasciati sul modello «default» chiamavano davvero un modello di nome `default`, senza indirizzo. Solo il Bridge usava quello giusto. Ora tutti usano il modello del conto.
 
-## Domande aperte per Luca
+## Decisioni di Luca (2026-12-22)
 
-1. **Embargo attivo ma data degli earnings sconosciuta.** Permettere l'acquisto con un avviso (consigliato: gli ETF non hanno earnings) o bloccarlo? Oggi l'acquisto passa, senza avviso.
-2. **Effort predefinito.** `high` vale solo per gli agenti senza un valore esplicito. Il ticker agent e i cinque analisti restano `medium` in `config/office.toml`: lasciarli così (consigliato, costa meno) o alzarli?
-3. **`config/settings.py`** è usato solo dai suoi test. Eliminarlo (consigliato) o tenerlo?
-4. **Il vecchio comando `trading-agent`**: toglierlo (consigliato) o tenerlo?
+1. Embargo attivo e nessuna data nota: l'acquisto è permesso, con un avviso nel log.
+2. Effort: ticker agent e analisti restano `medium`; `high` vale per gli agenti senza un valore esplicito.
+3. `config/settings.py`: eliminato.
+4. Comando `trading-agent`: eliminato.

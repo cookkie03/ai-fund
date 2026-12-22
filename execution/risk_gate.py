@@ -105,6 +105,7 @@ class RiskGateContext:
     open_positions_count: int = 0
     halted: bool = False
     next_earnings_date: date | None = None
+    earnings_date_unreadable: bool = False  # the lookup failed: not the same as "no date known"
     today: date = field(default_factory=date.today)
     trading_days_between: Callable[[date, date], int] = default_trading_days_between
     position_quantities: dict[str, Decimal] = field(default_factory=dict)  # symbol -> quantity
@@ -177,6 +178,8 @@ def guard_earnings_date(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
         return off
     if ctx.limits.earnings_blackout_trading_days <= 0:
         return GuardResult(ok=True)
+    if order.side == "buy" and ctx.earnings_date_unreadable:
+        return GuardResult(ok=False, reason="Entry blocked: the next earnings date could not be read")
     if order.side == "buy" and ctx.next_earnings_date is not None:
         days = ctx.trading_days_between(ctx.today, ctx.next_earnings_date)
         if 0 <= days <= ctx.limits.earnings_blackout_trading_days:
