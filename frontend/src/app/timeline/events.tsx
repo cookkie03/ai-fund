@@ -20,7 +20,8 @@ const SOURCE: Record<string, { group: string; label: string }> = {
   recovery: { group: "Schedule", label: "Restarted after an interruption" },
   manual: { group: "You", label: "Added by you" },
 }
-const OUTCOME: Record<string, string> = { accepted: "Order accepted", deferred: "Deferred by the Portfolio Manager", auto_deferred: "Closed without a trade", interrupted: "Interrupted" }
+/** How an analysis ended, from the stored outcome. */
+export const OUTCOME: Record<string, string> = { accepted: "Order accepted", deferred: "Deferred by the Portfolio Manager", auto_deferred: "Closed without a trade", interrupted: "Interrupted" }
 const EXIT: Record<string, string> = { tp: "Target reached", sl: "Stop hit", pm_sell: "Sold", expired: "Expired", reconciled_unknown: "Found closed at the broker" }
 
 /** The instrument an item is about. The Market Analyst's tasks are about a theme ("Macro"), not an instrument. */

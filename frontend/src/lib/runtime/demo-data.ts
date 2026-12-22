@@ -454,6 +454,32 @@ function cycles() {
   ];
 }
 
+/** The map of a demo analysis: the desk asks four analysts, then the Portfolio Manager decides. */
+function analysisMap(id: number) {
+  const cycle = cycles().find((c) => c.id === id);
+  if (!cycle) return null;
+  const { ticker, status, outcome, opened_ts, closed_ts } = cycle;
+  const desk = `ticker:${ticker}`;
+  const used: Record<string, string[]> = {
+    technical_analyst: ["ohlcv", "indicators"],
+    fundamental_analyst: ["financials", "ratios"],
+    sentiment_analyst: ["news_by_ticker"],
+    risk_analyst: ["portfolio_risk"],
+  };
+  const closed = closed_ts !== null;
+  return {
+    id, ticker, status, outcome, opened_ts, closed_ts,
+    links: [
+      ...Object.keys(used).flatMap((a) => [{ from: desk, to: a, messages: 1 }, { from: a, to: desk, messages: 1 }]),
+      ...(closed ? [{ from: desk, to: "portfolio_manager", messages: 1 }] : []),
+    ],
+    tools: Object.entries(used).flatMap(([agent, tools]) => tools.map((tool) => ({ agent, tool, calls: 1, errors: 0 }))),
+    proposal: closed ? { id: 1, agent: desk, status: "accepted", direction: "buy", conviction: 0.7, reason: "The analysts agree on a small entry", decided_by: "portfolio_manager", decision_reason: "Within limits, sized small" } : null,
+    order: closed ? { id: 12, side: "buy", status: "filled", approval_status: "approved" } : null,
+    stopped_because: null,
+  };
+}
+
 function tickerState(ticker: string) {
   const px = priceOf(ticker);
   const spec = UNIVERSE[ticker] ?? UNIVERSE.SPY;
@@ -1123,6 +1149,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "analysis_map":
+      return analysisMap(Number(params.id));
     case "timeline":
       return timeline(params.ticker ? String(params.ticker) : null, params.agent ? String(params.agent) : null);
     case "scheduled_tasks": {

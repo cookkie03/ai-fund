@@ -70,9 +70,15 @@ export const queryClient = new QueryClient({
 /** The timeline shows these events, or the tasks and rules they change. */
 const TIMELINE_EVENTS = /^(task|cycle|proposal|order|trade|halt|runtime|watchlist|settings)\./;
 
+/** The map of an analysis is drawn from the messages, tool calls, proposal and order these events announce. */
+const ANALYSIS_EVENTS = /^(cycle|message|chat|tool|proposal|order)\./;
+
 /** Which reads an event makes stale. Keys are query-key prefixes. */
 function keysFor(type: string): string[][] {
-  return TIMELINE_EVENTS.test(type) ? [["timeline"], ...readsOf(type)] : readsOf(type);
+  const keys = readsOf(type);
+  if (TIMELINE_EVENTS.test(type)) keys.push(["timeline"]);
+  if (ANALYSIS_EVENTS.test(type)) keys.push(["analysis_map"]);
+  return keys;
 }
 
 function readsOf(type: string): string[][] {

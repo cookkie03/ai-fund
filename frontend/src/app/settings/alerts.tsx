@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { ClockIcon, MailIcon, SirenIcon } from "lucide-react"
 import { toast } from "sonner"
-import { Alert, AlertDescription, AlertTitle } from "@/ds/ui/alert"
 import { Button } from "@/ds/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/ds/ui/card"
 import { FieldLabel } from "@/ds/ui/field"
@@ -12,7 +11,8 @@ import { Separator } from "@/ds/ui/separator"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
 import { Badge } from "@/ds/ui/badge"
 import { Switch } from "@/ds/ui/switch"
-import { sourced } from "@/app/data/read"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { readFailed, sourced } from "@/app/data/read"
 import { commandFailure, updateSettings } from "@/features/settings/api"
 import { useAlerts, useSettings } from "@/features/settings/hooks"
 import type { Alert as AlertRow, SettingItem } from "@/features/settings/types"
@@ -91,6 +91,7 @@ export function AlertsSection() {
   const change = (key: string, value: string | boolean) => setDraft((d) => ({ ...d, [key]: value }))
 
   if (q.isPending || alertsQ.isPending) return <div className="h-64" />
+  if (readFailed(q)) return <NotLoaded what="The alert rules" query={q} className="border py-10" />
   if (!settings) return null
 
   const save = async () => {
@@ -166,11 +167,8 @@ export function AlertsSection() {
         <p className="text-xs text-muted-foreground">
           Last 20 scheduled tasks raised by the automatic alert jobs (price, earnings, macro calendar).
         </p>
-        {alertsQ.data?.source === "unavailable" ? (
-          <Alert variant="destructive">
-            <AlertTitle>Alerts not exposed yet</AlertTitle>
-            <AlertDescription>{alertsQ.data.note}</AlertDescription>
-          </Alert>
+        {readFailed(alertsQ) ? (
+          <NotLoaded what="The automatic alerts" query={alertsQ} />
         ) : (
           <>
             {alerts.length === 0 ? (

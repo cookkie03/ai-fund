@@ -38,6 +38,7 @@ import { okData, readFailed, sourced } from "@/app/data/read"
 import { ExitsFlow, OrderFlow, SellFlow, useCapitalOff } from "@/app/data/capital"
 import { toDsProposal } from "@/app/data/needs-you"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
+import { AnalysisMapCard } from "@/app/analysis/analysis-map"
 import { useUi } from "@/app/ui-state"
 import { PATH } from "@/app/routes"
 
@@ -160,7 +161,7 @@ export function InstrumentPage() {
             <TabsContent value="overview" className="mt-4">
               {dossierQ.isPending ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div> : readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Mosaic tiles={tiles} storageKey="aifund.instrument.overview" />}
             </TabsContent>
-            <TabsContent value="analysis" className="mt-4">{readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} />}</TabsContent>
+            <TabsContent value="analysis" className="mt-4 flex flex-col gap-4">{readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} />}<AnalysisMapCard symbol={symbol} /></TabsContent>
             <TabsContent value="chart" className="mt-4 flex flex-col gap-4">
               <MarketChart symbol={symbol} height={460} hiddenAuthors={hidden} focus={focus} onLevels={(l) => setLevels(l)} />
               <Card>
