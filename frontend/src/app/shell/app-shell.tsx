@@ -105,7 +105,8 @@ export function AppShell({ children, onLogout }: { children: ReactNode; onLogout
   return (
     <SidebarProvider className="h-svh overflow-hidden">
       <AppSidebar active={section} decisions={decisions} account={account} theme={(theme as ThemeChoice) ?? "system"} onTheme={setTheme} onLogout={onLogout} renderLink={linkFor} />
-      <SidebarInset className="min-w-0 overflow-hidden">
+      {/* A page made of panels is itself the set of blocks: the frame gives its surface to the top bar and to them. */}
+      <SidebarInset className="min-w-0 overflow-hidden has-data-[slot=panels]:rounded-none has-data-[slot=panels]:bg-transparent has-data-[slot=panels]:shadow-none has-data-[slot=panels]:[&>header]:rounded-xl has-data-[slot=panels]:[&>header]:border-b-0 has-data-[slot=panels]:[&>header]:bg-background has-data-[slot=panels]:[&>header]:shadow-sm">
         <TopBar
           crumbs={crumbList}
           freshness={freshness}

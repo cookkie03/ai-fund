@@ -328,7 +328,7 @@ Round 3 settled on 2026-11-30 (the chart is TradingView *lightweight-charts* 5 w
 | Q11 | lightweight-charts has no toolbar: **our toolbar**, built from DS components, is part of `TVChart` and the same on Markets and Instrument: timeframe, indicators (shared catalog), drawing tools, compare, screenshot. The chart's own styling stays untouched |
 | Q18 | Whatever the library lacks becomes **our tool drawn on the chart** through its plugin API (signed levels, zones, order and fill markers, agents' annotations). Each tool is the same object the agents use: their drawings stream in, the user's reach them |
 | Q19 | Six drawing tools always visible (trend line, horizontal line, ray, rectangle, Fibonacci, channel); the other ~80 of the plugin in "More tools" with search |
-| Q20 | **Inset panels** (the style that separates the sidebar from the content, applied to every structural block: columns and docks become inset surfaces on the sidebar background, 8 px apart, resizable; cards inside a block stay cards) → post-MVP, cookkie03/ai-fund#46 |
+| Q20 | **Inset panels** (the style that separates the sidebar from the content, applied to every structural block: columns and docks become inset surfaces on the sidebar background, 8 px apart, resizable; cards inside a block stay cards). Applied on 2026-12-22 to the pages made of columns or docks, Markets and Assistant, with the `Panels` block; sizes are remembered in the browser. The other pages are one scrolling column of cards, so they are already one block (cookkie03/ai-fund#46) |
 
 Draft 1 below (first rush) is material for the next rounds, not decided:
 

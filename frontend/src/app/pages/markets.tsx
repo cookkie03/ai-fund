@@ -17,7 +17,9 @@ import { AgentAvatar, resolveActor } from "@/ds/identity/agent-avatar"
 import { Delta } from "@/ds/identity/delta"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
+import { Panels } from "@/ds/blocks/panels"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
+import { useMinWidth } from "@/ds/hooks/use-min-width"
 import { useAnnotations, useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { usePositions } from "@/features/portfolio/hooks"
@@ -31,12 +33,17 @@ import { okData, readFailed, sourced } from "@/app/data/read"
 import { OrderFlow } from "@/app/data/capital"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { instrumentPath } from "@/app/routes"
+import { useUi } from "@/app/ui-state"
 import { cn } from "cn"
 
 /** Markets — scan the watchlist and read any chart quickly; everything about one instrument stays on Instrument (DECISIONS §15). */
 export function MarketsPage() {
   useCrumbs([{ label: "Markets" }])
   const mobile = useIsMobile()
+  // With the Assistant open the right column needs a wider window (M9).
+  const wide = useMinWidth(1280)
+  const extraWide = useMinWidth(1600)
+  const sideFits = extraWide || (wide && !useUi().assistantOpen)
   const [params, setParams] = useSearchParams()
   const { connection } = useRuntime()
   const watch = useWatchlist()
@@ -86,7 +93,7 @@ export function MarketsPage() {
   const authors = [...new Set(levels.map((l) => l.author))]
 
   const watchlist = (
-    <div className="flex min-h-0 flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       <div className="flex flex-col gap-2 p-4 pb-2">
         <div className="flex items-baseline gap-2"><h2 className="flex-1 text-base font-medium">Watchlist</h2><span className="text-xs text-muted-foreground">{watch.data ? rows.length : "—"} · shared with agents</span></div>
         <div className="flex gap-2"><Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="h-8 min-w-0" /><Button variant="outline" size="icon-sm" aria-label="Add to watchlist" onClick={() => setAdding(true)} disabled={!connection.reachable}><PlusIcon /></Button></div>
@@ -229,25 +236,36 @@ export function MarketsPage() {
     )
   }
 
+  const chart = (
+    <div className="flex h-full flex-col gap-3 p-4">
+      {header}
+      <div className="min-h-0 flex-1">
+        {selected ? <MarketChart symbol={selected} height="100%" hiddenAuthors={hidden} focus={focus} onLevels={(l, s) => { setLevels(l); setStrike(() => s) }} /> : <Empty><EmptyHeader><EmptyTitle>Pick an instrument</EmptyTitle></EmptyHeader></Empty>}
+      </div>
+    </div>
+  )
+  const side = (
+    <Tabs defaultValue="drawings" className="flex h-full min-h-0 flex-col p-4">
+      <TabsList><TabsTrigger value="drawings">Drawings {count(drawings, levels.length)}</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
+      <TabsContent value="drawings" className="mt-3 min-h-0 overflow-y-auto">{drawingsPanel}</TabsContent>
+      <TabsContent value="activity" className="mt-3 min-h-0 overflow-y-auto">{activityPanel}</TabsContent>
+    </Tabs>
+  )
+  const middle = (
+    <Panels id="markets.middle" orientation="vertical" panels={[
+      { id: "chart", size: "66%", min: "35%", content: chart },
+      { id: "orders", size: "34%", min: "15%", className: "overflow-y-auto px-4 py-3", content: orderTable },
+    ]} />
+  )
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-col gap-3 px-4 pt-3 empty:hidden"><PageAlerts /><MissingReads reads={badgeReads} /></div>
-      <div className="flex min-h-0 flex-1">
-        <aside className="flex w-68 shrink-0 flex-col border-r">{watchlist}</aside>
-        <section className="flex min-w-0 flex-1 flex-col">
-          <div className="flex flex-col gap-3 p-4">
-            {header}
-            {selected ? <MarketChart symbol={selected} height={460} hiddenAuthors={hidden} focus={focus} onLevels={(l, s) => { setLevels(l); setStrike(() => s) }} /> : <Empty><EmptyHeader><EmptyTitle>Pick an instrument</EmptyTitle></EmptyHeader></Empty>}
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto border-t px-4 py-3">{orderTable}</div>
-        </section>
-        <aside className="hidden w-74 shrink-0 flex-col border-l xl:flex">
-          <Tabs defaultValue="drawings" className="flex min-h-0 flex-1 flex-col p-4">
-            <TabsList><TabsTrigger value="drawings">Drawings {count(drawings, levels.length)}</TabsTrigger><TabsTrigger value="activity">Activity</TabsTrigger></TabsList>
-            <TabsContent value="drawings" className="mt-3 min-h-0 overflow-y-auto">{drawingsPanel}</TabsContent>
-            <TabsContent value="activity" className="mt-3 min-h-0 overflow-y-auto">{activityPanel}</TabsContent>
-          </Tabs>
-        </aside>
+    <div className="flex h-full min-h-0 flex-col gap-2 pt-2">
+      <div className="flex flex-col gap-2 empty:hidden"><PageAlerts /><MissingReads reads={badgeReads} /></div>
+      <div className="min-h-0 flex-1">
+        <Panels id="markets" panels={[
+          { id: "watchlist", size: "272px", min: "200px", content: watchlist },
+          { id: "middle", min: "420px", block: false, content: middle },
+          ...(sideFits ? [{ id: "side", size: "296px", min: "220px", content: side }] : []),
+        ]} />
       </div>
       {dialogs}
     </div>

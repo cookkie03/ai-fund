@@ -10,6 +10,7 @@ import { Input } from "@/ds/ui/input"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ds/ui/input-group"
 import { Skeleton } from "@/ds/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
+import { Panels } from "@/ds/blocks/panels"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useCrumbs } from "@/app/shell/page-meta"
@@ -69,9 +70,11 @@ export function AssistantPage() {
     )
   }
   return (
-    <div className="flex h-full min-h-0">
-      <div className="flex w-80 shrink-0 flex-col border-r"><ConversationList onOpen={open} currentId={currentId} /></div>
-      <div className="min-h-0 min-w-0 flex-1"><AssistantView variant="page" /></div>
+    <div className="h-full min-h-0 pt-2">
+      <Panels id="assistant" panels={[
+        { id: "conversations", size: "320px", min: "240px", className: "flex flex-col", content: <ConversationList onOpen={open} currentId={currentId} /> },
+        { id: "conversation", min: "420px", content: <AssistantView variant="page" /> },
+      ]} />
     </div>
   )
 }
@@ -99,9 +102,9 @@ function ConversationList({ onOpen, currentId }: { onOpen: (id: number | null) =
       <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <InputGroup><InputGroupAddon><SearchIcon /></InputGroupAddon><InputGroupInput value={q} placeholder="Search conversations" onChange={(e) => setQ(e.target.value)} /></InputGroup>
       <ToggleGroup value={[filter]} onValueChange={(v) => v[0] && setFilter(v[0] as Filter)} variant="outline" size="sm" className="w-full">
-        <ToggleGroupItem value="all" className="flex-1">All</ToggleGroupItem>
-        <ToggleGroupItem value="confirm" className="flex-1">To confirm{toConfirm > 0 && filter !== "archived" ? ` · ${toConfirm}` : ""}</ToggleGroupItem>
-        <ToggleGroupItem value="archived" className="flex-1">Archived</ToggleGroupItem>
+        <ToggleGroupItem value="all" className="flex-auto">All</ToggleGroupItem>
+        <ToggleGroupItem value="confirm" className="flex-auto">To confirm{toConfirm > 0 && filter !== "archived" ? ` · ${toConfirm}` : ""}</ToggleGroupItem>
+        <ToggleGroupItem value="archived" className="flex-auto">Archived</ToggleGroupItem>
       </ToggleGroup>
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         {list.isPending ? (
