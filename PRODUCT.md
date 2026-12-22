@@ -45,7 +45,7 @@ Cross-cutting:
 - Modern, beautiful professional components: it should feel like a premium professional application, never a dated terminal.
 - Craft references (the bar, not the look to copy): Markets beside TradingView and Interactive Brokers TWS; Assistant and Agents beside the Claude app, Linear and Slack; Portfolio professional first in the information it shows, then pleasant to use, with the modern feel of Revolut and Trade Republic but without their thin information density.
 - Polish references (added 2026-11-21, after the first build): Luca wants the cockpit "Apple-like" and highly polished, without liquid glass. Robinhood Legend (pro terminal with consumer-app care, the closest), macOS Stocks (chart and numbers), Linear's recent redesign (calm density, layers, typography), Raycast and Things 3 (details, motion, materials), Finder and Xcode panes (sidebar and panels). Layers instead of flat grey and 1 px lines, a prominent price with receding labels, a quiet chart, soft motion, no default-looking components. The chart engine stays TradingView lightweight-charts; only its styling changes.
-- Single dark theme; dense, high-contrast, calm at rest.
+- Light theme by default, with a dark theme in the avatar menu (`DESIGN.md`); dense, high-contrast, calm at rest.
 - shadcn/ui foundation, 21st.dev for component discovery, Figma for approved references; standard tools, no custom stack.
 - Standard financial colour semantics for PnL and order states; motion only for state.
 
@@ -63,6 +63,6 @@ Cross-cutting:
 5. **Information Density With Calm**: dense, scannable, tabular; quiet at rest, salient only for real events.
 
 ## Accessibility & Inclusion
-- Single dark theme, high-contrast, suited for extended trading sessions.
+- Light and dark themes, both high-contrast and suited for extended trading sessions.
 - Monospace tabular numerals (`font-variant-numeric: tabular-nums`) across all financial tables, prices, and metrics.
 - Full keyboard operability for navigation, inspection, and order approval/rejection workflows.

@@ -13,6 +13,7 @@ tags:
 
 - Luca ha chiesto di portare a termine tutte le issue aperte in sotto-sessioni e di aggiornare `main`. Una PR per gruppo; la sessione coordinatrice controlla, unisce e aggiorna la wiki.
 - Regola nuova: Python semplice, poco codice, stile Ponytail (→ `AGENTS.md`).
+- Decisioni del giorno: tema chiaro + scuro, conviction a 5 livelli, indicatori degli agenti usabili subito, ETF USA e poi Interactive Brokers (→ decision-log).
 - L'audit manuale di Luca (commenti fino a `data/refresh.py`) diventa lavoro: ogni commento trova risposta in codice più chiaro, in una issue o in una spiegazione nella wiki.
 
 ## Sessione 2026-12-14 — Rimozione dal tracking dei file ignorati (issue #71)
