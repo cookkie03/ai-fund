@@ -67,8 +67,15 @@ export const queryClient = new QueryClient({
   },
 });
 
+/** The timeline shows these events, or the tasks and rules they change. */
+const TIMELINE_EVENTS = /^(task|cycle|proposal|order|trade|halt|runtime|watchlist|settings)\./;
+
 /** Which reads an event makes stale. Keys are query-key prefixes. */
 function keysFor(type: string): string[][] {
+  return TIMELINE_EVENTS.test(type) ? [["timeline"], ...readsOf(type)] : readsOf(type);
+}
+
+function readsOf(type: string): string[][] {
   if (type.startsWith("order.")) return [["orders"], ["inbox"], ["pf", "trades"]];
   if (type.startsWith("trade.")) return [["trades"], ["orders"], ["portfolio"], ["pf"]];
   if (type === "portfolio.updated") return [["portfolio"], ["equity"], ["pf"]];

@@ -14,6 +14,7 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
+import { OperationalTimeline } from "@/app/timeline/operational-timeline"
 import { CORE, DAYS, useTeam, type Member } from "@/app/agents/team"
 import { PERIOD_LABEL, type UsagePeriod } from "@/features/office/hooks"
 import { fmtAge, fmtMoney, fmtVolume, parseTs } from "@/lib/format"
@@ -156,10 +157,7 @@ export function AgentsPage() {
               </div>
             </section>
           )}
-          <section className="flex flex-col gap-3">
-            <h2 className="text-base font-medium">Queued</h2>
-            <Empty className="border py-8"><EmptyHeader><EmptyTitle>The queue is not exposed yet</EmptyTitle><EmptyDescription>Scheduled and queued tasks (by agents, rules, schedule or you) show here once the Runtime exposes them. You can still add a task from any agent's card or page.</EmptyDescription></EmptyHeader></Empty>
-          </section>
+          <OperationalTimeline />
         </TabsContent>
 
         <TabsContent value="costs" className="mt-4 flex flex-col gap-4">

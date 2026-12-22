@@ -263,6 +263,8 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
             return [
                 t.model_dump() for t in rt.read.scheduled_tasks(status=status, limit=limit)
             ]
+        elif norm == "timeline":
+            return rt.read.timeline(q.get("ticker"), q.get("agent"), int(q.get("limit", 100)))
         elif norm == "news":
             return rt.read.news_items(
                 ticker=q.get("ticker"),

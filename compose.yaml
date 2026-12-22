@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.engine
-    # Temporary: broker/LLM keys until accounts are configured from the browser (ADR 0007).
+    # Optional: a new installation needs no .env (docs/configuration.md).
     env_file:
       - path: .env
         required: false
@@ -21,20 +21,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 3
-      start_period: 5s
+      start_period: 60s
     volumes:
       - trading-agent-data:/data
-    networks:
-      - default
-      # OmniRoute (local LLM gateway), reachable at http://omniroute:20128/v1.
-      - omniroute
     restart: unless-stopped
-
-networks:
-  default:
-  omniroute:
-    name: omniroute_default
-    external: true
+    # Stopping closes every account and database: more than Docker's default 10 seconds.
+    stop_grace_period: 60s
+    # Keep at most about 50 MB of logs.
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "5"
 
 volumes:
   trading-agent-data:

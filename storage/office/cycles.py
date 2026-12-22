@@ -43,6 +43,13 @@ class CyclesMixin:
         ).fetchone()
         return row[0] if row and row[0] is not None else None
 
+    def scheduled_task_data(self, source: str, data_like: str) -> list[dict]:
+        """The data of the tasks of one source, in any status, whose data JSON matches ``data_like``."""
+        rows = self._connection.execute(
+            "SELECT data_json FROM scheduled_tasks WHERE source = ? AND data_json LIKE ?", (source, data_like)
+        ).fetchall()
+        return [json.loads(row["data_json"]) for row in rows]
+
     def due_scheduled_tasks(self, now_ts: str | None = None, limit: int = 50) -> list[dict]:
         ts = now_ts or utc_now_iso()
         rows = self._connection.execute(

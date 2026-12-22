@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from decimal import Decimal
 
 # Runtime API: the server binds every interface in the container; local clients reach it on loopback.
 DEFAULT_API_HOST = "0.0.0.0"
@@ -20,6 +21,11 @@ BAR_TIMEFRAMES: dict[str, timedelta] = {
     "1d": timedelta(days=1),
     "1w": timedelta(weeks=1),
 }
+
+# Market shock alert: the move from the previous close, up or down, that wakes the Market Analyst.
+# SPY follows the US stock market; TLT holds long US government bonds and falls when rates rise.
+# A move twice as large wakes it a second time on the same day.
+MARKET_SHOCK_THRESHOLDS: dict[str, Decimal] = {"SPY": Decimal("0.02"), "TLT": Decimal("0.015")}
 
 # OpenBB vendor per data kind (settings key ``data.vendor.<kind>``) when the settings do not name one.
 DEFAULT_DATA_VENDORS: dict[str, str] = {

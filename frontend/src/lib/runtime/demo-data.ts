@@ -513,6 +513,38 @@ function usage(agent: string | null) {
   return agent ? rows.filter((r) => r.agent === agent) : rows;
 }
 
+function timeline(ticker: string | null, agent: string | null) {
+  const event = (id: number, ago: number, type: string, sym: string | null, rest: Record<string, unknown> = {}) => ({ id, ts: iso(NOW - ago), type, actor: null, agent: null, ticker: sym, source: null, reason: null, status: null, halted: null, order_id: null, side: null, cycle_id: null, ...rest });
+  const task = (id: number, ahead: number, sym: string, by: string, source: string, reason: string, attempts = 0) => ({ id: `task:${id}`, ts: iso(NOW + ahead), type: "task", ticker: sym, agent: by, source, reason, attempts });
+  const date = (id: number, ahead: number, type: string, sym: string | null, reason: string) => ({ id: `calendar:${id}`, ts: iso(NOW + ahead), type, ticker: sym, agent: null, source: "demo", reason, attempts: 0 });
+  const mine = <T extends { ticker: string | null; agent: string | null }>(rows: T[]) => rows.filter((r) => (!ticker || r.ticker === ticker) && (!agent || r.agent === agent));
+  const held = [...new Set(positions().map((p) => p.ticker))].sort();
+  const armed: { kind: string; tickers: string[]; settings: Record<string, unknown> }[] = [
+    { kind: "price", tickers: [...new Set([...held, ...state.watch])].sort(), settings: { enabled: true, atr_k: 2, volume_multiplier: 2, volume_sessions: 20, level_distance_d: 0.5, gap_g: 1, cooldown_hours: 3 } },
+    { kind: "earnings", tickers: held, settings: { enabled: true, window_days: 3 } },
+    { kind: "calendar", tickers: [], settings: { enabled: true, countries: "United States", importance_min: "high", keywords: "CPI, FOMC, Payrolls, GDP", lead_minutes: 30 } },
+  ];
+  return {
+    now: iso(NOW),
+    planned: mine([
+      task(12, 25 * MIN, "AMD", "portfolio_manager", "agent", "Check the hourly close against support"),
+      task(13, 90 * MIN, "MACRO", "market_analyst", "alert_calendar", "Macro event in two hours: US CPI (month over month)"),
+      date(1, 2 * HOUR, "macro", null, "US CPI (month over month)"),
+      task(14, 20 * HOUR, "NVDA", "portfolio_manager", "manual", "Re-read the thesis after the CPI release"),
+      date(2, 2 * DAY, "earnings", "COST", "Costco Wholesale earnings"),
+    ]),
+    past: mine([
+      event(98, 12 * MIN, "task.delivered", "NVDA", { source: "alert_price", agent: "portfolio_manager", reason: "Price alert on NVDA: move 4.20 >= 2·ATR" }),
+      event(95, 38 * MIN, "order.created", "NVDA", { order_id: 41, side: "buy" }),
+      event(94, 39 * MIN, "proposal.decided", "NVDA", { actor: "portfolio_manager", status: "accepted" }),
+      event(90, 3 * HOUR, "cycle.closed", "MSFT", { cycle_id: 1, status: "deferred" }),
+      event(82, 26 * HOUR, "trade.closed", "XOM", { status: "tp" }),
+      event(80, 27 * HOUR, "runtime.started", null),
+    ]),
+    armed: agent ? [] : armed.filter((r) => !ticker || r.tickers.includes(ticker)),
+  };
+}
+
 // ---------------------------------------------------------------- dossiers
 
 const DOSSIERS = ["NVDA", "MSFT", "AMD", "AAPL", "AVGO", "GOOGL", "JPM"];
@@ -1090,6 +1122,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "timeline":
+      return timeline(params.ticker ? String(params.ticker) : null, params.agent ? String(params.agent) : null);
     case "scheduled_tasks": {
       const base = [
         { id: 1, agent: "portfolio_manager", chat: "NVDA", when_ts: iso(NOW - 12 * MIN), source: "alert_price", reason: "Price alert on NVDA: move 4.20 >= 2·ATR", status: "delivered", data: { ticker: "NVDA", conditions: ["move"] } },

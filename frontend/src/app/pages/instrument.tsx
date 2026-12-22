@@ -24,6 +24,8 @@ import { Timeline, type TimelineEvent } from "@/ds/blocks/timeline"
 import { money } from "@/ds/blocks/stat-card"
 import { useDossier, useDossierHistory, useProposals } from "@/features/dossier/hooks"
 import { usePositions } from "@/features/portfolio/hooks"
+import { useTimeline } from "@/features/timeline/hooks"
+import { timelineView } from "@/app/timeline/events"
 import { useBars, useCommand, useCycles, useOrders } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { useBridge } from "@/features/bridge/state"
@@ -54,6 +56,7 @@ export function InstrumentPage() {
   const proposals = useProposals({ ticker: symbol, status: "pending" })
   const cycles = useCycles(symbol)
   const orders = useOrders()
+  const timelineQ = useTimeline({ ticker: symbol })
   const bars = useBars(symbol, "1d", 5)
   const [tab, setTab] = useState("overview")
   const [sell, setSell] = useState(false)
@@ -78,6 +81,10 @@ export function InstrumentPage() {
   const desks = d?.desks ?? []
   const byAgent = (a: string) => desks.filter((f) => f.agent === a && f.status !== "superseded")
 
+  const stored = useMemo(() => {
+    const read = sourced(timelineQ.data)
+    return read ? timelineView(read, Date.now()) : null
+  }, [timelineQ.data])
   const timeline = useMemo<TimelineEvent[]>(() => {
     const out: TimelineEvent[] = []
     for (const x of d?.decisions ?? []) out.push({ id: `d${x.ts}${x.actor}`, ts: parseTs(x.ts) ?? 0, kind: "decision", title: `${resolveActor(x.actor).name} · ${x.action}`, detail: x.reason ?? undefined, actor: x.actor })
@@ -88,10 +95,11 @@ export function InstrumentPage() {
       const f = orderFigures(o)
       out.push({ id: `o${o.id}`, ts: parseTs(o.created_ts) ?? 0, kind: "order", highlight: true, title: `${o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} ${fmtQty(f.qty)} @ ${f.entry !== null ? `$${fmtPrice(f.entry)}` : "market"}`, detail: `Order #${o.id}`, status: { label: STATUS_LABEL[o.status] ?? o.status, tone: o.status === "filled" ? "success" : "outline" } })
     }
-    if (d?.thesis?.next_check_date) out.push({ id: "next", ts: parseTs(d.thesis.next_check_date) ?? 0, kind: "task", title: "Next check by the PM", actor: "portfolio_manager" })
+    // Orders, analyses and decisions come from their own reads above; the timeline adds the queue, the alerts and the calendar.
+    out.push(...(stored?.events ?? []).filter((e) => e.kind === "task" || e.kind === "alert" || e.kind === "market"))
     for (const c of d?.thesis?.catalysts ?? []) if (c.date) out.push({ id: `cat${c.text}`, ts: parseTs(c.date) ?? 0, kind: "market", title: c.text })
     return out
-  }, [d, historyQ.data, cycles.data, orders.data, symbol])
+  }, [d, historyQ.data, cycles.data, orders.data, stored, symbol])
 
   const tiles = [
     ...(running ? [{ id: "run", span: 2 as const, node: (
@@ -117,7 +125,7 @@ export function InstrumentPage() {
         <CardContent className="flex flex-col gap-2.5">{SPECIALISTS.map((a) => { const f = byAgent(a)[0]; return <div key={a} className="flex items-start gap-2 text-sm"><AgentAvatar actor={a} size="sm" /><span className="min-w-0 flex-1"><span className="font-medium">{resolveActor(a).name}</span><span className="block truncate text-muted-foreground">{f ? f.text : "No section yet"}</span></span>{f?.status === "stale" && <ToneBadge tone="warning">Stale</ToneBadge>}</div> })}</CardContent></Card>) },
     { id: "next", node: (
       <Card size="sm"><CardHeader><CardTitle>Next up</CardTitle><CardDescription>Scheduled checks and market events</CardDescription></CardHeader>
-        <CardContent className="flex flex-col gap-2 text-sm">{timeline.filter((e) => e.ts > Date.now()).sort((x, y) => x.ts - y.ts).slice(0, 4).map((e) => <span key={e.id} className="flex gap-2"><span className="w-16 text-muted-foreground tabular-nums">{fmtDay(new Date(e.ts).toISOString())}</span>{e.title}</span>)}{!timeline.some((e) => e.ts > Date.now()) && <span className="text-muted-foreground">Nothing scheduled.</span>}<Button variant="ghost" size="xs" className="self-start" onClick={() => setTab("timeline")}>Full timeline</Button></CardContent></Card>) },
+        <CardContent className="flex flex-col gap-2 text-sm">{timeline.filter((e) => e.planned ?? e.ts > Date.now()).sort((x, y) => x.ts - y.ts).slice(0, 4).map((e) => <span key={e.id} className="flex gap-2"><span className="w-16 text-muted-foreground tabular-nums">{fmtDay(new Date(e.ts).toISOString())}</span>{e.title}</span>)}{!timeline.some((e) => e.planned ?? e.ts > Date.now()) && <span className="text-muted-foreground">Nothing scheduled.</span>}<Button variant="ghost" size="xs" className="self-start" onClick={() => setTab("timeline")}>Full timeline</Button></CardContent></Card>) },
     { id: "fit", node: (
       <Card size="sm"><CardHeader><CardTitle>Portfolio fit</CardTitle><CardDescription>How it sits in the fund</CardDescription></CardHeader>
         <CardContent className="grid grid-cols-3 gap-3 text-sm"><div><span className="text-xs text-muted-foreground">Weight</span><div className="font-medium tabular-nums">{pct(pos?.weight ?? d?.portfolio.position_weight)}</div></div><div><span className="text-xs text-muted-foreground">Sector</span><div className="font-medium">{pos?.sector ?? d?.identity.sector ?? "—"}</div></div><div><span className="text-xs text-muted-foreground">Sector exposure</span><div className="font-medium tabular-nums">{pct(d?.portfolio.sector_exposure)}</div></div></CardContent></Card>) },
@@ -168,7 +176,7 @@ export function InstrumentPage() {
                 </CardContent>
               </Card>
             </TabsContent>
-            <TabsContent value="timeline" className="mt-4"><Card><CardContent><Timeline events={timeline} /></CardContent></Card></TabsContent>
+            <TabsContent value="timeline" className="mt-4"><Card><CardContent><Timeline events={timeline} rules={stored?.rules} /></CardContent></Card></TabsContent>
           </Tabs>
         </div>
 

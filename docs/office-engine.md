@@ -44,27 +44,11 @@ Scripts and external agents use the same CLI with `--non-interactive`, or the MC
 
 ## 2. Running in Docker (Production / Home Server)
 
-Deploy with Docker Compose:
-```bash
-# Build and start engine service
-docker compose -f compose.engine.yaml up -d
+See [deployment.md](deployment.md): install, logs, update, backup and restore.
 
-# Check engine logs
-docker compose -f compose.engine.yaml logs -f engine
+## 3. Configuration
 
-# Execute CLI commands inside the running container
-docker compose -f compose.engine.yaml exec engine uv run ai-fund cycles list
-```
-
-Data and SQLite database persist in the `trading-agent-data` named volume (`/data/trading-agent.db`).
-
-## 3. Configuration Files
-
-- `.env`: Holds secrets, API keys, and endpoint variables:
-  - `LLM_API_KEY`: LLM API key
-  - `ALPACA_API_KEY` & `ALPACA_SECRET_KEY`: Broker paper credentials
-  - `AI_FUND_DB`: Custom SQLite database path (default: `<repository>/var/ai-fund.db`, or `<repository>/data/trading-agent.db` when that file already exists)
-- `config/office.toml`: Engine parameters, agent reasoning effort levels (`low`, `medium`, `high`), Risk Gate limits, budgets, schedule, and retention rules.
+See [configuration.md](configuration.md). Accounts and keys are entered in the cockpit; `config/office.toml` holds the factory defaults: agent reasoning effort (`low`, `medium`, `high`), Risk Gate limits, budgets, schedule and retention rules.
 
 Verify configuration validity at any time:
 ```bash
