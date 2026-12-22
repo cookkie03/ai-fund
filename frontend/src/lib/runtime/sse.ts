@@ -69,6 +69,7 @@ export function subscribeEvents({ url, initialAfter, onEvent, onStatus }: Option
 const EVENT_TYPES = [
   // Office (backend-ufficio): live chat, tool calls and agent state.
   "agent.status",
+  "agent.run_finished",
   "chat.message",
   "tool.started",
   "tool.called",
@@ -109,7 +110,16 @@ const EVENT_TYPES = [
   "task.delivered",
   "task.enqueued",
   "trade.opened",
+  "trade.reduced",
   "trade.closed",
+  "position.changed",
+  "portfolio.updated",
+  // Settings, prompts, keys, limits and backups changed from any window or the CLI.
+  "settings.updated",
+  "prompt.updated",
+  "secret.updated",
+  "risk_limits.updated",
+  "health.changed",
   "watchlist.changed",
   "watchlist.added",
   "watchlist.removed",
