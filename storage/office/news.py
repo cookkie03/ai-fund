@@ -140,8 +140,8 @@ class NewsMixin:
                     self._connection.execute(
                         "UPDATE news SET headline = ?, summary = COALESCE(?, summary), "
                         "full_text = COALESCE(?, full_text), has_full_text = MAX(?, has_full_text), "
-                        "tickers_json = ? WHERE id = ?",
-                        (headline, summary, full_text, has_full_text, merged_tickers, existing["id"])
+                        "tickers_json = ?, fetched_at = ?, stale = 0 WHERE id = ?",
+                        (headline, summary, full_text, has_full_text, merged_tickers, fetched_ts, existing["id"])
                     )
                     return int(existing["id"])
             cursor = self._connection.execute(

@@ -90,7 +90,10 @@ class RSSNewsProvider:
             entries = root.findall("atom:entry", ns) or root.findall("entry")
             for node in entries:
                 title = node.findtext("atom:title", namespaces=ns) or node.findtext("title")
-                link_node = node.find("atom:link", namespaces=ns) or node.find("link")
+                # Not `or`: an XML element without children counts as false, and <link href="..."/> has none.
+                link_node = node.find("atom:link", namespaces=ns)
+                if link_node is None:
+                    link_node = node.find("link")
                 link = link_node.get("href") if link_node is not None else node.findtext("link")
                 summary = node.findtext("atom:summary", namespaces=ns) or node.findtext("summary") or node.findtext("atom:content", namespaces=ns)
                 updated_str = node.findtext("atom:updated", namespaces=ns) or node.findtext("updated") or node.findtext("atom:published", namespaces=ns)

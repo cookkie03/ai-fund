@@ -93,7 +93,7 @@ def load_openbb_catalog(obb: Any) -> OpenBBCatalog:
 
     all_providers = sorted(providers_map.keys())
 
-    # Credenziali per provider: campo -> provider di appartenenza.
+    # Credential field -> provider that owns it.
     credential_to_provider: dict[str, str] = {}
     for field_name in credential_fields:
         owner = _provider_for_credential(field_name, all_providers)
@@ -104,7 +104,6 @@ def load_openbb_catalog(obb: Any) -> OpenBBCatalog:
     for field_name, owner in credential_to_provider.items():
         provider_credentials.setdefault(owner, []).append(field_name)
 
-    # Venditori.
     vendors: list[CatalogVendor] = []
     for provider in all_providers:
         routes = providers_map.get(provider, []) or []
@@ -117,7 +116,6 @@ def load_openbb_catalog(obb: Any) -> OpenBBCatalog:
             )
         )
 
-    # Comandi.
     commands: list[CatalogCommand] = []
     domains: dict[str, list[str]] = {}
     for route, route_providers in commands_map.items():

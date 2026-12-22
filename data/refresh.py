@@ -1,9 +1,4 @@
-"""Data refresh routines and provider adapter protocols.
-
-Pre-fetches financial data for watchlist and portfolio according to per-kind TTLs.
-Reuses existing providers (openbb, alpaca, yahoo) ONLY via adapter protocols,
-without importing heavy SDKs at module import time.
-"""
+"""Refresh of watchlist and portfolio data, and the adapters between vendors and the data cache."""
 
 from __future__ import annotations
 
@@ -11,80 +6,33 @@ import dataclasses
 import json
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, datetime
-from typing import Any, Protocol
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from storage.office_db import OfficeDB
 
 from .adaptive import AdaptiveScheduler
 from .cache import DataCache
+from .contracts import MarketDataProtocol, NewsProtocol
 
 logger = logging.getLogger(__name__)
 
 
-class MarketDataProtocol(Protocol):
-    """Protocol for OHLCV market data providers."""
+# History asked when nobody says from when: a week of news is what an agent reads at most.
+NEWS_WINDOW = timedelta(days=7)
 
-    def get_ohlcv_history(
-        self,
-        symbol: str,
-        start: datetime,
-        end: datetime,
-        interval: str = "1d",
-    ) -> Any: ...
-
-
-class FundamentalsProtocol(Protocol):
-    """Protocol for fundamental data providers."""
-
-    def get_fundamentals(self, symbol: str) -> Any: ...
-
-
-class NewsProtocol(Protocol):
-    """Protocol for news data providers."""
-
-    def get_news(self, symbol: str, start: datetime, end: datetime) -> Any: ...
-# queste ultime 3 classi sembrano incomplete, mi sbaglio? spiegami meglio. servirebbero? per cosa? perché sono vuote?
 
 def adapt_market_data_provider(provider: MarketDataProtocol) -> Callable[..., Any]:
-    """Wrap a MarketDataProtocol instance into a DataCache fetcher callable."""
+    """Turn a price vendor into the function DataCache calls, which passes the range to fetch."""
 
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        interval = kwargs.get("interval", "1d")
-        now = datetime.now(UTC) # no hardcoding, si estrae per deduzione da altri fattori, andando per priorità (es: country del broker o mercato o coerenza con il db o con i vendor o non so)
-        start = kwargs.get("start")
-        end = kwargs.get("end")
-        if end is None:
-            end = now
-        if start is None:
-            # Default to 30 days of history for pre-fetch
-            start = end - (
-                kwargs.get("delta")
-                if "delta" in kwargs
-                else datetime.resolution * 0
-                + (
-                    datetime.fromtimestamp(end.timestamp() - 30 * 86400, tz=UTC)
-                    - datetime.fromtimestamp(0, tz=UTC)
-                )
-            )
+    def fetcher(symbol: str, start: datetime, end: datetime, interval: str = "1d") -> Any:
         return provider.get_ohlcv_history(symbol=symbol, start=start, end=end, interval=interval)
 
     return fetcher
 
 
-def adapt_fundamentals_provider(provider: FundamentalsProtocol) -> Callable[..., Any]:
-    """Wrap a FundamentalsProtocol instance into a DataCache fetcher callable."""
-
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        if hasattr(provider, "get_fundamentals"):
-            return provider.get_fundamentals(symbol) # ok ora ho capito che questa get_fundamentals si presuppone che sia disponibile negli sdk del vendor/broker, è per questo che nel nostro refresh.py file sono vuote? se si, cosa succede se il provider/vendor non ha la funzione get_fundamentals? come capiamo se esiste ma si chiama in modo diverso? in caso esistesse, come prendiamo i dati? per quello io pensavo a dei contratti globali al progetto e poi degli adapter/parser per singoli broker, è già così? se si, dove lo vedo?
-        if callable(provider):
-            return provider(symbol, **kwargs)
-        raise ValueError(f"Object {provider} cannot be adapted as a fundamentals provider")
-
-    return fetcher
-
-
 def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[str]] | None = None) -> Callable[..., Any]:
-    """Wrap a NewsProtocol instance into a DataCache fetcher callable. # cos'è una data cache? a che ci serve?
+    """Wrap a NewsProtocol instance into a DataCache fetcher callable.
 
     When ``siblings`` is given, issuer-level news is fetched for the canonical
     symbol together with its sibling share classes (same CIK) so news tagged
@@ -160,11 +108,9 @@ def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[s
         return [_with_canonical_symbols(i, alias) for i in items]
 
     def fetcher(symbol: str | list[str] | tuple[str, ...], **kwargs: Any) -> Any:
-        now = datetime.now(UTC)
-        start = kwargs.get("start")
-        end = kwargs.get("end") or now
-        if start is None:
-            start = datetime.fromtimestamp(end.timestamp() - 7 * 86400, tz=UTC)
+        # UTC is one instant, the same everywhere: the vendor's country does not change it.
+        end = kwargs.get("end") or datetime.now(UTC)
+        start = kwargs.get("start") or end - NEWS_WINDOW
 
         if isinstance(symbol, (list, tuple)):
             return batch_fetcher(list(symbol), start, end)
@@ -209,58 +155,6 @@ def adapt_news_provider(provider: NewsProtocol, siblings: Callable[[str], list[s
     return fetcher
 
 
-def adapt_insider_provider(provider: Any) -> Callable[..., Any]:
-    """Wrap an OpenBBProvider insider fetcher into a DataCache fetcher callable."""
-
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        if hasattr(provider, "get_insider"):
-            return provider.get_insider(symbol)
-        if callable(provider):
-            return provider(symbol, **kwargs)
-        raise ValueError(f"Object {provider} cannot be adapted as an insider provider")
-
-    return fetcher
-
-
-def adapt_ratios_provider(provider: Any) -> Callable[..., Any]:
-    """Wrap an OpenBBProvider ratios fetcher into a DataCache fetcher callable."""
-
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        if hasattr(provider, "get_ratios"):
-            return provider.get_ratios(symbol)
-        if callable(provider):
-            return provider(symbol, **kwargs)
-        raise ValueError(f"Object {provider} cannot be adapted as a ratios provider")
-
-    return fetcher
-
-
-def adapt_ratings_provider(provider: Any) -> Callable[..., Any]:
-    """Wrap an OpenBBProvider ratings fetcher into a DataCache fetcher callable."""
-
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        if hasattr(provider, "get_ratings"):
-            return provider.get_ratings(symbol)
-        if callable(provider):
-            return provider(symbol, **kwargs)
-        raise ValueError(f"Object {provider} cannot be adapted as a ratings provider")
-
-    return fetcher
-
-
-def adapt_securities_provider(provider: Any) -> Callable[..., Any]:
-    """Wrap an OpenBBProvider securities fetcher into a DataCache fetcher callable."""
-
-    def fetcher(symbol: str, **kwargs: Any) -> Any:
-        if hasattr(provider, "get_securities"):
-            return provider.get_securities(symbol)
-        if callable(provider):
-            return provider(symbol, **kwargs)
-        raise ValueError(f"Object {provider} cannot be adapted as a securities provider")
-
-    return fetcher
-
-
 TICKER_KINDS: tuple[str, ...] = (
     "prices_ohlcv",
     "news",
@@ -279,15 +173,19 @@ MARKET_KINDS: tuple[str, ...] = (
 )
 
 
-def discover_tickers(cache: DataCache) -> list[str]:
+# News has its own job (runtime/news_job.py): refreshing it here too would fetch it twice.
+SCHEDULED_KINDS: tuple[str, ...] = tuple(k for k in (*TICKER_KINDS, *MARKET_KINDS) if k != "news")
+
+
+def discover_tickers(db: OfficeDB) -> list[str]:
     """Watchlist plus portfolio tickers known to the office DB."""
     db_tickers: set[str] = set()
-    for w in cache.db.list_watchlist():
+    for w in db.list_watchlist():
         t = w.get("ticker", "").strip().upper()
         if t:
             db_tickers.add(t)
 
-    snapshot = cache.db.latest_portfolio_snapshot()
+    snapshot = db.latest_portfolio_snapshot()
     if snapshot and snapshot.get("positions_json"):
         try:
             positions = json.loads(snapshot["positions_json"])
@@ -318,7 +216,7 @@ def refresh_watchlist_and_portfolio(
     if tickers is not None:
         target_tickers = sorted(set(t.strip().upper() for t in tickers if t and t.strip()))
     else:
-        target_tickers = discover_tickers(cache)
+        target_tickers = discover_tickers(cache.db)
 
     selected_ticker_kinds = [
         k for k in TICKER_KINDS if kinds is None or k in kinds
@@ -332,6 +230,7 @@ def refresh_watchlist_and_portfolio(
     skipped = 0
     not_due = 0
     errors: list[dict[str, Any]] = []
+    last_errors: dict[str, str | None] = {}
     results: dict[str, dict[str, str]] = {}
 
     def fetch(kind: str, key: str | None) -> Any:
@@ -344,7 +243,8 @@ def refresh_watchlist_and_portfolio(
         except Exception as exc:
             scheduler.record_result(kind, exc)
             raise
-        scheduler.record_result(kind, None)
+        # Old rows served after a failure are not a success: the vendor must still be paused.
+        scheduler.record_result(kind, cached.error if cached.stale else None)
         return cached
 
     def due(kind: str, key: str | None) -> bool:
@@ -362,7 +262,9 @@ def refresh_watchlist_and_portfolio(
                 continue
             try:
                 cached = fetch(kind, ticker)
+                last_errors.setdefault(kind, None)
                 if cached.stale:
+                    last_errors[kind] = f"{ticker}: {cached.error}"
                     stale += 1
                     results[ticker][kind] = "stale"
                 else:
@@ -370,6 +272,7 @@ def refresh_watchlist_and_portfolio(
                     results[ticker][kind] = "ok"
             except Exception as exc:
                 errors.append({"ticker": ticker, "kind": kind, "error": str(exc)})
+                last_errors[kind] = f"{ticker}: {exc}"
                 results[ticker][kind] = f"error: {exc}"
 
     for kind in selected_market_kinds:
@@ -381,15 +284,18 @@ def refresh_watchlist_and_portfolio(
             continue
         try:
             cached = fetch(kind, None)
+            last_errors[kind] = str(cached.error) if cached.stale else None
             if cached.stale:
                 stale += 1
             else:
                 refreshed += 1
         except Exception as exc:
             errors.append({"ticker": None, "kind": kind, "error": str(exc)})
+            last_errors[kind] = str(exc)
 
     if scheduler is not None:
         scheduler.flush()
+        scheduler.record_errors(last_errors)
 
     return {
         "tickers": target_tickers,

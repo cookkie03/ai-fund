@@ -198,13 +198,13 @@ def test_no_spelling_works_ohlcv_raises() -> None:
     assert len(gw.calls) == 5
 
 
-def test_no_spelling_works_insider_returns_empty() -> None:
+def test_no_spelling_works_insider_raises() -> None:
     gw = _AlwaysFailingGateway()
     resolver = SymbolResolver(conn=None, clock=lambda: _NOW)
     prov = _make_provider(gw, resolver)
 
-    rows = prov.get_insider("XYZ.A")
-    assert rows == []
+    with pytest.raises(OpenBBGatewayError):
+        prov.get_insider("XYZ.A")
     assert len(gw.calls) == 5
 
 

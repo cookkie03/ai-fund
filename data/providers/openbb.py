@@ -308,19 +308,14 @@ class OpenBBProvider(OpenBBMacroMixin):
     def get_insider(self, symbol: str, provider: str | None = None) -> list[dict[str, Any]]:
         """Insider trading for ``symbol`` via SEC ``equity.ownership.insider_trading``.
 
-        Never raises out of a refresh: a failing vendor is logged once and an
-        empty list is returned.
+        A failing vendor raises: "vendor down" must not be read as "no insider trades".
         """
         provider = provider or self._provider
         symbol = symbol.strip().upper()
         now_iso = self._clock().isoformat().replace("+00:00", "Z")
-        try:
-            records = self._run_symbol(
-                "equity.ownership.insider_trading", provider, symbol=symbol, limit=50
-            )
-        except OpenBBGatewayError as exc:
-            logger.warning("OpenBB insider unavailable for %s: %s", symbol, exc)
-            return []
+        records = self._run_symbol(
+            "equity.ownership.insider_trading", provider, symbol=symbol, limit=50
+        )
         return [
             {
                 "transaction_date": r.get("transaction_date", r.get("date", now_iso[:10])),
@@ -339,11 +334,7 @@ class OpenBBProvider(OpenBBMacroMixin):
         """
         provider = provider or self._provider
         symbol = symbol.strip().upper()
-        try:
-            records = self._run_symbol("equity.fundamental.metrics", provider, symbol=symbol)
-        except OpenBBGatewayError as exc:
-            logger.warning("OpenBB ratios unavailable for %s: %s", symbol, exc)
-            return {"source": f"openbb:{provider}", "data": {}}
+        records = self._run_symbol("equity.fundamental.metrics", provider, symbol=symbol)
         return {"source": f"openbb:{provider}", "data": wide_record(records)}
 
     def get_ratings(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
@@ -353,25 +344,17 @@ class OpenBBProvider(OpenBBMacroMixin):
         """
         provider = provider or self._provider
         symbol = symbol.strip().upper()
-        try:
-            records = self._run_symbol("equity.estimates.consensus", provider, symbol=symbol)
-        except OpenBBGatewayError as exc:
-            logger.warning("OpenBB ratings unavailable for %s: %s", symbol, exc)
-            return {"source": f"openbb:{provider}", "data": {}}
+        records = self._run_symbol("equity.estimates.consensus", provider, symbol=symbol)
         return {"source": f"openbb:{provider}", "data": wide_record(records)}
 
     def get_securities(self, symbol: str, provider: str | None = None) -> dict[str, Any]:
         """Identity for ``symbol`` via yfinance ``equity.profile``."""
         provider = provider or self._provider
         symbol = symbol.strip().upper()
-        try:
-            records = self._run_symbol("equity.profile", provider, symbol=symbol)
-        except OpenBBGatewayError as exc:
-            logger.warning("OpenBB securities unavailable for %s: %s", symbol, exc)
-            return {"symbol": symbol, "name": symbol, "sector": "", "industry": "", "source": f"openbb:{provider}"}
-        row = records[0] if records else {}
-        if not isinstance(row, dict):
-            row = {}
+        records = self._run_symbol("equity.profile", provider, symbol=symbol)
+        if not records:
+            raise OpenBBGatewayError(f"No profile for {symbol} from {provider!r}")
+        row = records[0]
         return {
             "symbol": row.get("symbol", symbol),
             "name": row.get("name", row.get("symbol", symbol)),
