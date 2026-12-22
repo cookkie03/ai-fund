@@ -104,6 +104,7 @@ def build_office(
     if resolved_path != Path(":memory:"):
         resolved_path.parent.mkdir(parents=True, exist_ok=True)
     db = OfficeDB(resolved_path)
+    factory_settings = settings
     settings = _with_saved_settings(db, settings)
 
     # 2. RegistryWriter
@@ -165,6 +166,8 @@ def build_office(
         event_log=event_log,
         llm_env=env_map,
     )
+
+    office.factory_settings = factory_settings
 
     # Attach convenience references for CLI
     office.trade_manager = trade_manager  # type: ignore[attr-defined]

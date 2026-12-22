@@ -24,7 +24,7 @@ class SettingsReads:
 
     def settings(self) -> dict[str, Any]:
         office = getattr(self._runtime, "office", None)
-        base = office.settings if office else OfficeSettings()
+        base = office.factory_settings if office else OfficeSettings()
         db = office.db if office else self._with_conn(lambda c: c)
         store = SettingsStore(db, base)
         active_d = store.active_dict()
@@ -81,13 +81,13 @@ class SettingsReads:
                     "type": "string",
                 },
                 "effort": {
-                    "label": "Sforzo",
+                    "label": "Effort",
                     "description": "Agent's reasoning level.",
                     "type": "enum",
                     "options": ["low", "medium", "high"],
                 },
                 "daily_budget_usd": {
-                    "label": "Budget giornaliero (USD)",
+                    "label": "Daily budget (USD)",
                     "description": "Maximum daily budget in dollars for the agent's LLM calls.",
                     "type": "float",
                     "unit": "$",
@@ -136,7 +136,7 @@ class SettingsReads:
                         "description": agent_meta["effort"]["description"],
                         "type": "enum",
                         "value": cfg.effort,
-                        "default": cfg.effort,
+                        "default": base.agents[agent_name].effort if agent_name in base.agents else cfg.effort,
                         "min": None,
                         "max": None,
                         "options": ["low", "medium", "high"],
