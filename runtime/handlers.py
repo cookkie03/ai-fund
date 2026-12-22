@@ -155,7 +155,9 @@ def handle_decide_proposal(ctx: RuntimeContext, cmd: DecideProposal, actor: str)
             order_flow=ctx.office.order_flow, clock=ctx.office.clock, settings=ctx.office.settings,
             registry=ctx.office.registry, ticker=ticker, cycle_id=row["cycle_id"] or 0,
             sleep_fn=ctx.office.sleep_fn, event_log=ctx.office.event_log)
-        outcome = runner._process_order_flow(row["direction"], {"draft": env.current_draft(ticker).get("draft")})
+        outcome = runner._process_order_flow(
+            row["direction"], {"draft": env.current_draft(ticker).get("draft")}, cmd.proposal_id
+        )
         runner._ensure_future_scheduled_task()
         if outcome.is_submitted or outcome.is_pending or outcome.is_queued:
             ctx.office.db.connection.execute("UPDATE proposals SET status='accepted' WHERE id=? AND status='processing'", (cmd.proposal_id,))

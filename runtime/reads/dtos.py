@@ -55,6 +55,7 @@ class OrderDTO(BaseModel):
     take_profit: float | None = None
     client_order_id: str
     broker_order_id: str | None = None
+    proposal_id: int | None = None  # None: order made by hand, or from before the link was recorded
     status: str
     approval_status: str
     draft_hash: str | None = None

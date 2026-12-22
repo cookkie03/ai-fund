@@ -77,9 +77,9 @@ export function DecisionsPage() {
         actor: p.decided_by ?? "portfolio_manager",
         what,
         instrument: p.ticker,
-        reason: p.reason ?? `${p.direction ?? "Proposal"} by ${resolveActor(p.agent).name}`,
+        reason: p.decision_reason ?? `${p.direction ?? "Proposal"} by ${resolveActor(p.agent).name}`,
         outcome: what === "Accepted" ? { label: "Sent to the risk gate", tone: "outline" } : { label: what, tone: "muted" },
-        detail: [["Proposal", `#${p.id}`], ["Proposed by", resolveActor(p.agent).name], ["Direction", p.direction ?? "—"], ["Conviction", p.conviction?.toFixed(2) ?? "—"], ["Size", p.sizing_fraction != null ? `${(p.sizing_fraction * 100).toFixed(1)}%` : "—"], ["R:R", p.risk_reward?.toFixed(1) ?? "—"]],
+        detail: [["Proposal", `#${p.id}`], ["Proposed by", resolveActor(p.agent).name], ["Proposed because", p.reason ?? "—"], ["Direction", p.direction ?? "—"], ["Conviction", p.conviction?.toFixed(2) ?? "—"], ["Size", p.sizing_fraction != null ? `${(p.sizing_fraction * 100).toFixed(1)}%` : "—"], ["R:R", p.risk_reward?.toFixed(1) ?? "—"]],
       })
     }
     for (const a of okData(actions.data) ?? []) {

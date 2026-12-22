@@ -85,7 +85,8 @@ def create_app(
     token = token or ensure_internal_token(dd)
     read_only_token = ensure_read_only_token(dd)
 
-    app = FastAPI(title="AI Fund Runtime API", version="0.1.0")
+    # No openapi_url: the interactive docs would be the only pages outside the login.
+    app = FastAPI(title="AI Fund Runtime API", version="0.1.0", openapi_url=None)
 
     def _resolve_runtime(request: Request, account_id: str | None = None) -> Runtime:
         """Returns the Runtime to use for the request, or raises 503.

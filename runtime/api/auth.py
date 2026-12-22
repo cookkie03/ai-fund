@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import logging
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from storage.auth import (
     SESSION_COOKIE_NAME,
     SESSION_TTL_SECONDS,
     clear_login_failures,
-    login_attempts_allowed,
-    record_login_failure,
+    start_login_attempt,
 )
 
 if TYPE_CHECKING:
@@ -21,10 +22,21 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def _from_another_site(request: Request) -> bool:
+    """True when a page on another address or port sent this request (CSRF).
+
+    Browsers add ``Origin`` to every request that can change something; programs do not send it.
+    """
+    origin = request.headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc != request.headers.get("host")
+
+
 def register_auth_routes(app: FastAPI, auth_store: Any) -> None:
     """Session cookie middleware, liveness probe and the password login/setup/logout routes."""
     @app.middleware("http")
     async def session_cookie_middleware(request: Request, call_next):
+        if request.method != "GET" and _from_another_site(request):
+            return JSONResponse({"detail": "Request from another website refused"}, status_code=403)
         response = await call_next(request)
         session_id = getattr(request.state, "session_id", None)
         if session_id:
@@ -78,11 +90,10 @@ def register_auth_routes(app: FastAPI, auth_store: Any) -> None:
     @app.post("/v1/auth/login")
     def auth_login(request: Request, payload: dict[str, Any]) -> dict[str, Any]:
         client_ip = request.client.host if request.client else "unknown"
-        if not login_attempts_allowed(client_ip):
+        if not start_login_attempt(client_ip):
             raise HTTPException(status_code=429, detail="Too many login attempts")
         password = str(payload.get("password", ""))
         if not auth_store.verify_password(password):
-            record_login_failure(client_ip)
             raise HTTPException(status_code=401, detail="Invalid password")
         clear_login_failures(client_ip)
         user_id = auth_store.get_user_id()

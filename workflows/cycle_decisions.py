@@ -120,7 +120,23 @@ class CycleDecisionsMixin:
                 data={"ticker": sym},
             )
 
-    def _process_order_flow(self, action: str, state: dict[str, Any]) -> Outcome:
+    def _record_direct_decision(self, decision: dict[str, Any]) -> int | None:
+        """Save the reason of an accept_order/defer on the proposal pending in this cycle.
+
+        Those tools do not name a proposal. Returns its id when the decision follows its direction.
+        """
+        proposal = self.db.connection.execute(
+            "SELECT id, direction FROM proposals WHERE cycle_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1",
+            (self.cycle_id,),
+        ).fetchone()
+        if proposal is None:
+            return None
+        self.db.connection.execute(
+            "UPDATE proposals SET decision_reason = ? WHERE id = ?", (decision.get("reason"), proposal["id"])
+        )
+        return int(proposal["id"]) if proposal["direction"] == decision.get("action") else None
+
+    def _process_order_flow(self, action: str, state: dict[str, Any], proposal_id: int | None = None) -> Outcome:
         draft_dict = state.get("draft")
         if not draft_dict:
             # The draft is deterministic and computed on demand (read_draft): an accept that
@@ -211,4 +227,5 @@ class CycleDecisionsMixin:
             action=action,
             draft=draft,
             ctx=gate_ctx,
+            proposal_id=proposal_id,
         )

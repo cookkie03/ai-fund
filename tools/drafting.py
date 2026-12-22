@@ -52,7 +52,7 @@ class DraftingMixin:
             if action == "accept" and row["direction"] not in ("buy", "sell"):
                 raise ValueError("Only buy or sell proposals can be accepted")
             self.db.connection.execute(
-                "UPDATE proposals SET status=?, decided_ts=?, decided_by=?, reason=? WHERE id=? AND status='pending'",
+                "UPDATE proposals SET status=?, decided_ts=?, decided_by=?, decision_reason=? WHERE id=? AND status='pending'",
                 (status, now, actor, reason.strip(), proposal_id),
             )
             sym = row["ticker"]

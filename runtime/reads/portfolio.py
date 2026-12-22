@@ -163,7 +163,9 @@ class PortfolioReads:
             if self.db_path != ":memory:":
                 conn.close()
 
-    def orders(self, status: str | None = None, limit: int = 50) -> list[OrderDTO]:
+    def orders(
+        self, status: str | None = None, limit: int = 50, ticker: str | None = None
+    ) -> list[OrderDTO]:
         conn = self._get_connection()
         try:
             query = "SELECT * FROM orders WHERE 1=1"
@@ -171,6 +173,9 @@ class PortfolioReads:
             if status:
                 query += " AND (status = ? OR approval_status = ?)"
                 params.extend([status, status])
+            if ticker:
+                query += " AND ticker = ?"
+                params.append(ticker.upper().strip())
             query += " ORDER BY id DESC LIMIT ?"
             params.append(limit)
 
@@ -197,6 +202,7 @@ class PortfolioReads:
                         else None,
                         client_order_id=str(r["client_order_id"]),
                         broker_order_id=r["broker_order_id"],
+                        proposal_id=r["proposal_id"],
                         status=str(r["status"]),
                         approval_status=str(r["approval_status"]),
                         draft_hash=r["draft_hash"],
@@ -249,6 +255,7 @@ class PortfolioReads:
                 else None,
                 client_order_id=str(row["client_order_id"]),
                 broker_order_id=row["broker_order_id"],
+                proposal_id=row["proposal_id"],
                 status=str(row["status"]),
                 approval_status=str(row["approval_status"]),
                 draft_hash=row["draft_hash"],
