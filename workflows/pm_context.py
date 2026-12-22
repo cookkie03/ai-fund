@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from analysis.trade_results import trade_facts
 from scheduling.tasks import (
     ScheduledTask,
     translate_task,
@@ -12,6 +13,8 @@ from scheduling.tasks import (
 from storage.office_db import parse_state_json
 
 logger = logging.getLogger(__name__)
+
+MAX_LESSONS = 3
 
 
 class PmContextMixin:
@@ -106,9 +109,32 @@ class PmContextMixin:
             "Update the thesis with today's data."
         )
 
-        extras.append("You can formulate a one-line lesson about the previous decision.")
+        extras.extend(self._past_lessons(ticker))
 
         return base_prompt + "\n\n" + "\n".join(extras)
+
+    def _past_lessons(self, ticker: str) -> list[str]:
+        """The last 3 lessons from closed trades on the ticker, with any review by Luca next to them."""
+        lines: list[str] = []
+        for trade in self.db.closed_trades(ticker=ticker):
+            reviews = self.db.latest_trade_reviews(trade["id"])
+            if not reviews or not reviews[0]["lesson"]:
+                continue
+            if len(lines) == MAX_LESSONS:
+                break
+            facts = trade_facts(trade)
+            multiple = facts["multiple_of_initial_risk"]
+            risk = f"{multiple:+.2f} times the initial risk" if multiple != "unknown" else "risk multiple unknown"
+            line = (
+                f"- {trade['closed_ts'][:10]}, exit {facts['exit_reason']}, {risk}, "
+                f"decision {reviews[0]['decision_quality']}: {reviews[0]['lesson']}"
+            )
+            for other in reviews[1:]:
+                line += f"\n  {other['author']}, decision {other['decision_quality']}: {other['lesson'] or other['reasoning']}"
+            lines.append(line)
+        if not lines:
+            return []
+        return [f"Lessons from the last closed trades on {ticker} (suggestions: one trade is not a rule):", *lines]
 
     def build_risk_gate_context(self, ticker: str | None = None) -> Any:
         """Build fresh RiskGateContext from current broker account, positions, and limits.

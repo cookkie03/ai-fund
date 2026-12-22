@@ -251,10 +251,9 @@ class OpenBBMacroMixin:
         return items
 
     def get_fx_rates(self) -> list[dict[str, Any]]:
-        """FX rates via yfinance ``currency.price.historical``.
+        """FX rates via ``currency.price.historical`` from the ``data.vendor.fx`` vendor.
 
-        Stored as macro series ids ``FX_EURUSD`` etc. (daily). Source is
-        ``openbb:yfinance``.
+        Stored as macro series ids ``FX_EURUSD`` etc. (daily).
         """
         now_iso = self._clock().isoformat().replace("+00:00", "Z")
         end = self._clock()
@@ -264,13 +263,13 @@ class OpenBBMacroMixin:
             try:
                 records = self._gateway.run(
                     "currency.price.historical",
-                    "yfinance",
+                    self._fx_provider,
                     symbol=symbol,
                     start_date=start.date().isoformat(),
                     end_date=end.date().isoformat(),
                 )
             except OpenBBGatewayError as exc:
-                logger.warning("OpenBB vendor yfinance skipped for FX %s: %s", symbol, exc)
+                logger.warning("OpenBB vendor %s skipped for FX %s: %s", self._fx_provider, symbol, exc)
                 continue
             if not records:
                 continue
@@ -281,7 +280,7 @@ class OpenBBMacroMixin:
             ts = latest.get("date", now_iso[:10]) if isinstance(latest, dict) else now_iso[:10]
             if isinstance(ts, datetime):
                 ts = ts.isoformat().replace("+00:00", "Z")
-            rows.append({"series_id": series_id, "ts": str(ts), "value": val, "source": "openbb:yfinance"})
+            rows.append({"series_id": series_id, "ts": str(ts), "value": val, "source": f"openbb:{self._fx_provider}"})
         return rows
 
     def get_sector_performance(self) -> list[dict[str, Any]]:

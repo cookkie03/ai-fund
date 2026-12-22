@@ -40,7 +40,7 @@ from the `schedule` settings; times are stored in UTC.
 | `prices_ohlcv` | same symbol, time and interval |
 | `news` | same URL |
 | `insider` | same symbol, date, source and content |
-| `earnings` | same symbol, date and source |
+| `earnings` | same symbol, date and source; an answer with a new upcoming date replaces the upcoming ones |
 | `macro_series` | same series and date |
 | `econ_calendar` | same event, country and time |
 | `calendar_events` | same event, time and ticker |
@@ -69,8 +69,8 @@ fund, written in the inbox. On a holiday the broker's clock says that no price i
 - `GET /v1/read/extractors` shows last success, next fetch, last error, pause and tickers without data for each kind;
   `news_sources` shows the last success and error of each news source.
 
-Known limits: Yahoo intraday times are read as New York time, right for US listings only (#84); holidays count as open days; an earnings date moved by the vendor leaves the old date stored too;
-prices and news are polled.
+Known limits: Yahoo intraday times are read as New York time, right for US listings only (#84); holidays count as open days; an earnings date moved past the next two weeks stays stored until
+the new date enters them; prices and news are polled.
 
 ## Checking the real vendors
 

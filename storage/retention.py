@@ -339,8 +339,10 @@ def run_retention_job(
             [(i,) for i in hourly_ids],
         )
 
-    # 4. Downsample daily bars (>= 5 years -> 1w; >= 10 years -> 1m)
-    cutoff_daily = _subtract_years(ref_date, policy.daily_years).isoformat()
+    # 4. Downsample daily bars (>= 5 years -> 1w; >= 10 years -> 1mo, never "1m": that is one minute)
+    # Only whole weeks: a weekly bar written from part of a week would be overwritten by the rest of it.
+    old = _subtract_years(ref_date, policy.daily_years)
+    cutoff_daily = (old - timedelta(days=(old.weekday() + 1) % 7)).isoformat()  # the Sunday on or before
     daily_rows = db.connection.execute(
         "SELECT id, symbol, ts, o, h, l, c, v FROM prices_ohlcv "
         "WHERE interval = '1d' AND SUBSTR(ts, 1, 10) <= ?",
@@ -364,7 +366,7 @@ def run_retention_job(
         aggregated_bars = downsample_daily_bars(bars_to_ds, today=ref_date, policy=policy)
         for b in aggregated_bars:
             b_date = _to_date(b.ts)
-            interval = "1m" if b_date <= _subtract_years(ref_date, policy.weekly_years) else "1w"
+            interval = "1mo" if b_date <= _subtract_years(ref_date, policy.weekly_years) else "1w"
             b_ts = b.ts.isoformat() if isinstance(b.ts, date) else b.ts.date().isoformat()
             db.connection.execute(
                 """
