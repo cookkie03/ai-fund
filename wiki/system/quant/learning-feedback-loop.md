@@ -103,3 +103,4 @@ L'agente che storicamente ci azzecca **pesa di più** nell'aggregazione della te
 
 *Le metriche numeriche vivono in [[system/quant/quant-backtesting]]; gli score categorizzati in [[system/investment/rating-scoring]]; la vista umana nel Layer 5 di [[system/foundation/architecture]].*
 
+> Specifica del collegamento tesi↔esito e della valutazione di ogni trade (issue #25): [[system/quant/trade-reviews]].

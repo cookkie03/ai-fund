@@ -1,5 +1,5 @@
 """Per-agent LLM backend routing and fallback to secondary endpoints when the primary fails transiently."""
-# Actually, I want to get rid of this feature too. Maybe we can turn it into an issue for a future implementation. So, yeah, like trying to get a code that is simplest as possible. Also, avoid this type of thing. 
+# Luca, to do in #78: remove this feature and keep an issue for a simpler future version.
 
 from __future__ import annotations
 
@@ -26,7 +26,10 @@ _FALLBACK_STATUSES = ("HTTP 401", "HTTP 402", "HTTP 403", "HTTP 404", "HTTP 429"
 
 class RoutingBackend(AgentBackend):
     """Routes step() calls to an agent-specific backend based on office settings."""
-    # I didn't get the purpose of that, can you explain?
+
+    # Luca asks: what is the purpose of this class?
+    # Each agent can have its own API key, so there is one backend per agent. The Office knows a single
+    # backend: this one, which looks at the agent's name and passes the call to the right one.
 
     def __init__(
         self,
@@ -80,7 +83,7 @@ class FallbackBackend(AgentBackend):
             spec = agent.model_copy(update={"endpoint": base_url, "model": model or agent.model})
             try:
                 result = backend.step(spec, chat_context, tools)
-                logger.info("LLM fallback: %s ha risposto con %s", agent.name, spec.model)
+                logger.info("LLM fallback: %s answered with %s", agent.name, spec.model)
                 return result
             except Exception as exc:
                 if not _worth_falling_back(exc):

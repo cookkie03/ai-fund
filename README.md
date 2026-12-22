@@ -68,6 +68,7 @@ The cockpit is reachable at `http://127.0.0.1:5174` with a transparent proxy to 
 Tests:
 
 ```bash
+npm ci --ignore-scripts --prefix agents/pi    # once, Node 22.19+: Pi, the agent harness under evaluation (ADR 0010)
 uv run pytest -q                              # offline suite (broker, LLM and data faked)
 uv run pytest -m integration -q               # opt-in: real LLM, fake broker (Alpaca paper marker)
 ```

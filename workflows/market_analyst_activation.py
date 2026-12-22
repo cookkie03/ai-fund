@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 
-from agents.backend import AgentSpec, ChatMessage, OutgoingMessage, StepResult
+from agents.backend import ChatMessage, OutgoingMessage, StepResult
 from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
@@ -13,6 +13,7 @@ from scheduling.tasks import (
     premarket_at,
     translate_task,
 )
+from workflows.agent_specs import build_agent_spec
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +68,7 @@ class MarketAnalystActivationMixin:
                 for m in msgs
             ]
 
-            spec = AgentSpec(
-                name="market_analyst",
-                role="market_analyst",
-                model=self.settings.get_agent("market_analyst").model,
-                endpoint=self.settings.get_agent("market_analyst").endpoint,
-                effort=self.settings.get_agent("market_analyst").effort,
-            )
+            spec = build_agent_spec("market_analyst", self.settings, self.llm_env, self.db)
 
             self.db.set_agent_status("market_analyst", "working", {"theme": theme})
             try:

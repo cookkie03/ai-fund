@@ -291,7 +291,7 @@ class DataCache(CacheWritesMixin):
 
         def rows_from(start: datetime) -> list[dict[str, Any]]:
             bars = fetcher(symbol, interval=interval, start=start, end=now)
-            if not bars:
+            if not bars and stored:  # with nothing stored it is an answer: the vendor has no such ticker
                 raise RuntimeError(f"The vendor returned no {interval} bars for {symbol}")
             return [price_row(bar, symbol, interval) for bar in bars]
 
@@ -300,6 +300,8 @@ class DataCache(CacheWritesMixin):
         if restated:
             logger.info("%s %s bars were restated by the vendor: fetching the full history", symbol, interval)
             rows = rows_from(full_start(interval, now))
+        if not rows:
+            return
         with self.db.transaction():
             if restated:
                 self._delete_prices(symbol, interval)

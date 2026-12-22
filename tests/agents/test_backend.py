@@ -457,3 +457,18 @@ def test_openai_compatible_backend_no_secrets_in_logs(caplog: pytest.LogCaptureF
     for record in caplog.records:
         assert secret_key not in record.message
         assert "Authorization" not in record.message
+
+
+def test_the_system_prompt_is_sent_even_with_system_messages_in_the_chat() -> None:
+    """Regression: the date header of a cycle is a system message, and it used to hide the agent's prompt."""
+    sent: list[dict[str, Any]] = []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    agent = AgentSpec(name="pm", role="pm", model="m", endpoint="http://x/v1", system_prompt="You are PM.")
+    backend = OpenAICompatibleBackend(api_key="k", transport=httpx.MockTransport(answer))
+    backend.step(agent, [ChatMessage(role="system", content="Today is Monday.")], [])
+
+    assert [m["content"] for m in sent[0]["messages"]] == ["You are PM.", "Today is Monday."]

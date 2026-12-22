@@ -49,6 +49,8 @@ class OrderFlow(OrderSubmissionMixin, ActiveOrdersMixin, OrderApprovalsMixin, Br
             return bool(self.broker.is_market_open())
         return True
 
+    # Broker word -> orders.status. "submitted" means "sent and still live at the broker", whatever
+    # word the broker uses for it; the exact word is kept in order_events.
     _BROKER_STATUS_MAP = {
         "new": "submitted",
         "accepted": "submitted",

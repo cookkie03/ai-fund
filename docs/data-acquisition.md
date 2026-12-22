@@ -50,7 +50,7 @@ from the `schedule` settings; times are stored in UTC.
 
 - An answer is stored in one transaction: a crash leaves either all of it or nothing, and the item is due again at restart.
 - A failed fetch keeps the old rows, marked `stale`, and the reader gets them marked. With nothing stored, the error reaches the reader.
-- An empty answer for prices, fundamentals, ratios or ratings is an error: it never hides the last good data.
+- An empty answer for fundamentals, ratios, ratings, or prices we already have is an error: it never hides the last good data.
 - A failing item waits its normal interval. A rate limit pauses that kind for 1 minute, doubling up to 1 hour, also across restarts.
 - `GET /v1/read/extractors` shows last success, next fetch, last error, pause and tickers without data for each kind;
   `news_sources` shows the last success and error of each news source.

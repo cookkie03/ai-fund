@@ -22,3 +22,5 @@ data/backups
 data/accounts
 data/dev_secrets.*
 var
+# Installed inside the image
+agents/pi/node_modules
