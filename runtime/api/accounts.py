@@ -6,6 +6,7 @@ import logging
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
+from urllib.parse import urlsplit
 
 from fastapi import Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -49,7 +50,7 @@ class CustomKeyUpsert(BaseModel):
     value: str
 
 
-RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", env_names.ENV_PREFIX, env_names.LEGACY_ENV_PREFIX, "OPENBB_")
+RESERVED_KEY_PREFIXES = ("ALPACA_", "LLM_", env_names.ENV_PREFIX, "OPENBB_")
 
 
 _CUSTOM_KEY_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}$")
@@ -66,12 +67,32 @@ def _validate_custom_key_name(name: str) -> str:
     return fname
 
 
+def _checked_url(value: str) -> str:
+    """Return the trimmed web address, or raise 422. Example: ``https://openrouter.ai/api/v1``."""
+    url = value.strip()
+    try:
+        parts = urlsplit(url)
+        valid = parts.scheme in ("http", "https") and bool(parts.hostname) and not parts.username
+    except ValueError:
+        valid = False
+    if not valid:
+        # A user or password inside the URL would be shown in the cockpit: keys have their own field.
+        raise HTTPException(status_code=422, detail="URL must look like https://host/path, without user or password")
+    return url
+
+
+def _check_key(value: str | None) -> None:
+    """Raise 422 for a key with a line break or a tab: HTTP libraries print the whole key in that error."""
+    if value and not value.strip().isprintable():
+        raise HTTPException(status_code=422, detail="Keys cannot contain line breaks or tabs")
+
+
 def register_account_routes(
     app: FastAPI, dd: Any, store: Any, supervisor: Any, verify_auth: Any
 ) -> None:
     """Account management: accounts, their LLM endpoints, vendor credentials, custom keys, restart and connection tests."""
     from storage.account_env import account_env_mapping
-    from storage.control import ACCOUNT_ID_PREFIX, account_db_path
+    from storage.control import account_db_path
     from storage.control_secrets import (
         SECRET_KIND_BROKER,
         SECRET_KIND_CUSTOM,
@@ -102,17 +123,6 @@ def register_account_routes(
         snap["runtime_base"] = f"/acct/{account_id}"
         return snap
 
-    def _next_account_id() -> str:
-        max_n = 0
-        prefix = ACCOUNT_ID_PREFIX
-        for acc in store.list_accounts():
-            if acc.id.startswith(prefix):
-                try:
-                    max_n = max(max_n, int(acc.id[len(prefix):]))
-                except (ValueError, TypeError):
-                    continue
-        return f"{prefix}{max_n + 1}"
-
     @app.get("/v1/accounts", dependencies=[Depends(verify_auth)])
     def list_accounts() -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -129,9 +139,12 @@ def register_account_routes(
             raise HTTPException(status_code=422, detail="name is required")
         if store.get_account_by_name(name):
             raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
-        aid = _next_account_id()
+        broker_url = _checked_url(payload.broker_url) if payload.broker_url else None
+        _check_key(payload.broker_key)
+        _check_key(payload.broker_secret)
+        aid = store.next_account_id()
         db_path = str(account_db_path(aid, dd))
-        store.create_account(name, "alpaca", payload.broker_url, db_path)
+        store.create_account(name, "alpaca", broker_url, db_path)
         if payload.broker_key:
             store.set_secret(aid, SECRET_KIND_BROKER, "api_key", payload.broker_key)
         if payload.broker_secret:
@@ -144,6 +157,8 @@ def register_account_routes(
     def patch_account(account_id: str, payload: AccountPatch) -> dict[str, Any]:
         if store.get_account(account_id) is None:
             raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
+        _check_key(payload.broker_key)
+        _check_key(payload.broker_secret)
         changes: dict[str, Any] = {}
         if payload.name is not None:
             name = payload.name.strip()
@@ -153,7 +168,7 @@ def register_account_routes(
                 raise HTTPException(status_code=409, detail=f"Account name already exists: {name!r}")
             changes["name"] = name
         if payload.broker_url is not None:
-            changes["broker_url"] = payload.broker_url or None
+            changes["broker_url"] = _checked_url(payload.broker_url) if payload.broker_url else None
         if "name" in changes or "broker_url" in changes:
             store.update_account(account_id, **changes)
         if payload.broker_key is not None:
@@ -175,9 +190,7 @@ def register_account_routes(
         if store.get_account(account_id) is None:
             raise HTTPException(status_code=404, detail=f"Unknown account: {account_id!r}")
         if supervisor is not None:
-            ar = supervisor.get(account_id)
-            if ar is not None:
-                supervisor._stop_account_runtime(ar)
+            supervisor.stop(account_id)
         store.delete_account(account_id)
         return {"ok": True}
 
@@ -188,9 +201,11 @@ def register_account_routes(
         endpoint_name = (name or "").strip()
         if not endpoint_name:
             raise HTTPException(status_code=422, detail="LLM endpoint name is required")
+        base_url = _checked_url(payload.base_url)
+        _check_key(payload.api_key)
         model = payload.model or ""
         store.upsert_llm_endpoint(
-            account_id, endpoint_name, payload.base_url, model,
+            account_id, endpoint_name, base_url, model,
             is_default=bool(payload.is_default),
         )
         if payload.api_key is not None and payload.api_key.strip():
@@ -222,6 +237,7 @@ def register_account_routes(
             raise HTTPException(status_code=422, detail="vendor field is required")
         if not payload.value or not payload.value.strip():
             raise HTTPException(status_code=422, detail="credential value cannot be empty")
+        _check_key(payload.value)
         store.set_secret(account_id, SECRET_KIND_VENDOR, fname, payload.value.strip())
         return _account_status(account_id)  # type: ignore[return-value]
 
@@ -239,6 +255,7 @@ def register_account_routes(
         key = _validate_custom_key_name(name)
         if not payload.value or not payload.value.strip():
             raise HTTPException(status_code=422, detail="custom key value cannot be empty")
+        _check_key(payload.value)
         try:
             store.set_secret(account_id, SECRET_KIND_CUSTOM, key, payload.value.strip())
         except ValueError as exc:

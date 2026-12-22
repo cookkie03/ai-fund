@@ -14,18 +14,16 @@ dependencies = [
     "fastapi>=0.136.3",
     "httpx>=0.28.1",
     "langgraph>=0.2,<1",
+    "mcp>=2.3,<3",
     "mempalace>=3.11,<4",
     "openbb>=4,<5",
     "openbb-nasdaq>=1,<2",
-    "pydantic-settings>=2,<3",
     "uvicorn>=0.40.0",
     "yfinance>=0.2.63,<0.3",
 ]
 
 [project.scripts]
 ai-fund = "interface.cli:main"
-# Pre-rename alias, still used by the image command (ADR 0009).
-trading-agent = "interface.cli:main"
 
 [tool.setuptools]
 py-modules = ["bootstrap"]

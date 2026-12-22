@@ -1,4 +1,4 @@
-"""Tests for the trading-agent CLI interface (Thin Client over Runtime)."""
+"""Tests for the ai-fund CLI interface (Thin Client over Runtime)."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def run_cli(
     return code, out.getvalue()
 
 
-def test_cli_runtime_unavailable_exits_code_2():
+def test_cli_runtime_unavailable_exits_code_3():
     import httpx
 
     def _offline_factory():
@@ -79,7 +79,8 @@ def test_cli_runtime_unavailable_exits_code_2():
         )
 
     code, out = run_cli(["watchlist", "list"], client_factory=_offline_factory)
-    assert code == 2
+    # 2 is a wrong command line: an agent must tell the two apart.
+    assert code == 3
     assert "Runtime not running on http://127.0.0.1:54321: start it with 'ai-fund run' (or docker compose up)." in out
 
 

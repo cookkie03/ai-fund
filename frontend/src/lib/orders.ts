@@ -51,5 +51,5 @@ export const RISK_LIMITS = {
   sectorPct: 30,
   maxPositions: 30,
   cashReservePct: 5,
-  earningsEmbargoDays: 2,
+  earningsEmbargoDays: 0,
 };

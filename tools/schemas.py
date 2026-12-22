@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 # Canonical bar intervals the agents accept. Kept in sync with the data
 # providers (Alpaca/OpenBB) that translate them to vendor spellings.
-BarInterval = Literal["1m", "5m", "15m", "1h", "1d", "1w"]
+BarInterval = Literal["1m", "5m", "15m", "30m", "1h", "1d", "1w"]
 
 
 class ReadStateInput(BaseModel):
@@ -208,7 +208,7 @@ class OHLCVInput(BaseModel):
     interval: BarInterval | None = Field(
         default=None,
         description=(
-            "Bar interval; one of: 1m, 5m, 15m, 1h, 1d, 1w "
+            "Bar interval; one of: 1m, 5m, 15m, 30m, 1h, 1d, 1w "
             "(defaults to configured timeframe)"
         ),
     )

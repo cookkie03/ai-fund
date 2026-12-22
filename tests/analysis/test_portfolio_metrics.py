@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import math
+from datetime import UTC, datetime
 
 import pytest
 
 from analysis.portfolio_metrics import (
     MIN_OBSERVATIONS,
+    PERIODS,
     TradeStat,
     compute_performance,
     drawdown_series,
@@ -134,4 +136,13 @@ def test_period_start():
     assert period_start("1Y", now) == datetime(2025, 11, 22, 12, 0, tzinfo=UTC)
     assert period_start("ALL", now) is None
     with pytest.raises(ValueError):
-        period_start("5Y", now)
+        period_start("7Y", now)
+
+
+def test_every_period_has_a_start_and_six_months_and_five_years_are_calendar_based():
+    now = datetime(2026, 8, 31, 12, 0, tzinfo=UTC)
+    assert period_start("6M", now) == datetime(2026, 2, 28, 12, 0, tzinfo=UTC)
+    assert period_start("5Y", now) == datetime(2021, 8, 31, 12, 0, tzinfo=UTC)
+    assert period_start("1Y", datetime(2028, 2, 29, tzinfo=UTC)) == datetime(2027, 2, 28, tzinfo=UTC)
+    for period in PERIODS:
+        assert (period_start(period, now) is None) == (period == "ALL")

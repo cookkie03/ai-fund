@@ -4,29 +4,42 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime
 from typing import Any
 
+from config.defaults import BAR_TIMEFRAMES
 from config.office_settings import OfficeSettings, load_office_settings
 
 logger = logging.getLogger(__name__)
-# a cosa serve concretamente questo settings schema? in che scenari? in quali casi?
+
+# Q (Luca): what is this settings schema for, and when is it used?
+# A: it lists the settings a user can change from the cockpit, one row per setting. It is used when the
+#    Settings page is drawn (section, label, description, unit, options) and when a change is saved
+#    (type, min, max, options: see validate_partial). The key is a path inside OfficeSettings:
+#    "retention.daily_prices_days" is settings.retention.daily_prices_days.
+#    "apply" says when a change takes effect: "live" now, "restart" at the next account restart.
+#    "capital" marks a setting that can move money and needs an explicit confirmation.
 SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "max_parallel": {"type": "int", "min": 1, "max": 32, "apply": "live", "section": "market", "label": "Maximum concurrency", "description": "Maximum number of analysis cycles executed in parallel."},
     "approval_mode": {"type": "enum", "options": ["auto", "manual"], "apply": "restart", "section": "market", "label": "Approval mode", "description": "Automatic submission to the broker or manual approval request.", "capital": True},
     "db_size_alert_mb": {"type": "int", "min": 10, "max": 10000, "apply": "live", "section": "data", "label": "DB size alert threshold (MB)", "description": "Alert when the SQLite database exceeds this size."},
     "scheduled_task_min_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "market", "label": "Minimum days for Scheduled tasks", "description": "Limits in trading days for Scheduled tasks."},
     "scheduled_task_max_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "market", "label": "Maximum days for Scheduled tasks", "description": "Limits in trading days for Scheduled tasks."},
-    "market.bar_timeframe": {"type": "enum", "options": ["1m", "5m", "15m", "1h", "1d"], "apply": "restart", "section": "market", "label": "Default timeframe", "description": "Chart default timeframe. Note: changing the timeframe requires care with the k coefficients."},
+    "market.bar_timeframe": {"type": "enum", "options": list(BAR_TIMEFRAMES), "apply": "restart", "section": "market", "label": "Default timeframe", "description": "Chart default timeframe. Note: changing the timeframe requires care with the k coefficients."},
     "schedule.market_open": {"type": "time", "apply": "restart", "section": "market", "label": "Market open", "description": "US session opening time (HH:MM)."},
     "schedule.market_close": {"type": "time", "apply": "restart", "section": "market", "label": "Market close", "description": "US session closing time (HH:MM)."},
     "schedule.premarket_open": {"type": "time", "apply": "restart", "section": "market", "label": "Pre-market open", "description": "Pre-market opening time (HH:MM)."},
     "schedule.timezone": {"type": "string", "apply": "restart", "section": "market", "label": "Timezone", "description": "Reference timezone (e.g. America/New_York)."},
     "budgets.cycle_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agents", "label": "Cycle budget", "description": "Budget for messages and subagent calls per cycle."},
     "budgets.market_analyst_activation_budget": {"type": "int", "min": 1, "max": 1000, "apply": "live", "section": "agents", "label": "Market Analyst budget", "description": "Budget per single Market Analyst activation."},
+    # Q (Luca): what do all these retention rows define?
+    # A: for how many days each kind of data keeps its full detail in the local database. After that daily
+    #    bars become weekly, weekly bars monthly and hourly bars daily; news and LLM logs lose the long
+    #    text and keep the summary (storage/retention.py).
     "retention.daily_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Daily bar retention", "description": "Days of retention for daily bars."},
     "retention.weekly_prices_days": {"type": "int", "min": 1, "max": 7300, "apply": "live", "section": "data", "label": "Weekly bar retention", "description": "Days of retention for weekly bars."},
     "retention.hourly_bars_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Hourly bar retention", "description": "Days of retention for hourly bars."},
-    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."}, # che cosa definisce/dice questo schema riguardo tutte queste retention?
+    "retention.full_news_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "Full news retention", "description": "Days of retention for full news text."},
     "retention.llm_logs_days": {"type": "int", "min": 1, "max": 365, "apply": "live", "section": "data", "label": "LLM log retention", "description": "Days of retention for LLM prompts and responses."},
     "data.vendor.prices": {"type": "string", "apply": "restart", "section": "data", "label": "OHLCV price vendor", "description": "OpenBB vendor for price history (default yfinance, keyless)."},
     "data.vendor.fundamentals": {"type": "string", "apply": "restart", "section": "data", "label": "Fundamentals vendor", "description": "OpenBB vendor for fundamentals data (default yfinance, keyless)."},
@@ -56,17 +69,20 @@ SETTINGS_SCHEMA: dict[str, dict[str, Any]] = {
     "alerts.calendar.keywords": {"type": "string", "apply": "live", "section": "alerts", "label": "Keyword allowlist", "description": "Allowed keywords in the event name, comma-separated. Default CPI, FOMC, Fed, Nonfarm, Payrolls, GDP, PCE, Unemployment, Retail Sales, PPI, ISM."},
     "alerts.calendar.lead_minutes": {"type": "int", "min": 1, "max": 1440, "apply": "live", "section": "alerts", "label": "Lead time (minutes)", "description": "Minutes before the event to schedule the alert. Default 30.", "unit": "minutes"},
     # --- News settings (section "data", apply "live") ---
-    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "data", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"}, # cio mi fa pensare che le news, cosi come le info sui prezzi, ecc.. vorrei che non siano estratte periodicamente ma letteralmente live, credo si chiami polling, quando l'architettura non è un check periodico ma letteralmente un tunnel con flusso continuo e se qualcosa arriva a un lato del tunnel, in automatico passa anche dall'altro lato, non so se mi sono spiegato; eventualmente apri una issue che si occupi di fare questo cambio su tutto il progetto, per tutti i dati (con studio degli strumenti e progettazione dell'implementazione con il developer preliminari)
+    "news.interval_minutes": {"type": "int", "min": 5, "max": 240, "apply": "live", "section": "data", "label": "News ingestion interval", "description": "Minutes between news ingestion runs. Default 15.", "unit": "minutes"},
 }
 
 
 class SettingsValidationError(ValueError):
+    """A settings change that cannot be saved; ``reasons`` lists every problem found."""
+
     def __init__(self, reasons: list[str]) -> None:
         super().__init__("; ".join(reasons))
         self.reasons = reasons
 
 
 def get_nested(obj: Any, path: str) -> Any:
+    """The value at a dotted path: ``get_nested({"a": {"b": 1}}, "a.b")`` is 1."""
     parts = path.split(".")
     curr = obj
     for p in parts:
@@ -78,6 +94,7 @@ def get_nested(obj: Any, path: str) -> Any:
 
 
 def set_nested(d: dict[str, Any], path: str, value: Any) -> None:
+    """Writes the value at a dotted path, creating the missing levels."""
     parts = path.split(".")
     curr = d
     for p in parts[:-1]:
@@ -87,18 +104,55 @@ def set_nested(d: dict[str, Any], path: str, value: Any) -> None:
     curr[parts[-1]] = value
 
 
+def _check_value(key: str, raw: Any) -> Any:
+    """The value ready to be saved, or a ValueError that says what is wrong with it."""
+    meta = SETTINGS_SCHEMA[key]
+    kind = meta["type"]
+    if kind in ("int", "float"):
+        try:
+            value = int(raw) if kind == "int" else float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"must be {'an integer' if kind == 'int' else 'a number'} ({raw!r})") from None
+        # Written as "not inside" so that NaN, which is never inside a range, is refused too.
+        if "min" in meta and not value >= meta["min"]:
+            raise ValueError(f"{value} below the minimum ({meta['min']})")
+        if "max" in meta and not value <= meta["max"]:
+            raise ValueError(f"{value} above the maximum ({meta['max']})")
+        return value
+    if kind == "enum":
+        if raw not in meta["options"]:
+            raise ValueError(f"invalid value {raw!r}, allowed {meta['options']}")
+        return raw
+    # Text: "string" and "time".
+    if not isinstance(raw, str) or not raw.strip():
+        raise ValueError("invalid string")
+    text = raw.strip()
+    if kind == "time":
+        try:
+            datetime.strptime(text, "%H:%M")
+        except ValueError:
+            raise ValueError(f"must be a time like 09:30 ({raw!r})") from None
+    return text
+
+
 class SettingsStore:
+    """The office settings in use: the defaults plus the changes saved from the cockpit.
+
+    Every save adds a numbered version to the database, so a change can be read back and undone.
+    """
+
     def __init__(self, db: Any, default_settings: OfficeSettings | None = None) -> None:
         self.db = db
         self.base_settings = default_settings or load_office_settings()
 
     def latest_version_row(self) -> dict[str, Any] | None:
+        """The last saved version, or None when nothing was ever changed."""
         if hasattr(self.db, "latest_settings_version"):
             return self.db.latest_settings_version()
         return None
 
     def active_dict(self) -> dict[str, Any]:
-        # Build dictionary of default settings
+        """Defaults with the saved changes on top, as a nested dictionary."""
         base = self.base_settings.model_dump()
         row = self.latest_version_row()
         if row and row.get("after_json"):
@@ -113,11 +167,20 @@ class SettingsStore:
         return base
 
     def active_settings(self) -> OfficeSettings:
-        d = self.active_dict()
-        return OfficeSettings.model_validate(d)
+        """The same as ``active_dict``, as the typed object the rest of the code uses."""
+        return OfficeSettings.model_validate(self.active_dict())
 
-    # partial qui cos'è? come si compone? da dove arriva? (con esempio). poi, a che serve questa funzione validate_partial?
+    # Q (Luca): what is "partial", where does it come from, and what is validate_partial for?
+    # A: "partial" is the set of settings being changed, not all of them; it comes from the Save button of
+    #    the Settings page. validate_partial refuses a wrong value before it reaches the database.
     def validate_partial(self, partial: dict[str, Any]) -> dict[str, Any]:
+        """Checks a change before it is saved and returns it with clean values.
+
+            {"max_parallel": "4"}   -> returns {"max_parallel": 4}
+            {"max_parallel": 999}   -> raises SettingsValidationError: above the maximum (32)
+
+        Nothing is saved when one value is wrong, and the error lists every wrong value.
+        """
         reasons: list[str] = []
         clean: dict[str, Any] = {}
         if not partial:
@@ -138,40 +201,20 @@ class SettingsStore:
                 clean[k] = raw
                 continue
 
-            meta = SETTINGS_SCHEMA[k]
-            t = meta["type"]
-            if t == "int":
-                try:
-                    val = int(raw)
-                except (TypeError, ValueError):
-                    reasons.append(f"{k}: must be an integer ({raw!r})")
-                    continue
-                if "min" in meta and val < meta["min"]:
-                    reasons.append(f"{k}: {val} below the minimum ({meta['min']})")
-                    continue
-                if "max" in meta and val > meta["max"]:
-                    reasons.append(f"{k}: {val} above the maximum ({meta['max']})")
-                    continue
-                clean[k] = val
-            elif t == "enum":
-                if raw not in meta["options"]:
-                    reasons.append(f"{k}: invalid value {raw!r}, allowed {meta['options']}")
-                    continue
-                clean[k] = raw
-            elif t == "time" or t == "string":
-                if not isinstance(raw, str) or not raw.strip():
-                    reasons.append(f"{k}: invalid string")
-                    continue
-                clean[k] = raw.strip()
-            else:
-                clean[k] = raw
+            try:
+                clean[k] = _check_value(k, raw)
+            except ValueError as err:
+                reasons.append(f"{k}: {err}")
 
         if reasons:
             raise SettingsValidationError(reasons)
         return clean
 
-    # e mettimelo un commento per dirmi a che serve sta funzione...
     def preview(self, partial: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
+        """Shows what a change would do without saving it: old and new values, plus warnings.
+
+        The cockpit calls it before the confirmation window.
+        """
         clean = self.validate_partial(partial)
         current = self.active_dict()
         changes = []
@@ -193,8 +236,8 @@ class SettingsStore:
                     warnings.append("Caution: changing the timeframe requires care with the k coefficients.")
         return changes, warnings
 
-    # e mettimelo un commento per dirmi a che serve sta funzione...
     def update(self, partial: dict[str, Any], reason: str, actor: str) -> dict[str, Any]:
+        """Saves a change as a new version, with who made it and why."""
         clean = self.validate_partial(partial)
         if not reason or not reason.strip():
             raise SettingsValidationError(["The reason is required"])
@@ -215,26 +258,7 @@ class SettingsStore:
         if not changed:
             raise SettingsValidationError(["No difference from the active settings"])
 
-        new_version = self.db.insert_settings_version(
-            actor=actor,
-            reason=reason.strip(),
-            before=before_subset,
-            after=after_overrides,
-        )
-
-        # Event log
-        if hasattr(self.db, "event_log") and self.db.event_log is not None:
-            self.db.event_log.append(
-                type="settings.updated",
-                subject=f"settings:{new_version}",
-                payload={
-                    "version": new_version,
-                    "updated_by": actor,
-                    "reason": reason.strip(),
-                    "keys": list(changed.keys()),
-                },
-                actor=actor,
-            )
+        new_version = self._save_version(before_subset, after_overrides, reason.strip(), list(changed), actor)
 
         return {
             "version": new_version,
@@ -242,8 +266,26 @@ class SettingsStore:
             "keys": list(changed.keys()),
         }
 
-    # e mettimelo un commento per dirmi a che serve sta funzione...
+    def _save_version(
+        self, before: dict[str, Any], after: dict[str, Any], reason: str, keys: list[str], actor: str
+    ) -> int:
+        """Writes one version row and its ``settings.updated`` event; returns the version number."""
+        version = self.db.insert_settings_version(actor=actor, reason=reason, before=before, after=after)
+        event_log = getattr(self.db, "event_log", None)
+        if event_log is not None:
+            event_log.append(
+                type="settings.updated",
+                subject=f"settings:{version}",
+                payload={"version": version, "updated_by": actor, "reason": reason, "keys": keys},
+                actor=actor,
+            )
+        return version
+
     def restore(self, version: int, reason: str, actor: str) -> dict[str, Any]:
+        """Goes back to the settings of an old version.
+
+        The old version is copied into a new one: the history is never rewritten.
+        """
         if not reason or not reason.strip():
             raise SettingsValidationError(["The reason is required"])
         versions = self.db.list_settings_versions(limit=200)
@@ -255,24 +297,9 @@ class SettingsStore:
         # Apply as a new version restoring those overrides
         current_dict = self.active_dict()
         before_subset = {k: get_nested(current_dict, k) for k in overrides}
-        new_version = self.db.insert_settings_version(
-            actor=actor,
-            reason=f"Restore v{version}: {reason.strip()}",
-            before=before_subset,
-            after=overrides,
+        new_version = self._save_version(
+            before_subset, overrides, f"Restore v{version}: {reason.strip()}", list(overrides), actor
         )
-        if hasattr(self.db, "event_log") and self.db.event_log is not None:
-            self.db.event_log.append(
-                type="settings.updated",
-                subject=f"settings:{new_version}",
-                payload={
-                    "version": new_version,
-                    "updated_by": actor,
-                    "reason": reason.strip(),
-                    "keys": list(overrides.keys()),
-                },
-                actor=actor,
-            )
         return {"version": new_version}
 
 

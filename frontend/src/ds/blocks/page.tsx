@@ -27,7 +27,7 @@ export function PageHeader({ title, description, crumbs, actions }: { title: str
   )
 }
 
-export const PERIODS = ["1D", "1W", "1M", "3M", "YTD", "1Y", "All"] as const
+export const PERIODS = ["1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y", "All"] as const
 
 /** The one hero figure of a page (Revolut-style balance): label, counting number, change, period. */
 export function HeroBalance({ label = "Total equity", value, change, changePct, period = "1D", onPeriod }: { label?: string; value: number; change?: number; changePct?: number; period?: string; onPeriod?: (p: string) => void }) {

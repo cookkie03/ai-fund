@@ -232,7 +232,8 @@ def test_user_can_accept_proposal_through_risk_gate(runtime_setup):
     }, headers={"Idempotency-Key": "accept-1", "X-Actor": "user"})
     assert result.status_code == 200
     assert result.json()["ok"]
-    assert runtime.office.db.connection.execute("SELECT COUNT(*) FROM orders").fetchone()[0] == 1
+    orders = runtime_setup["client"].get("/v1/read/orders").json()
+    assert [order["proposal_id"] for order in orders] == [proposal["id"]]
 
 
 def test_replayed_rejected_acceptance_does_not_create_order(runtime_setup):

@@ -21,7 +21,7 @@ def test_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path, mon
     db_path.touch()
     alias = tmp_path / "alias.db"
     alias.symlink_to(db_path)
-    monkeypatch.setenv("TRADING_AGENT_DB", str(alias))
+    monkeypatch.setenv("AI_FUND_DB", str(alias))
 
     build_called = False
 
@@ -48,7 +48,7 @@ def test_second_runtime_refused_before_touching_db_with_clean_exit(tmp_path, mon
 def test_startup_output_does_not_contain_poll_interval(tmp_path, monkeypatch):
     """CLI run output must not mention poll interval."""
     db_path = tmp_path / "clean_start.db"
-    monkeypatch.setenv("TRADING_AGENT_DB", str(db_path))
+    monkeypatch.setenv("AI_FUND_DB", str(db_path))
 
     mock_rt = MagicMock()
     mock_rt.office.db.path = db_path

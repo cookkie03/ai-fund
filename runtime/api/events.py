@@ -5,15 +5,19 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import time
 from typing import TYPE_CHECKING, Any
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 if TYPE_CHECKING:
     from runtime.events import Event
 
 logger = logging.getLogger(__name__)
+
+# How often an open stream checks that its session still exists (logout, expiry, password reset).
+AUTH_RECHECK_SECONDS = 15.0
 
 
 def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) -> tuple[Any, ...]:
@@ -48,6 +52,7 @@ def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any)
         async def event_generator():
             rt.bus.add_listener(_on_bus_event)
             seen_ids: set[int] = set()
+            last_auth_check = time.monotonic()
             try:
                 # 1. Replay past events
                 if after_id is not None:
@@ -63,6 +68,12 @@ def register_event_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any)
                 while True:
                     if await request.is_disconnected():
                         break
+                    if time.monotonic() - last_auth_check >= AUTH_RECHECK_SECONDS:
+                        try:
+                            await verify_auth(request)
+                        except HTTPException:
+                            break
+                        last_auth_check = time.monotonic()
                     try:
                         event = await asyncio.wait_for(queue.get(), timeout=15.0)
                         if event is None:

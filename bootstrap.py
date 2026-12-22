@@ -31,6 +31,7 @@ from workflows.office import Office
 
 logger = logging.getLogger(__name__)
 
+
 def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettings:
     """Settings saved from the cockpit (settings_versions) win over the defaults at every start.
 
@@ -46,27 +47,22 @@ def _with_saved_settings(db: OfficeDB, defaults: OfficeSettings) -> OfficeSettin
         return defaults
 
 
-def _lazy_init_alpaca_broker(env: Mapping[str, str]) -> tuple[BracketBroker, BrokerReader]:
-    """Lazily initialize Alpaca broker and bracket adapter.""" 
-    # Perché lo si fa solo con Alpha? Perché invece non lo si fa con i broker in generale, considerando che Alpaca e Interactive Broker e altri potenziali broker possono essere aggiunti come potenziali utilizzabili?
-    api_key = env.get("ALPACA_API_KEY", "")
-    secret_key = env.get("ALPACA_SECRET_KEY", "")
-    trading_url = env.get("ALPACA_TRADING_URL", "").strip()
+# Q (Luca): why only Alpaca, and not brokers in general?
+# A: Alpaca is the only broker written so far. This function returns two general contracts, BracketBroker
+#    (sends orders) and BrokerReader (reads the account), so a second broker is chosen here and
+#    build_office does not change (issue #62). The other places that still assume Alpaca are listed in
+#    wiki/artifacts/audit-codice/config-brokers-analysis.md
+def _connect_broker(env: Mapping[str, str]) -> tuple[BracketBroker, BrokerReader]:
+    """The account's broker: one object that sends orders and one that only reads the account."""
+    # Imported here because the Alpaca SDK is slow to load and tests do not need it.
+    from brokers.alpaca import AlpacaBroker, alpaca_client, get_alpaca_credentials
 
-    if not (api_key and secret_key):
+    keys = get_alpaca_credentials(env)
+    if not keys["configured"]:
         raise RuntimeError("ALPACA_API_KEY and ALPACA_SECRET_KEY must be set to run the engine")
-    if not trading_url:
+    if not keys["trading_url"]:
         raise RuntimeError("ALPACA_TRADING_URL must be set to run the engine")
-
-    from alpaca.trading.client import TradingClient
-
-    from brokers.alpaca import AlpacaBroker, _sdk_base_url
-
-    client = TradingClient(
-        api_key=api_key,
-        secret_key=secret_key,
-        url_override=_sdk_base_url(trading_url),
-    )
+    client = alpaca_client(keys["api_key"], keys["secret_key"], keys["trading_url"])
     return AlpacaBracketAdapter(client), SafeBrokerReader(AlpacaBroker(client))
 
 
@@ -99,7 +95,7 @@ def build_office(
     if settings is None:
         toml_path = Path("config/office.toml")
         if toml_path.is_file():
-            settings = load_office_settings(toml_path, env=env_map)
+            settings = load_office_settings(toml_path)
         else:
             settings = OfficeSettings()
 
@@ -128,8 +124,8 @@ def build_office(
     data_cache = build_data_cache(db, env_map)
     market_data = CacheMarketDataAdapter(data_cache)
 
-    # 5. Alpaca broker / Bracket broker lazily
-    bracket_broker, broker_reader = _lazy_init_alpaca_broker(env_map)
+    # 5. Broker
+    bracket_broker, broker_reader = _connect_broker(env_map)
 
     # 6. OrderFlow & TradeManager
     trade_manager = TradeManager(db=db, broker=bracket_broker, event_log=event_log)
@@ -209,7 +205,12 @@ def build_test_office(
         test_market_data: MarketData = FakeMarketData()
     else:
         test_market_data = market_data
-# Leggendo tutto questo file, che è il primo file che ho visto, mi sembra di capire che ci sono un botto di sovrastrutture che probabilmente non servono se il codice fosse scritto a regola d'arte. Però magari è la mia impressione, non lo so. 
+
+    # Q (Luca): is all this structure really needed?
+    # A: part of it. This is the only file that chooses the real parts (database, LLM, data, broker) and
+    #    joins them, so every other file can be tested with fake ones. build_test_office does the same with
+    #    fakes; it repeats some lines and would sit better among the tests. What can go and what stays:
+    #    wiki/artifacts/audit-codice/config-brokers-analysis.md
     test_backend = backend or ScriptedBackend([])
     test_settings = settings or OfficeSettings(approval_mode=approval_mode)  # type: ignore[arg-type]
 

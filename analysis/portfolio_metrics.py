@@ -3,7 +3,7 @@
 The formulas are documented in `docs/dashboard.md` (section Portfolio). A metric with insufficient
 data is `None` and is listed in `insufficient`: never a number calculated on 3 points.
 """
-# Same as indicators.py in everything (see the first # comment in the mentioned file)
+
 from __future__ import annotations
 
 import math
@@ -12,10 +12,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-TRADING_DAYS_PER_YEAR = 252 # Add a reminder that we want to turn this into a parameter editable through the front end of the system in different formats and also get an implementation that allows to manage different markets, other than the US stock market, and that comprehend, given that, also markets that are open in different days, maybe it's not affecting this global variable, but yeah, add this issue for the implementation. 
+# US stock market. Other markets and their calendars: issue #84.
+TRADING_DAYS_PER_YEAR = 252
 
 # Minimum thresholds: observations (daily equity points) or closed trades, depending on the metric.
-MIN_OBSERVATIONS: dict[str, int] = { 
+MIN_OBSERVATIONS: dict[str, int] = {
     "volatility_annualized": 10,
     "sharpe": 20,
     "sortino": 20,
@@ -28,6 +29,7 @@ MIN_OBSERVATIONS: dict[str, int] = {
 }
 
 PERIODS = ("1D", "1W", "1M", "3M", "6M", "YTD", "1Y", "5Y", "ALL")
+_PERIOD_MONTHS = {"1M": 1, "3M": 3, "6M": 6, "1Y": 12, "5Y": 60}
 
 
 @dataclass(frozen=True)
@@ -47,26 +49,23 @@ def period_start(period: str, now: datetime) -> datetime | None:
         return now - timedelta(days=1)
     if p == "1W":
         return now - timedelta(days=7)
-    if p == "1M":
-        return _minus_months(now, 1)
-    if p == "3M":
-        return _minus_months(now, 3)
-    if p == "1Y":
-        try:
-            return now.replace(year=now.year - 1)
-        except ValueError:  # February 29
-            return now.replace(year=now.year - 1, day=28)
+    if p in _PERIOD_MONTHS:
+        return _minus_months(now, _PERIOD_MONTHS[p])
     if p == "YTD":
         return datetime(now.year, 1, 1, tzinfo=now.tzinfo or UTC)
     raise ValueError(f"Unknown period: {period!r}. Allowed: {', '.join(PERIODS)}")
 
 
 def _minus_months(now: datetime, months: int) -> datetime:
-    # add here a comment to explain this function
+    """The same day ``months`` earlier, or the last day of that month when it is shorter.
+
+    31 March minus 1 month is 28 February (29 in a leap year).
+    """
+    # Count months from year 0, so that going back past January changes the year by itself.
     idx = now.year * 12 + (now.month - 1) - months
     year, month = divmod(idx, 12)
     day = now.day
-    while True:
+    while True:  # day 31 does not exist in every month: try 31, 30, 29, 28
         try:
             return now.replace(year=year, month=month + 1, day=day)
         except ValueError:

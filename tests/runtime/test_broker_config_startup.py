@@ -15,7 +15,7 @@ def test_from_settings_reads_alpaca_api_key_and_secret(tmp_path):
         "ALPACA_API_KEY": "test_alpaca_key",
         "ALPACA_SECRET_KEY": "test_alpaca_secret",
         "ALPACA_TRADING_URL": "https://paper-api.alpaca.markets/v2",
-        "TRADING_AGENT_DB": str(tmp_path / "test.db"),
+        "AI_FUND_DB": str(tmp_path / "test.db"),
     }
     with patch("runtime.broker_stream.AlpacaTradeUpdateStream") as mock_stream_cls:
         mock_instance = MagicMock()

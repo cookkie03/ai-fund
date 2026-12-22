@@ -1,5 +1,1 @@
-"""Centralized runtime configuration."""
-
-from .settings import Settings
-
-__all__ = ["Settings"]
+"""Environment names, built-in defaults, paths and the office settings."""

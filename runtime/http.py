@@ -45,7 +45,7 @@ def _runtime_not_available(account_id: str | None = None) -> HTTPException:
 # ---------------------------------------------------------------------------
 
 # Custom key names must be a valid identifier and must not collide with the
-# account-scoped env prefixes (ALPACA_*, LLM_*, AI_FUND_* and the legacy TRADING_AGENT_*, OPENBB_*).
+# account-scoped env prefixes (ALPACA_*, LLM_*, AI_FUND_*, OPENBB_*).
 def create_app(
     runtime: Runtime | None = None,
     supervisor: Supervisor | None = None,
@@ -85,7 +85,8 @@ def create_app(
     token = token or ensure_internal_token(dd)
     read_only_token = ensure_read_only_token(dd)
 
-    app = FastAPI(title="AI Fund Runtime API", version="0.1.0")
+    # No openapi_url: the interactive docs would be the only pages outside the login.
+    app = FastAPI(title="AI Fund Runtime API", version="0.1.0", openapi_url=None)
 
     def _resolve_runtime(request: Request, account_id: str | None = None) -> Runtime:
         """Returns the Runtime to use for the request, or raises 503.

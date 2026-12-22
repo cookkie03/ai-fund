@@ -128,6 +128,7 @@ function normalizeProposal(r: Row): Proposal {
     decided_ts: str(r.decided_ts),
     decided_by: str(r.decided_by),
     reason: str(r.reason),
+    decision_reason: str(r.decision_reason),
     cycle_id: num(r.cycle_id),
   };
 }

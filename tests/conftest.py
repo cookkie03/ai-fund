@@ -23,7 +23,7 @@ def pytest_collection_modifyitems(config, items):
 @pytest.fixture(autouse=True)
 def _isolated_secrets_store(tmp_path, monkeypatch):
     """Keep every test away from the real secrets store next to the dev database."""
-    monkeypatch.setenv("TRADING_AGENT_SECRETS_PATH", str(tmp_path / "secrets.env"))
+    monkeypatch.setenv("AI_FUND_SECRETS_PATH", str(tmp_path / "secrets.env"))
 
 
 @pytest.fixture
@@ -76,8 +76,8 @@ def _isolated_data_dir(tmp_path, monkeypatch):
     data_dir = tmp_path / "data-dir"
     data_dir.mkdir()
     (data_dir / "internal-token").write_text(TEST_INTERNAL_TOKEN, encoding="utf-8")
-    monkeypatch.setenv("TRADING_AGENT_DATA_DIR", str(data_dir))
-    monkeypatch.delenv("TRADING_AGENT_API_TOKEN", raising=False)
+    monkeypatch.setenv("AI_FUND_DATA_DIR", str(data_dir))
+    monkeypatch.delenv("AI_FUND_API_TOKEN", raising=False)
 
     original_init = TestClient.__init__
 

@@ -18,9 +18,9 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from config.defaults import BAR_TIMEFRAMES
 from data.cache_writes import CacheWritesMixin, ensure_schema_compatibility, price_row
 from data.price_window import (
-    BAR_LENGTH,
     fetch_start,
     full_start,
     last_daily_close,
@@ -338,8 +338,9 @@ class DataCache(CacheWritesMixin):
 
         now = self._now()
         if kind == "prices_ohlcv":
-            if interval in BAR_LENGTH:  # intraday: a new bar has closed since the last fetch
-                return now - latest >= BAR_LENGTH[interval]
+            bar_length = BAR_TIMEFRAMES[interval]
+            if bar_length < timedelta(days=1):  # intraday: a new bar has closed since the last fetch
+                return now - latest >= bar_length
             if latest < last_daily_close(now):
                 return True
         return now - latest >= self._resolve_ttl(kind, key)

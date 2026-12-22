@@ -79,11 +79,11 @@ class PmContextMixin:
 
             # Deterministic outcome of previous decision
             previous = self.db.connection.execute(
-                "SELECT status, reason, direction FROM proposals WHERE ticker = ? AND decided_ts IS NOT NULL "
+                "SELECT status, decision_reason, direction FROM proposals WHERE ticker = ? AND decided_ts IS NOT NULL "
                 "ORDER BY id DESC LIMIT 1", (ticker,),
             ).fetchone()
         prev_decision = ({"action": previous["direction"], "status": previous["status"],
-                          "reason": previous["reason"]} if previous else st_data.get("decision"))
+                          "reason": previous["decision_reason"] or "no reason recorded"} if previous else st_data.get("decision"))
         if prev_decision and isinstance(prev_decision, dict):
             act = prev_decision.get("action", "")
             stat = prev_decision.get("status", "")
@@ -110,12 +110,19 @@ class PmContextMixin:
 
         return base_prompt + "\n\n" + "\n".join(extras)
 
-    def build_risk_gate_context(self) -> Any:
-        """Build fresh RiskGateContext from current broker account, positions, and limits."""
+    def build_risk_gate_context(self, ticker: str | None = None) -> Any:
+        """Build fresh RiskGateContext from current broker account, positions, and limits.
+
+        ``ticker`` is needed for a buy: without it the earnings embargo cannot be checked.
+        """
         from decimal import Decimal
 
+        from execution.earnings_embargo import earnings_fields
         from execution.risk_gate import RiskGateContext
-        from execution.risk_limits import active_gate_enabled, active_gate_limits
+        from execution.risk_limits import (
+            active_gate_enabled,
+            active_gate_limits,
+        )
 
         env = self.get_env()
         reader = getattr(self, "broker_reader", None) or getattr(env, "broker_reader", None)
@@ -166,4 +173,5 @@ class PmContextMixin:
             limits=limits,
             enabled=enabled,
             today=self.get_now().date(),
+            **earnings_fields(env.market_data, ticker, self.get_now().date(), limits),
         )

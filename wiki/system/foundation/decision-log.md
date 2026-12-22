@@ -23,10 +23,14 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Scossoni di mercato: svegliano il Market Analyst (issue #27)** | Controllo ogni ora: SPY oltre il 2% o TLT oltre l'1,5% rispetto alla chiusura precedente. Al massimo una volta al giorno per fondo, due se il movimento raddoppia |
+| 2026-12-22 | **Valutazione dei trade in due passaggi (issue #25)** | Prima l'agente giudica la decisione solo con ciò che si sapeva allora, poi vede il risultato e scrive la lezione. Si parte dal collegamento tra ordine e proposta (#99) |
+| 2026-12-22 | **Avviso per gli acquisti rimandati (issue #21)** | Quando il prezzo si avvicina a quello d'ingresso proposto. Si costruisce dopo la taratura dei `k` sulla macchina Debian |
+| 2026-12-22 | **Backup automatici che si diradano** | Ogni 6 ore per 2 giorni, uno al giorno per 2 settimane, uno a settimana per 2 mesi, uno al mese per un anno; ritmo scelto dal coordinatore. Ogni copia è un insieme ripristinabile: database dei conti, `control.db`, `master.key`. Le copie fatte a mano non si cancellano mai |
+| 2026-12-22 | **Token di sola lettura per gli agenti esterni (issue #13)** | File `<data_dir>/read-only-token`: vale solo per le letture (GET) e non fa spendere il budget LLM |
 | 2026-12-22 | **Mappa di un'analisi: prima la versione piccola (issue #69)** | Percorso di una sola analisi, dai dati letti all'ordine, solo con ciò che il Runtime già salva e senza nuove librerie. Ciò che manca viene detto |
 | 2026-12-22 | **Pi come motore degli agenti (ADR 0010, issue #78)** | Solo il motore di Pi (`pi-agent-core`), un processo Node breve per ogni turno; gli strumenti restano in Python. L'impostazione `agent_harness` lascia aperta la strada al Pi completo. Il passaggio automatico a un altro modello è eliminato: se il modello non risponde il ciclo si rimanda; versione più semplice in #103 |
 | 2026-12-22 | **SQLite resta il database (issue #17)** | Con il carico dell'Ufficio è stato più veloce di PostgreSQL. Si riapre solo alle soglie misurate in `docs/research/sqlite-or-postgresql.md` |
-| 2026-12-22 | **Copie automatiche che si diradano nel tempo** | Più fitte per i giorni recenti, più rade per i mesi passati. Comprendono il file che apre le chiavi salvate; la cartella si sceglie sulla macchina Debian |
 | 2026-12-22 | **Embargo sugli utili: spento di default, prudente se acceso** | 0 giorni = spento. Se acceso: data nota → blocca; nessuna data nota → permette con avviso; lettura fallita → blocca. Prima non era mai stato applicato |
 | 2026-12-22 | **Nomi `trading-agent` e `TRADING_AGENT_*` rimossi** | Si usano solo il comando `ai-fund` e le variabili `AI_FUND_*`. File del database e volume Docker non cambiano nome (ADR 0009). In attesa della PR #92 |
 | 2026-12-22 | **Analisti e agente del ticker con effort `medium`** | Costa meno; Portfolio Manager e Bridge restano a `high`. Il livello reale è il più vicino tra quelli dichiarati dal provider |

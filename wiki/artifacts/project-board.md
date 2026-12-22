@@ -44,7 +44,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🔀 **Conviction: cinque livelli** *(deciso 2026-12-21; codice da allineare con #79/#80)* — la wiki ha deciso un enum a 5 livelli (Strong Buy…Strong Sell) che scala il budget di rischio; il codice usa `conviction: float` 0–1 (`tools/schemas.py`) e il sizing non ne dipende. Scegliere e allineare codice o wiki → [[system/investment/position-sizing]] · [[syntheses/feature-gap-2026-12-11]] §8
 - [x] 🔀 **Direzione visiva: `DESIGN.md`, chiaro + scuro** *(deciso 2026-12-21, `PRODUCT.md` corretto)* — `PRODUCT.md` dice tema scuro unico stile Legend; `DESIGN.md`, `docs/design-system/DECISIONS.md` e il codice seguono una banking app chiara (default) + scura. Confermare e aggiornare `PRODUCT.md` → [[syntheses/feature-gap-2026-12-11]] §8
 - [ ] 🔀 **Nome e brand** — *in pausa per scelta di Luca (2026-12-22)*; criteri e rose nel decision-log (#73, #74, #75, #76)
-- [ ] 🔀 **Allarme per scossoni di mercato e tassi** — proposta: SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente (#27)
+- [x] 🔀 **Allarme per scossoni di mercato e tassi** *(deciso 2026-12-22: sì)* — SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente; da costruire (#27)
 - [x] 🛠 **SQLite o PostgreSQL** *(deciso 2026-12-22: SQLite)* → `docs/research/sqlite-or-postgresql.md` (#17)
 - [ ] 🔀 **Rivedere prompt e investment state insieme** — convalidare ruoli, fonti, stop e campi obbligatori → [[system/agents/system-prompts]]
 - [ ] 🔀 **Rivedere il catalogo esteso dell'investment state** — Luca e Salvatore potano insieme campi core, opzionali e fuori scope → [[system/investment/investment-state-template]]
@@ -63,7 +63,8 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Bilanci per il Fundamental analyst** (#98)
 - [ ] 🛠 **Collegare ogni ordine alla sua proposta** — primo passo della valutazione dei trade → [[system/quant/trade-reviews]] (#99, #25)
 - [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
-- [ ] 🛠 **Copie automatiche del database** — più fitte per i giorni recenti, poi più rade
+- [x] 🛠 **Copie automatiche del database** *(fatto 2026-12-22, #109)* — su Debian resta da scegliere la cartella (`AI_FUND_BACKUP_DIR`) e provare un ripristino
+- [ ] 🛠 **Avviso quando il prezzo si avvicina all'ingresso di un acquisto rimandato** — dopo la taratura dei `k` (#21)
 - [ ] 🛠 **Calendari di mercato e più mercati aperti insieme** (#84)
 - [ ] 🛠 **Prova reale del Runtime su Minisforum** — container `engine` aggiornato, Alpaca paper + LLM reale: stream connesso, riconciliazione, un ciclo completo. Ultimo gate prima di ordini reali; Luca la rimanda a dopo il cockpit (frontend prima, per avere visibilità) → [[system/foundation/architecture#Runtime unico — 2026-11-20]]
 - [x] 🛠 **S9 Runtime: timeframe globale, trailing e Alert a chiusura barra** — deciso il 2026-11-20; *verificato nel codice 2026-12-11*: `PriceAlertJob` a chiusura barra su `market.bar_timeframe` con cooldown (`runtime/jobs.py`), trailing in `execution/trailing.py`. Resta aperto, prima di ordini reali: ritarare i coefficienti `k` sull'ATR orario → [[system/orchestration/trigger-engine]]

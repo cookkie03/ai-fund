@@ -17,6 +17,8 @@ tags:
 - **Agenti**: nei cicli lavoravano senza il prompt di sistema e con il modello «default» non tradotto: corretto (PR #89). Prova di Pi funzionante; passaggio completo unito con la PR #105. Un ciclo interrotto da uno stop riparte al riavvio. `call_subagent` non è più offerto (#100).
 - **Storage**: matrice delle verifiche e ripristino in `docs/storage-verification.md`; corretti due difetti dei backup (#16).
 - **Studi**: valutazione dei trade, ricerca web, app native, quaderni degli agenti.
+- **Backup (#109)**: il motore fa una copia all'avvio e poi ogni 6 ore, la controlla prima di sfoltire le vecchie e segnala gli errori nella inbox.
+- **Accesso (#13)**: token separato di sola lettura per gli agenti esterni.
 - **Limite**: solo test offline. Nessun broker, vendor o LLM reale è stato chiamato: le prove reali si fanno sulla macchina Debian.
 - **Pagine**: [[system/foundation/decision-log]], [[system/quant/trade-reviews]], [[system/tools/web-research]], [[system/interface/native-apple-apps]], [[system/agents/agent-notebooks]], [[artifacts/audit-codice/agents]], [[artifacts/audit-codice/data]], [[_meta/hot-cache]].
 

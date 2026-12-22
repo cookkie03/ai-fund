@@ -104,7 +104,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
 
   return (
     <div className="flex min-w-0 flex-col gap-2" style={{ height }}>
-      <div role="toolbar" aria-label="Chart tools" className="flex h-8 shrink-0 items-center gap-1.5 overflow-hidden">
+      <div role="toolbar" aria-label="Chart tools" className="flex h-8 shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
         <ToggleGroup value={[timeframe]} onValueChange={(v) => v[0] && setPrefs((p) => ({ ...p, timeframe: v[0] }))} variant="outline" size="sm" aria-label="Timeframe">
           {TIMEFRAMES.map((tf) => <ToggleGroupItem key={tf.id} value={tf.id}>{tf.label}</ToggleGroupItem>)}
         </ToggleGroup>

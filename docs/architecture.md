@@ -4,7 +4,7 @@ How the code is organized and why. Requirements and decisions live in the wiki (
 
 ## Process model
 
-One Python process hosts every account ([ADR 0007](adr/0007-zero-config-multi-account.md)). The supervisor (`runtime/supervisor.py`) keeps one `Runtime` per account. Each `Runtime` (`runtime/core.py`) is the only writer of its account's SQLite database, under an exclusive OS lock ([ADR 0003](adr/0003-single-writer-event-driven-runtime.md)), and runs its own event-driven scheduler (`runtime/scheduler.py`). Clients (cockpit, CLI, Telegram) only talk HTTP/SSE to `runtime/http.py`. The same process serves the compiled cockpit.
+One Python process hosts every account ([ADR 0007](adr/0007-zero-config-multi-account.md)). The supervisor (`runtime/supervisor.py`) keeps one `Runtime` per account. Each `Runtime` (`runtime/core.py`) is the only writer of its account's SQLite database, under an exclusive OS lock ([ADR 0003](adr/0003-single-writer-event-driven-runtime.md)), and runs its own event-driven scheduler (`runtime/scheduler.py`). Clients (cockpit, CLI, MCP server, Telegram) only talk HTTP/SSE to `runtime/http.py`. The same process serves the compiled cockpit.
 
 Files: `<data_dir>/control.db` (user, sessions, accounts, encrypted secrets, LLM endpoints) and `<data_dir>/accounts/<id>/office.db` (one per account). `config/paths.py` resolves both.
 
@@ -13,7 +13,7 @@ Files: `<data_dir>/control.db` (user, sessions, accounts, encrypted secrets, LLM
 Imports go from top to bottom only; there are no package cycles (checked with an import-graph script during the #61 cleanup).
 
 ```text
-interface            CLI and HTTP client (thin clients of the Runtime)
+interface            CLI, MCP server and the HTTP client they share (thin clients of the Runtime)
 runtime              process host: Runtime, supervisor, HTTP API, commands and handlers, jobs, read model, Bridge
 bootstrap.py         composition root: builds the Office for an account from real or test components
 workflows            Office (task delivery and scheduling loop) and CycleRunner (one ticker analysis cycle)
@@ -30,7 +30,7 @@ Rules:
 - Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
 - `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
 - No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
-- Environment variables (`AI_FUND_*`, old `TRADING_AGENT_*` names as a deprecated fallback, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
+- Environment variables (`AI_FUND_*`, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
 - `bootstrap.py` is where implementations are chosen; modules receive their dependencies.
 
 ## Main flows
