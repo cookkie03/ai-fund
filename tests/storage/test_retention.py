@@ -338,3 +338,46 @@ def test_run_retention_job_on_db(tmp_path):
     assert daily_created[0]["c"] == 103.0
 
     db.close()
+
+
+def _daily_bar(db, day: str, price: float) -> None:
+    db.connection.execute(
+        "INSERT INTO prices_ohlcv (symbol, ts, interval, o, h, l, c, v, source, fetched_at) "
+        "VALUES ('AAPL', ?, '1d', ?, ?, ?, ?, 10, 'test', ?)",
+        (f"{day}T00:00:00Z", price, price + 1, price - 1, price, day),
+    )
+
+
+def _stored(db) -> list[tuple]:
+    rows = db.connection.execute("SELECT interval, ts, o, c, v FROM prices_ohlcv ORDER BY ts").fetchall()
+    return [tuple(row) for row in rows]
+
+
+def test_monthly_bars_are_not_named_like_one_minute_bars(tmp_path):
+    from storage.office_db import OfficeDB
+    from storage.retention import run_retention_job
+
+    db = OfficeDB(tmp_path / "retention.db")
+    _daily_bar(db, "2015-03-02", 100)
+    _daily_bar(db, "2015-03-03", 101)
+
+    run_retention_job(db, today=date(2026, 11, 18))
+
+    assert _stored(db) == [("1mo", "2015-03-01", 100, 101, 20)]
+    db.close()
+
+
+def test_a_week_is_aggregated_only_when_all_of_it_is_old(tmp_path):
+    """Run day by day, a weekly bar written from part of its week was overwritten by the rest."""
+    from storage.office_db import OfficeDB
+    from storage.retention import run_retention_job
+
+    db = OfficeDB(tmp_path / "retention.db")
+    for offset in range(5):  # Monday 15 to Friday 19 November 2021
+        _daily_bar(db, f"2021-11-{15 + offset}", 100 + offset)
+
+    for today in (date(2026, 11, 16), date(2026, 11, 19), date(2026, 11, 23)):
+        run_retention_job(db, today=today)
+
+    assert _stored(db) == [("1w", "2021-11-15", 100, 104, 50)]
+    db.close()
