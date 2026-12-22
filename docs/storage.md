@@ -27,4 +27,4 @@ Market data cached by `data/cache.py` lives in per-kind tables of the same offic
 
 ## Limits
 
-SQLite fits a single host with one writer per database. It is not meant for multiple concurrent writers or high-volume time-series ingestion; the next step in that case is a PostgreSQL adapter with reviewed migrations, not a URL change.
+SQLite fits a single host with one writer per database. It is not meant for multiple concurrent writers or high-volume time-series ingestion; the next step in that case is a PostgreSQL adapter with reviewed migrations, not a URL change. Measurements and the conditions that would justify it: [research/sqlite-or-postgresql.md](research/sqlite-or-postgresql.md).
