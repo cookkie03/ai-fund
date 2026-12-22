@@ -152,6 +152,7 @@ class Runtime:
         self.broker_configured = broker_stream is not None
         self.broker_stream_connected = False
         self.broker_stream_error: str | None = None
+        self.sse_clients = 0  # open event streams, counted by runtime/api/events.py
         self._running = False
 
         self.scheduler = Scheduler(runtime=self, clock=office.clock)

@@ -80,7 +80,7 @@ function readsOf(type: string): string[][] {
   if (type.startsWith("trade.")) return [["trades"], ["orders"], ["portfolio"], ["pf"]];
   if (type === "portfolio.updated") return [["portfolio"], ["equity"], ["pf"]];
   if (type === "position.changed") return [["portfolio"], ["trades"], ["pf"]];
-  if (type === "risk_limits.updated") return [["pf", "risk"], ["inbox"]];
+  if (type === "risk_limits.updated") return [["pf", "risk"], ["cfg", "riskGateRules"], ["inbox"]];
   if (type.startsWith("annotation.")) return [["annotations"]];
   if (type === "watchlist.changed" || type === "watchlist.added" || type === "watchlist.removed") return [["watchlist"], ["watchlist_activity"]];
   if (type === "halt.changed") return [["health"], ["orders"], ["pf", "summary"]];
@@ -91,6 +91,7 @@ function readsOf(type: string): string[][] {
   if (type.startsWith("task.")) return [["office", "agents"]];
   if (type.startsWith("tool.")) return [["office", "tools"], ["office", "agents"], ["office", "usage"]];
   if (type === "agent.status") return [["office", "agents"]];
+  if (type === "agent.run_finished") return [["office", "agents"], ["office", "usage"], ["cfg", "health"]];
   if (type === "dossier.updated") return [["dossier"], ["dossier_history"], ["dossiers"]];
   if (type.startsWith("proposal.")) return [["proposals"], ["dossier"], ["dossiers"], ["dossier_history"], ["office", "agents"]];
   if (type === "data.refreshed") return [["bars"], ["indicators"]];
@@ -133,7 +134,11 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
     return subscribeEvents({
       url: (after) => client.eventsUrl(after),
       initialAfter: startAfter,
-      onStatus: setStream,
+      onStatus: (status) => {
+        setStream(status);
+        // Health counts the open streams: read it again once this one is open.
+        if (status === "open") qc.invalidateQueries({ queryKey: ["cfg", "health"] });
+      },
       onEvent: (event) => {
         setLastEventAt(Date.now());
         for (const key of keysFor(event.type)) qc.invalidateQueries({ queryKey: key });
