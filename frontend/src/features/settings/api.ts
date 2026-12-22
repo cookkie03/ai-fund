@@ -141,7 +141,7 @@ export function fetchPromptHistory(client: RuntimeClient, agent: string, limit =
 
 const okOf = (v: unknown) => {
   const r = (v && typeof v === "object" ? v : {}) as Row;
-  return { ok: r.ok === true, detail: str(r.detail) };
+  return { ok: typeof r.ok === "boolean" ? r.ok : null, detail: str(r.detail) };
 };
 
 export function fetchRuntimeHealth(client: RuntimeClient): Promise<Sourced<RuntimeHealth>> {

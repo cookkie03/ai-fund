@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import logging
 import subprocess
-from typing import TYPE_CHECKING, Any
+from datetime import datetime
+from pathlib import Path
+from typing import Any
 
 from runtime.reads.dtos import (
     HealthDTO,
 )
-from storage.office_db import utc_now_iso
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger(__name__)
 
@@ -62,67 +60,43 @@ class HealthReads:
         )
 
     def runtime_health(self) -> dict[str, Any]:
-        office = getattr(self._runtime, "office", None)
-        db = office.db if office else self._with_conn(lambda c: c)
-        
-        try:
-            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-        except Exception as err:
-            logger.debug("Git commit unknown: %s", err)
-            commit = "unknown"
-
-        size_bytes = db.db_size_bytes() if hasattr(db, "db_size_bytes") else 0
-        alert_mb = office.settings.db_size_alert_mb if office else 500
-        
-        last_backup_ts = None
-        if hasattr(db, "list_backup_records"):
-            backs = db.list_backup_records(limit=1)
-            if backs:
-                last_backup_ts = backs[0]["ts"]
-
-        jobs = [
-            {"name": "DataRefreshJob", "last_run_ts": utc_now_iso(), "last_status": "ok", "last_error": None, "next_run_ts": None},
-            {"name": "RetentionJob", "last_run_ts": utc_now_iso(), "last_status": "ok", "last_error": None, "next_run_ts": None},
-        ]
-
-        errors = []
-        try:
-            err_rows = db.connection.execute(
-                "SELECT ts, source, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%error%' ORDER BY id DESC LIMIT 5"
-            ).fetchall() if hasattr(db, "connection") else []
-            for r in err_rows:
-                errors.append({"ts": r["ts"], "source": r["source"], "message": r["text"]})
-        except Exception as err:
-            logger.warning("Recent errors unreadable for health: %s", err)
-
-        broker_ok = True
-        broker_detail = "Connesso"
-        if office and hasattr(office, "order_flow") and office.order_flow:
-            try:
-                acc = office.order_flow.broker.get_account()
-                broker_ok = True
-                broker_detail = f"Equity: {acc.get('equity', 'N/A')}"
-            except Exception as exc:
-                broker_ok = False
-                broker_detail = str(exc)
-
+        """What the Health page shows. A value nobody has stored or checked is None, never a guess."""
+        office = self._runtime.office
+        db = office.db
+        backups = db.list_backup_records(limit=1)
+        started_ts, job_runs, errors, last_run = self._with_conn(_health_rows)
+        uptime_s = None
+        if started_ts:
+            started = datetime.fromisoformat(started_ts.replace("Z", "+00:00"))
+            uptime_s = max(0, int((self._now() - started).total_seconds()))
+        wal = Path(f"{db.path}-wal")
         return {
             "version": "0.1.0",
-            "commit": commit,
-            "started_ts": utc_now_iso(),
-            "uptime_s": 3600,
+            "commit": _git_commit(),
+            "started_ts": started_ts,
+            "uptime_s": uptime_s,
             "db": {
-                "path_label": str(db.path) if hasattr(db, "path") else "db",
-                "size_bytes": size_bytes,
-                "wal_bytes": 0,
-                "alert_mb": alert_mb,
-                "last_backup_ts": last_backup_ts,
+                "path_label": str(db.path),
+                "size_bytes": db.db_size_bytes(),
+                "wal_bytes": wal.stat().st_size if wal.exists() else 0,
+                "alert_mb": office.settings.db_size_alert_mb,
+                "last_backup_ts": backups[0]["ts"] if backups else None,
             },
-            "jobs": jobs,
+            # Outcome and next run of a job are not stored (#121).
+            "jobs": [
+                {
+                    "name": job.name,
+                    "last_run_ts": job_runs.get(f"job:{job.name}"),
+                    "last_status": None,
+                    "last_error": None,
+                    "next_run_ts": None,
+                }
+                for job in self._runtime.scheduler.jobs
+            ],
             "errors": errors,
-            "sse_clients": 1,
-            "broker": {"ok": broker_ok, "detail": broker_detail},
-            "llm": {"ok": True, "detail": "LLM ready"},
+            "sse_clients": self._runtime.sse_clients,
+            "broker": _check_broker(office),
+            "llm": _model_state(last_run),
         }
 
     def backups(self) -> list[dict[str, Any]]:
@@ -134,3 +108,52 @@ class HealthReads:
             {"name": r["name"], "ts": r["ts"], "size_bytes": int(r["size_bytes"])}
             for r in db.list_backup_records(limit=100)
         ]
+
+
+def _git_commit() -> str | None:
+    """The commit this code runs from, None outside a git checkout (the Docker image)."""
+    try:
+        return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError) as err:
+        logger.debug("Git commit unknown: %s", err)
+        return None
+
+
+def _health_rows(conn: Any) -> tuple[str | None, dict[str, str], list[dict[str, Any]], dict[str, Any] | None]:
+    """Last start, last run of each job, recent errors and the last agent run."""
+    started = conn.execute("SELECT ts FROM events WHERE type = 'runtime.started' ORDER BY id DESC LIMIT 1").fetchone()
+    jobs = conn.execute(
+        "SELECT subject, COALESCE(json_extract(payload, '$.ts'), ts) AS ran FROM events "
+        "WHERE id IN (SELECT MAX(id) FROM events WHERE type = 'job.ran' GROUP BY subject)"
+    )
+    job_runs = {row["subject"]: row["ran"] for row in jobs}
+    errors = conn.execute(
+        "SELECT ts, kind, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%error%' ORDER BY id DESC LIMIT 5"
+    )
+    recent = [{"ts": row["ts"], "source": row["kind"], "message": row["text"]} for row in errors]
+    # A cancelled run says nothing about the model.
+    run = conn.execute(
+        "SELECT ts, json_extract(payload, '$.status') AS status, json_extract(payload, '$.error') AS error "
+        "FROM events WHERE type = 'agent.run_finished' AND json_extract(payload, '$.status') != 'RunCancelled' "
+        "ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    return started["ts"] if started else None, job_runs, recent, dict(run) if run else None
+
+
+def _check_broker(office: Any) -> dict[str, Any]:
+    """Ask the broker for the account now."""
+    try:
+        account = office.order_flow.broker.get_account()
+    except Exception as exc:  # noqa: BLE001 - any failure is the answer the page shows
+        logger.warning("Broker check failed: %s", exc)
+        return {"ok": False, "detail": str(exc)}
+    return {"ok": True, "detail": f"Equity: {account.get('equity', 'not available')}"}
+
+
+def _model_state(last_run: dict[str, Any] | None) -> dict[str, Any]:
+    """Outcome of the last agent run: the model is not called just to fill this page."""
+    if last_run is None:
+        return {"ok": None, "detail": "Not checked: no agent has run yet"}
+    if last_run["status"] == "ok":
+        return {"ok": True, "detail": f"Last agent run succeeded, {last_run['ts']}"}
+    return {"ok": False, "detail": f"Last agent run failed: {last_run['error'] or last_run['status']}"}

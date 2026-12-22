@@ -1031,8 +1031,8 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
           { name: "retention", last_run_ts: iso(NOW - DAY), last_status: "ok", last_error: null, next_run_ts: iso(NOW + 6 * HOUR) },
         ],
         errors: [], sse_clients: 0,
-        broker: { ok: false, detail: "Demo: no broker is connected." },
-        llm: { ok: false, detail: "Demo: no model endpoint is called." },
+        broker: { ok: null, detail: "Demo: no broker is connected." },
+        llm: { ok: null, detail: "Demo: no model endpoint is called." },
       };
     case "backups":
       return [
