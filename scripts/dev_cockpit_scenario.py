@@ -1642,5 +1642,5 @@ def _seed_settings(rt: Any, now: datetime) -> None:
     db.add_inbox("error", "Job DataRefreshJob failed: timeout on the OpenBB API call", ts=_iso(now - timedelta(minutes=10)))
 
     from storage.backup import create_db_backup
-    create_db_backup(db, backup_dir="data/backups", max_backups=5)
-    create_db_backup(db, backup_dir="data/backups", max_backups=5)
+    create_db_backup(db, backup_dir="data/backups")
+    create_db_backup(db, backup_dir="data/backups")

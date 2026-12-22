@@ -172,10 +172,11 @@ def test_backup_taken_while_in_use_restores_on_an_isolated_copy(tmp_path):
         assert [w["ticker"] for w in live.list_watchlist()] == ["LATER"]
 
 
-def test_two_backups_in_a_row_are_two_files_and_rotation_forgets_deleted_ones(tmp_path):
+def test_backups_made_by_hand_are_private_and_never_deleted(tmp_path):
     with OfficeDB(tmp_path / "office.db") as db:
-        names = [create_db_backup(db, max_backups=2)["name"] for _ in range(3)]
-        assert len(set(names)) == 3
+        names = [create_db_backup(db)["name"] for _ in range(12)]
+        assert len(set(names)) == 12
         files = sorted(p.name for p in (tmp_path / "backups").iterdir())
-        assert files == sorted(names[1:])
+        assert files == sorted(names)
         assert sorted(r["name"] for r in db.list_backup_records()) == files
+        assert {p.stat().st_mode & 0o777 for p in (tmp_path / "backups").iterdir()} == {0o600}

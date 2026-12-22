@@ -76,13 +76,13 @@ def test_dry_run_does_not_write(test_env):
     assert v_after == v_before
 
 
-def test_backup_readability_and_rotation(test_env):
+def test_backups_made_by_hand_are_readable_and_kept(test_env):
     db = test_env["db"]
     bdir = test_env["tmp_path"] / "backups"
 
-    create_db_backup(db, backup_dir=bdir, max_backups=2)
-    create_db_backup(db, backup_dir=bdir, max_backups=2)
-    b3 = create_db_backup(db, backup_dir=bdir, max_backups=2)
+    create_db_backup(db, backup_dir=bdir)
+    create_db_backup(db, backup_dir=bdir)
+    b3 = create_db_backup(db, backup_dir=bdir)
 
     # Verify readability of backup file via sqlite3
     backup_file = bdir / b3["name"]
@@ -93,9 +93,7 @@ def test_backup_readability_and_rotation(test_env):
     conn.close()
     assert "settings_versions" in tables
 
-    # Verify rotation (max_backups=2)
-    records = db.list_backup_records(limit=10)
-    assert len(records) <= 2
+    assert len(db.list_backup_records(limit=10)) == 3
 
 
 def test_event_only_on_commit(test_env):

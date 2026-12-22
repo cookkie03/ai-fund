@@ -19,6 +19,7 @@ from storage.office_db import utc_now_iso
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
+    from storage.office_db import OfficeDB
 
 logger = logging.getLogger(__name__)
 
@@ -249,6 +250,11 @@ class Supervisor:
                 if ar.status == "running" and ar.runtime is not None:
                     return ar.runtime
         return None
+
+    def running_databases(self) -> list[OfficeDB]:
+        """The office databases of the running accounts."""
+        with self._lock:
+            return [ar.runtime.office.db for ar in self._runtimes.values() if ar.status == "running" and ar.runtime]
 
     def pending_restart_for(self, account_id: str) -> bool:
         """True if the configuration changed after the account started."""

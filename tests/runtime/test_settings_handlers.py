@@ -88,14 +88,14 @@ def test_secrets_manager_permissions_and_no_leakage(tmp_path, monkeypatch):
     assert manager.get("LLM_API_KEY") is None
 
 
-def test_backup_and_rotation(db, tmp_path):
+def test_backups_made_by_hand_are_all_kept(db, tmp_path):
     bdir = tmp_path / "backups"
-    create_db_backup(db, backup_dir=bdir, max_backups=2)
-    create_db_backup(db, backup_dir=bdir, max_backups=2)
-    create_db_backup(db, backup_dir=bdir, max_backups=2)
+    create_db_backup(db, backup_dir=bdir)
+    create_db_backup(db, backup_dir=bdir)
+    create_db_backup(db, backup_dir=bdir)
 
-    backs = db.list_backup_records(limit=10)
-    assert len(backs) <= 2  # rotation kept max 2
+    assert len(db.list_backup_records()) == 3
+    assert len(list(bdir.iterdir())) == 3
 
 
 def test_http_read_endpoints_and_commands(client, monkeypatch):

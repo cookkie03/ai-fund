@@ -92,7 +92,8 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         return 0
 
     # Multi-account path: build the supervisor and start every configured account.
-    from config.paths import data_dir
+    from config.paths import backup_dir, data_dir
+    from runtime.backup_loop import BackupLoop
     from runtime.supervisor import Supervisor
     from storage.control import ControlStore
 
@@ -118,6 +119,8 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
         store = ControlStore(dd)
         supervisor = Supervisor(store)
         supervisor.start_all()  # migration + start of configured accounts
+        backups = BackupLoop(dd, backup_dir(dd), supervisor)
+        backups.start()
     except Exception:
         try:
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
@@ -133,6 +136,7 @@ def cmd_run(runtime_factory: Callable[[], Any] | None, args: argparse.Namespace,
 
     def _stop_all() -> None:
         server.should_exit = True
+        backups.stop()
         supervisor.stop_all()
 
     try:
