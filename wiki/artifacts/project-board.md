@@ -43,7 +43,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🔀 **Scegliere la strategia MVP** — trend following hourly, long-only, azioni USA, USD-only, swing trading; indicatori e protocollo di backtest da chiudere → [[strategy/index]]
 - [x] 🔀 **Conviction: cinque livelli** *(deciso 2026-12-21; codice da allineare con #79/#80)* — la wiki ha deciso un enum a 5 livelli (Strong Buy…Strong Sell) che scala il budget di rischio; il codice usa `conviction: float` 0–1 (`tools/schemas.py`) e il sizing non ne dipende. Scegliere e allineare codice o wiki → [[system/investment/position-sizing]] · [[syntheses/feature-gap-2026-12-11]] §8
 - [x] 🔀 **Direzione visiva: `DESIGN.md`, chiaro + scuro** *(deciso 2026-12-21, `PRODUCT.md` corretto)* — `PRODUCT.md` dice tema scuro unico stile Legend; `DESIGN.md`, `docs/design-system/DECISIONS.md` e il codice seguono una banking app chiara (default) + scura. Confermare e aggiornare `PRODUCT.md` → [[syntheses/feature-gap-2026-12-11]] §8
-- [ ] 🔀 **Nome del progetto** — seconda rosa pronta, prima scelta Loomano; blocca #74, #75 e #76 (#73)
+- [ ] 🔀 **Nome e brand** — *in pausa per scelta di Luca (2026-12-22)*; criteri e rose nel decision-log (#73, #74, #75, #76)
 - [ ] 🔀 **Allarme per scossoni di mercato e tassi** — proposta: SPY oltre il 2%, TLT oltre l'1,5% dalla chiusura precedente (#27)
 - [x] 🛠 **SQLite o PostgreSQL** *(deciso 2026-12-22: SQLite)* → `docs/research/sqlite-or-postgresql.md` (#17)
 - [ ] 🔀 **Rivedere prompt e investment state insieme** — convalidare ruoli, fonti, stop e campi obbligatori → [[system/agents/system-prompts]]
