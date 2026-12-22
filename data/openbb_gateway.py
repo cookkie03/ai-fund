@@ -191,6 +191,10 @@ class OpenBBGateway:
                 f"Unable to execute {route_clean!r} with provider {provider!r}: {exc}"
             ) from exc
         except Exception as exc:  # noqa: BLE001 - network/provider errors become explicit errors
+            from openbb_core.provider.utils.errors import EmptyDataError
+
+            if isinstance(exc, EmptyDataError):  # the vendor answered: it has nothing for this request
+                return []
             raise OpenBBGatewayError(
                 f"OpenBB execution failed for {route_clean!r} "
                 f"(provider {provider!r}): {exc}"

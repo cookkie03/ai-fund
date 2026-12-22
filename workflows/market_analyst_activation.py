@@ -1,4 +1,4 @@
-"""When and how the Market Analyst runs: fixed pre-market and macro activations."""
+"""When and how the Market Analyst runs, and its fixed pre-market activation."""
 
 from __future__ import annotations
 
@@ -136,12 +136,12 @@ class MarketAnalystActivationMixin:
     def ensure_fixed_market_analyst_activations(
         self, now: datetime | None = None
     ) -> list[int]:
-        """Generate fixed activations for Market Analyst (pre-market and macro events) (US 16)."""
+        """Schedule the pre-market run of the Market Analyst (US 16); macro events wake it from MacroAlertJob."""
         now_dt = now or self.get_now()
         today = now_dt.date()
         created_ids: list[int] = []
 
-        # 1. Pre-market activation on trading days
+        # Pre-market activation on trading days
         premkt_str = getattr(self.settings.schedule, "premarket_open", "09:00")
         today_premkt = premarket_at(today, premkt_str)
         if now_dt <= today_premkt and today.weekday() < 5:
@@ -173,40 +173,5 @@ class MarketAnalystActivationMixin:
                 data={"type": "pre_market"},
             )
             created_ids.append(tid)
-
-        # 2. Upcoming macro events from econ_calendar
-        now_iso = now_dt.isoformat().replace("+00:00", "Z")
-        econ_rows = self.db.connection.execute(
-            """
-            SELECT event_id, event_name, event_ts FROM econ_calendar
-            WHERE event_ts >= ?
-            ORDER BY event_ts ASC LIMIT 20
-            """,
-            (now_iso,),
-        ).fetchall()
-        for erow in econ_rows:
-            eid = erow["event_id"]
-            ename = erow["event_name"]
-            ets = erow["event_ts"]
-            check_row = self.db.connection.execute(
-                """
-                SELECT id FROM scheduled_tasks
-                WHERE agent = 'market_analyst'
-                  AND source = ?
-                  AND (data_json LIKE ? OR reason LIKE ?)
-                LIMIT 1
-                """,
-                (TaskSource.FIXED_BASE.value, f'%"{eid}"%', f"%{ename}%"),
-            ).fetchone()
-            if not check_row:
-                tid = self.db.enqueue_scheduled_task(
-                    agent="market_analyst",
-                    chat="Macro",
-                    when_ts=ets,
-                    source=TaskSource.FIXED_BASE.value,
-                    reason=f"Calendar macro event: {ename}",
-                    data={"type": "econ_calendar", "event_id": eid, "event_name": ename},
-                )
-                created_ids.append(tid)
 
         return created_ids

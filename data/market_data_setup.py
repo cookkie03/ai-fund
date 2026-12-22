@@ -18,6 +18,7 @@ from data.cache import DataCache, NoVendorError
 from data.contracts import DataVendor
 from data.issuer_siblings import IssuerSiblings
 from data.openbb_gateway import openbb_credentials
+from data.price_window import parse_ts
 from data.symbols import SymbolResolver
 from storage.office_db import OfficeDB
 
@@ -78,7 +79,9 @@ class CacheMarketDataAdapter:
         return self._rows("macro_series", series_id)
 
     def econ_calendar(self, limit: int = 20) -> list[dict[str, Any]]:
-        return self._rows("econ_calendar")[:limit]
+        """The next events, soonest first; the ones already published are left out."""
+        now = self.cache.clock()
+        return [r for r in self._rows("econ_calendar") if parse_ts(r["event_ts"]) >= now][:limit]
 
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("sector_performance")
