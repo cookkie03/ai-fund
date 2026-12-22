@@ -290,3 +290,17 @@ def test_dossier_price_matches_portfolio_for_invested_ticker(tmp_path):
     expected = portfolio.current_price(db.connection, "LLY")
     assert expected is not None
     assert dossier["identity"]["current_price"] == expected
+
+
+def test_tool_calls_without_a_cursor_are_the_latest_ones(tmp_path):
+    db = OfficeDB(tmp_path / "latest.db")
+    rt = Runtime(office=build_test_office(db=db))
+    client = TestClient(create_app(rt))
+    ids = [db.log_tool_call("technical_analyst", "bars", {}, {}) for _ in range(5)]
+
+    def read(**params):
+        return [call["id"] for call in client.get("/v1/read/tool_calls", params=params).json()]
+
+    assert read(limit=2) == ids[-2:]
+    assert read(limit=2, after=ids[0]) == ids[1:3]  # with a cursor: the next ones after it
+    assert [call["id"] for call in rt.read.tool_calls(limit=3)] == ids[-3:]  # the Assistant's read
