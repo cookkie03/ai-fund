@@ -1,7 +1,7 @@
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vite";
+import { defineConfig, type ProxyOptions } from "vite";
 import { assistantFixtures } from "./dev/assistant-fixtures.ts";
 import { newsFixtures } from "./dev/news-fixtures.ts";
 import { officeFixtures } from "./dev/office-fixtures.ts";
@@ -11,6 +11,19 @@ import { tickerFixtures } from "./dev/ticker-fixtures.ts";
 
 // The Runtime has no CORS: the browser reaches it through this same-origin proxy.
 const runtimeUrl = process.env.COCKPIT_RUNTIME_URL ?? "http://127.0.0.1:8766";
+const runtimeProxy: ProxyOptions = {
+  target: runtimeUrl,
+  changeOrigin: false,
+  // SSE: keep the stream open and unbuffered.
+  configure: (proxy) => {
+    proxy.on("proxyRes", (res) => {
+      if (res.headers["content-type"]?.includes("text/event-stream")) {
+        res.headers["cache-control"] = "no-cache";
+        res.headers["x-accel-buffering"] = "no";
+      }
+    });
+  },
+};
 const port = Number(process.env.COCKPIT_PORT ?? 5174);
 
 export default defineConfig(({ mode }) => {
@@ -50,31 +63,12 @@ export default defineConfig(({ mode }) => {
       host: "127.0.0.1",
       port,
       strictPort: true,
-      proxy: {
-        "/v1": {
-          target: runtimeUrl,
-          changeOrigin: false,
-          // SSE: keep the stream open and unbuffered.
-          configure: (proxy) => {
-            proxy.on("proxyRes", (res) => {
-              if (res.headers["content-type"]?.includes("text/event-stream")) {
-                res.headers["cache-control"] = "no-cache";
-                res.headers["x-accel-buffering"] = "no";
-              }
-            });
-          },
-        },
-      },
+      proxy: { "/v1": runtimeProxy, "/acct": runtimeProxy },
     },
     preview: {
       host: "127.0.0.1",
       port,
-      proxy: {
-        "/v1": {
-          target: runtimeUrl,
-          changeOrigin: false,
-        },
-      },
+      proxy: { "/v1": runtimeProxy, "/acct": runtimeProxy },
     },
   };
 });

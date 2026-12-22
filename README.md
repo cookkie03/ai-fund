@@ -51,20 +51,15 @@ uv run ai-fund config check
 
 ## Development
 
+You need [uv](https://docs.astral.sh/uv/) and Node.js 22.19 or later, on Linux, macOS or WSL.
+
 ```bash
 uv sync
-npm ci --ignore-scripts --prefix agents/pi    # Pi runs the agents: needs Node 22.19 or later
-uv run ai-fund config check
-uv run ai-fund run
+uv run python scripts/dev.py --synthetic   # invented data: no broker, no LLM, no keys
+uv run python scripts/dev.py               # the real engine, with your accounts
 ```
 
-For a single-command launch of the backend engine and the frontend cockpit with coordinated logs and clean shutdown on `Ctrl+C`:
-
-```bash
-./scripts/dev.sh
-```
-
-The cockpit is reachable at `http://127.0.0.1:5174` with a transparent proxy to the Runtime.
+The first run also installs the Node packages. One command starts engine and cockpit, marks each line of the logs with `[engine]` or `[cockpit]`, and stops both with `Ctrl+C`. Open <http://127.0.0.1:5174> and choose a password. The two modes keep separate data: `var/synthetic/` and `var/`. If a port is busy, set `AI_FUND_API_PORT` or `COCKPIT_PORT`.
 
 Tests:
 
