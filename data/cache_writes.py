@@ -118,6 +118,24 @@ class CacheWritesMixin:
             fetched_at=now_iso,
         )
 
+    def _drop_moved_earnings(self, symbol: str, dates: list[str], today: str) -> None:
+        """Forget upcoming report dates the vendor no longer gives: the company moved them.
+
+        Only when the answer names an upcoming date: no answer at all never erases the date we know.
+        """
+        if not any(day >= today for day in dates):
+            return
+        marks = ",".join("?" * len(dates))
+        conn = self.db.connection
+        conn.execute(
+            f"DELETE FROM earnings WHERE symbol = ? AND date >= ? AND date NOT IN ({marks})", (symbol, today, *dates)
+        )
+        conn.execute(
+            "DELETE FROM calendar_events WHERE kind = 'earnings' AND ticker = ? "
+            f"AND SUBSTR(ts, 1, 10) >= ? AND SUBSTR(ts, 1, 10) NOT IN ({marks})",
+            (symbol.upper(), today, *dates),
+        )
+
     def _upsert(self, kind: str, key: str | None, raw_data: Any) -> None:
         """Store one vendor answer; rows already in the DB are updated, not duplicated."""
         now_iso = self._now_iso()
@@ -176,6 +194,7 @@ class CacheWritesMixin:
                     (key, date_str, source, now_iso, data_json),
                 )
                 self._store_calendar_event(item, now_iso)
+            self._drop_moved_earnings(str(key), [str(i.get("date") or i["ts"])[:10] for i in items], now_iso[:10])
 
         elif kind == "insider":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]

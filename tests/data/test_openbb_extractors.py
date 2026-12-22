@@ -130,3 +130,11 @@ def test_fred_failure_falls_back_to_keyless() -> None:
     gw = _FredGateway(failing={"economy.fred_series"})
     items = _provider(gw, credentials={"fred_api_key": "k"}).get_macro_series()
     assert _latest(items, "DGS10")["source"] == "openbb:federal_reserve"
+
+
+def test_fx_rates_come_from_the_configured_vendor() -> None:
+    gw = _Gateway()
+    provider = OpenBBProvider(client=object(), clock=lambda: _NOW, fx_provider="fmp")
+    provider._gateway = gw
+    provider.get_macro_series()
+    assert {call[1] for call in gw.calls if call[0] == "currency.price.historical"} == {"fmp"}
