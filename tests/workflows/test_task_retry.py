@@ -145,3 +145,13 @@ def test_a_review_task_survives_a_failed_hand_over_to_a_worker(db, office, monke
 
     assert db.get_scheduled_task(task_id)["status"] == "pending"
     assert db.next_due_ts() == "2026-06-01T11:00:00Z"
+
+
+def test_halt_in_the_middle_of_a_pass_keeps_the_merged_tasks_in_the_queue(db, office, monkeypatch):
+    _enqueue(db, "check the breakout")
+    _enqueue(db, "read the earnings")
+    # The halt arrives after run_once has already found the system running.
+    monkeypatch.setattr(office, "check_db_size", lambda: office.halt.halt())
+
+    assert _run(office) == []
+    assert _statuses(db) == ["pending", "pending"]

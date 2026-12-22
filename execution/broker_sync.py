@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from decimal import Decimal
 from typing import Any
 
 from storage.office_db import utc_now_iso
@@ -109,6 +110,9 @@ class BrokerSyncMixin:
             with self.db.transaction():
                 if new_status and new_status != local_order["status"]:
                     self.db.update_order_status(order_id, status=new_status)
+                    if new_status in ("cancelled", "expired"):
+                        filled = Decimal(str(_get_val("filled_qty") or 0))
+                        self._record_unfilled_end(dict(local_order), filled, _get_val("filled_avg_price"), ts_str)
                 self.db.insert_order_event(
                     order_id,
                     event_str,
@@ -207,10 +211,21 @@ class BrokerSyncMixin:
                     )
 
     def sync_broker_orders(self) -> list[int]:
+        """Align local orders and open trades with the broker; return the ids of the orders that changed."""
+        changed = self._sync_order_statuses()
+        self._finish_sells_of_closed_trades()
+        self._close_trades_without_position()
+        return changed
+
+    def _sync_order_statuses(self) -> list[int]:
         """Align local orders still marked submitted with the broker's current state.
 
+        While the system is halted, it first cancels the orders still working.
         Returns the ids of orders whose status changed.
         """
+        if self.halt.cancels_orders():
+            self._cancel_working_orders()
+
         rows = self.db.connection.execute(
             "SELECT id, status, broker_order_id, client_order_id, ticker, side FROM orders "
             "WHERE status IN ('submitted', 'submitting') "
@@ -316,13 +331,17 @@ class BrokerSyncMixin:
                         "symbol": row["ticker"],
                         "side": row["side"],
                         "status": new_status,
+                        "filled_qty": getattr(broker_order, "filled_quantity", None)
+                        or getattr(broker_order, "filled_qty", None),
+                        "filled_avg_price": fill_price,
                     },
                 }
                 self.apply_broker_update(update)
 
-        self._finish_sells_of_closed_trades()
+        return changed
 
-        # 2. Check open trades: if a trade is open in DB, but no position exists at broker, close trade!
+    def _close_trades_without_position(self) -> None:
+        """Close the open trades whose position no longer exists at the broker."""
         reader = (
             self.broker_reader
             or getattr(self.broker, "broker_reader", None)
@@ -333,11 +352,11 @@ class BrokerSyncMixin:
                 positions = reader.get_positions()
             except Exception as exc:
                 logger.warning("Error reading broker positions during sync: %s", exc)
-                return changed
+                return
 
             if positions is None:
                 logger.warning("Broker reader returned None for positions; skipping trade reconciliation")
-                return changed
+                return
 
             pos_symbols: set[str] = set()
             for p in positions:
@@ -372,29 +391,6 @@ class BrokerSyncMixin:
                         ticker=ticker,
                     )
 
-        return changed
-
-    def _finish_sells_of_closed_trades(self) -> None:
-        """Give a final status to PM sells (a moved take profit) once their trade is closed."""
-        sells = self.db.connection.execute(
-            "SELECT id, ticker, created_ts FROM orders WHERE status = 'submitted' "
-            "AND id IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')"
-        ).fetchall()
-        for sell in sells:
-            trade = self.db.connection.execute(
-                # The trade that was open when the sell was created, not a newer one. julianday
-                # because the broker and the office write times in different formats.
-                "SELECT closed_ts, exit_reason FROM trades WHERE ticker = ? "
-                "AND julianday(opened_ts) <= julianday(?) ORDER BY id DESC LIMIT 1",
-                (sell["ticker"], sell["created_ts"]),
-            ).fetchone()
-            if trade is None or trade["closed_ts"] is None:
-                continue
-            status = "filled" if trade["exit_reason"] == "tp" else "cancelled"
-            with self.db.transaction():
-                self.db.update_order_status(sell["id"], status=status)
-                self.db.insert_order_event(sell["id"], status, {"exit_reason": trade["exit_reason"]})
-
     def _find_exit_fill_for_trade(self, trade: Any) -> tuple[float | None, str, str | None]:
         """Try to reconstruct real exit fill from broker orders (legs / closed orders).
 
@@ -422,23 +418,3 @@ class BrokerSyncMixin:
             except Exception as exc:
                 logger.debug("Error checking parent order legs for trade %s: %s", trade["id"], exc)
         return None, "reconciled_unknown", None
-
-    def _find_open_bracket_order_id(self, ticker: str) -> str | None:
-        """Find the broker order ID of the active bracket order for a ticker."""
-        row = self.db.connection.execute(
-            """
-            SELECT broker_order_id FROM orders
-            WHERE ticker = ? AND side = 'buy' AND broker_order_id IS NOT NULL
-              AND status IN ('submitted', 'open', 'filled')
-            ORDER BY id DESC LIMIT 1
-            """,
-            (ticker.upper(),),
-        ).fetchone()
-        if row and row["broker_order_id"]:
-            return str(row["broker_order_id"])
-
-        open_orders = self.broker.get_open_orders(ticker.upper())
-        if open_orders:
-            first = open_orders[0]
-            return str(getattr(first, "broker_order_id", getattr(first, "id", "")))
-        return None

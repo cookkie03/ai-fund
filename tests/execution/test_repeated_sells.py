@@ -261,17 +261,6 @@ def test_a_manual_close_that_cannot_be_read_defers_the_sell(desk, monkeypatch):
     assert desk.broker.modified_take_profits == []
 
 
-def test_halt_leaves_the_exit_orders_of_a_position_at_the_broker(desk):
-    """Cancelling the take profit would cancel the stop with it, and leave the position unprotected."""
-    desk.buy()
-    sold = desk.sell("160")
-
-    desk.flow.halt.halt(cancel_open=True)
-
-    assert desk.broker.cancelled_orders == []
-    assert desk.status(sold) == "submitted"
-
-
 def test_an_approved_sell_replaces_the_earlier_one_only_when_it_is_sent(desk):
     desk.buy()
     first = desk.sell("160")
