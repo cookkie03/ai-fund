@@ -54,14 +54,14 @@ docker compose -f compose.engine.yaml logs -f engine
 docker compose -f compose.engine.yaml exec engine uv run ai-fund cycles list
 ```
 
-Data and SQLite database persist in the `trading-agent-data` named volume (`/app/data/trading-agent.db`).
+Data and SQLite database persist in the `trading-agent-data` named volume (`/data/trading-agent.db`).
 
 ## 3. Configuration Files
 
 - `.env`: Holds secrets, API keys, and endpoint variables:
   - `LLM_API_KEY`: LLM API key
   - `ALPACA_API_KEY` & `ALPACA_SECRET_KEY`: Broker paper credentials
-  - `AI_FUND_DB` (legacy `TRADING_AGENT_DB` still read): Custom SQLite database path (default: `data/trading-agent.db`)
+  - `AI_FUND_DB`: Custom SQLite database path (default: `<repository>/var/ai-fund.db`, or `<repository>/data/trading-agent.db` when that file already exists)
 - `config/office.toml`: Engine parameters, agent reasoning effort levels (`low`, `medium`, `high`), Risk Gate limits, budgets, schedule, and retention rules.
 
 Verify configuration validity at any time:

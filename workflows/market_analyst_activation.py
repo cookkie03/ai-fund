@@ -6,6 +6,7 @@ import logging
 from datetime import datetime
 
 from agents.backend import AgentSpec, ChatMessage, OutgoingMessage, StepResult
+from config.office_settings import resolve_agent_llm
 from scheduling.tasks import (
     ScheduledTask,
     TaskSource,
@@ -67,11 +68,12 @@ class MarketAnalystActivationMixin:
                 for m in msgs
             ]
 
+            model, endpoint = resolve_agent_llm(self.settings, "market_analyst", self.llm_env)
             spec = AgentSpec(
                 name="market_analyst",
                 role="market_analyst",
-                model=self.settings.get_agent("market_analyst").model,
-                endpoint=self.settings.get_agent("market_analyst").endpoint,
+                model=model,
+                endpoint=endpoint,
                 effort=self.settings.get_agent("market_analyst").effort,
             )
 

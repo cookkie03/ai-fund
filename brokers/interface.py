@@ -5,7 +5,13 @@ from typing import Protocol
 from .models import Account, Order, OrderQuery, Position
 
 
+# Q (Luca): why are there only "get" methods here and none to send orders?
+# A: on purpose. Whoever receives a Broker can look at the account but cannot trade. Sending, changing
+#    and cancelling orders is a separate contract, BracketBroker (execution/order_types.py), given only
+#    to the order flow (after the Risk Gate) and to the trade manager that moves the stops.
 class Broker(Protocol):
+    """What the program can read from any broker account."""
+
     def get_account(self) -> Account:
         """Returns the normalized account.
 
@@ -30,4 +36,3 @@ class Broker(Protocol):
         empty sequence.
         """
         ...
-# Perché qui ci sono solo delle istruzioni get e non delle istruzioni per mandare, per esempio gli ordini? Non so, magari mi sto prendendo il senso di questo file. 

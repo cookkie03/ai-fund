@@ -13,11 +13,14 @@ from config.env import env_value
 logger = logging.getLogger(__name__)
 
 
-# Local data (outside the image). ./data is also the Python ``data`` package, so new
-# installs keep their files in ./var; an install that already has data in ./data keeps it there.
-# i local data vivono quindi sulla cartella utente del pc oppure sulla root di questo progetto? se vengono messi in locale sul pc e non in locale sul path della repository, usa i path della repo, se non si capisce abbastanza bene chiedimi validazione prima di agire
-LOCAL_DATA_DIR = Path("./var")
-LEGACY_LOCAL_DATA_DIR = Path("./data")
+# Q (Luca): does local data live in my user folder or inside this repository?
+# A: inside the repository, in <repository>/var (ignored by Git), whatever folder you start the command
+#    from. An install that already has data in <repository>/data keeps it there: that folder is also
+#    the Python ``data`` package, which is why new installs use ``var``. In the Docker image
+#    AI_FUND_DATA_DIR points to the /data volume instead.
+REPOSITORY_DIR = Path(__file__).resolve().parent.parent
+LOCAL_DATA_DIR = REPOSITORY_DIR / "var"
+LEGACY_LOCAL_DATA_DIR = REPOSITORY_DIR / "data"
 DB_FILE = "ai-fund.db"
 LEGACY_DB_FILE = "trading-agent.db"
 
@@ -28,8 +31,8 @@ def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
     """Return the data directory.
 
     ``AI_FUND_DATA_DIR`` wins (``/data`` in the image). Otherwise local development uses
-    ``./var``, or ``./data`` when it already holds a control or office database from
-    before the move. ``AI_FUND_DB`` may override the database *file* path (see
+    ``<repository>/var``, or ``<repository>/data`` when it already holds a control or office
+    database from before the move. ``AI_FUND_DB`` may override the database *file* path (see
     ``resolve_db_path``); it does not change the data directory.
 
     If ``env`` is a ``Path`` it is returned directly (used by tests and by
@@ -45,7 +48,10 @@ def data_dir(env: Mapping[str, str] | None | Path = None) -> Path:
     if any((LEGACY_LOCAL_DATA_DIR / name).is_file() for name in ("control.db", LEGACY_DB_FILE)):
         if not _warned:
             _warned = True
-            logger.warning("Local data found in ./data: still using it; move it to ./var to follow the new layout")
+            logger.warning(
+                "Local data found in %s: still using it; move it to %s to follow the new layout",
+                LEGACY_LOCAL_DATA_DIR, LOCAL_DATA_DIR,
+            )
         return LEGACY_LOCAL_DATA_DIR
     return LOCAL_DATA_DIR
 
@@ -58,6 +64,7 @@ def resolve_data_dir(path: Path | str | None = None) -> Path:
 
 
 def control_db_path(env: Mapping[str, str] | None | Path = None) -> Path:
+    """The database shared by all accounts: users, account list and encrypted keys."""
     return data_dir(env) / "control.db"
 
 

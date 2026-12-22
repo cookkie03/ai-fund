@@ -6,7 +6,7 @@ import concurrent.futures
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from concurrent.futures import Future
 from datetime import UTC, date, datetime
 from typing import Any
@@ -50,7 +50,9 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
         registry: RegistryWriter | None = None,
         sleep_fn: Callable[[float], None] = time.sleep,
         event_log: Any = None,
+        llm_env: Mapping[str, str] | None = None,
     ) -> None:
+        self.llm_env = llm_env  # where the account's default LLM model and endpoint are read
         self.db = db
         self.backend = backend
         self.env_factory = env_factory
@@ -286,6 +288,7 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
                 cycle_id=cycle_id,
                 sleep_fn=self.sleep_fn,
                 event_log=self.event_log,
+                llm_env=self.llm_env,
             )
             return runner.run()
         except Exception:

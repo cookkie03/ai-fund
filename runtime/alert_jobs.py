@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from analysis.indicators import average_true_range
+from config.defaults import BAR_TIMEFRAMES
 from config.office_settings import OfficeSettings
 from runtime.jobs import Job, get_last_run, record_job_run
 from scheduling.tasks import TaskSource
@@ -19,15 +20,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 _WEEKEND = (5, 6)
-
-_BAR_INTERVALS: dict[str, timedelta] = {
-    "1m": timedelta(minutes=1),
-    "5m": timedelta(minutes=5),
-    "15m": timedelta(minutes=15),
-    "1h": timedelta(hours=1),
-    "1d": timedelta(days=1),
-}
-
 
 
 class PriceAlertJob(Job):
@@ -241,7 +233,7 @@ def _market_hours_open(now: datetime, settings: OfficeSettings) -> bool:
 
 
 def _bar_interval(bar_timeframe: str) -> timedelta:
-    return _BAR_INTERVALS.get(bar_timeframe, timedelta(hours=1))
+    return BAR_TIMEFRAMES[bar_timeframe]
 
 
 def _bar_time(bar: dict[str, Any]) -> str:

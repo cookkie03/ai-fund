@@ -51,7 +51,11 @@ def default_agents() -> dict[str, AgentConfig]:
 
 
 class RiskGateLimits(BaseModel):
-    """Risk Gate hard limits from MVP spec."""
+    """Starting values of the Risk Gate limits.
+
+    The user changes them from the cockpit (Portfolio, risk limits); saved values live in the DB
+    and win over these (``execution/risk_limits.py``).
+    """
 
     max_risk_per_trade_fraction: float = 0.01  # <= 1% equity
     max_position_fraction: float = 0.10  # <= 10% equity
@@ -59,18 +63,19 @@ class RiskGateLimits(BaseModel):
     max_open_positions: int = 30  # <= 30 positions
     min_cash_reserve_fraction: float = 0.05  # >= 5% cash reserve
     min_risk_reward_ratio: float = 1.5  # R:R >= 1.5
-    earnings_embargo_days: int = 2  # no new entry within 2 trading days of earnings
-    # questo embargo variable, va messa di default a 0, poi l'utente sceglie se attivarlo, cosi come tutti gli altri valori, che devono essere parametrizzabili dall'utente
+    earnings_embargo_days: int = 0  # no new entry within N trading days of earnings; 0 = off
 
 
 class ScheduleHours(BaseModel):
-    """Trading schedule and market session hours."""
+    """Session hours of the one market supported today (US), editable from the cockpit.
+
+    Several markets open at different hours are issue #84.
+    """
 
     market_open: str = "09:30"
     market_close: str = "16:00"
     premarket_open: str = "09:00"
     timezone: str = "America/New_York"
-    # come dicevo da qualche altra parte, di questa cosa va creata una issue che dica di parametrizzare i valori e possibilmente anche fetcharli dall'esterno a seconda del provider come valori estratti dai resolver/parser (non so come si chiamano), permettendo anche la compresenza di piu mercati oltre a quello US, di cosneguenza la presenza di piu orari di apertura e chiusurea contemporaneamente
 
 
 class BudgetsConfig(BaseModel):
@@ -130,7 +135,9 @@ class DataConfig(BaseModel):
 
 
 class MarketConfig(BaseModel):
-    bar_timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "1h" # ne aggiungiamo di piu, mettiamo anche week, anni, ytd, ecc.. in vari tagli
+    """How prices are read by default: one bar per ``bar_timeframe`` (sizes in ``BAR_TIMEFRAMES``)."""
+
+    bar_timeframe: Literal["1m", "5m", "15m", "30m", "1h", "1d", "1w"] = "1h"
 
 
 class PriceAlertConfig(BaseModel):
@@ -233,27 +240,17 @@ class OfficeSettings(BaseModel):
         return env_map.get(cfg.api_key_env)
 
 
-def load_office_settings(
-    path: str | Path = "config/office.toml",
-    env: Mapping[str, str] | None = None,
-) -> OfficeSettings:
+def load_office_settings(path: str | Path = "config/office.toml") -> OfficeSettings:
     """Load and validate office settings from a TOML file.
 
-    ``env`` defaults to ``os.environ``; an account-scoped env mapping can be
-    passed so each account sees its own LLM endpoint (no cross-account leak).
+    An agent whose model is "default" keeps that word here, so the cockpit shows what was chosen;
+    ``resolve_llm`` turns it into the account's model when the agent is called.
     """
     p = Path(path)
     if not p.is_file():
         raise FileNotFoundError(f"Office settings file not found: {p}")
     data = tomllib.loads(p.read_text(encoding="utf-8"))
-    settings = OfficeSettings.model_validate(data)
-    env_map = os.environ if env is None else env
-    # Agents keep their configured model/endpoint ("default" or empty included):
-    # resolve_agent_llm() maps Default to the account default endpoint
-    # (LLM_MODEL / LLM_BASE_URL) when the office is built, so the settings
-    # still show what was chosen and a default switch reaches every Default agent.
-    del env_map
-    return settings
+    return OfficeSettings.model_validate(data)
 
 
 def resolve_agent_llm(
@@ -261,7 +258,12 @@ def resolve_agent_llm(
     agent_name: str,
     env: Mapping[str, str] | None = None,
 ) -> tuple[str, str]:
-    """Resolve an agent's LLM model and endpoint.
+    """The model and endpoint a configured agent really uses, by name (see ``resolve_llm``)."""
+    return resolve_llm(settings.get_agent(agent_name), env)
+
+
+def resolve_llm(cfg: AgentConfig, env: Mapping[str, str] | None = None) -> tuple[str, str]:
+    """The model and endpoint an agent really uses.
 
     ``model`` equal to ``"default"`` (case-insensitive) or empty means: use the
     account default endpoint's model (``LLM_MODEL`` from ``env``). ``endpoint``
@@ -276,8 +278,6 @@ def resolve_agent_llm(
     Returns ``(resolved_model, resolved_endpoint)``.
     """
     env_map = os.environ if env is None else env
-    cfg = settings.get_agent(agent_name)
-
     default_model = env_map.get("LLM_MODEL", "").strip()
     default_base_url = env_map.get("LLM_BASE_URL", "").strip()
 

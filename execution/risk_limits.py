@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
@@ -72,7 +73,7 @@ RULE_METADATA: dict[str, dict[str, Any]] = {
     },
     "rule.earnings_embargo.enabled": {
         "label": "Earnings embargo",
-        "description": "Blocks new buys in the trading days before an earnings release.",
+        "description": "Blocks new buys in the trading days before an earnings release. 0 days turns it off.",
         "thresholds": ["earnings_embargo_days"],
         "locked": False,
     },
@@ -289,6 +290,15 @@ class RiskLimitsStore:
                 }
             )
         return out
+
+
+def next_earnings_date(db: OfficeDB, ticker: str, today: date) -> date | None:
+    """The first known earnings date from today on, read from the DB; None when none is known."""
+    row = db.connection.execute(
+        "SELECT MIN(SUBSTR(date, 1, 10)) FROM earnings WHERE UPPER(symbol) = ? AND SUBSTR(date, 1, 10) >= ?",
+        (ticker.upper(), today.isoformat()),
+    ).fetchone()
+    return date.fromisoformat(row[0]) if row[0] else None
 
 
 def gate_limits_from(limits: dict[str, float | int]) -> RiskGateLimits:

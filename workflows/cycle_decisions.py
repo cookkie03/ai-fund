@@ -10,7 +10,7 @@ from typing import Any
 from execution.order_draft import OrderDraft
 from execution.order_types import Outcome
 from execution.risk_gate import RiskGateContext
-from execution.risk_limits import active_gate_enabled, active_gate_limits
+from execution.risk_limits import active_gate_enabled, active_gate_limits, next_earnings_date
 from scheduling.tasks import (
     TaskSource,
     add_trading_days,
@@ -202,6 +202,7 @@ class CycleDecisionsMixin:
             limits=limits,
             enabled=enabled,
             today=self.get_now().date(),
+            next_earnings_date=next_earnings_date(self.db, self.ticker, self.get_now().date()),
         )
 
         return self.order_flow.process_accepted_order(

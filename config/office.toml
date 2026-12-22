@@ -21,7 +21,7 @@ scheduled_task_min_days = 1
 scheduled_task_max_days = 60
 
 # ------------------------------------------------------------------------------
-# Chart default timeframe (1m, 5m, 15m, 1h, 1d)
+# Chart default timeframe (1m, 5m, 15m, 30m, 1h, 1d, 1w)
 [market]
 bar_timeframe = "1h"
 
@@ -51,7 +51,7 @@ max_sector_fraction = 0.30                  # Maximum exposure per sector <= 30%
 max_open_positions = 30                     # Maximum 30 open positions at the same time
 min_cash_reserve_fraction = 0.05            # Minimum cash reserve >= 5%
 min_risk_reward_ratio = 1.5                 # Minimum R:R ratio >= 1.5
-earnings_embargo_days = 2                   # No new entry within 2 trading days of earnings
+earnings_embargo_days = 0                   # No new entry within N trading days of earnings; 0 = off
 
 # ------------------------------------------------------------------------------
 # Data and log retention policies (days)

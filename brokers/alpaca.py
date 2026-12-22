@@ -23,8 +23,13 @@ from requests.exceptions import JSONDecodeError, RequestException
 from .models import Account, BrokerError, ErrorKind, Order, OrderQuery, Position
 
 
-def _sdk_base_url(trading_url: str) -> str:
-    return trading_url.rstrip("/").removesuffix("/v2")
+def alpaca_client(api_key: str, secret_key: str, trading_url: str) -> TradingClient:
+    """The Alpaca SDK client for one account; a call that gets no answer fails instead of hanging."""
+    # The SDK adds /v2 to the address by itself.
+    client = TradingClient(api_key, secret_key, url_override=trading_url.rstrip("/").removesuffix("/v2"))
+    # alpaca-py has no public timeout option: this private detail stays inside the adapter.
+    client._session.mount("https://", _ReadTimeoutAdapter())
+    return client
 
 
 def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, Any]:
@@ -33,7 +38,10 @@ def get_alpaca_credentials(env: Mapping[str, str] | None = None) -> dict[str, An
     It assumes nothing about the account type: the endpoint configured via
     ``ALPACA_TRADING_URL`` identifies the account to operate on.
     """
-    # Ma questa funzione non doveva prendere le chiavi dal database, nel senso che teoricamente questa codebase dovrebbe funzionare senza alcun file, senza alcun file di configurazione, dovrebbe essere semplicemente un one-command deploy per gli utenti finali che poi fanno tutto da UI browser. Quindi mi chiedo, è ancora utile questa funzione? Se sì, perché? Perché a me sembra che prenda l'env come file, però magari mi sbaglio perché lo prende come funzione qui, ma non so cosa poi sia env. all'interno di poi tutto il resto del codice. 
+    # Q (Luca): should the keys not come from the database? Is this function still useful?
+    # A: they do come from the database. storage/account_env.py reads the keys of the account you set up
+    #    in the browser, decrypts them and puts them in this ``env`` dictionary. No file is needed; the
+    #    process environment is only the fallback for commands run by hand.
     env_map = os.environ if env is None else env
     api_key = env_map.get("ALPACA_API_KEY") or env_map.get("APCA_API_KEY_ID") or ""
     secret_key = env_map.get("ALPACA_SECRET_KEY") or env_map.get("APCA_API_SECRET_KEY") or ""
@@ -73,15 +81,7 @@ class AlpacaBroker:
             raise ValueError("Both Alpaca credentials are required")
         if not trading_url or not trading_url.strip():
             raise ValueError("Alpaca trading URL is required")
-        client = TradingClient(
-            api_key,
-            secret_key,
-            url_override=_sdk_base_url(trading_url),
-        )
-        # alpaca-py exposes no public timeout: the private coupling stays
-        # confined to the adapter instead of contaminating the Broker contract.
-        client._session.mount("https://", _ReadTimeoutAdapter())
-        return cls(client)
+        return cls(alpaca_client(api_key, secret_key, trading_url))
 
     @classmethod
     def from_env(cls) -> "AlpacaBroker":
@@ -97,6 +97,7 @@ class AlpacaBroker:
         )
 
     def get_account(self) -> Account:
+        """The account balances, translated from Alpaca's answer."""
         with _translate_errors():
             account = cast(TradeAccount, self._client.get_account())
             return Account(
@@ -110,6 +111,7 @@ class AlpacaBroker:
             )
 
     def get_positions(self) -> tuple[Position, ...]:
+        """The open positions, translated from Alpaca's answer."""
         with _translate_errors():
             positions = cast(list[AlpacaPosition], self._client.get_all_positions())
             return tuple(
@@ -158,6 +160,7 @@ class _ReadTimeoutAdapter(HTTPAdapter):
 
 
 def _order(order: AlpacaOrder) -> Order:
+    """Translates one Alpaca order, with its stop and take-profit legs, into the project's Order."""
     return Order(
         id=str(order.id),
         client_order_id=order.client_order_id,
@@ -176,18 +179,26 @@ def _order(order: AlpacaOrder) -> Order:
         filled_at=_utc(order.filled_at),
         legs=tuple(_order(leg) for leg in order.legs or ()),
     )
-# Allora, leggendo queste funzioni non ho capito un cazzo, nel senso che fino a qui mi sembra quasi che il so come dire, il connettore Alpaca che si rifà al contratto standardizzato del programma nostro. In realtà non serve un cazzo, cioè quello che mi chiedo è, è questo un overhead? Mi piacerebbe poi che tu prendessi una di queste funzioni, la più rappresentativa, e me la spiegassi passo per passo. In tutte le sue istruzioni interessanti per capire per far capire anche a me a cosa serve. 
+
+
+# Q (Luca): is this adapter only overhead?
+# A: no. It is the one place that knows how Alpaca writes an order. Alpaca sends quantities as text and
+#    its own types; here they become exact Decimal numbers, UTC times and our Order, so the code that
+#    receives them does not need to know Alpaca. A second broker gets its own file like this one.
+#    _order explained line by line: wiki/artifacts/audit-codice/config-brokers-analysis.md
 
 T = TypeVar("T")
 
 
 def _required(value: T | None) -> T:
+    """The value, or an error when Alpaca left out a field we cannot do without."""
     if value is None:
         raise ValueError("Missing required broker field")
     return value
 
 
 def _decimal(value: str | float | None) -> Decimal:
+    """An exact amount: ``_decimal("10.50")`` is ``Decimal("10.50")``."""
     result = Decimal(str(_required(value)))
     if not result.is_finite():
         raise ValueError("Non-finite broker amount")
@@ -195,10 +206,12 @@ def _decimal(value: str | float | None) -> Decimal:
 
 
 def _optional_decimal(value: str | float | None) -> Decimal | None:
+    """Like ``_decimal``, for fields that may be missing (a market order has no limit price)."""
     return None if value is None else _decimal(value)
 
 
 def _utc(value: datetime | None) -> datetime | None:
+    """The same instant in UTC; a time without a timezone is refused because it is ambiguous."""
     if value is None:
         return None
     if value.tzinfo is None or value.utcoffset() is None:
@@ -208,6 +221,7 @@ def _utc(value: datetime | None) -> datetime | None:
 
 @contextmanager
 def _translate_errors() -> Iterator[None]:
+    """Turns any Alpaca or network error raised inside ``with`` into a BrokerError."""
     try:
         yield
     except APIError as exc:

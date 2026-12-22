@@ -11,8 +11,10 @@ import dataclasses
 import json
 import logging
 from collections.abc import Callable, Iterable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
+
+from config.defaults import BAR_TIMEFRAMES
 
 from .adaptive import AdaptiveScheduler
 from .cache import DataCache
@@ -55,16 +57,8 @@ def adapt_market_data_provider(provider: MarketDataProtocol) -> Callable[..., An
         if end is None:
             end = now
         if start is None:
-            # Default to 30 days of history for pre-fetch
-            start = end - (
-                kwargs.get("delta")
-                if "delta" in kwargs
-                else datetime.resolution * 0
-                + (
-                    datetime.fromtimestamp(end.timestamp() - 30 * 86400, tz=UTC)
-                    - datetime.fromtimestamp(0, tz=UTC)
-                )
-            )
+            # At least 30 days, and about 100 bars when one bar lasts a day or a week.
+            start = end - kwargs.get("delta", max(timedelta(days=30), 100 * BAR_TIMEFRAMES[interval]))
         return provider.get_ohlcv_history(symbol=symbol, start=start, end=end, interval=interval)
 
     return fetcher

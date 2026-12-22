@@ -31,8 +31,8 @@ import { instrumentPath, PATH } from "@/app/routes"
 
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? "—" : `${(f * 100).toFixed(d)}%`)
 const DAY = 86_400_000
-const SPAN: Record<Period, number> = { "1D": DAY, "1W": 7 * DAY, "1M": 30 * DAY, "3M": 91 * DAY, YTD: 0, "1Y": 365 * DAY, ALL: Infinity }
-const SINCE: Record<Period, string> = { "1D": "today", "1W": "this week", "1M": "this month", "3M": "in 3 months", YTD: "this year", "1Y": "in a year", ALL: "since inception" }
+const SPAN: Record<Period, number> = { "1D": DAY, "1W": 7 * DAY, "1M": 30 * DAY, "3M": 91 * DAY, "6M": 182 * DAY, YTD: 0, "1Y": 365 * DAY, "5Y": 1826 * DAY, ALL: Infinity }
+const SINCE: Record<Period, string> = { "1D": "today", "1W": "this week", "1M": "this month", "3M": "in 3 months", "6M": "in 6 months", YTD: "this year", "1Y": "in a year", "5Y": "in 5 years", ALL: "since inception" }
 
 const LIMIT_LABEL: Record<LimitName, string> = {
   max_risk_per_trade_fraction: "Risk per trade",

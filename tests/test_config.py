@@ -6,9 +6,9 @@ from config.settings import Settings
 
 def test_settings_use_safe_local_defaults(monkeypatch):
     for name in (
-        "TRADING_AGENT_DB",
-        "TRADING_AGENT_HOST",
-        "TRADING_AGENT_PORT",
+        "AI_FUND_DB",
+        "AI_FUND_API_HOST",
+        "AI_FUND_API_PORT",
         "ALPACA_API_KEY",
         "ALPACA_SECRET_KEY",
     ):
@@ -17,26 +17,26 @@ def test_settings_use_safe_local_defaults(monkeypatch):
 
     settings = Settings(_env_file=None)
 
-    assert settings.database_path == "data/trading-agent.db"
-    assert settings.dashboard_host == "localhost"
-    assert settings.dashboard_port == 8000
+    assert settings.ai_fund_db is None
+    assert settings.ai_fund_api_host == "0.0.0.0"
+    assert settings.ai_fund_api_port == 8765
     assert settings.alpaca_api_key is None
     assert settings.alpaca_secret_key is None
 
 
 def test_settings_parse_runtime_environment(monkeypatch):
-    monkeypatch.setenv("TRADING_AGENT_DB", "/tmp/trading-agent.db")
-    monkeypatch.setenv("TRADING_AGENT_HOST", "[IP_REDACTED]")
-    monkeypatch.setenv("TRADING_AGENT_PORT", "8123")
+    monkeypatch.setenv("AI_FUND_DB", "/tmp/trading-agent.db")
+    monkeypatch.setenv("AI_FUND_API_HOST", "[IP_REDACTED]")
+    monkeypatch.setenv("AI_FUND_API_PORT", "8123")
     monkeypatch.setenv("ALPACA_API_KEY", "key")
     monkeypatch.setenv("ALPACA_SECRET_KEY", "secret")
     monkeypatch.setenv("ALPACA_TRADING_URL", "https://api.alpaca.markets/v2")
 
     settings = Settings(_env_file=None)
 
-    assert settings.database_path == "/tmp/trading-agent.db"
-    assert settings.dashboard_host == "[IP_REDACTED]"
-    assert settings.dashboard_port == 8123
+    assert settings.ai_fund_db == "/tmp/trading-agent.db"
+    assert settings.ai_fund_api_host == "[IP_REDACTED]"
+    assert settings.ai_fund_api_port == 8123
     assert settings.alpaca_api_key.get_secret_value() == "key"
     assert settings.alpaca_secret_key.get_secret_value() == "secret"
 

@@ -92,7 +92,7 @@ class RiskGateLimits:
     max_open_positions: int = 30
     min_cash_reserve: Decimal = Decimal("0.05")  # 5% equity
     min_risk_reward: Decimal = Decimal("1.5")
-    earnings_blackout_trading_days: int = 2
+    earnings_blackout_trading_days: int = 0  # 0 = off
 
 
 @dataclass(frozen=True)
@@ -171,10 +171,12 @@ def guard_no_short(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
 
 
 def guard_earnings_date(order: GateOrder, ctx: RiskGateContext) -> GuardResult:
-    """No new entry within earnings_blackout_trading_days (default 2) of an earnings date."""
+    """No new entry within earnings_blackout_trading_days of an earnings date; 0 (default) turns it off."""
     off = _disabled_if_off(ctx, "rule.earnings_embargo.enabled")
     if off is not None:
         return off
+    if ctx.limits.earnings_blackout_trading_days <= 0:
+        return GuardResult(ok=True)
     if order.side == "buy" and ctx.next_earnings_date is not None:
         days = ctx.trading_days_between(ctx.today, ctx.next_earnings_date)
         if 0 <= days <= ctx.limits.earnings_blackout_trading_days:

@@ -160,7 +160,7 @@ def test_performance_no_data_all_null_without_error(client):
 
 
 def test_performance_unknown_period_is_422(client):
-    assert client.get("/v1/read/performance", params={"period": "5Y"}).status_code == 422
+    assert client.get("/v1/read/performance", params={"period": "7Y"}).status_code == 422
 
 
 def test_attribution_sums_to_total_pnl(client):

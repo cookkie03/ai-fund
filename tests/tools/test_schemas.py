@@ -3,11 +3,12 @@
 import pytest
 from pydantic import ValidationError
 
+from config.defaults import BAR_TIMEFRAMES
 from tools.schemas import OHLCVInput
 
 
 def test_ohlcv_interval_accepts_canonical_values():
-    for interval in ("1m", "5m", "15m", "1h", "1d", "1w"):
+    for interval in BAR_TIMEFRAMES:
         assert OHLCVInput(ticker="AAPL", interval=interval).interval == interval
 
 

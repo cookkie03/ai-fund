@@ -33,7 +33,7 @@ Six pages, one design system. The "wildcard colleague" idea runs through all of 
 
 Cross-cutting:
 - Input from Luca (messages, news, drawings, watchlist edits) is weighed by agents like a senior colleague's view: they may disagree and say why; the Risk Gate stays sovereign.
-- Deterministic Risk Gate visible wherever orders appear (1% trade risk, 10% position, 30% sector, 30 positions, 5% cash reserve, R:R >= 1.5, 2-day earnings embargo).
+- Deterministic Risk Gate visible wherever orders appear (1% trade risk, 10% position, 30% sector, 30 positions, 5% cash reserve, R:R >= 1.5, optional earnings embargo, off by default).
 - Inbox of alerts and events (including approvals for manual accounts), reachable from every page.
 - Broker accounts: one or more selectable accounts (one Runtime each), active account always visible; no paper/live mode in the UI.
 - Explicit states: data freshness, Runtime and broker stream connectivity, halt, empty, loading, error. Zero mock data in production surfaces.

@@ -110,12 +110,19 @@ class PmContextMixin:
 
         return base_prompt + "\n\n" + "\n".join(extras)
 
-    def build_risk_gate_context(self) -> Any:
-        """Build fresh RiskGateContext from current broker account, positions, and limits."""
+    def build_risk_gate_context(self, ticker: str | None = None) -> Any:
+        """Build fresh RiskGateContext from current broker account, positions, and limits.
+
+        ``ticker`` is needed for a buy: without it the earnings embargo cannot be checked.
+        """
         from decimal import Decimal
 
         from execution.risk_gate import RiskGateContext
-        from execution.risk_limits import active_gate_enabled, active_gate_limits
+        from execution.risk_limits import (
+            active_gate_enabled,
+            active_gate_limits,
+            next_earnings_date,
+        )
 
         env = self.get_env()
         reader = getattr(self, "broker_reader", None) or getattr(env, "broker_reader", None)
@@ -166,4 +173,5 @@ class PmContextMixin:
             limits=limits,
             enabled=enabled,
             today=self.get_now().date(),
+            next_earnings_date=next_earnings_date(self.db, ticker, self.get_now().date()) if ticker else None,
         )

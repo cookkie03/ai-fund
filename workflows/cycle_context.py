@@ -11,7 +11,7 @@ from agents.backend import (
     ChatMessage,
     StepResult,
 )
-from config.defaults import DEFAULT_LLM_EFFORT, DEFAULT_LLM_ENDPOINT, DEFAULT_LLM_MODEL
+from config.office_settings import AgentConfig, resolve_llm
 from storage.registry import LlmCallRecord
 from workflows.cycle_rules import (
     ANALYST_AGENTS,
@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 class CycleContextMixin:
     """What each agent sees in a cycle: its spec, chat context, the situation header and coordinator nudges."""
+
+    llm_env: Mapping[str, str] | None = None
 
     def _init_last_seen(self) -> None:
         """Initialize seen message pointers so analysts only read new messages."""
@@ -85,8 +87,6 @@ class CycleContextMixin:
     def _get_agent_spec(self, agent_name: str) -> AgentSpec:
         try:
             cfg = self.settings.get_agent(agent_name)
-            model = cfg.model
-            endpoint = cfg.endpoint
             effort = cfg.effort
             prompt = ""
             if cfg.system_prompt_path:
@@ -109,10 +109,12 @@ class CycleContextMixin:
         except KeyError:
             logger.warning("Agent %s is not configured: using the default LLM settings", agent_name)
             prompt_hash = ""
-            model = DEFAULT_LLM_MODEL
-            endpoint = DEFAULT_LLM_ENDPOINT
-            effort = DEFAULT_LLM_EFFORT
+            cfg = AgentConfig()
+            effort = cfg.effort
             prompt = ""
+
+        # "default" is not a model name: it stands for the model chosen for the account.
+        model, endpoint = resolve_llm(cfg, self.llm_env)
 
         role = agent_name
         reg = self.db.get_agent(agent_name)

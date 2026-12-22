@@ -26,7 +26,8 @@ logger = logging.getLogger(__name__)
 
 
 def handle_approve_order(ctx: RuntimeContext, cmd: ApproveOrder, actor: str) -> CommandResult:
-    fresh_ctx = ctx.office.build_risk_gate_context()
+    order = ctx.office.db.get_order(cmd.order_id)
+    fresh_ctx = ctx.office.build_risk_gate_context(ticker=order["ticker"] if order else None)
     outcome = ctx.office.order_flow.approve(cmd.order_id, ctx=fresh_ctx)
     if outcome.status in ("submitted", "approved"):
         return CommandResult(

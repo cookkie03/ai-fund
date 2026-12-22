@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -43,7 +43,9 @@ class CycleRunner(CycleContextMixin, CycleDecisionsMixin, CycleBudgetMixin):
         cycle_id: int,
         sleep_fn: Callable[[float], None] = time.sleep,
         event_log: Any = None,
+        llm_env: Mapping[str, str] | None = None,
     ) -> None:
+        self.llm_env = llm_env
         self.db = db
         self.backend = backend
         self.env = env
