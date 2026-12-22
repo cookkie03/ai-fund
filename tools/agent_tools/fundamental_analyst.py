@@ -31,8 +31,8 @@ def add_fundamental_analyst_tools(
         make_tool(
             name="financials",
             description=(
-                "Income statement, balance sheet and cash flow of a ticker: 3 years and 5 quarters, newest first. "
-                "null means the company did not report that value, not zero."
+                "Key lines of income statement, balance sheet and cash flow: 3 years and 5 quarters, newest first. "
+                "null and not_reported mean the value is unknown, not zero. Payments are negative."
             ),
             input_model=schemas.FinancialsInput,
             handler=handle_financials,

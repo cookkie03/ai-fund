@@ -49,11 +49,13 @@ from the `schedule` settings; times are stored in UTC.
 
 ## Financial statements
 
-`data/providers/openbb_statements.py` asks for the income statement, balance sheet and cash flow of 3 years and 5
-quarters (`fundamentals` table, `financials` tool).
+`data/providers/openbb_statements.py` asks for the income statement, balance sheet and cash flow of 5 years and 8
+quarters (5 with Yahoo) and stores every line in the `fundamentals` table. The `financials` tool shows about 20 key lines of
+3 years and 5 quarters, with the same names for both vendors, plus the free cash flow (`data/statement_summary.py`).
 
 - The six calls are all or nothing: if one fails, the last complete answer stays, marked `stale`.
 - A value the company did not report is `null`; a statement the vendor does not have is the text `missing: ...`.
+- A foreign company may have annual statements only at the SEC, or none: the answer names the setting to change.
 - OpenBB fills some lines of the SEC statements by itself, zeros included. We blank them: only what the company reported
   is shown (a fourth quarter is the year minus the first nine months, because companies do not file it).
 - The SEC answers for an ETF as it does for a failure, so the type is read from Yahoo's profile: a fund is stored as

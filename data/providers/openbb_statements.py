@@ -15,8 +15,11 @@ STATEMENTS: dict[str, str] = {
     "balance_sheet": "equity.fundamental.balance",
     "cash_flow": "equity.fundamental.cash",
 }
-# How many periods we keep: five quarters compare the last one with the same quarter a year before.
-PERIODS: dict[str, int] = {"annual": 3, "quarterly": 5}
+# How many periods we keep: a valuation (DCF) needs the history, agents read fewer (data/statement_summary.py).
+PERIODS: dict[str, int] = {"annual": 5, "quarterly": 8}
+YAHOO_MAX_PERIODS = 5  # OpenBB refuses a higher limit
+# The vendor answered: this company does not file with the SEC, or files once a year only.
+NOT_FILED = ("Could not find CIK", "Only period='annual'")
 MISSING = "missing: the vendor has no such statement"
 # Yahoo's names for securities that are not companies.
 FUND_TYPES = ("ETF", "MUTUALFUND")
@@ -82,11 +85,12 @@ class OpenBBStatementsMixin:
         self, route: str, provider: str, symbol: str, period: str, limit: int
     ) -> list[dict[str, Any]]:
         vendor_period = "quarter" if period == "quarterly" and provider != "sec" else period
+        if provider == "yfinance":
+            limit = min(limit, YAHOO_MAX_PERIODS)
         try:
             return self._run_symbol(route, provider, symbol=symbol, period=vendor_period, limit=limit)
         except OpenBBGatewayError as exc:
-            # Not a failure: some foreign companies file with the SEC once a year only.
-            if period == "quarterly" and "Only period='annual'" in str(exc):
+            if any(text in str(exc) for text in NOT_FILED):
                 return []
             raise
 

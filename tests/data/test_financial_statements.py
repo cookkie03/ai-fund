@@ -1,5 +1,6 @@
 """Financial statements: nothing invented, missing values explicit, a fund is not an error."""
 
+import json
 from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 
@@ -25,9 +26,11 @@ class _Gateway:
     def __init__(self, answers: dict) -> None:
         self.answers = answers
         self.calls: list[tuple] = []
+        self.limits: list[int] = []
 
     def run(self, route, provider, **params):
         self.calls.append((route, provider, params.get("period")))
+        self.limits.append(params.get("limit", 0))
         answer = self.answers.get((route, params.get("period")), self.answers.get(route, []))
         if isinstance(answer, Exception):
             raise answer
@@ -81,6 +84,7 @@ def test_a_company_that_files_once_a_year_has_no_quarters() -> None:
 def test_yahoo_calls_a_quarter_by_its_own_name() -> None:
     provider = _provider(COMPANY, vendor="yfinance")
     provider.get_fundamentals("AAPL")
+    assert max(provider._gateway.limits) == 5  # OpenBB refuses more
     assert {(vendor, period) for _, vendor, period in provider._gateway.calls} == {
         ("yfinance", "annual"), ("yfinance", "quarter")
     }
@@ -178,12 +182,78 @@ def test_a_failed_refresh_keeps_the_last_statements_marked_stale(world) -> None:
     world.now += timedelta(days=8)
     answer = CacheMarketDataAdapter(world.cache).financials("aapl")
     assert answer["stale"] is True and answer["fetched_at"].startswith("2026-12-07")
-    assert answer["data"]["annual"]["cash_flow"]["net_cash_from_operating_activities"] == [32.0]
-    assert "data_json" not in answer
+    assert answer["annual"]["cash_flow"]["operating_cash_flow"] == [32]
 
 
 def test_a_company_without_any_statement_is_reported_missing(world) -> None:
     world.provider = _provider(EQUITY)
-    assert CacheMarketDataAdapter(world.cache).financials("AAPL") == {
-        "symbol": "AAPL", "missing": "no fundamentals available for this ticker"
+    missing = CacheMarketDataAdapter(world.cache).financials("ACME")["missing"]
+    assert missing.startswith("no financial statements")
+    assert "data.vendor.fundamentals to yfinance" in missing
+
+
+def test_a_company_the_sec_does_not_know_is_an_answer_not_a_failure() -> None:
+    unknown = OpenBBGatewayError("Could not find CIK for symbol: ACME")
+    answer = _provider({**EQUITY, INCOME: unknown, BALANCE: unknown, CASH: unknown}).get_fundamentals("ACME")
+    assert answer["data"] == {}
+
+
+def test_a_row_with_the_market_cap_only_is_not_shown_as_statements(world) -> None:
+    old = {"source": "openbb:yfinance", "data": {"market_cap": 1}}
+    cache = DataCache(world.db, {"fundamentals": lambda symbol: old}, clock=lambda: world.now)
+    answer = CacheMarketDataAdapter(cache).financials("AAPL")
+    assert answer["missing"] == "statements not downloaded yet" and "market_cap" not in str(answer)
+
+
+# --- the short view -------------------------------------------------------------
+
+
+def test_free_cash_flow_needs_both_parts_and_absent_lines_are_named(world) -> None:
+    flows = [
+        _row(2025, net_cash_from_operating_activities=32.0, purchase_of_plant_property_and_equipment=-7.0),
+        _row(2024, net_cash_from_operating_activities=31.0, purchase_of_plant_property_and_equipment=NAN),
+    ]
+    world.provider = _provider({**COMPANY, CASH: flows})
+    table = CacheMarketDataAdapter(world.cache).financials("AAPL")["annual"]["cash_flow"]
+    assert table["free_cash_flow"] == [25, None]
+    assert table["currency"] == "USD"
+    assert table["not_reported"] == ["dividends_paid", "buybacks"]
+
+
+def _vendor_models(vendor: str) -> dict:
+    if vendor == "sec":
+        from openbb_sec.models.balance_sheet import SecBalanceSheetData as balance
+        from openbb_sec.models.cash_flow import SecCashFlowStatementData as cash
+        from openbb_sec.models.income_statement import SecIncomeStatementData as income
+
+        return {route: list(model.model_fields) for route, model in ((BALANCE, balance), (INCOME, income), (CASH, cash))}
+    from openbb_core.provider.utils.helpers import to_snake_case
+    from openbb_yfinance.models.balance_sheet import YFinanceBalanceSheetData as balance
+    from openbb_yfinance.models.cash_flow import YFinanceCashFlowStatementData as cash
+    from openbb_yfinance.models.income_statement import YFinanceIncomeStatementData as income
+    from yfinance.const import fundamentals_keys
+
+    names = {}
+    for route, model, key in ((BALANCE, balance, "balance-sheet"), (INCOME, income, "financials"), (CASH, cash, "cash-flow")):
+        lines = {to_snake_case(line): 1.0 for line in fundamentals_keys[key]}
+        names[route] = list(model.model_validate({"period_ending": "2025-09-30 00:00:00", **lines}).model_dump())
+    return names
+
+
+@pytest.mark.parametrize("vendor", ["sec", "yfinance"])
+def test_a_company_that_reports_every_line_fits_in_a_short_answer(world, vendor: str) -> None:
+    """Field names come from the installed OpenBB: a renamed one would show up as not reported."""
+    text_fields = {"period_ending", "fiscal_period", "fiscal_year", "reported_currency"}
+    answers = {
+        route: [_row(year, **{f: 391_035_000_000.0 for f in fields if f not in text_fields}) for year in range(2018, 2026)]
+        for route, fields in _vendor_models(vendor).items()
     }
+    world.provider = _provider(answers, vendor)
+    answer = CacheMarketDataAdapter(world.cache).financials("AAPL")
+
+    not_reported = [n for p in ("annual", "quarterly") for table in answer[p].values() for n in table.get("not_reported", [])]
+    assert set(not_reported) <= ({"current_part_of_long_term_debt"} if vendor == "yfinance" else set())
+    assert len(answer["quarterly"]["balance_sheet"]["period_ending"]) == 5
+    assert len(json.dumps(answer)) < 5_000
+    stored = world.db.connection.execute("SELECT data_json FROM fundamentals").fetchone()[0]
+    assert len(json.loads(stored)["quarterly"]["balance_sheet"]["period_ending"]) == 8

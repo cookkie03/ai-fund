@@ -19,6 +19,7 @@ from data.contracts import DataVendor
 from data.issuer_siblings import IssuerSiblings
 from data.openbb_gateway import openbb_credentials
 from data.price_window import parse_ts
+from data.statement_summary import summarize_statements
 from data.symbols import SymbolResolver
 from storage.office_db import OfficeDB
 
@@ -69,12 +70,13 @@ class CacheMarketDataAdapter:
         return self._rows("insider", symbol.upper())[:limit]
 
     def financials(self, symbol: str) -> dict[str, Any]:
-        """Latest balance sheet, income statement and cash flow; a ticker without them says so."""
-        return self._latest("fundamentals", symbol.upper())
+        """Key lines of the latest balance sheet, income statement and cash flow; a ticker without them says so."""
+        return summarize_statements(symbol.upper(), self._rows("fundamentals", symbol.upper()))
 
     def ratios(self, symbol: str) -> dict[str, Any]:
         """Latest valuation, margin and debt ratios; a ticker without ratios says so."""
-        return self._latest("ratios", symbol.upper())
+        rows = self._rows("ratios", symbol.upper())
+        return rows[0] if rows else {"symbol": symbol.upper(), "missing": "no ratios available for this ticker"}
 
     def earnings_dates(self, symbol: str) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("earnings", symbol.upper())
@@ -89,13 +91,6 @@ class CacheMarketDataAdapter:
 
     def sector_perf(self) -> list[dict[str, Any]] | dict[str, Any]:
         return self._rows("sector_performance")
-
-    def _latest(self, kind: str, symbol: str) -> dict[str, Any]:
-        """Newest row of a kind, or an explicit "missing"; ``data_json`` repeats ``data`` and is left out."""
-        rows = self._rows(kind, symbol)
-        if not rows:
-            return {"symbol": symbol, "missing": f"no {kind} available for this ticker"}
-        return {name: value for name, value in rows[0].items() if name != "data_json"}
 
     def _rows(self, kind: str, key: str | None = None) -> list[dict[str, Any]]:
         """Cached rows of a kind; empty when no vendor is configured for it."""

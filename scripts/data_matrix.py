@@ -62,7 +62,7 @@ GAPS = """\
 | 2 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
 | 3 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
 | 4 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
-| 5 | `sec` covers US filers; a foreign company under IFRS may have no statements there | the Fundamental analyst reads "missing" | choose another `fundamentals` vendor for those tickers |
+| 5 | `sec` covers US filers; a foreign company under IFRS may have no statements there | the Fundamental analyst reads "missing" | set `data.vendor.fundamentals` to `yfinance` (it applies to every ticker) |
 """
 
 
