@@ -125,3 +125,5 @@ I controlli dello Statuto (max % per area, VaR di portafoglio, diversificazione,
 
 ## Prossimo passo collegato
 Una volta fissato l'inventario, il livello successivo è il **comportamento per-agente**: per ciascun desk, *quali* di questi tool usa, in che ordine, con quale criterio di stop → [[system/agents/agents]] (TODO aperto).
+
+> Ricerca web (issue #19): studiata e rimandata → [[system/tools/web-research]].
