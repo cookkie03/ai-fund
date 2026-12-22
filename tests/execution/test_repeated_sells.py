@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
@@ -70,6 +71,13 @@ class Desk:
                 "order": {"id": order_id, "client_order_id": f"broker-{order_id}", "symbol": "AAPL",
                           "side": "sell", "type": order_type},
             }
+        )
+
+    def stream_buy_fill(self, bought) -> None:
+        self.broker.fill_order(bought.broker_order_id)
+        self.flow.apply_broker_update(
+            {"event": "fill", "price": 150.0, "qty": 10.0, "timestamp": "2026-06-02T11:00:00Z",
+             "order": {"id": bought.broker_order_id, "symbol": "AAPL", "side": "buy", "type": "limit"}}
         )
 
     def status(self, outcome) -> str:
@@ -275,3 +283,82 @@ def test_an_approved_sell_replaces_the_earlier_one_only_when_it_is_sent(desk):
 
     assert (desk.status(waiting), desk.status(first)) == ("submitted", "superseded")
     assert "superseded" not in [event["event"] for event in desk.db.list_order_events(waiting.order_id)]
+
+
+def test_the_same_sell_twice_changes_the_broker_once(desk):
+    desk.buy()
+    first = desk.sell("160")
+
+    again = desk.sell("160")
+
+    assert (again.status, again.order_id) == ("submitted", first.order_id)
+    assert len(desk.broker.modified_take_profits) == 1
+
+
+def test_the_same_sell_on_a_new_position_moves_the_new_bracket(desk):
+    desk.buy()
+    first = desk.sell("160")
+    desk.stream_fill("stop-leg", 140.0, "stop")
+    desk.broker.orders[first.broker_order_id].status = "cancelled"
+    # No sync runs: the old sell is still "submitted" when the same draft comes back.
+    bought = desk.flow.process_accepted_order("AAPL", "BUY", BUY, CTX)
+    desk.stream_buy_fill(bought)
+
+    second = desk.sell("160")
+
+    assert second.order_id != first.order_id
+    assert desk.broker.modified_take_profits[-1] == (bought.broker_order_id, Decimal("160"))
+    assert (desk.status(first), desk.status(second)) == ("superseded", "submitted")
+
+
+def test_the_same_sell_after_a_target_moved_by_hand_moves_it_again(desk):
+    bought = desk.buy()
+    first = desk.sell("160")
+    desk.flow.trade_manager.set_exit_levels("AAPL", target=Decimal("175"))
+
+    second = desk.sell("160")
+
+    assert second.order_id != first.order_id
+    assert desk.broker.orders[bought.broker_order_id].take_profit == Decimal("160")
+
+
+def test_the_same_sell_is_deferred_when_the_earlier_one_cannot_be_read(desk, monkeypatch):
+    desk.buy()
+    first = desk.sell("160")
+
+    def unreadable(broker_order_id):
+        raise ConnectionError("network down")
+
+    monkeypatch.setattr(desk.broker, "get_order", unreadable)
+    second = desk.sell("160")
+
+    assert second.status == "deferred"
+    assert "network down" in second.reasons[0]
+    assert len(desk.broker.modified_take_profits) == 1
+    assert desk.status(first) == "submitted"
+
+
+def test_a_sell_updates_the_target_of_the_trade_and_remembers_the_original(desk):
+    """The cockpit shows the trade's target, and a partial close restores it at the broker."""
+    desk.buy()
+    assert desk.last_trade()["target_price"] == 170.0
+
+    first = desk.sell("160")
+    assert desk.last_trade()["target_price"] == 160.0
+    second = desk.sell("155")
+    assert desk.last_trade()["target_price"] == 155.0
+
+    for sold in (first, second):
+        moved = [e for e in desk.db.list_order_events(sold.order_id) if e["event"] == "tp_modified_for_sell"]
+        assert json.loads(moved[0]["detail_json"])["original_target"] == 170.0
+
+
+def test_a_target_moved_by_hand_becomes_the_original_of_the_next_sell(desk):
+    desk.buy()
+    desk.sell("160")
+    desk.flow.trade_manager.set_exit_levels("AAPL", target=Decimal("175"))
+
+    sold = desk.sell("155")
+
+    moved = [e for e in desk.db.list_order_events(sold.order_id) if e["event"] == "tp_modified_for_sell"]
+    assert json.loads(moved[0]["detail_json"])["original_target"] == 175.0

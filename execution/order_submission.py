@@ -81,7 +81,19 @@ class OrderSubmissionMixin:
             active = self._find_active_order(ticker, draft.side)
             if active is not None:
                 active_id = int(active["id"])
-                if active["draft_hash"] == draft.draft_hash:
+                same_draft = active["draft_hash"] == draft.draft_hash
+                if same_draft and draft.side == "sell" and active["status"] in ("submitted", "submitting"):
+                    try:
+                        same_draft = self._is_live_take_profit(active)
+                    except Exception as exc:
+                        logger.warning("Sell %s unreadable at the broker: %s", active["client_order_id"], exc)
+                        return Outcome(
+                            status="deferred",
+                            order_id=active_id,
+                            reasons=(f"Earlier sell unknown, broker unreadable: {exc}",),
+                            action=action,
+                        )
+                if same_draft:
                     # Idempotent: same draft already active, return existing outcome.
                     return Outcome(
                         status=active["status"],
