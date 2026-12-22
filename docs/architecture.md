@@ -27,7 +27,7 @@ leaf packages        agents (LLM backends), analysis (pure calculations), broker
 ```
 
 Rules:
-- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
+- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py`, `runtime/broker_stream.py` and `runtime/news_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
 - `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
 - No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
 - Environment variables (`AI_FUND_*`, old `TRADING_AGENT_*` names as a deprecated fallback, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
@@ -45,7 +45,7 @@ Rules:
 
 **Reads.** `GET /v1/read/*` (`runtime/api/reads.py`) is served by `ReadModel` (`runtime/queries.py`) over read-only connections; one mixin per cockpit area lives in `runtime/reads/`.
 
-**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind; `data/contracts.py` says what a vendor adapter must offer. Prices are fetched incrementally (`data/price_window.py`). See [data-acquisition.md](data-acquisition.md) and the generated [data-matrix.md](data-matrix.md).
+**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind; `data/contracts.py` says what a vendor adapter must offer. Prices are fetched incrementally (`data/price_window.py`); Alpaca news arrives from a stream (`runtime/news_stream.py`). See [data-acquisition.md](data-acquisition.md) and the generated [data-matrix.md](data-matrix.md).
 
 ## Code conventions
 

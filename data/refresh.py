@@ -173,7 +173,7 @@ MARKET_KINDS: tuple[str, ...] = (
 )
 
 
-# News has its own job (runtime/news_job.py): refreshing it here too would fetch it twice.
+# News has its own job (runtime/news_job.py) and stream: refreshing it here too would fetch it twice.
 SCHEDULED_KINDS: tuple[str, ...] = tuple(k for k in (*TICKER_KINDS, *MARKET_KINDS) if k != "news")
 
 

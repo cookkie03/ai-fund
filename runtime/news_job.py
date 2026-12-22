@@ -20,7 +20,13 @@ _MIN_WINDOW = timedelta(hours=24)
 
 
 class NewsIngestionJob(Job):
-    """Polls the enabled news sources for the followed tickers."""
+    """Stores the news of followed tickers.
+
+    Alpaca articles arrive from the stream (``ingest_streamed``); while it is
+    connected this job polls only the sources without a stream. When the
+    stream (re)connects one poll fills the gap, and while it is down the
+    polling of Alpaca goes on at the normal interval.
+    """
 
     name = "news_ingestion"
 
@@ -34,16 +40,26 @@ class NewsIngestionJob(Job):
         self.interval = timedelta(minutes=interval_minutes)
         # Optional injection for tests and alternate providers.
         self.news_provider = news_provider
+        self._run_now = False
+        # True until a poll has covered the time before the stream connected.
+        self._alpaca_gap = True
+
+    def request_catch_up(self) -> None:
+        """The stream has just connected: fetch now what was published while it was down."""
+        self._alpaca_gap = True
+        self._run_now = True
+        self.runtime.scheduler.wake()
 
     def next_run(self, now: datetime) -> datetime | None:
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
         last = get_last_run(self.runtime, self.name)
-        if last is None:
+        if last is None or self._run_now:
             return now_dt
         target = last + self.interval
         return target if target > now_dt else now_dt
 
     def run(self, now: datetime) -> None:
+        self._run_now = False
         record_job_run(self.runtime, self.name, now)
         db = self.runtime.office.db
         now_dt = now if now.tzinfo else now.replace(tzinfo=UTC)
@@ -63,10 +79,16 @@ class NewsIngestionJob(Job):
             provider = src["provider"]
             name = src["name"]
             try:
+                if provider == "alpaca" and self._streaming():
+                    db.update_news_source_status(src_id, "ok", None, now_iso)
+                    continue
                 if provider == "rss":
                     count = self._ingest_rss(src, now_dt)
                     errors: list[str] = []
                 elif provider in ("alpaca", "openbb"):
+                    if provider == "alpaca":
+                        # Cleared before fetching: a reconnection meanwhile sets it again.
+                        self._alpaca_gap = False
                     count, errors = self._ingest_market(provider, src, batches, now_dt)
                 else:
                     raise RuntimeError(f"Unknown news provider: {provider}")
@@ -84,6 +106,8 @@ class NewsIngestionJob(Job):
 
     def _mark_failed(self, src: dict[str, Any], error: str) -> None:
         """Record the error; ``last_fetch_ts`` stays at the last success, where the next poll restarts."""
+        if src["provider"] == "alpaca":
+            self._alpaca_gap = True
         self.runtime.office.db.update_news_source_status(src["id"], "unavailable", error[:200])
 
     def _announce(self, source_id: int, count: int) -> None:
@@ -94,6 +118,29 @@ class NewsIngestionJob(Job):
                 {"source_id": source_id, "count": count},
                 actor="scheduler",
             )
+
+    def _streaming(self) -> bool:
+        """True when the stream is connected and nothing older is missing."""
+        stream = self.runtime.news_stream
+        return stream is not None and stream.connected and not self._alpaca_gap
+
+    def ingest_streamed(self, article: Any) -> None:
+        """Store one article from the stream if it is about a followed ticker (or a sibling share class)."""
+        office = self.runtime.office
+        source = next(
+            (s for s in office.db.list_news_sources() if s["provider"] == "alpaca" and s["enabled"]), None
+        )
+        if source is None or not article.url:
+            return
+        tagged = {str(s).upper() for s in article.symbols}
+        siblings = office.data_cache.siblings if office.data_cache is not None else lambda ticker: []
+        tickers = [t for t in self._followed_tickers() if tagged & {t, *siblings(t)}]
+        if not tickers:
+            return
+        item = self._normalise_news(article, tickers, article.created_at)
+        with office.db.transaction():
+            self._store(source, "alpaca", {**item, "published_ts": _iso(article.created_at), "tickers": tickers})
+            self._announce(source["id"], 1)
 
     def _store(self, src: dict[str, Any], provider: str, item: dict[str, Any]) -> None:
         self.runtime.office.db.insert_news(

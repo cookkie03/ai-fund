@@ -43,6 +43,7 @@ from runtime.queries import ReadModel
 from runtime.scheduler import Scheduler
 
 if TYPE_CHECKING:
+    from runtime.news_stream import AlpacaNewsStream
     from workflows.office import Office
 
 logger = logging.getLogger(__name__)
@@ -105,6 +106,15 @@ class Runtime:
 
         rt = cls(office=office, broker_stream=stream, account_label=account_label, env=env)
         rt.broker_configured = broker_configured
+        if creds["configured"]:
+            from runtime.news_stream import AlpacaNewsStream
+
+            rt.news_stream = AlpacaNewsStream(
+                creds["api_key"],
+                creds["secret_key"],
+                on_news=rt.news_job.ingest_streamed,
+                on_connect=rt.news_job.request_catch_up,
+            )
         return rt
 
     def __init__(
@@ -117,6 +127,7 @@ class Runtime:
 
         self.office = office
         self.broker_stream = broker_stream
+        self.news_stream: AlpacaNewsStream | None = None
         # One Runtime per broker account: the label tells clients which account this is.
         self.account_label = (
             account_label
@@ -166,7 +177,8 @@ class Runtime:
         self.scheduler.register_job(MacroAlertJob(self))
         # News ingestion job
         news_interval = getattr(office.settings.news, "interval_minutes", 15)
-        self.scheduler.register_job(NewsIngestionJob(self, interval_minutes=news_interval))
+        self.news_job = NewsIngestionJob(self, interval_minutes=news_interval)
+        self.scheduler.register_job(self.news_job)
         self.scheduler.bind_events()
 
         from runtime.bridge_runner import BridgeRunner
@@ -256,6 +268,8 @@ class Runtime:
                 self.broker_stream_connected = False
                 self.broker_stream_error = str(exc)
                 logger.exception("Failed to start broker stream")
+        if self.news_stream is not None:
+            self.news_stream.start()
 
         self.event_log.append(
             type="runtime.started",
@@ -275,6 +289,8 @@ class Runtime:
             except Exception as read_err:
                 logger.warning("Stopping the broker stream failed: %s", read_err)
             self.broker_stream_connected = False
+        if self.news_stream is not None:
+            self.news_stream.stop()
 
         try:
             self.office.stop()

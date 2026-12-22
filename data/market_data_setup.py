@@ -265,4 +265,4 @@ def build_data_cache(db: OfficeDB, env: Mapping[str, str] | None = None) -> Data
         except Exception as exc:
             logger.warning("provider news unavailable: %s", exc)
 
-    return DataCache(db=db, providers=providers)
+    return DataCache(db=db, providers=providers, siblings=issuer_siblings.siblings)
