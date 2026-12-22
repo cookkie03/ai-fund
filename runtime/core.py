@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 from config import env as env_names
 from config.env import env_value
-from runtime.alert_jobs import PriceAlertJob
+from runtime.alert_jobs import MarketShockJob, PriceAlertJob
 from runtime.calendar_alert_jobs import EarningsAlertJob, MacroAlertJob
 from runtime.command_dispatch import HANDLER_MAP, RuntimeContext
 from runtime.commands import (
@@ -162,6 +162,7 @@ class Runtime:
         self.scheduler.register_job(ExpirePendingOrdersJob(self))
         self.scheduler.register_job(ReleaseQueuedOrdersJob(self))
         self.scheduler.register_job(PriceAlertJob(self))
+        self.scheduler.register_job(MarketShockJob(self))
         self.scheduler.register_job(EarningsAlertJob(self))
         self.scheduler.register_job(MacroAlertJob(self))
         # News ingestion job

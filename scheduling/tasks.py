@@ -24,6 +24,7 @@ class TaskSource(StrEnum):
     ALERT_PRICE = "alert_price"
     ALERT_CALENDAR = "alert_calendar"
     ALERT_EARNINGS = "alert_earnings"
+    ALERT_MARKET = "alert_market"
     AGENT = "agent"
     MARKET_MESSAGE = "market_message"
     MANUAL = "manual"
@@ -203,6 +204,7 @@ _SOURCE_LABELS: dict[TaskSource, str] = {
     TaskSource.ALERT_PRICE: "Price Alert",
     TaskSource.ALERT_CALENDAR: "Calendar Alert",
     TaskSource.ALERT_EARNINGS: "Earnings Alert",
+    TaskSource.ALERT_MARKET: "Market Shock Alert",
     TaskSource.AGENT: "Agent Scheduled Check",
     TaskSource.MARKET_MESSAGE: "Market Analyst Message",
     TaskSource.MANUAL: "Manual Request",

@@ -1,7 +1,8 @@
-"""Automatic alert jobs: price levels, upcoming earnings and macro events turned into scheduled tasks."""
+"""Automatic alert jobs on prices: single tickers, and shocks of the whole market."""
 
 from __future__ import annotations
 
+import json
 import logging
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
@@ -9,8 +10,9 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from analysis.indicators import average_true_range
-from config.defaults import BAR_TIMEFRAMES
+from config.defaults import BAR_TIMEFRAMES, MARKET_SHOCK_THRESHOLDS
 from config.office_settings import OfficeSettings
+from data.price_window import parse_ts
 from runtime.jobs import Job, get_last_run, record_job_run
 from scheduling.tasks import TaskSource
 
@@ -24,6 +26,9 @@ _FRIDAY = 4
 
 # The session's last bar closes with the market: the job may start this much later and still evaluate it.
 _LAST_BAR_GRACE = timedelta(minutes=15)
+
+# The last hourly bar must have started this recently: one hour, plus the delay of a free vendor.
+_MAX_PRICE_AGE = timedelta(minutes=90)
 
 
 class PriceAlertJob(Job):
@@ -44,7 +49,8 @@ class PriceAlertJob(Job):
         last = get_last_run(self.runtime, self.name)
         if last is None:
             return now_dt
-        return max(_next_bar_close(last, self.runtime.office.settings), now_dt)
+        settings = self.runtime.office.settings
+        return max(_next_bar_close(last, settings, BAR_TIMEFRAMES[settings.market.bar_timeframe]), now_dt)
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
@@ -58,7 +64,7 @@ class PriceAlertJob(Job):
         settings = office.settings.alerts.price
         if not settings.enabled:
             return
-        if not (_market_hours_open(now, office.settings) or _market_hours_open(now - _LAST_BAR_GRACE, office.settings)):
+        if not _session_bar_can_close(now, office.settings):
             return
 
         env = office.get_env()
@@ -207,6 +213,104 @@ class PriceAlertJob(Job):
         return levels
 
 
+class MarketShockJob(Job):
+    """Wakes the Market Analyst when the whole market moves sharply (``MARKET_SHOCK_THRESHOLDS``).
+
+    Every hour of the session it compares SPY and TLT with the previous close. Each fund wakes the
+    agent once a day, and once more if the move doubles.
+    """
+
+    name = "alert_market"
+
+    def __init__(self, runtime: Runtime) -> None:
+        self.runtime = runtime
+
+    def next_run(self, now: datetime) -> datetime | None:
+        last = get_last_run(self.runtime, self.name)
+        if last is None:
+            return now
+        return max(_next_bar_close(last, self.runtime.office.settings, timedelta(hours=1)), now)
+
+    def run(self, now: datetime) -> None:
+        record_job_run(self.runtime, self.name, now)
+        settings = self.runtime.office.settings
+        if self.runtime.office.data_cache is None or not _session_bar_can_close(now, settings):
+            return
+        today = now.astimezone(ZoneInfo(settings.schedule.timezone)).date().isoformat()
+        for fund, threshold in MARKET_SHOCK_THRESHOLDS.items():
+            try:
+                move = self._move(fund, today, now)
+            except Exception as err:
+                self._report(fund, today, err)
+                continue
+            level = int(min(abs(move) // threshold, 2))  # 1 from the threshold, 2 from its double
+            if level > self._level_already_alerted(fund, today):
+                self._wake_market_analyst(fund, today, now, move, level)
+
+    def _move(self, fund: str, today: str, now: datetime) -> Decimal:
+        """Change from the previous close (0.02 = +2%); raises when a price is missing or old."""
+        cache = self.runtime.office.data_cache
+        hourly = cache.get("prices_ohlcv", key=fund, interval="1h", force=True)
+        if hourly.stale:
+            raise RuntimeError(f"prices not refreshed: {hourly.error}")
+        if not hourly or now - parse_ts(hourly[-1]["ts"]) > _MAX_PRICE_AGE:
+            raise RuntimeError("no recent price")
+        earlier_days = [bar["ts"][:10] for bar in hourly if bar["ts"][:10] < today]
+        if not earlier_days:
+            raise RuntimeError("no previous session")
+        daily = cache.get("prices_ohlcv", key=fund, interval="1d")
+        if daily.stale:
+            raise RuntimeError(f"previous close not refreshed: {daily.error}")
+        closes = {bar["ts"][:10]: bar["c"] for bar in daily}
+        if earlier_days[-1] not in closes:
+            raise RuntimeError(f"no close for {earlier_days[-1]}")
+        return _to_dec(hourly[-1]["c"]) / _to_dec(closes[earlier_days[-1]]) - 1
+
+    def _level_already_alerted(self, fund: str, today: str) -> int:
+        """Highest level that woke the agent today, read from the DB: a restart does not reset it."""
+        rows = self.runtime.office.db.connection.execute(
+            "SELECT data_json FROM scheduled_tasks WHERE source = ? AND data_json LIKE ?",
+            (TaskSource.ALERT_MARKET.value, f'%"day": "{today}"%'),
+        ).fetchall()
+        alerts = [json.loads(row["data_json"]) for row in rows]
+        return max((a["level"] for a in alerts if a["fund"] == fund), default=0)
+
+    def _wake_market_analyst(self, fund: str, today: str, now: datetime, move: Decimal, level: int) -> None:
+        office = self.runtime.office
+        reason = f"Market shock: {fund} {move:+.1%} from the previous close"
+        with office.db.transaction():
+            task_id = office.db.enqueue_scheduled_task(
+                agent="market_analyst",
+                chat="Macro",
+                when_ts=now.isoformat().replace("+00:00", "Z"),
+                source=TaskSource.ALERT_MARKET.value,
+                reason=reason,
+                data={"fund": fund, "day": today, "move": f"{move:+.2%}", "level": level},
+            )
+            self.runtime.event_log.append(
+                type="task.enqueued",
+                subject=f"task:{task_id}",
+                payload={"task_id": task_id, "source": TaskSource.ALERT_MARKET.value, "reason": reason},
+                actor="scheduler",
+            )
+
+    def _report(self, fund: str, today: str, error: Exception) -> None:
+        """Say in the inbox, once a day per fund, that a shock would go unnoticed."""
+        office = self.runtime.office
+        logger.warning("Market shock check of %s not possible: %s", fund, error)
+        try:
+            if not office.order_flow.is_market_open():
+                return  # holiday or early close: there is no price to expect
+        except Exception:
+            logger.exception("Broker clock unreadable: the missing price is reported anyway")
+        title = f"Market shock check of {fund} not possible on {today}"
+        already = office.db.connection.execute(
+            "SELECT 1 FROM inbox WHERE kind = 'error' AND text LIKE ?", (f"{title}%",)
+        ).fetchone()
+        if not already:
+            office.db.add_inbox("error", f"{title}: {error}")
+
+
 def _existing_alert_within(
     db: Any, ticker: str, source: str, now: datetime, within: timedelta
 ) -> bool:
@@ -244,12 +348,16 @@ def _market_hours_open(now: datetime, settings: OfficeSettings) -> bool:
     return day.weekday() not in _WEEKEND and session_open <= now <= session_close
 
 
-def _next_bar_close(after: datetime, settings: OfficeSettings) -> datetime:
+def _session_bar_can_close(now: datetime, settings: OfficeSettings) -> bool:
+    """True during the session and just after it, when its last bar closes."""
+    return _market_hours_open(now, settings) or _market_hours_open(now - _LAST_BAR_GRACE, settings)
+
+
+def _next_bar_close(after: datetime, settings: OfficeSettings, interval: timedelta) -> datetime:
     """First bar close later than `after`: 1h bars from 9:30 close at 10:30 ... 15:30 and 16:00.
 
     Daily bars close with the session, weekly bars with Friday's session.
     """
-    interval = BAR_TIMEFRAMES[settings.market.bar_timeframe]
     weekly = interval > timedelta(days=1)
     day = after.astimezone(ZoneInfo(settings.schedule.timezone)).date()
     while True:
