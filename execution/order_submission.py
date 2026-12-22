@@ -198,13 +198,14 @@ class OrderSubmissionMixin:
                 "broker_order_id",
                 getattr(existing, "id", str(existing)),
             )
-            status = getattr(existing, "status", "submitted")
+            broker_status = getattr(existing, "status", "submitted")
+            # Always "submitted": sync_broker_orders then applies fills and cancellations.
             with self.db.transaction():
                 self.db.update_order_status(
-                    order_id, status=status, broker_order_id=broker_order_id
+                    order_id, status="submitted", broker_order_id=broker_order_id
                 )
                 self.db.insert_order_event(
-                    order_id, "reconciled", {"broker_order_id": broker_order_id, "status": status}
+                    order_id, "reconciled", {"broker_order_id": broker_order_id, "status": broker_status}
                 )
             return Outcome(
                 status="submitted",
@@ -300,9 +301,8 @@ class OrderSubmissionMixin:
 
             if existing is not None:
                 b_id = getattr(existing, "broker_order_id", getattr(existing, "id", str(existing)))
-                status = getattr(existing, "status", "submitted")
                 with self.db.transaction():
-                    self.db.update_order_status(order_id, status=status, broker_order_id=str(b_id))
+                    self.db.update_order_status(order_id, status="submitted", broker_order_id=str(b_id))
                     self.db.insert_order_event(order_id, "submitted", {"broker_order_id": str(b_id)})
                 return Outcome(
                     status="submitted",

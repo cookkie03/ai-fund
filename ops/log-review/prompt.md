@@ -16,7 +16,7 @@ Read the whole bundle before judging. Before calling something inconsistent, loo
 - **Misalignment with the wiki**: anything the runtime does that contradicts a requirement or decision in the wiki (thresholds such as the cash reserve, cadence of jobs, cycle rules, who may do what), and features the wiki says exist that show no trace of activity.
 - **Health trends**: database or WAL growth, error rates, equity and exposure changes.
 
-Do not report as problems: commits that are not deployed yet (deploys happen manually; mention it only in the summary); findings already covered by an open `log-review` issue unless there is new evidence (reuse its key, see below); normal transient LLM retries that succeed on the next attempt (only report their rate if it grows), market-closed inactivity, expected paper-trading behaviour.
+Do not report as problems: commits that are not deployed yet (deploys happen manually; mention it only in the summary); findings already covered by an open `log-review` issue unless there is new evidence (reuse its key, see below); normal transient LLM retries that succeed on the next attempt (only report their rate if it grows), market-closed inactivity, expected paper-trading behaviour; an order the broker calls `accepted`, `new` or `partially_filled` stored as `submitted` (that local status means "live at the broker"; the broker's word is in the order events).
 
 ## Output
 
