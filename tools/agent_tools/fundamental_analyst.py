@@ -39,10 +39,7 @@ def add_fundamental_analyst_tools(
     )
 
     def handle_ratios(ticker: str) -> Any:
-        fin = env.market_data.financials(ticker.upper().strip())
-        if isinstance(fin, dict) and "ratios" in fin:
-            return serialize(fin["ratios"])
-        return serialize(fin)
+        return serialize(env.market_data.ratios(ticker.upper().strip()))
 
     tools.append(
         make_tool(
