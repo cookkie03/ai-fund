@@ -191,3 +191,22 @@ def test_manual_approval_waits_for_the_restart_and_then_applies(tmp_path, make_a
     restarted = Runtime(office=build_test_office(db=db, settings=saved))
     assert restarted.office.order_flow.approval_mode == "manual"
     assert restarted.read.settings()["pending_restart"] == []
+
+
+def test_a_changed_setting_keeps_its_real_default_and_can_be_undone(client):
+    def item():
+        sections = client.get("/v1/read/settings").json()["sections"]
+        return next(i for s in sections for i in s["items"] if i["key"] == "max_parallel")
+
+    def save(changes):
+        body = {"changes": changes, "reason": "test the defaults"}
+        return client.post("/v1/commands/update_settings", json=body, headers={"X-Actor": "luca"}).json()
+
+    first = save({"scheduled_task_min_days": 2})["data"]["version"]
+    save({"max_parallel": 5})
+    assert (item()["value"], item()["default"]) == (5, 3)
+
+    # The first version did not change max_parallel: going back to it brings the default back.
+    body = {"version": first, "reason": "undo the change"}
+    assert client.post("/v1/commands/restore_settings", json=body, headers={"X-Actor": "luca"}).json()["ok"]
+    assert item()["value"] == 3

@@ -4,7 +4,10 @@ from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from requests.adapters import HTTPAdapter
+from requests.exceptions import ConnectionError
 
+from brokers.alpaca import alpaca_client
 from execution.broker_adapters import AlpacaBracketAdapter
 
 
@@ -137,3 +140,18 @@ def test_market_clock_error_fails_closed():
 
     with pytest.raises(ConnectionError):
         AlpacaBracketAdapter(_ClockDown()).is_market_open()
+
+
+def test_a_connection_error_does_not_name_the_broker_address(monkeypatch, caplog):
+    """Agents read this text in their chats: it must not tell them which account is used."""
+
+    def unreachable(self, *args, **kwargs):
+        raise ConnectionError("HTTPSConnectionPool(host='secret-broker.example', port=443): Max retries exceeded")
+
+    monkeypatch.setattr(HTTPAdapter, "send", unreachable)
+    adapter = AlpacaBracketAdapter(alpaca_client("key", "secret", "https://secret-broker.example"))
+    # Same type as before: the order flow must still read it as "outcome unknown", not as a refusal.
+    with pytest.raises(ConnectionError) as error:
+        adapter.cancel("61e69015-8549-4bfd-b9c3-01e75843f47d")
+    assert str(error.value) == "Broker unreachable (ConnectionError)"
+    assert "secret-broker" in caplog.text  # the full error stays in the log

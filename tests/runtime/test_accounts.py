@@ -678,3 +678,23 @@ def test_env_mapping_never_carries_the_keys_of_other_endpoints(tmp_path):
     env = account_env_mapping(acc, store)
     assert env["LLM_BASE_URL"] == "https://openrouter.ai/api/v1"
     assert not any("TUNNEL-KEY" in value for value in env.values())
+
+
+def test_vendor_test_looks_at_the_key_of_that_vendor(tmp_path):
+    from runtime.api.account_checks import run_account_test
+
+    store = _make_store(tmp_path)
+    account = store.create_account("Main", "alpaca", None, "x.db")
+    store.set_secret(account.id, SECRET_KIND_VENDOR, "alpha_vantage_api_key", "vendor-key")
+    assert run_account_test("vendor:alpha_vantage", account.id, store, None)[0] is True
+    assert run_account_test("vendor:fmp", account.id, store, None)[0] is False
+
+
+def test_the_broker_url_can_be_cleared(tmp_path):
+    from fastapi.testclient import TestClient
+
+    app, store, _, acc = _app_with_accounts(tmp_path)
+    client = TestClient(app, headers={"Authorization": "Bearer test-internal-token"})
+    response = client.patch(f"/v1/accounts/{acc.id}", json={"broker_url": ""})
+    assert response.json()["broker"]["url"] is None
+    assert "broker_url" in response.json()["missing"]

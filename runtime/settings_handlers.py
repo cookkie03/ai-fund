@@ -47,7 +47,7 @@ def _apply_live_news_interval(ctx: Any) -> None:
 
 
 def handle_update_settings(ctx: Any, cmd: UpdateSettings, actor: str) -> CommandResult:
-    store = SettingsStore(ctx.office.db, ctx.office.settings)
+    store = SettingsStore(ctx.office.db, ctx.office.factory_settings)
     if cmd.dry_run:
         try:
             changes, warnings = store.preview(cmd.changes)
@@ -69,7 +69,7 @@ def handle_update_settings(ctx: Any, cmd: UpdateSettings, actor: str) -> Command
 
 
 def handle_restore_settings(ctx: Any, cmd: RestoreSettings, actor: str) -> CommandResult:
-    store = SettingsStore(ctx.office.db, ctx.office.settings)
+    store = SettingsStore(ctx.office.db, ctx.office.factory_settings)
     versions = ctx.office.db.list_settings_versions(limit=200)
     target = next((v for v in versions if int(v["version"]) == cmd.version), None)
     if target and "approval_mode" in json.loads(target["after_json"]) and not cmd.confirm:

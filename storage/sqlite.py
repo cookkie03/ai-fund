@@ -8,6 +8,12 @@ from contextlib import contextmanager
 from pathlib import Path
 
 
+def make_private(db_path: Path) -> None:
+    """Creates ``db_path`` if missing and lets only its owner read it, like the key that encrypts it."""
+    db_path.touch(mode=0o600)
+    db_path.chmod(0o600)
+
+
 @contextmanager
 def connect(db_path: Path) -> Iterator[sqlite3.Connection]:
     """Opens ``db_path`` with row access by name, commits on success and always closes."""

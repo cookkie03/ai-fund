@@ -24,7 +24,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from config.paths import control_db_path, data_dir
-from storage.sqlite import connect
+from storage.sqlite import connect, make_private
 
 SESSION_COOKIE_NAME = "ta_session"
 SESSION_TTL_DAYS = 30
@@ -97,6 +97,7 @@ class AuthStore:
     def __init__(self, db_path: Path | str) -> None:
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        make_private(self.db_path)
         self._init_db()
 
     def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
