@@ -112,6 +112,7 @@ const EVENT_TYPES = [
   "trade.opened",
   "trade.reduced",
   "trade.closed",
+  "trade.reviewed",
   "position.changed",
   "portfolio.updated",
   // Settings, prompts, keys, limits and backups changed from any window or the CLI.

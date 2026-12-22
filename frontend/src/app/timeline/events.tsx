@@ -2,7 +2,7 @@ import { Link } from "react-router-dom"
 import type { TimelineEvent, TimelineRule } from "@/ds/blocks/timeline"
 import { resolveActor } from "@/ds/identity/agent-avatar"
 import type { ArmedRule, PastEvent, PlannedItem, TimelineRead } from "@/features/timeline/api"
-import { num, str } from "@/lib/runtime/contract-read"
+import { num, obj, str } from "@/lib/runtime/contract-read"
 import { isSymbol, parseTs } from "@/lib/format"
 import { STATUS_LABEL } from "@/lib/orders"
 import { instrumentPath, settingsPath } from "@/app/routes"
@@ -14,6 +14,8 @@ const SOURCE: Record<string, { group: string; label: string }> = {
   alert_price: { group: "Rules", label: "Price alert" },
   alert_earnings: { group: "Rules", label: "Earnings alert" },
   alert_calendar: { group: "Rules", label: "Macro alert" },
+  alert_market: { group: "Rules", label: "Market shock alert" },
+  trade_review: { group: "Schedule", label: "Review of a closed trade" },
   fixed_base: { group: "Schedule", label: "Fixed schedule" },
   recovery: { group: "Schedule", label: "Restarted after an interruption" },
   manual: { group: "You", label: "Added by you" },
@@ -57,6 +59,8 @@ function pastEvent(e: PastEvent): TimelineEvent | null {
       return { ...base, kind: "order", highlight: true, title: `Position${on} reduced` }
     case "trade.closed":
       return { ...base, kind: "order", highlight: true, title: `Position${on} closed`, detail: e.status ? EXIT[e.status] ?? e.status : undefined }
+    case "trade.reviewed":
+      return { ...base, kind: "lesson", title: `Trade${on} reviewed`, detail: e.status ? `Decision: ${e.status.replace("_", " ")}` : undefined, actor: e.actor ?? undefined }
     case "halt.changed":
       return { ...base, kind: "system", title: e.halted === null ? "Trading state changed" : e.halted ? "Trading halted" : "Trading resumed", detail: e.reason ?? undefined, status: e.halted ? { label: "Halted", tone: "destructive" } : undefined }
     case "runtime.started":
@@ -87,6 +91,10 @@ function rule(r: ArmedRule): TimelineRule {
   const link = <Link to={settingsPath("alerts")} />
   if (r.kind === "price")
     return { id: r.kind, title: "Price alert", on, tickers: r.tickers, link, condition: `At each bar close in market hours: a move of ${n("atr_k")}× ATR, volume ${n("volume_multiplier")}× the usual, an opening gap of ${n("gap_g")}× ATR, or a price within ${n("level_distance_d")}× ATR of entry, stop or target.` }
+  if (r.kind === "market") {
+    const moves = Object.entries(obj(s.thresholds) ?? {}).map(([fund, move]) => `${fund} moves ${(num(move) ?? 0) * 100}%`)
+    return { id: r.kind, title: "Market shock alert", on, tickers: [], condition: `Every hour of the session: ${and(moves)} from the previous close, up or down. It wakes the Market Analyst.` }
+  }
   if (r.kind === "earnings") return { id: r.kind, title: "Earnings alert", on, tickers: r.tickers, link, condition: `A held company reports within ${n("window_days")} trading days.` }
   const words = (str(s.keywords) ?? "").split(",").map((w) => w.trim()).filter(Boolean)
   return { id: r.kind, title: "Macro alert", on, tickers: [], link, condition: `${n("lead_minutes")} minutes before a release in ${str(s.countries) ?? "any country"} that names ${and(words) || "anything"}. It joins the queue once the calendar publishes the date.` }

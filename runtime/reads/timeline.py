@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from config.defaults import MARKET_SHOCK_THRESHOLDS
+
 # The events worth a line on the timeline; the rest (chat messages, tool calls, syncs) would only hide them.
 _PAST_TYPES = (
     "task.delivered",
@@ -18,6 +20,7 @@ _PAST_TYPES = (
     "trade.opened",
     "trade.reduced",
     "trade.closed",
+    "trade.reviewed",
     "halt.changed",
     "runtime.started",
     "runtime.stopped",
@@ -69,6 +72,11 @@ class TimelineReads:
             {"kind": "price", "tickers": sorted(held | watched), "settings": alerts.price.model_dump()},
             {"kind": "earnings", "tickers": sorted(held), "settings": alerts.earnings.model_dump()},
             {"kind": "calendar", "tickers": [], "settings": alerts.calendar.model_dump()},
+            # Always on: its thresholds are not a setting, and it watches the whole market, not an instrument.
+            {"kind": "market", "tickers": [], "settings": {
+                "enabled": True,
+                "thresholds": {fund: float(move) for fund, move in MARKET_SHOCK_THRESHOLDS.items()},
+            }},
         ]
         return rules if ticker is None else [rule for rule in rules if ticker in rule["tickers"]]
 
@@ -84,12 +92,15 @@ def _past_events(conn: Any, ticker: str | None, agent: str | None, limit: int) -
         f"""
         SELECT * FROM (
             SELECT e.id, e.ts, e.type, e.actor,
-                   UPPER(COALESCE(json_extract(e.payload, '$.ticker'), o.ticker, t.chat)) AS ticker,
+                   -- a trade review's chat is "review:<trade id>": its ticker is in the task's data
+                   UPPER(COALESCE(json_extract(e.payload, '$.ticker'), o.ticker,
+                                  json_extract(t.data_json, '$.ticker'), t.chat)) AS ticker,
                    COALESCE(t.agent, e.actor) AS agent,
                    t.source AS source,
                    COALESCE(t.reason, json_extract(e.payload, '$.reason'), p.reason) AS reason,
                    COALESCE(json_extract(e.payload, '$.outcome'), json_extract(e.payload, '$.exit_reason'),
-                            json_extract(e.payload, '$.status')) AS status,
+                            json_extract(e.payload, '$.status'),
+                            json_extract(e.payload, '$.decision_quality')) AS status,
                    json_extract(e.payload, '$.halted') AS halted,
                    o.id AS order_id, o.side AS side,
                    json_extract(e.payload, '$.cycle_id') AS cycle_id
@@ -114,10 +125,13 @@ def _planned_tasks(conn: Any, ticker: str | None, agent: str | None, limit: int)
     """Pending scheduled tasks, at the time of their next attempt."""
     rows = conn.execute(
         """
-        SELECT 'task:' || id AS id, COALESCE(next_attempt_ts, when_ts) AS ts, 'task' AS type,
-               UPPER(chat) AS ticker, agent, source, reason, attempts
-        FROM scheduled_tasks
-        WHERE status = 'pending' AND (? IS NULL OR UPPER(chat) = ?) AND (? IS NULL OR agent = ?)
+        SELECT * FROM (
+            SELECT 'task:' || id AS id, COALESCE(next_attempt_ts, when_ts) AS ts, 'task' AS type,
+                   UPPER(COALESCE(json_extract(data_json, '$.ticker'), chat)) AS ticker,
+                   agent, source, reason, attempts
+            FROM scheduled_tasks WHERE status = 'pending'
+        )
+        WHERE (? IS NULL OR ticker = ?) AND (? IS NULL OR agent = ?)
         ORDER BY ts LIMIT ?
         """,
         (ticker, ticker, agent, agent, limit),
