@@ -143,7 +143,7 @@ def _health_rows(conn: Any) -> tuple[str | None, dict[str, str], list[dict[str, 
 def _check_broker(office: Any) -> dict[str, Any]:
     """Ask the broker for the account now."""
     try:
-        account = office.order_flow.broker.get_account()
+        account = office.broker_reader.get_account()  # the order adapter cannot read the account
     except Exception as exc:  # noqa: BLE001 - any failure is the answer the page shows
         logger.warning("Broker check failed: %s", exc)
         return {"ok": False, "detail": str(exc)}

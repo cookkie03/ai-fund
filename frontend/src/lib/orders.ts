@@ -29,6 +29,9 @@ export function orderBucket(o: Order): OrderBucket {
   return "done";
 }
 
+/** Words the broker uses for an order that is still alive; "held" is a stop linked to a target. */
+export const WORKING_AT_BROKER = new Set(["new", "accepted", "held", "partially_filled", "pending_new", "pending_replace", "accepted_for_bidding"]);
+
 export const STATUS_LABEL: Record<string, string> = {
   pending: "Pending",
   submitted: "Submitted",

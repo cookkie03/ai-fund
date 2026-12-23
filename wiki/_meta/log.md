@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-23] IMPLEMENTAZIONE — Trade e cockpit seguono il broker (#165)
+
+- **Stop messi a mano**: ogni 5 minuti una sola lettura degli ordini attivi del conto. Uno stop messo a mano vale come protezione e il trade ne prende i livelli; una posizione senza trade mostra lo stop solo se copre tutte le azioni. Se il broker non si legge, lo stop è «sconosciuto», non «mancante».
+- **Quantità sbagliate**: i trade salvati con l'ultimo pezzo di un acquisto si correggono da soli dall'ordine del broker, con un avviso in Inbox. I trade già venduti in parte non si toccano.
+- **Markets**: la scheda «Open» mostra gli ordini del broker più quelli non ancora inviati. **Runtime health**: il broker non risulta più «Down».
+- Restano in #165: prezzo di uscita delle posizioni chiuse a mano, grafico di Performance, stato dei job (#121).
+
 ## [2026-12-23] IMPLEMENTAZIONE — Calendario economico unico e giro del cockpit
 
 - **Calendario (#164)**: contratto `EconomicEvent`, un parser per fonte e un'unione sola. Provato sulle fonti vere mentre Nasdaq rifiutava le richieste: restano le date ufficiali di BEA e Fed. FRED non ha ancora pianificato le date di gennaio di CPI e occupazione.

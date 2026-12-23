@@ -3,10 +3,21 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
+from execution.order_types import LiveExits
+
 logger = logging.getLogger(__name__)
+
+
+_FINISHED = ("filled", "canceled", "expired", "rejected", "replaced")
+
+
+def _text(value: Any) -> str:
+    """The lower-case text of an Alpaca enum or of a plain string."""
+    return str(getattr(value, "value", value)).lower()
 
 
 def _opt_float(value: Any) -> float | None:
@@ -167,6 +178,32 @@ class AlpacaBracketAdapter:
         if stop is None or str(getattr(status, "value", status)).lower() in ("canceled", "expired", "rejected"):
             return Decimal(0)
         return Decimal(str(stop.qty))
+
+    def live_exits(self) -> dict[str, LiveExits]:
+        """Working stops and targets of the whole account, by ticker; an unreadable broker raises."""
+        from alpaca.trading.enums import QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        request = GetOrdersRequest(status=QueryOrderStatus.OPEN, nested=True, limit=500)
+        orders: dict[str, Any] = {}  # by id: a leg may be listed alone and inside its parent
+        for order in self._client.get_orders(request):
+            for one in (order, *(getattr(order, "legs", None) or ())):
+                orders[str(one.id)] = one
+        exits: dict[str, LiveExits] = {}
+        for order in orders.values():
+            if _text(order.side) != "sell" or _text(order.status) in _FINISHED:
+                continue
+            symbol = str(order.symbol).upper()
+            known = exits.get(symbol, LiveExits())
+            if order.stop_price is not None:
+                price = Decimal(str(order.stop_price))
+                left = Decimal(str(order.qty or 0)) - Decimal(str(order.filled_qty or 0))
+                lowest = price if known.stop is None else min(known.stop, price)
+                exits[symbol] = replace(known, stop_quantity=known.stop_quantity + left, stop=lowest)
+            elif order.limit_price is not None:
+                price = Decimal(str(order.limit_price))
+                exits[symbol] = replace(known, target=price if known.target is None else min(known.target, price))
+        return exits
 
     def modify_stop(self, broker_order_id: str, stop: Decimal) -> None:
         from alpaca.trading.requests import ReplaceOrderRequest

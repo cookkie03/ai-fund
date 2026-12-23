@@ -10,6 +10,15 @@ from execution.order_draft import OrderDraft
 from execution.risk_gate import GateOrder
 
 
+@dataclass(frozen=True)
+class LiveExits:
+    """Stops and targets working at the broker for one ticker, whoever placed them."""
+
+    stop_quantity: Decimal = Decimal(0)
+    stop: Decimal | None = None  # the lowest one: the risk is never shown smaller than it is
+    target: Decimal | None = None
+
+
 @runtime_checkable
 class BracketBroker(Protocol):
     """Protocol for bracket order execution with the broker."""
@@ -41,6 +50,10 @@ class BracketBroker(Protocol):
 
     def live_stop_quantity(self, broker_order_id: str) -> Decimal:
         """Shares protected by the live stop of a bracket or OCO order; an unreadable broker raises."""
+        ...
+
+    def live_exits(self) -> dict[str, LiveExits]:
+        """Working stops and targets of the whole account, by ticker; an unreadable broker raises."""
         ...
 
     def find_by_client_id(self, client_order_id: str) -> Any | None:

@@ -79,6 +79,8 @@ def _snapshot_position(p: Any) -> dict[str, Any] | None:
         "qty": qty,
         "current_price": float(cp) if cp is not None else None,
         "entry": float(entry) if entry is not None else None,
+        "stop": get("stop_price"),
+        "target": get("target_price"),
     }
 
 
@@ -203,7 +205,7 @@ def open_positions(conn: sqlite3.Connection, now: datetime) -> list[dict[str, An
         if _closed_after(conn, ticker, snap["ts"]):
             continue  # the snapshot predates the close: no longer a position
         price = sp["current_price"] if sp["current_price"] is not None else (sp["entry"] or 0.0)
-        out.append(build(ticker, sp["qty"], sp["entry"] or price, price, None, None, None))
+        out.append(build(ticker, sp["qty"], sp["entry"] or price, price, sp["stop"], sp["target"], None))
     return out
 
 

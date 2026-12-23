@@ -28,9 +28,9 @@ export function usePositions() {
   return useQuery({ queryKey: ["pf", "positions", target.id], queryFn: () => fetchPositions(client), refetchInterval: 30_000 });
 }
 
-export function useBrokerOrders() {
+export function useBrokerOrders(status: "all" | "open" = "all") {
   const { client, target } = useRuntime();
-  return useQuery({ queryKey: ["pf", "broker_orders", target.id], queryFn: () => fetchBrokerOrders(client), refetchInterval: 60_000 });
+  return useQuery({ queryKey: ["pf", "broker_orders", target.id, status], queryFn: () => fetchBrokerOrders(client, status, status === "open" ? 500 : 50), refetchInterval: 60_000 });
 }
 
 export function useAllocation() {

@@ -311,8 +311,8 @@ class PortfolioReads:
             if self.db_path != ":memory:":
                 conn.close()
 
-    def broker_orders(self, limit: int = 50) -> list[dict[str, Any]]:
-        """Order history straight from the broker (legs flattened), newest first.
+    def broker_orders(self, limit: int = 50, status: str = "all") -> list[dict[str, Any]]:
+        """Orders straight from the broker (legs flattened), newest first; ``status`` "open" leaves out the finished ones.
 
         ``ours`` marks orders the office placed (client id known to ``orders``);
         the rest were placed outside this office (dashboard, earlier installs).
@@ -325,7 +325,7 @@ class PortfolioReads:
             return []
         from brokers.models import OrderQuery
 
-        orders = broker.get_orders(OrderQuery(status="all", limit=max(1, min(int(limit), 500))))
+        orders = broker.get_orders(OrderQuery(status=status, limit=max(1, min(int(limit), 500))))
         conn = self._get_connection()
         try:
             known = {str(r[0]) for r in conn.execute("SELECT client_order_id FROM orders")}

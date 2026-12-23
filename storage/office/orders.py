@@ -175,6 +175,13 @@ class OrdersMixin:
         params.append(trade_id)
         self._connection.execute(f"UPDATE trades SET {', '.join(sets)} WHERE id = ?", params)
 
+    def correct_trade_quantity(self, trade_id: int, qty: float, entry_price: float, events: list) -> None:
+        """Replace the shares bought and their average price with those of the broker's order."""
+        self._connection.execute(
+            "UPDATE trades SET qty = ?, entry_price = ?, events_json = ? WHERE id = ?",
+            (qty, entry_price, json.dumps(events), trade_id),
+        )
+
     def add_trade_partial_close(
         self, trade_id: int, qty: float, pnl: float, events: list | str | None = None
     ) -> None:

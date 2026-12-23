@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from execution.order_types import LiveExits
+
 
 @dataclass
 class FakeBrokerOrder:
@@ -46,6 +48,7 @@ class FakeBracketBroker:
     market_prices: dict[str, Decimal] = field(default_factory=dict)
     closed_positions: list[dict] = field(default_factory=list)
     take_profit_legs: dict[str, str] = field(default_factory=dict)  # bracket id -> live take-profit order id
+    hand_placed: dict[str, LiveExits] = field(default_factory=dict)
     _order_counter: int = 0
 
     def is_market_open(self) -> bool:
@@ -171,6 +174,10 @@ class FakeBracketBroker:
         bracket = self.orders[broker_order_id]
         live = bracket.status == "filled" and bracket.stop_loss is not None
         return bracket.filled_quantity if live else Decimal("0")
+
+    def live_exits(self) -> dict[str, LiveExits]:
+        """The stops placed by hand (``hand_placed``); those of the brackets are in ``live_stop_quantity``."""
+        return dict(self.hand_placed)
 
     def find_by_client_id(self, client_order_id: str) -> FakeBrokerOrder | None:
         b_id = self.client_map.get(client_order_id)
