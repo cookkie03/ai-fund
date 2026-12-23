@@ -70,6 +70,6 @@ def test_a_broker_that_does_not_answer_is_down(tmp_path):
     def fail() -> None:
         raise ConnectionError("broker unreachable")
 
-    rt.office.order_flow.broker.get_account = fail
+    rt.office.broker_reader.get_account = fail
 
     assert rt.read.runtime_health()["broker"] == {"ok": False, "detail": "broker unreachable"}
