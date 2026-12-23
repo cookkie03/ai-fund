@@ -536,7 +536,9 @@ path, no copy.
 - **Money and quantities** are `Decimal` from input to output; `float` only inside
   the adapter, at the edge with an SDK that requires it (as `bootstrap.py:421`
   does for Alpaca).
-- **Times** are UTC-aware `datetime`. Conversion to an ISO string happens in a
+- **Times** are UTC-aware `datetime`. A vendor's time becomes UTC only in `data/vendor_times.py`, which
+  says the zone each vendor uses; a time without a zone is refused, never read as UTC. "Today" for the
+  market is `scheduling.tasks.market_day`, the New York day. Conversion to an ISO string happens in a
   single helper (`storage/office_db.py:26`, `utc_now_iso`), not with
   `.isoformat().replace("+00:00", "Z")` repeated (`workflows/office.py:652`,
   `:705`, `:725`).

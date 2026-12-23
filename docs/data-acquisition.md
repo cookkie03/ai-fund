@@ -75,7 +75,7 @@ One contract, `EconomicEvent` (`data/economic_calendar.py`), and one parser per 
 | `federal_reserve` | official times of FOMC decisions, press conferences and minutes, next 45 days | none |
 | `fmp`, `tradingeconomics` | events with importance, forecast and figures | paid or registered |
 
-- Nasdaq gives New York time under the name `gmt`, and the day after the release: its parser corrects both. OpenBB does not ask
+- Nasdaq gives New York time under the name `gmt` (zone in `data/vendor_times.py`), and the day after the release (its parser). OpenBB does not ask
   Nasdaq for weekends, so events of a Friday may be missing there.
 - A release known only by its date is left out, and removed from the database, when another vendor describes it in full.
 - A release the same source moves to another day replaces the old date.

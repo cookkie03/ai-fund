@@ -18,6 +18,7 @@ from data.providers.calendar_vendors import (
     from_nasdaq,
     from_openbb,
 )
+from data.vendor_times import to_utc
 from storage.migrations import MIGRATIONS
 from storage.office_db import OfficeDB
 
@@ -72,8 +73,8 @@ def test_openbb_vendors_give_figures_and_one_spelling_of_the_country():
 def test_nasdaq_times_are_new_york_time_one_day_late():
     # Real case: GDP came out on 23 December 2026 at 13:30 UTC (BEA); Nasdaq through OpenBB said 24 December 08:30.
     gateway = FakeGateway({"nasdaq": [
-        {"event": "GDP Price Index", "date": datetime(2026, 12, 24, 8, 30, tzinfo=UTC), "country": US},
-        {"event": "CPI", "date": datetime(2026, 7, 15, 8, 30, tzinfo=UTC), "country": US},
+        {"event": "GDP Price Index", "date": to_utc(datetime(2026, 12, 24, 8, 30), "nasdaq", "economy.calendar"), "country": US},
+        {"event": "CPI", "date": to_utc(datetime(2026, 7, 15, 8, 30), "nasdaq", "economy.calendar"), "country": US},
     ]})
     assert [e.ts for e in from_nasdaq(gateway, START, END)] == [
         datetime(2026, 12, 23, 13, 30, tzinfo=UTC), datetime(2026, 7, 14, 12, 30, tzinfo=UTC),

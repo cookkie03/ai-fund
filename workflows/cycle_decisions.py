@@ -17,6 +17,7 @@ from scheduling.tasks import (
     add_trading_days,
     clamp_schedule_date,
     ensure_next_check_task,
+    market_day,
     next_session_day,
 )
 from storage.office_db import parse_state_json
@@ -220,8 +221,8 @@ class CycleDecisionsMixin:
             open_positions_count=len(positions),
             limits=limits,
             enabled=enabled,
-            today=self.get_now().date(),
-            **earnings_fields(self.env.market_data, self.ticker, self.get_now().date(), limits),
+            today=market_day(self.get_now()),
+            **earnings_fields(self.env.market_data, self.ticker, market_day(self.get_now()), limits),
         )
 
         return self.order_flow.process_accepted_order(

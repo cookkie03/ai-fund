@@ -13,18 +13,17 @@ from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from typing import Any
-from zoneinfo import ZoneInfo
 
 import httpx
 
 from data.economic_calendar import EconomicEvent, merge_events
 from data.openbb_gateway import OpenBBGateway, OpenBBGatewayError
-from data.providers.openbb_records import as_utc, to_float
+from data.providers.openbb_records import to_float
+from data.vendor_times import NEW_YORK, as_utc
 
 logger = logging.getLogger(__name__)
 
 US = "United States"
-NEW_YORK = ZoneInfo("America/New_York")
 BEA_URL = "https://apps.bea.gov/API/signup/release_dates.json"
 FED_URL = "https://www.federalreserve.gov/json/calendar.json"
 
@@ -53,15 +52,22 @@ def _country_name(value: Any) -> str | None:
     return name.title() if name.islower() else name or None
 
 
-def from_nasdaq(gateway: OpenBBGateway, start: date, end: date) -> list[EconomicEvent]:
-    """Nasdaq through OpenBB, with the times put right.
+def _day_before(ts: datetime) -> datetime:
+    """The same New York clock time one day earlier, also across a clock change; a day without a time stays one."""
+    if (ts.hour, ts.minute) == (0, 0):
+        return ts - timedelta(days=1)
+    return (ts.astimezone(NEW_YORK) - timedelta(days=1)).astimezone(UTC)
 
-    Its field is called "gmt" but holds New York time, and the day is the one after the release. Checked on
+
+def from_nasdaq(gateway: OpenBBGateway, start: date, end: date) -> list[EconomicEvent]:
+    """Nasdaq through OpenBB, with the day put right (the zone is in ``data/vendor_times.py``).
+
+    The day it gives is the one after the release. Checked on
     2026-12-23 against BEA (GDP, PCE) and the Dallas Fed (two surveys): all four were one day late.
     """
     day = timedelta(days=1)
     events = from_openbb("nasdaq", gateway, start + day, end + day)
-    return [replace(event, ts=(event.ts.replace(tzinfo=NEW_YORK) - day).astimezone(UTC)) for event in events]
+    return [replace(event, ts=_day_before(event.ts)) for event in events]
 
 
 def from_openbb(vendor: str, gateway: OpenBBGateway, start: date, end: date) -> list[EconomicEvent]:

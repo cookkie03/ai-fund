@@ -88,6 +88,11 @@ def add_trading_days(start_date: date, count: int, calendar: TradingCalendar) ->
     return current
 
 
+def market_day(now: datetime) -> date:
+    """Today in New York: at 21:00 there the UTC date is already tomorrow."""
+    return now.astimezone(_NEW_YORK).date()
+
+
 def next_session_day(now: datetime, calendar: TradingCalendar) -> date:
     """Day of the session open now, or of the next one: Thursday at 17:00 in New York gives Friday.
 

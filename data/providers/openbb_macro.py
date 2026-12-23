@@ -9,10 +9,10 @@ from typing import Any
 
 from data.providers.calendar_vendors import fetch_economic_calendar
 from data.providers.openbb_records import (
-    as_utc,
     split_vendors,
     to_float,
 )
+from data.vendor_times import as_utc
 
 from ..openbb_gateway import OpenBBGatewayError
 

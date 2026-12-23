@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable, Mapping
-from datetime import UTC, date, datetime, time
 from typing import Any
 
 from config.defaults import DEFAULT_OPENBB_CALL_TIMEOUT_S
+from data.vendor_times import to_utc
 
 
 class OpenBBGatewayError(RuntimeError):
@@ -200,7 +200,12 @@ class OpenBBGateway:
                 f"(provider {provider!r}): {exc}"
             ) from exc
 
-        return _without_estimates(self._to_records(response), response)
+        intraday = str(params.get("interval") or "1d")[-1] in "mh"
+        records = [
+            {key: to_utc(value, provider, route_clean, intraday) for key, value in record.items()}
+            for record in self._to_records(response)
+        ]
+        return _without_estimates(records, response)
 
     def _resolve_command(self, route_clean: str) -> Any:
         """Resolves the callable ``obb.<route>`` from a dotted route."""
@@ -229,9 +234,9 @@ class OpenBBGateway:
             for record in records:
                 if "Date" in record and "date" not in record:
                     record["date"] = record.pop("Date")
-            return [_normalize_record(record) for record in records]
+            return records
         # to_df() already returned a list of records.
-        return [_normalize_record(record) for record in df]
+        return [dict(record) for record in df]
 
 
 def _without_estimates(records: list[dict[str, Any]], response: Any) -> list[dict[str, Any]]:
@@ -249,28 +254,6 @@ def _without_estimates(records: list[dict[str, Any]], response: Any) -> list[dic
                 if str(record.get("period_ending"))[:10] == day:
                     record[name] = None
     return records
-
-
-def _normalize_record(record: dict[str, Any]) -> dict[str, Any]:
-    """Normalizes record dates to timezone-aware UTC datetimes."""
-    normalized: dict[str, Any] = {}
-    for key, value in record.items():
-        normalized[key] = _as_utc_optional(value)
-    return normalized
-
-
-def _as_utc_optional(value: Any) -> Any:
-    """Converts a date/datetime value to a UTC datetime, otherwise returns it unchanged."""
-    if isinstance(value, date) and not isinstance(value, datetime):
-        value = datetime.combine(value, time.min)
-    elif hasattr(value, "to_pydatetime"):
-        value = value.to_pydatetime()
-    if isinstance(value, datetime):
-        if value.tzinfo is None or value.utcoffset() is None:
-            value = value.replace(tzinfo=UTC)
-        else:
-            value = value.astimezone(UTC)
-    return value
 
 
 def openbb_credentials(env: Mapping[str, str] | None = None) -> dict[str, str]:
