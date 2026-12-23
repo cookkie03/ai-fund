@@ -18,7 +18,9 @@ tags:
 - **Unite nel pomeriggio**: valutazione dei trade (#119), installazione (#120), timeline (#122), scossoni di mercato (#124), comando di sviluppo (#125), difetti sui dati (#126).
 - **Unite la sera**: lezioni nei cicli (#127), README (#129), consegne ritentate (#132), stato del Runtime con soli valori veri (#131), prompt senza paper/live (#133), bilanci (#135), scelta «Order approval» (#139), vendite ripetute (#140), difetti del backend (#142), letture fallite dichiarate (#143), link (#144).
 - **Unite dopo**: Halt su tutti gli ordini (#147), stop e target GTC (#149), un controllo per ogni ciclo (#150), trailing stop e prezzi in centesimi (#154), script di taratura (#156), prova nel browser (#146), mappa dell'analisi (#152), pannelli separati (#153). Chiuse #14, #46, #148, #151.
-- **In corso**: valutazioni di Luca nel cockpit (#25, PR #155) e filtri; #36, bozza mostrata a Luca, in attesa della sua scelta.
+- **Cockpit e conti** (#155, #160, #161): nessuna pagina prima di conoscere il conto, il conto lo cambia solo l'utente, anche Assistant e ricerca dichiarano le letture fallite.
+- **Valutazione dei trade completa** (#25): valutazione di Luca (#155) e filtri (#159). #36 in pausa: stile approvato, ma è una vista in più.
+- **Per continuare su Debian**: [[artifacts/handoff-debian]].
 - **Ordini, da provare su un conto**: stop e target ancora attivi il giorno dopo, scadenza dei GTC dopo circa 90 giorni, lettura dello stop dopo una chiusura parziale. Uno stop messo a mano su Alpaca non viene riconosciuto.
 - **Ordini, ancora aperto**: le bozze usano l'ATR giornaliero e non quello a 1h deciso il 2026-11-20; si cambia insieme ai `k` tarati.
 - **Da cercare su Debian**: cicli con esito `interrupted` subito dopo l'invio di un ordine (difetto corretto in #150).
