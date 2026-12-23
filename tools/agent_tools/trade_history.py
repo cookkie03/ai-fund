@@ -6,7 +6,8 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 from agents.backend import ToolSpec
-from analysis.trade_results import trade_facts
+from analysis.trade_results import has_result, trade_facts, trade_pnl
+from storage.office.reviews import luca_opinion
 from tools import schemas
 
 if TYPE_CHECKING:
@@ -30,10 +31,9 @@ def add_trade_history_tools(
     def handle_search_trades(trade_id: int | None = None, result: str | None = None, **filters: Any) -> dict[str, Any]:
         found = []
         for trade in env.db.closed_trades(trade_id=trade_id, **filters):
-            row = {"trade_id": trade["id"], "ticker": trade["ticker"], "closed": trade["closed_ts"], **trade_facts(trade)}
-            pnl = row["pnl"] if row["pnl"] != "unknown" else 0
-            if (result == "win" and pnl <= 0) or (result == "loss" and pnl >= 0):
+            if not has_result(trade_pnl(trade), result):
                 continue
+            row = {"trade_id": trade["id"], "ticker": trade["ticker"], "closed": trade["closed_ts"], **trade_facts(trade)}
             reviews = env.db.latest_trade_reviews(trade["id"])
             by_agent = next((review for review in reviews if review["author"].startswith("ticker:")), None)
             row["decision_quality"] = by_agent["decision_quality"] if by_agent else "to be reviewed"
@@ -41,7 +41,8 @@ def add_trade_history_tools(
             if trade_id is not None:
                 row["agent_reason"] = trade["agent_reason"] or "not recorded"
                 row["portfolio_manager_reason"] = trade["decision_reason"] or "not recorded"
-                row["reviews"] = reviews
+                row["reviews"] = [by_agent] if by_agent else []
+                row["luca_opinion"] = luca_opinion(reviews) or "none"
             found.append(row)
         return {"found": len(found), "trades": found[:MAX_ROWS]}
 

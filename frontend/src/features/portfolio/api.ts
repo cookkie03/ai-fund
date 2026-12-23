@@ -252,13 +252,3 @@ export function fetchAllocation(client: RuntimeClient): Promise<Sourced<Allocati
     },
   );
 }
-
-// ---------- 6. trades ----------
-
-export async function fetchTrades(client: RuntimeClient): Promise<{ trades: PortfolioTrade[]; enriched: boolean }> {
-  const [trades, orders] = await Promise.all([client.trades({ limit: 500 }), client.orders(undefined, 500).catch(() => [] as Order[])]);
-  const byId = new Map(orders.map((o) => [o.id, o]));
-  const raw = (trades ?? []) as unknown as Row[];
-  const enriched = raw.some((t) => "r_multiple" in t || "proposed_by" in t);
-  return { trades: raw.map((t) => normTrade(t, byId)), enriched };
-}

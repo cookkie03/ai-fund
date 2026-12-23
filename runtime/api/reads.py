@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from datetime import date, datetime
+from typing import TYPE_CHECKING, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+
+from execution.trade_exits import ExitReason
 
 if TYPE_CHECKING:
     pass
@@ -166,6 +168,21 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
         rt = _resolve_runtime(request)
         return rt.read.annotations(ticker, include_struck)
 
+    @app.get("/v1/read/closed_trades", dependencies=[Depends(verify_auth)])
+    def get_closed_trades(
+        request: Request,
+        ticker: str | None = None,
+        exit_reason: ExitReason | None = None,
+        result: Literal["win", "loss"] | None = None,
+        closed_from: date | None = None,
+        closed_to: date | None = None,
+        limit: int = Query(default=12, ge=1, le=500),
+    ) -> dict[str, Any]:
+        rt = _resolve_runtime(request)
+        return rt.read.closed_trades(
+            result=result, limit=limit, ticker=ticker, exit_reason=exit_reason, closed_from=closed_from, closed_to=closed_to
+        )
+
     @app.get("/v1/read/{name}", dependencies=[Depends(verify_auth)])
     def execute_read(request: Request, name: str) -> Any:
         rt = _resolve_runtime(request)
@@ -203,6 +220,11 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
                 t.model_dump()
                 for t in rt.read.trades(status=status, ticker=ticker, limit=limit)
             ]
+        elif norm == "trade_reviews":
+            reviewed = rt.read.trade_reviews(int(q.get("trade_id", 0)))
+            if reviewed is None:
+                raise HTTPException(status_code=404, detail="Closed trade not found")
+            return reviewed
         elif norm == "cycles":
             ticker = q.get("ticker")
             status = q.get("status")
@@ -331,4 +353,4 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
         else:
             raise HTTPException(status_code=404, detail=f"Read endpoint '{name}' not found")
 
-    return execute_read, get_agent_configs, get_allocation, get_annotations, get_attribution, get_backups, get_broker_orders, get_equity_history, get_extractors, get_health, get_performance, get_portfolio_summary, get_positions, get_prompt, get_prompt_history, get_risk_gate_rules, get_risk_limits, get_risk_limits_history, get_runtime_health, get_secrets, get_settings, get_settings_history, get_tool_calls, get_usage
+    return execute_read, get_agent_configs, get_allocation, get_annotations, get_attribution, get_backups, get_broker_orders, get_closed_trades, get_equity_history, get_extractors, get_health, get_performance, get_portfolio_summary, get_positions, get_prompt, get_prompt_history, get_risk_gate_rules, get_risk_limits, get_risk_limits_history, get_runtime_health, get_secrets, get_settings, get_settings_history, get_tool_calls, get_usage

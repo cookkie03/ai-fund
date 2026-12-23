@@ -454,6 +454,22 @@ function cycles() {
   ];
 }
 
+/** A closed demo trade with the agent's review, and those written in this visit. */
+function tradeReviews(id: number) {
+  const t = trades().find((x) => x.id === id && x.closed_ts);
+  if (!t) return null;
+  const won = (t.pnl ?? 0) > 0;
+  return {
+    trade_id: id, ticker: t.ticker, opened_ts: t.opened_ts, closed_ts: t.closed_ts, entry_price: t.entry_price, exit_price: t.exit_price, exit_reason: t.exit_reason,
+    pnl: t.pnl, multiple_of_initial_risk: t.r_multiple, days: 9,
+    agent_reason: "Trend intact above the 50-day average", portfolio_manager_reason: "Within limits, sized small", agent_review_expected: true,
+    reviews: [
+      { author: `ticker:${t.ticker}`, version: 1, ts: t.closed_ts, decision_quality: "good", reasoning: "Trend and levels agreed with the data of that day, and the thesis named the main risk.", lesson: won ? "Let the trailing stop work instead of selling early." : "With a competitor reporting within three days, wait for its results." },
+      ...state.reviews.filter((r) => r.trade_id === id),
+    ],
+  };
+}
+
 /** The map of a demo analysis: the desk asks four analysts, then the Portfolio Manager decides. */
 function analysisMap(id: number) {
   const cycle = cycles().find((c) => c.id === id);
@@ -1149,6 +1165,15 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "closed_trades": {
+      const found = trades()
+        .filter((t) => t.closed_ts && (!params.ticker || t.ticker === params.ticker) && (!params.exit_reason || t.exit_reason === params.exit_reason) && (!params.closed_from || t.closed_ts >= String(params.closed_from)))
+        .filter((t) => !params.result || (params.result === "win" ? (t.pnl ?? 0) > 0 : (t.pnl ?? 0) < 0))
+        .sort((a, b) => String(b.closed_ts).localeCompare(String(a.closed_ts)));
+      return { found: found.length, trades: found.slice(0, Number(params.limit ?? 12)).map((t) => ({ ...t, multiple_of_initial_risk: t.r_multiple })) };
+    }
+    case "trade_reviews":
+      return tradeReviews(Number(params.trade_id));
     case "analysis_map":
       return analysisMap(Number(params.id));
     case "timeline":
@@ -1184,6 +1209,7 @@ const state = {
   bridgeMessages: new Map<number, DemoMessage[]>(),
   briefingSeen: null as string | null,
   messageId: 500,
+  reviews: [] as { trade_id: number; author: string; version: number; ts: string; decision_quality: string; reasoning: string; lesson: string | null }[],
 };
 
 export function demoCommand(name: string, payload: Record<string, unknown>): Command {
@@ -1203,6 +1229,12 @@ export function demoCommand(name: string, payload: Record<string, unknown>): Com
       state.inboxRead.add(id);
       const item = inbox.find((i) => i.id === id);
       if (item) item.read = true;
+      return { ok: true, data: note, reasons: [] };
+    }
+    case "review_trade": {
+      const id = Number(payload.trade_id);
+      const own = state.reviews.filter((r) => r.trade_id === id);
+      state.reviews.unshift({ trade_id: id, author: "luca", version: own.length + 1, ts: iso(Date.now()), decision_quality: String(payload.decision_quality), reasoning: String(payload.reasoning), lesson: payload.lesson ? String(payload.lesson) : null });
       return { ok: true, data: note, reasons: [] };
     }
     case "add_watchlist":

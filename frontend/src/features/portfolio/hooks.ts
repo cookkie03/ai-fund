@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { toast } from "sonner";
 import { RuntimeError } from "@/lib/runtime/client";
 import { useRuntime } from "@/lib/runtime/provider";
-import { fetchAllocation, fetchBrokerOrders, fetchPositions, fetchSummary, fetchTrades } from "./api";
+import { fetchAllocation, fetchBrokerOrders, fetchPositions, fetchSummary } from "./api";
 import { fetchAttribution, fetchBenchmarkBars, fetchEquity, fetchPerformance } from "./performance-api";
 import {
   closePosition,
@@ -56,11 +56,6 @@ export function usePerformance(period: Period) {
 export function useAttribution(period: Period) {
   const { client, target } = useRuntime();
   return useQuery({ queryKey: ["pf", "attribution", target.id, period], queryFn: () => fetchAttribution(client, period), placeholderData: keepPreviousData, refetchInterval: 120_000 });
-}
-
-export function usePortfolioTrades() {
-  const { client, target } = useRuntime();
-  return useQuery({ queryKey: ["pf", "trades", target.id], queryFn: () => fetchTrades(client), refetchInterval: 60_000 });
 }
 
 export function useRiskLimits() {

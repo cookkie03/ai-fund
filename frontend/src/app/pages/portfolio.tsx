@@ -20,11 +20,12 @@ import { AnimatedNumber } from "@/ds/motion"
 import { EquityChart } from "@/ds/blocks/charts"
 import { LimitBar } from "@/ds/blocks/risk"
 import { money } from "@/ds/blocks/stat-card"
-import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePortfolioTrades, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
+import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
 import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type PortfolioPosition, type BrokerOrder } from "@/features/portfolio/types"
-import { fmtDay, fmtWhen, parseTs } from "@/lib/format"
+import { fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
+import { ClosedTrades } from "@/app/portfolio/closed-trades"
 import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
 import { readFailed, sourced } from "@/app/data/read"
 import { ExitsFlow, SellFlow, useCapitalOff, type PositionRef } from "@/app/data/capital"
@@ -76,7 +77,6 @@ export function PortfolioPage() {
   const benchmark = useBenchmark(spy)
   const perf = usePerformance(period)
   const attribution = useAttribution(period)
-  const trades = usePortfolioTrades()
   const limits = useRiskLimits()
   const history = useRiskHistory()
   const capitalOff = useCapitalOff()
@@ -248,34 +248,7 @@ export function PortfolioPage() {
           </Card>
           {readFailed(attribution) && <NotLoaded what="The attribution" query={attribution} className="border py-8" />}
           <Attribution data={sourced(attribution.data)} />
-          <Card>
-            <CardHeader><CardTitle>Closed trades</CardTitle><CardDescription>Each one leads to its decision history</CardDescription></CardHeader>
-            <CardContent className="px-0">
-              {(() => {
-                const closed = (trades.data?.trades ?? []).filter((t) => t.closed_ts).slice(0, 12)
-                if (readFailed(trades)) return <NotLoaded what="The trades" query={trades} />
-                if (trades.isPending) return <Skeleton className="mx-6 h-24" />
-                if (!closed.length) return <p className="px-6 text-sm text-muted-foreground">No closed trades yet.</p>
-                return (
-                  <Table>
-                    <TableHeader><TableRow><TableHead className="pl-6">Instrument</TableHead><TableHead>Closed</TableHead><TableHead className="text-right">P&L</TableHead><TableHead className="text-right">R</TableHead><TableHead>Proposed by</TableHead><TableHead className="pr-6" /></TableRow></TableHeader>
-                    <TableBody>
-                      {closed.map((t) => (
-                        <TableRow key={t.id}>
-                          <TableCell className="pl-6 font-medium">{t.ticker}</TableCell>
-                          <TableCell className="text-muted-foreground">{fmtDay(t.closed_ts)}</TableCell>
-                          <TableCell className="text-right">{t.pnl != null ? <Delta value={t.pnl} kind="amount" /> : "—"}</TableCell>
-                          <TableCell className="text-right tabular-nums">{t.r_multiple?.toFixed(1) ?? "—"}</TableCell>
-                          <TableCell>{t.proposed_by ? <AgentAvatar actor={t.proposed_by} size="sm" showName /> : "—"}</TableCell>
-                          <TableCell className="pr-6 text-right"><Button variant="ghost" size="xs" nativeButton={false} render={<Link to={`${PATH.decisions}?tab=history&instrument=${t.ticker}`} />}>Decision history</Button></TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )
-              })()}
-            </CardContent>
-          </Card>
+          <ClosedTrades />
         </TabsContent>
 
         <TabsContent value="risk" className="mt-4 flex flex-col gap-4">

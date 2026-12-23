@@ -17,6 +17,13 @@ def trade_pnl(trade: Mapping[str, Any]) -> float | None:
     return (float(trade["exit_price"]) - float(trade["entry_price"])) * float(trade["qty"])
 
 
+def has_result(pnl: float | None, result: str | None) -> bool:
+    """True when the profit matches "win" or "loss"; None accepts all. An unknown profit is neither."""
+    if result is None:
+        return True
+    return pnl is not None and (pnl > 0 if result == "win" else pnl < 0)
+
+
 def trade_r_multiple(trade: Mapping[str, Any], pnl: float | None) -> float | None:
     """PnL divided by the initial risk: -1.0 is a full loss at the first stop."""
     stop = trade["initial_stop"] if "initial_stop" in trade.keys() else None
