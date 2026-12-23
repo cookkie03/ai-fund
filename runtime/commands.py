@@ -46,6 +46,15 @@ class AddDossierNote(BaseModel):
     text: str = Field(min_length=1, max_length=10000)
 
 
+class ReviewTrade(BaseModel):
+    """Luca's own review of a closed trade. The lesson has the limit of the agents' lessons."""
+
+    trade_id: int = Field(gt=0)
+    decision_quality: Literal["good", "mixed", "poor"]
+    reasoning: str = Field(min_length=1, max_length=5000, pattern=r"\S")
+    lesson: str | None = Field(default=None, max_length=300)
+
+
 class DecideProposal(BaseModel):
     proposal_id: int = Field(gt=0)
     action: Literal["accept", "defer", "reject", "ask"]

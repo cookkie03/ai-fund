@@ -8,6 +8,24 @@ from typing import Any
 
 from storage.timestamps import utc_now_iso
 
+# An opinion longer than this is cut in the text for the agents; the cockpit shows all of it.
+MAX_OPINION_CHARS = 300
+
+
+def luca_opinion(reviews: list[dict]) -> str | None:
+    """Luca's latest review as the agents read it: signed, dated and quoted. None when there is none.
+
+    The agents learn what Luca wrote only from here: to hide his reviews from them, return None.
+    Example: ``Luca's opinion (2026-06-09), decision poor: "The size was too large"``.
+    """
+    review = next((review for review in reviews if review["author"] == "luca"), None)
+    if review is None:
+        return None
+    text = review["lesson"] or review["reasoning"]
+    if len(text) > MAX_OPINION_CHARS:
+        text = text[:MAX_OPINION_CHARS] + "…"
+    return f"Luca's opinion ({review['ts'][:10]}), decision {review['decision_quality']}: {json.dumps(text, ensure_ascii=False)}"
+
 
 class ReviewsMixin:
     """Trade reviews, the closed trades that still need one, and what was known before an entry."""

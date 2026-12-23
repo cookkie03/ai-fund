@@ -22,7 +22,8 @@ const SOURCE: Record<string, { group: string; label: string }> = {
 }
 /** How an analysis ended, from the stored outcome. */
 export const OUTCOME: Record<string, string> = { accepted: "Order accepted", deferred: "Deferred by the Portfolio Manager", auto_deferred: "Closed without a trade", interrupted: "Interrupted" }
-const EXIT: Record<string, string> = { tp: "Target reached", sl: "Stop hit", pm_sell: "Sold", expired: "Expired", reconciled_unknown: "Found closed at the broker" }
+/** Why a position was closed, from the stored exit reason. */
+export const EXIT: Record<string, string> = { tp: "Target reached", sl: "Stop hit", pm_sell: "Sold", expired: "Expired", reconciled_unknown: "Found closed at the broker" }
 
 /** The instrument an item is about. The Market Analyst's tasks are about a theme ("Macro"), not an instrument. */
 function tagOf({ ticker, agent, source }: PastEvent | PlannedItem) {

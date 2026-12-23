@@ -24,6 +24,7 @@ from runtime.reads.portfolio import PortfolioReads
 from runtime.reads.settings import SettingsReads
 from runtime.reads.tickers import TickerReads
 from runtime.reads.timeline import TimelineReads
+from runtime.reads.trade_reviews import TradeReviewReads
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
@@ -43,6 +44,7 @@ class ReadModel(
     BridgeReads,
     BriefingReads,
     TimelineReads,
+    TradeReviewReads,
 ):
     """Read-only view over the Office SQLite database."""
 

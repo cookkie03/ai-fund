@@ -7,7 +7,6 @@ import { subscribeEvents, type StreamStatus } from "./sse";
 import type { Health, RuntimeEvent } from "./types";
 import { AccountsClient } from "@/features/accounts/api";
 import { demoTargets } from "@/features/accounts/demo";
-import type { AccountStatus } from "@/features/accounts/types";
 
 /** The public GitHub Pages build: synthetic data, no Runtime, no network. */
 export const DEMO = import.meta.env.VITE_DEMO === "1";
@@ -29,6 +28,9 @@ function readTargets(): RuntimeTarget[] {
 }
 
 const STORAGE_KEY = "cockpit.runtime";
+
+/** How long before asking again for an account list that did not arrive. */
+const RETRY_MS = 5000;
 
 type Connection = {
   /** Runtime answered the last health check. */
@@ -173,15 +175,13 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
   return <RuntimeCtx.Provider value={value}>{children}</RuntimeCtx.Provider>;
 }
 
-/** The account the operator last selected, when it is still listed; otherwise the first one. */
-function savedTargetId(targets: RuntimeTarget[]): string {
+/** The account the operator last selected on this browser, if any. */
+function savedTargetId(): string | null {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && targets.some((t) => t.id === saved)) return saved;
+    return localStorage.getItem(STORAGE_KEY);
   } catch {
-    /* storage unavailable */
+    return null; // storage unavailable
   }
-  return targets[0].id;
 }
 
 function rememberTargetId(id: string): void {
@@ -193,99 +193,80 @@ function rememberTargetId(id: string): void {
 }
 
 export function RuntimeProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
-  // --- Demo: synthetic targets, no network, no backend. ---
-  if (DEMO) {
-    const targets = useMemo(() => demoTargets(), []);
-    const [targetId, setTargetId] = useState(() => savedTargetId(targets));
-    const target = targets.find((t) => t.id === targetId) ?? targets[0];
+  return (
+    <QueryClientProvider client={queryClient}>
+      {DEMO ? <Accounts targets={demoTargets()}>{children}</Accounts> : <LiveAccounts onUnauthorized={onUnauthorized}>{children}</LiveAccounts>}
+    </QueryClientProvider>
+  );
+}
 
-    const selectTarget = useCallback((id: string) => {
-      setTargetId(id);
-      rememberTargetId(id);
-      queryClient.clear();
-    }, []);
+type AccountList = { targets: RuntimeTarget[]; running: RuntimeTarget[] };
 
-    return (
-      <QueryClientProvider client={queryClient}>
-        <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget} onUnauthorized={onUnauthorized}>
-          {children}
-        </RuntimeSession>
-      </QueryClientProvider>
-    );
-  }
-
-  // --- Live: targets come from the backend accounts list (GET /v1/accounts). ---
-  // The list is rendered immediately from the local fallback so the shell stays usable, then
-  // replaced by the backend accounts once they load (or kept as-is on a 404 / older backend).
-  const [targets, setTargets] = useState<RuntimeTarget[]>(() => readTargets());
-  /** Last-known status per account id, used to never drive data views from a non-running account. */
-  const [statusById, setStatusById] = useState<Record<string, AccountStatus>>({});
-  const [targetId, setTargetId] = useState(() => savedTargetId(targets));
+/**
+ * Reads the accounts before showing any page. A page shown earlier would send its reads and commands to no account
+ * in particular, and would be mounted again when the list arrives, losing what was typed in it.
+ */
+function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
+  const [list, setList] = useState<AccountList | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
 
+  // `navigate` changes with the page: the list is read again then, so that a new account appears.
   useEffect(() => {
     let alive = true;
-    const acct = new AccountsClient("", onUnauthorized);
-    (async () => {
-      try {
-        const fetched = await acct.list();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const withoutList = () => ({ targets: readTargets(), running: [] });
+    new AccountsClient("", onUnauthorized).list().then(
+      (accounts) => {
         if (!alive) return;
-        if (fetched.length === 0) {
-          // No accounts: go to the empty-state page, keep a fallback target so the shell renders.
+        if (accounts.length === 0) {
+          setList(withoutList());
           navigate("/settings/accounts", { replace: true });
           return;
         }
-        setTargets(fetched.map((a) => ({ id: a.id, url: a.runtime_base, label: a.name })));
-        setStatusById(Object.fromEntries(fetched.map((a) => [a.id, a.status])));
-      } catch {
-        // 404 = older backend without the accounts endpoint: keep the sync fallback targets.
-        // Any other error: also keep the fallback so the app stays usable.
-      }
-    })();
+        const toTarget = (a: (typeof accounts)[number]) => ({ id: a.id, url: a.runtime_base, label: a.name });
+        setList({ targets: accounts.map(toTarget), running: accounts.filter((a) => a.status === "running").map(toTarget) });
+      },
+      (error) => {
+        if (!alive) return;
+        // 404: a Runtime from before the accounts. Any other failure is retried; the list already read stays.
+        if (error instanceof RuntimeError && error.status === 404) setList(withoutList());
+        else {
+          setFailed(true);
+          timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+        }
+      },
+    );
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
-  }, [onUnauthorized, navigate]);
+  }, [onUnauthorized, navigate, attempt]);
 
-  // Re-resolve the selected account whenever the backend list changes. When the list is empty we
-  // keep the current target (the app is navigating to /settings/accounts). A non-running account
-  // is listed in the switcher but never drives data views: prefer a running account, falling back
-  // to the first target only when none is running.
-  useEffect(() => {
-    if (targets.length === 0) return;
-    const selectable = (t: RuntimeTarget) => {
-      const s = statusById[t.id];
-      // Unknown status (legacy local fallback) stays selectable.
-      return s === undefined || s === "running";
-    };
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved && targets.some((t) => t.id === saved) && selectable(targets.find((t) => t.id === saved)!)) {
-        setTargetId(saved);
-        return;
-      }
-    } catch {
-      /* storage unavailable */
-    }
-    const running = targets.find(selectable);
-    setTargetId(running ? running.id : targets[0].id);
-  }, [targets, statusById]);
+  if (!list)
+    return (
+      <div className="flex min-h-svh items-center justify-center bg-background text-sm text-muted-foreground" aria-busy>
+        {failed ? "The accounts could not be loaded. Trying again…" : "Loading your accounts…"}
+      </div>
+    );
+  return <Accounts targets={list.targets} running={list.running} onUnauthorized={onUnauthorized}>{children}</Accounts>;
+}
 
-  const target = targets.find((t) => t.id === targetId) ?? targets[0] ?? null;
-  if (!target) return null;
-
+/** Shows the selected account; one that is not running is listed but opens only when none is running. */
+function Accounts({ targets, running = [], onUnauthorized, children }: { targets: RuntimeTarget[]; running?: RuntimeTarget[]; onUnauthorized?: () => void; children: ReactNode }) {
+  const [chosen, setChosen] = useState(savedTargetId);
+  const usable = running.length > 0 ? running : targets;
+  const target = usable.find((t) => t.id === chosen) ?? usable[0];
   const selectTarget = useCallback((id: string) => {
-    setTargetId(id);
+    setChosen(id);
     rememberTargetId(id);
     queryClient.clear();
   }, []);
-
   return (
-    <QueryClientProvider client={queryClient}>
-      <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget} onUnauthorized={onUnauthorized}>
-        {children}
-      </RuntimeSession>
-    </QueryClientProvider>
+    <RuntimeSession key={target.id} target={target} targets={targets} selectTarget={selectTarget} onUnauthorized={onUnauthorized}>
+      {children}
+    </RuntimeSession>
   );
 }
 
