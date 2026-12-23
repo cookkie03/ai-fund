@@ -12,7 +12,7 @@ from execution.broker_sync import BrokerSyncMixin
 from execution.order_approvals import OrderApprovalsMixin
 from execution.order_cancellation import OrderCancellationMixin
 from execution.order_submission import OrderSubmissionMixin
-from execution.order_types import BracketBroker
+from execution.order_types import BracketBroker, LiveExits
 from execution.position_stops import PositionStopsMixin
 from execution.sell_submission import SellSubmissionMixin
 from execution.system_halt import SystemHalt
@@ -53,6 +53,9 @@ class OrderFlow(
         self.approval_mode: Literal["auto", "manual"] = approval_mode
         self._is_market_open_fn = is_market_open
         self._lock = threading.RLock()
+        # Stops and targets seen at the broker by the last check, by ticker; empty when they could not be read.
+        self.live_exits: dict[str, LiveExits] = {}
+        self._quantities_checked: set[int] = set()  # trades whose shares were compared with the broker's order
 
     def is_market_open(self) -> bool:
         if self._is_market_open_fn is not None:

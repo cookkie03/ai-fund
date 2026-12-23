@@ -196,10 +196,10 @@ export function fetchPositions(client: RuntimeClient): Promise<Sourced<Portfolio
   );
 }
 
-export function fetchBrokerOrders(client: RuntimeClient, limit = 50): Promise<Sourced<BrokerOrder[]>> {
+export function fetchBrokerOrders(client: RuntimeClient, status: "all" | "open" = "all", limit = 50): Promise<Sourced<BrokerOrder[]>> {
   return exposed(
     async () =>
-      list(await client.read<unknown>("broker_orders", { limit }), "orders").map((o) => ({
+      list(await client.read<unknown>("broker_orders", { limit, status }), "orders").map((o) => ({
         id: str(o.id) ?? "",
         parent_id: str(o.parent_id),
         client_order_id: str(o.client_order_id) ?? "",

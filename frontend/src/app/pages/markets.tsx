@@ -22,9 +22,9 @@ import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useMinWidth } from "@/ds/hooks/use-min-width"
 import { useAnnotations, useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
-import { usePositions } from "@/features/portfolio/hooks"
+import { useBrokerOrders, usePositions } from "@/features/portfolio/hooks"
 import { useProposals } from "@/features/dossier/hooks"
-import { orderBucket, orderFigures, STATUS_LABEL } from "@/lib/orders"
+import { orderBucket, WORKING_AT_BROKER, orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtPrice, fmtQty, fmtWhen } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
@@ -54,6 +54,7 @@ export function MarketsPage() {
   const proposals = useProposals({ status: "pending" })
   const orders = useOrders()
   const trades = useTrades()
+  const brokerOrders = useBrokerOrders("open")
   const [filter, setFilter] = useState("")
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -83,10 +84,14 @@ export function MarketsPage() {
 
   const allOrders = (orders.data ?? []).filter((o) => scope === "all" || o.ticker === selected)
   const groups = {
-    open: allOrders.filter((o) => orderBucket(o) === "open"),
     pending: allOrders.filter((o) => orderBucket(o) === "pending"),
     filled: allOrders.filter((o) => o.status === "filled").slice(0, 20),
   }
+  // What works at the broker comes from the broker: stops placed by hand are not among AI Fund's orders.
+  const working = (sourced(brokerOrders.data) ?? []).filter((o) => WORKING_AT_BROKER.has(o.status) && (scope === "all" || o.symbol === selected))
+  const brokerUnread = readFailed(brokerOrders) || (brokerOrders.data !== undefined && sourced(brokerOrders.data) === null)
+  // Orders AI Fund has not sent yet, for example because the market is closed.
+  const unsent = allOrders.filter((o) => orderBucket(o) === "open" && o.status !== "submitted" && o.status !== "open")
   const tradeRows = (trades.data ?? []).filter((t) => scope === "all" || t.ticker === selected).slice(0, 20)
   // An unread list has no count: 0 would say that it is empty.
   const count = (query: { data: unknown }, n: number) => (query.data === undefined ? "—" : n)
@@ -179,12 +184,33 @@ export function MarketsPage() {
   const orderTable = (
     <Tabs value={dock} onValueChange={(v) => setDock(String(v))}>
       <div className="flex items-center gap-3">
-        <TabsList><TabsTrigger value="open">Open {count(orders, groups.open.length)}</TabsTrigger><TabsTrigger value="pending">Pending {count(orders, groups.pending.length)}</TabsTrigger><TabsTrigger value="filled">Filled {count(orders, groups.filled.length)}</TabsTrigger><TabsTrigger value="trades">Trades {count(trades, tradeRows.filter((t) => !t.closed_ts).length)}</TabsTrigger></TabsList>
+        <TabsList><TabsTrigger value="open">Open {brokerUnread ? "—" : count(brokerOrders, working.length + unsent.length)}</TabsTrigger><TabsTrigger value="pending">Pending {count(orders, groups.pending.length)}</TabsTrigger><TabsTrigger value="filled">Filled {count(orders, groups.filled.length)}</TabsTrigger><TabsTrigger value="trades">Trades {count(trades, tradeRows.filter((t) => !t.closed_ts).length)}</TabsTrigger></TabsList>
         <ToggleGroup value={[scope]} onValueChange={(v) => v[0] && setScope(v[0] as typeof scope)} variant="outline" size="sm" className="ml-auto"><ToggleGroupItem value="this">{selected || "This"}</ToggleGroupItem><ToggleGroupItem value="all">All</ToggleGroupItem></ToggleGroup>
       </div>
-      {(["open", "pending", "filled"] as const).map((k) => (
+      <TabsContent value="open">
+        {brokerUnread ? <NotLoaded what="The orders at the broker" query={brokerOrders} /> : brokerOrders.isPending ? <Skeleton className="h-24" /> : working.length + unsent.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">No open order at the broker.</p> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Order</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+            <TableBody>{working.map((o) => (
+              <TableRow key={o.id}>
+                <TableCell><span className="flex flex-col"><span className="font-medium">{o.side === "sell" ? "Sell" : "Buy"} {o.order_type?.replace("_", " ")} · {o.symbol}</span><span className="text-xs text-muted-foreground">{o.ours ? "Sent by AI Fund" : o.parent_id ? "Linked to another order" : "Placed at the broker"}</span></span></TableCell>
+                <TableCell className="text-right tabular-nums">{o.qty !== null ? fmtQty(o.qty - (o.filled_qty ?? 0)) : "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{o.stop_price !== null ? `$${fmtPrice(o.stop_price)}` : o.limit_price !== null ? `$${fmtPrice(o.limit_price)}` : "market"}</TableCell>
+                <TableCell><ToneBadge tone="outline">{o.status === "partially_filled" ? "Partially filled" : "Working"}</ToneBadge></TableCell>
+              </TableRow>))}
+              {unsent.map((o) => { const f = orderFigures(o); return (
+                <TableRow key={`unsent-${o.id}`}>
+                  <TableCell><span className="flex flex-col"><span className="font-medium">{o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} {o.order_type} · {o.ticker}</span><span className="text-xs text-muted-foreground">Not sent to the broker yet</span></span></TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtQty(f.qty)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{f.entry !== null ? `$${fmtPrice(f.entry)}` : "market"}</TableCell>
+                  <TableCell><ToneBadge tone="warning">{STATUS_LABEL[o.status] ?? o.status}</ToneBadge></TableCell>
+                </TableRow>) })}</TableBody>
+          </Table>
+        )}
+      </TabsContent>
+      {(["pending", "filled"] as const).map((k) => (
         <TabsContent key={k} value={k}>
-          {readFailed(orders) ? <NotLoaded what="The orders" query={orders} /> : orders.isPending ? <Skeleton className="h-24" /> : groups[k].length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{k === "open" ? "No open order at the broker." : "Nothing here."}</p> : (
+          {readFailed(orders) ? <NotLoaded what="The orders" query={orders} /> : orders.isPending ? <Skeleton className="h-24" /> : groups[k].length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">Nothing here.</p> : (
             <Table>
               <TableHeader><TableRow><TableHead>Order</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Price</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
               <TableBody>{groups[k].map((o) => { const f = orderFigures(o); return (

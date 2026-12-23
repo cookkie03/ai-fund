@@ -83,9 +83,13 @@ def register_read_routes(app: FastAPI, _resolve_runtime: Any, verify_auth: Any) 
         return rt.read.risk_gate_rules()
 
     @app.get("/v1/read/broker_orders", dependencies=[Depends(verify_auth)])
-    def get_broker_orders(request: Request, limit: int = Query(default=50, ge=1, le=500)) -> list[dict[str, Any]]:
+    def get_broker_orders(
+        request: Request,
+        limit: int = Query(default=50, ge=1, le=500),
+        status: Literal["all", "open"] = "all",
+    ) -> list[dict[str, Any]]:
         rt = _resolve_runtime(request)
-        return rt.read.broker_orders(limit=limit)
+        return rt.read.broker_orders(limit=limit, status=status)
 
     @app.get("/v1/read/extractors", dependencies=[Depends(verify_auth)])
     def get_extractors(request: Request) -> list[dict[str, Any]]:

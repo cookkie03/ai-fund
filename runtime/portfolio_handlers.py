@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from runtime.commands import (
@@ -78,6 +79,21 @@ def _trail_stops(office: Any, positions: Any) -> None:
             logger.exception("Trailing stop update failed for %s", symbol)
 
 
+def _with_live_exits(position: Any, live_exits: dict[str, Any]) -> Any:
+    """The position with the stop and target working at the broker; the stop only when it covers every share."""
+    if not isinstance(position, dict):
+        return position
+    exits = live_exits.get(str(position.get("symbol", "")).upper())
+    if exits is None:
+        return position
+    covered = exits.stop is not None and exits.stop_quantity >= Decimal(str(position.get("qty") or 0))
+    return {
+        **position,
+        "stop_price": float(exits.stop) if covered else None,
+        "target_price": float(exits.target) if exits.target is not None else None,
+    }
+
+
 def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
     """Sync broker orders and write a portfolio snapshot (equity, cash, positions).
 
@@ -92,6 +108,7 @@ def sync_portfolio(office: Any, event_log: Any, actor: str) -> dict[str, Any]:
     positions = reader.get_positions() if reader else ()
 
     _trail_stops(office, positions)
+    positions = [_with_live_exits(p, office.order_flow.live_exits) for p in positions]
 
     equity = float(acc.get("equity", 0.0) if isinstance(acc, dict) else getattr(acc, "equity", 0.0))
     cash = float(acc.get("cash", 0.0) if isinstance(acc, dict) else getattr(acc, "cash", 0.0))
