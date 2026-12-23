@@ -1165,6 +1165,13 @@ export function demoRead(name: string, params: Record<string, unknown>): unknown
         broker_stream_connected: false, broker_configured: false, next_scheduler_due_ts: iso(NOW + 18 * HOUR),
         db_size_bytes: 0, last_event_id: 0,
       };
+    case "closed_trades": {
+      const found = trades()
+        .filter((t) => t.closed_ts && (!params.ticker || t.ticker === params.ticker) && (!params.exit_reason || t.exit_reason === params.exit_reason) && (!params.closed_from || t.closed_ts >= String(params.closed_from)))
+        .filter((t) => !params.result || (params.result === "win" ? (t.pnl ?? 0) > 0 : (t.pnl ?? 0) < 0))
+        .sort((a, b) => String(b.closed_ts).localeCompare(String(a.closed_ts)));
+      return { found: found.length, trades: found.slice(0, Number(params.limit ?? 12)).map((t) => ({ ...t, multiple_of_initial_risk: t.r_multiple })) };
+    }
     case "trade_reviews":
       return tradeReviews(Number(params.trade_id));
     case "analysis_map":

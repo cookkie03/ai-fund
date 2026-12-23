@@ -4,11 +4,23 @@ from __future__ import annotations
 
 from typing import Any
 
-from analysis.trade_results import trade_facts
+from analysis.trade_results import has_result, trade_facts, trade_pnl
+from storage.office.reviews import select_closed_trades
 
 
 class TradeReviewReads:
     """One closed trade with its facts, the reasons of its entry and every review of it."""
+
+    def closed_trades(self, result: str | None = None, limit: int = 12, **filters: Any) -> dict[str, Any]:
+        """How many closed trades match the filters, and the newest ``limit`` of them with their facts."""
+        trades = self._with_conn(lambda conn: select_closed_trades(conn, **filters))
+        found = [trade for trade in trades if has_result(trade_pnl(trade), result)]
+        rows = [
+            {"id": trade["id"], "ticker": trade["ticker"], "closed_ts": trade["closed_ts"],
+             "proposed_by": trade["proposed_by"], **trade_facts(trade)}
+            for trade in found[:limit]
+        ]
+        return {"found": len(found), "trades": rows}
 
     def trade_reviews(self, trade_id: int) -> dict[str, Any] | None:
         """Facts, reasons and reviews of a closed trade; None when it is open or does not exist."""

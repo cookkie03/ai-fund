@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { arr, guarded, num, str, type ContractRead, type Row } from "@/lib/runtime/contract-read"
 import type { RuntimeClient } from "@/lib/runtime/client"
 import { useRuntime } from "@/lib/runtime/provider"
@@ -56,4 +56,25 @@ function fetchTradeReviews(client: RuntimeClient, id: number): Promise<ContractR
 export function useTradeReviews(tradeId: number | null) {
   const { client, target } = useRuntime()
   return useQuery({ queryKey: ["pf", "trade_reviews", target.id, tradeId], queryFn: () => fetchTradeReviews(client, tradeId!), enabled: tradeId !== null })
+}
+
+/** Filters of the closed trades; an empty one is not applied. `closed_from` is a day, YYYY-MM-DD. */
+export type ClosedTradesFilters = { ticker: string; result: string; exit_reason: string; closed_from: string }
+export type ClosedTrade = { id: number; ticker: string; closed_ts: string; pnl: number | null; multiple: number | null; exit_reason: string | null; proposed_by: string | null }
+
+/** `GET /v1/read/closed_trades`: how many trades match, and the newest `limit` of them. The Runtime filters. */
+export function useClosedTrades(filters: ClosedTradesFilters, limit: number) {
+  const { client, target } = useRuntime()
+  return useQuery({
+    queryKey: ["pf", "closed_trades", target.id, filters, limit],
+    queryFn: () =>
+      guarded("closed_trades", async () => {
+        const r = await client.read<Row>("closed_trades", { ...filters, limit })
+        return {
+          found: num(r.found) ?? 0,
+          trades: arr(r.trades).map((t): ClosedTrade => ({ id: num(t.id) ?? 0, ticker: str(t.ticker) ?? "", closed_ts: str(t.closed_ts) ?? "", pnl: num(t.pnl), multiple: num(t.multiple_of_initial_risk), exit_reason: str(t.exit_reason), proposed_by: str(t.proposed_by) })),
+        }
+      }),
+    placeholderData: keepPreviousData,
+  })
 }

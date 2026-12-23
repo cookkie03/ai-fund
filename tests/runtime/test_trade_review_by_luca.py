@@ -80,3 +80,26 @@ def test_only_a_closed_trade_can_be_reviewed_and_only_from_the_cockpit(tmp_path)
 def test_an_open_or_unknown_trade_has_no_review_page(tmp_path, auth_client):
     client = auth_client(_runtime(tmp_path, closed=None))
     assert client.get("/v1/read/trade_reviews", params={"trade_id": 1}).status_code == 404
+
+
+def test_closed_trades_are_filtered_and_counted_beyond_the_rows_returned(tmp_path, auth_client):
+    rt = _runtime(tmp_path)
+    for trade_id, ticker, price, reason, day in ((2, "AAPL", 110, "tp", 10), (3, "NVDA", 120, "tp", 12), (4, "NVDA", None, "reconciled_unknown", 14)):
+        rt.office.db.connection.execute(
+            "INSERT INTO trades (id, ticker, entry_order_id, entry_price, exit_price, qty, exit_reason, opened_ts, closed_ts, "
+            "events_json) VALUES (?, ?, 1, 100, ?, 1, ?, ?, ?, '[]')", (trade_id, ticker, price, reason, OPENED, f"2099-05-{day}T10:00:00Z")
+        )
+    rt.office.db.connection.commit()
+    client = auth_client(rt)
+
+    def found(**filters):
+        page = client.get("/v1/read/closed_trades", params=filters).json()
+        return page["found"], [trade["id"] for trade in page["trades"]]
+
+    assert found() == (4, [4, 3, 2, 1])
+    assert found(limit=1) == (4, [4])
+    assert found(ticker="nvda", result="win") == (1, [3])
+    assert found(result="loss") == (1, [1])
+    assert found(exit_reason="tp", closed_to="2099-05-11") == (1, [2])
+    assert found(closed_from="2099-05-12") == (2, [4, 3])
+    assert client.get("/v1/read/closed_trades", params={"result": "maybe"}).status_code == 422

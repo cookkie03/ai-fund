@@ -20,12 +20,12 @@ import { AnimatedNumber } from "@/ds/motion"
 import { EquityChart } from "@/ds/blocks/charts"
 import { LimitBar } from "@/ds/blocks/risk"
 import { money } from "@/ds/blocks/stat-card"
-import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePortfolioTrades, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
+import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
 import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type PortfolioPosition, type BrokerOrder } from "@/features/portfolio/types"
-import { fmtDay, fmtWhen, parseTs } from "@/lib/format"
+import { fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { TradeReviewsSheet } from "@/app/portfolio/trade-reviews"
+import { ClosedTrades } from "@/app/portfolio/closed-trades"
 import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
 import { readFailed, sourced } from "@/app/data/read"
 import { ExitsFlow, SellFlow, useCapitalOff, type PositionRef } from "@/app/data/capital"
@@ -69,8 +69,6 @@ export function PortfolioPage() {
   const setTab = (t: string) => setParams((p) => { const n = new URLSearchParams(p); if (t === "positions") n.delete("tab"); else n.set("tab", t); return n }, { replace: true })
   const [sell, setSell] = useState<PositionRef | null>(null)
   const [exits, setExits] = useState<PositionRef | null>(null)
-  const [reviewing, setReviewing] = useState<{ id: number; ticker: string } | null>(null)
-  const [closedShown, setClosedShown] = useState(12)
   const summary = useSummary()
   const positions = usePositions()
   const brokerOrders = useBrokerOrders()
@@ -79,7 +77,6 @@ export function PortfolioPage() {
   const benchmark = useBenchmark(spy)
   const perf = usePerformance(period)
   const attribution = useAttribution(period)
-  const trades = usePortfolioTrades()
   const limits = useRiskLimits()
   const history = useRiskHistory()
   const capitalOff = useCapitalOff()
@@ -251,37 +248,7 @@ export function PortfolioPage() {
           </Card>
           {readFailed(attribution) && <NotLoaded what="The attribution" query={attribution} className="border py-8" />}
           <Attribution data={sourced(attribution.data)} />
-          <Card>
-            <CardHeader><CardTitle>Closed trades</CardTitle><CardDescription>What happened, and how the agent and you judge the decision</CardDescription></CardHeader>
-            <CardContent className="px-0">
-              {(() => {
-                const closed = (trades.data?.trades ?? []).filter((t) => t.closed_ts).sort((a, b) => (parseTs(b.closed_ts) ?? 0) - (parseTs(a.closed_ts) ?? 0))
-                if (readFailed(trades)) return <NotLoaded what="The trades" query={trades} />
-                if (trades.isPending) return <Skeleton className="mx-6 h-24" />
-                if (!closed.length) return <p className="px-6 text-sm text-muted-foreground">No closed trades yet.</p>
-                return (
-                  <>
-                  <Table>
-                    <TableHeader><TableRow><TableHead className="pl-6">Instrument</TableHead><TableHead>Closed</TableHead><TableHead className="text-right">P&L</TableHead><TableHead className="text-right">R</TableHead><TableHead>Proposed by</TableHead><TableHead className="pr-6" /></TableRow></TableHeader>
-                    <TableBody>
-                      {closed.slice(0, closedShown).map((t) => (
-                        <TableRow key={t.id}>
-                          <TableCell className="pl-6 font-medium">{t.ticker}</TableCell>
-                          <TableCell className="text-muted-foreground">{fmtDay(t.closed_ts)}</TableCell>
-                          <TableCell className="text-right">{t.pnl != null ? <Delta value={t.pnl} kind="amount" /> : "—"}</TableCell>
-                          <TableCell className="text-right tabular-nums">{t.r_multiple?.toFixed(1) ?? "—"}</TableCell>
-                          <TableCell>{t.proposed_by ? <AgentAvatar actor={t.proposed_by} size="sm" showName /> : "—"}</TableCell>
-                          <TableCell className="pr-6 text-right"><Button variant="ghost" size="xs" onClick={() => setReviewing({ id: t.id, ticker: t.ticker })}>Reviews</Button><Button variant="ghost" size="xs" nativeButton={false} render={<Link to={`${PATH.decisions}?tab=history&instrument=${t.ticker}`} />}>Decision history</Button></TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  {closed.length > closedShown && <Button variant="ghost" size="sm" className="mx-auto mt-2 flex" onClick={() => setClosedShown((n) => n + 12)}>Show older trades</Button>}
-                  </>
-                )
-              })()}
-            </CardContent>
-          </Card>
+          <ClosedTrades />
         </TabsContent>
 
         <TabsContent value="risk" className="mt-4 flex flex-col gap-4">
@@ -325,7 +292,6 @@ export function PortfolioPage() {
         </TabsContent>
       </Tabs>
 
-      <TradeReviewsSheet trade={reviewing} onClose={() => setReviewing(null)} />
       <SellFlow position={sell} open={!!sell} onOpenChange={(o) => !o && setSell(null)} />
       <ExitsFlow position={exits} open={!!exits} onOpenChange={(o) => !o && setExits(null)} />
     </div>
