@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
+
+from data.economic_calendar import DATES_ONLY_SOURCES, release_day
+from data.vendor_backoff import parse_optional_ts
 
 
 def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
@@ -34,6 +37,12 @@ def ensure_schema_compatibility(conn: sqlite3.Connection) -> list[str]:
         mismatches.append("securities: added missing 'stale' column")
 
     return mismatches
+
+
+def _release_of(title: str, country: str | None, ts: str) -> tuple[str, str, date] | None:
+    """The release a stored event is about, or None."""
+    when = parse_optional_ts(ts)
+    return release_day(title, country, when.date()) if when else None
 
 
 def price_row(bar: Any, symbol: str, interval: str) -> dict[str, Any]:
@@ -135,6 +144,31 @@ class CacheWritesMixin:
             f"AND SUBSTR(ts, 1, 10) >= ? AND SUBSTR(ts, 1, 10) NOT IN ({marks})",
             (symbol.upper(), today, *dates),
         )
+
+    def _drop_replaced_releases(self, items: list[dict[str, Any]], now_iso: str) -> None:
+        """Forget upcoming official dates that this answer replaces.
+
+        Either the same source moved the release to another day, or another vendor now describes it in full.
+        """
+        titles = {(item.get("source"), item["title"]) for item in items}
+        described = {
+            _release_of(item["title"], item.get("country"), str(item["ts"]))
+            for item in items if item.get("source") not in DATES_ONLY_SOURCES
+        } - {None}
+        conn = self.db.connection
+        marks = ",".join("?" * len(DATES_ONLY_SOURCES))
+        rows = conn.execute(
+            "SELECT id, title, country, ts, source FROM calendar_events "
+            f"WHERE kind = 'macro' AND ts >= ? AND source IN ({marks})", (now_iso, *DATES_ONLY_SOURCES),
+        ).fetchall()
+        for row in rows:
+            described_now = _release_of(row["title"], row["country"], row["ts"]) in described
+            if described_now or (row["source"], row["title"]) in titles:
+                conn.execute("DELETE FROM calendar_events WHERE id = ?", (row["id"],))
+                conn.execute(
+                    "DELETE FROM econ_calendar WHERE event_name = ? AND event_ts = ? AND source = ?",
+                    (row["title"], row["ts"], row["source"]),
+                )
 
     def _upsert(self, kind: str, key: str | None, raw_data: Any) -> None:
         """Store one vendor answer; rows already in the DB are updated, not duplicated."""
@@ -313,6 +347,7 @@ class CacheWritesMixin:
 
         elif kind == "econ_calendar":
             items = raw_data if isinstance(raw_data, (list, tuple)) else [raw_data]
+            self._drop_replaced_releases(items, now_iso)  # what is still valid is stored again below
             for item in items:
                 name = item["title"]
                 ts = item["ts"]

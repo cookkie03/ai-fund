@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from typing import Any
 
+from data.providers.calendar_vendors import fetch_economic_calendar
 from data.providers.openbb_records import (
     as_utc,
     split_vendors,
@@ -25,53 +27,15 @@ class OpenBBMacroMixin:
         start: datetime | None = None,
         end: datetime | None = None,
         provider: str | None = None,
-    ) -> tuple[Any, ...]:
-        """Macroeconomic calendar through OpenBB.
+    ) -> tuple[dict[str, Any], ...]:
+        """The economic calendar merged from the vendors in ``provider`` (comma-separated), as rows to store.
 
-        ``provider`` may list multiple vendors comma-separated (default
-        ``nasdaq,fred``): results are merged and deduplicated. ``nasdaq`` is
-        keyless; a vendor that fails (e.g. ``fred`` without a key) is skipped
-        until at least one responds. Default window: today → +7 days
-        (Nasdaq makes one request per day and blocks bursts).
+        Default window: today and the next 7 days; the official calendars look further ahead.
         """
         vendors = split_vendors(self._resolve_provider(provider))
         start_d, end_d = self._window(start, end, back_days=0, ahead_days=7)
-        items: list[dict[str, Any]] = []
-        seen: set[tuple[str, str]] = set()
-        errors: list[str] = []
-        for vendor in vendors:
-            try:
-                records = self._gateway.run(
-                    "economy.calendar", vendor,
-                    start_date=start_d.isoformat(), end_date=end_d.isoformat(),
-                )
-            except OpenBBGatewayError as exc:
-                errors.append(f"{vendor}: {exc}")
-                continue
-            for r in records:
-                title = r.get("event") or r.get("title") or r.get("name")
-                dt = r.get("date") or r.get("time") or r.get("timestamp")
-                if not title or not dt:
-                    continue
-                ts = as_utc(dt).isoformat()
-                key = (ts[:10], str(title).strip().lower())
-                if key in seen:
-                    continue
-                seen.add(key)
-                items.append({
-                    "kind": "macro",
-                    "ts": ts,
-                    "title": str(title).strip(),
-                    "country": r.get("country"),
-                    "importance": r.get("importance"),
-                    "actual": to_float(r.get("actual")),
-                    "forecast": to_float(r.get("forecast", r.get("consensus"))),
-                    "previous": to_float(r.get("previous")),
-                    "source": f"openbb:{vendor}",
-                })
-        if errors and not items and len(errors) == len(vendors):
-            raise RuntimeError("OpenBB econ calendar unavailable: " + "; ".join(errors))
-        return tuple(items)
+        events = fetch_economic_calendar(vendors, self._gateway, start_d, end_d)
+        return tuple({**asdict(event), "kind": "macro", "ts": event.ts.isoformat()} for event in events)
 
     def get_earnings_calendar(
         self,

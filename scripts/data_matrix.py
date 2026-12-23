@@ -28,7 +28,7 @@ KINDS: dict[str, tuple[str, list[str], list[str], str]] = {
     "insider": ("insider", ["sec"], ["equity.ownership.insider_trading"], "Sentiment"),
     "securities": ("securities", ["yfinance"], ["equity.profile"], "sector limits (Risk, Portfolio Manager), Portfolio page"),
     "earnings": ("earnings_calendar", ["nasdaq"], ["equity.calendar.earnings"], "Fundamental, earnings alerts, Calendar"),
-    "econ_calendar": ("macro_calendar", ["nasdaq"], ["economy.calendar"], "Market, macro alerts, Calendar"),
+    "econ_calendar": ("macro_calendar", ["nasdaq", "fred", "bea", "federal_reserve"], ["economy.calendar"], "Market, macro alerts, Calendar"),
     "macro_series": (
         "macro_series",
         ["fred", "federal_reserve", "oecd", "yfinance"],
@@ -49,6 +49,7 @@ VENDORS: dict[str, tuple[str, str, str]] = {
     "nasdaq": ("free for the calendars", "unofficial website access", "not published; blocks bursts"),
     "fred": ("free with a key", "personal, non-commercial use", "120 requests/min"),
     "federal_reserve": ("free", "public", "not published"),
+    "bea": ("free", "public", "not published"),
     "oecd": ("free", "OECD terms", "60 downloads/hour (one OECD page says 20)"),
 }
 
@@ -58,8 +59,8 @@ KEYLESS_USE = {"nasdaq"}
 GAPS = """\
 | Priority | Gap | Effect | Proposed step |
 |---|---|---|---|
-| 1 | Nasdaq, the only keyless macro calendar, does not rate the events | the keywords in the alert settings decide which ones wake the Market Analyst | check the real names and times (see data-acquisition.md) and tune the keywords |
-| 2 | no automatic change of vendor when one is down | old data marked stale until it recovers | decide a second vendor per kind; every full alternative for prices needs a paid or registered key |
+| 1 | the keyless macro calendars do not rate the events | the keywords in the alert settings decide which ones wake the Market Analyst | check the real names and times (see data-acquisition.md) and tune the keywords |
+| 2 | only the macro calendar merges several vendors (ADR 0011); the other kinds have one | old data marked stale until it recovers | same pattern for the other kinds, one at a time; every full alternative for prices needs a paid or registered key |
 | 3 | estimates, price targets per analyst, dividends and splits have no adapter | agents do not see them | after the MVP |
 | 4 | prices and news are polled, not streamed | data up to one interval old | issue #85 |
 | 5 | `sec` covers US filers; a foreign company under IFRS may have no statements there | the Fundamental analyst reads "missing" | set `data.vendor.fundamentals` to `yfinance` (it applies to every ticker) |
@@ -92,6 +93,7 @@ def render(catalog: OpenBBCatalog) -> str:
     serving = {command.route: command.providers for command in catalog.commands}
     keys = {vendor.name: vendor.credentials for vendor in catalog.vendors}
     keys["alpaca"] = ["ALPACA_API_KEY", "ALPACA_SECRET_KEY"]
+    keys["bea"] = []
 
     kinds = []
     for kind, (setting, vendors, routes, readers) in KINDS.items():
@@ -99,6 +101,8 @@ def render(catalog: OpenBBCatalog) -> str:
         commands = ", ".join(f"`{route}`" for route in routes)
         if kind == "news":
             commands = f"Alpaca SDK; with another vendor {commands}"
+        if kind == "econ_calendar":
+            commands += "; BEA and Federal Reserve calendars directly"
         kinds.append([
             f"`{kind}`", readers, f"`{setting}` = {DEFAULT_DATA_VENDORS[setting]}", commands,
             ", ".join(others) or "none", _every(BASE_INTERVALS[kind]), _every(DEFAULT_TTLS[kind]),

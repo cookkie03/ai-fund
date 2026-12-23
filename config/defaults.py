@@ -32,7 +32,7 @@ DEFAULT_DATA_VENDORS: dict[str, str] = {
     "prices": "yfinance",
     "fundamentals": "sec",
     "news": "alpaca",
-    "macro_calendar": "nasdaq",
+    "macro_calendar": "nasdaq,fred,bea,federal_reserve",
     "earnings_calendar": "nasdaq",
     "macro_series": "fred",
     "fx": "yfinance",

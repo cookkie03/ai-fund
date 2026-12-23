@@ -23,6 +23,9 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-23 | **Ogni dato è una «feature»: un contratto nostro, un parser per fonte, un risultato unico (issue #164, ADR 0011)** | Indicazione di Luca per tutto il progetto. Primo caso: calendario economico, che unisce Nasdaq, FRED, BEA e Federal Reserve. Le altre feature passano a questa forma una alla volta. Scelte tecniche del coordinatore, modificabili: fonti dirette solo dove OpenBB non arriva; BLS escluso perché vieta i programmi automatici; per i prezzi una seconda fonte sostituisce, non si mescola |
+| 2026-12-23 | **OmniRoute resta senza chiave obbligatoria per le chat (issue #13)** | Scelta di Luca: per ora si lascia così |
+| 2026-12-23 | **Copie automatiche in `ai-fund-backups` su Debian** | Scelta di Luca. Stesso disco dei dati: non protegge da un guasto del disco. *Da collegare al prossimo aggiornamento* |
 | 2026-12-23 | **Scossoni di mercato: se manca la chiusura giornaliera vale l'ultima barra oraria di quella seduta (issue #162)** | Scelta di Luca. La chiusura ufficiale resta preferita; non si usa mai un giorno più vecchio |
 | 2026-12-23 | **Il cockpit non apre pagine finché non conosce il conto** | Prima letture e comandi partivano senza indicare il conto, e le finestre aperte si chiudevano perdendo il testo (PR #155) |
 | 2026-12-23 | **Il cockpit resta sul conto scelto anche se si ferma, e lo dice** | Prima passava da solo a un altro conto attivo e un comando poteva finire lì; il menu dei conti inoltre non funzionava. Cambia conto solo l'utente (PR #160) |

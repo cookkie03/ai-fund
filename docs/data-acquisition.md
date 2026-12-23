@@ -61,11 +61,30 @@ quarters (5 with Yahoo) and stores every line in the `fundamentals` table. The `
 - The SEC answers for an ETF as it does for a failure, so the type is read from Yahoo's profile: a fund is stored as
   `not_applicable`. If the type cannot be read either, it stays an error.
 
-## Macro events and agents
+## Economic calendar
+
+One contract, `EconomicEvent` (`data/economic_calendar.py`), and one parser per vendor (`data/providers/calendar_vendors.py`).
+`data.vendor.macro_calendar` lists the vendors to ask; their answers become one calendar. The pattern is
+[ADR 0011](adr/0011-one-contract-per-data-feature.md).
+
+| Vendor | What it gives | Key |
+|---|---|---|
+| `nasdaq` | events of many countries with forecast and figures, next 7 days; at times it refuses requests | none |
+| `fred` | dates of CPI, jobs, PPI and retail sales, next 45 days, once FRED has planned them | none |
+| `bea` | official times of GDP, PCE and trade balance, next 45 days | none |
+| `federal_reserve` | official times of FOMC decisions, press conferences and minutes, next 45 days | none |
+| `fmp`, `tradingeconomics` | events with importance, forecast and figures | paid or registered |
+
+- Nasdaq gives New York time under the name `gmt`, and the day after the release: its parser corrects both. OpenBB does not ask
+  Nasdaq for weekends, so events of a Friday may be missing there.
+- A release known only by its date is left out, and removed from the database, when another vendor describes it in full.
+- A release the same source moves to another day replaces the old date.
+- A vendor that fails is logged and skipped. No event at all plus a failure is an error, never "nothing planned".
+- The BLS calendar is not read: its site forbids automated programs.
 
 `MacroAlertJob` wakes the Market Analyst 30 minutes before an event (`alerts.calendar.*` settings) when the country and a
-whole word of the name match, and the importance is high enough if the vendor rates its events. Nasdaq, the only calendar
-in OpenBB that needs no key, does not. Figures published at the same minute are one run; past events are skipped.
+whole word of the name match, and the importance is high enough if the vendor rates its events; the keyless ones do not.
+Figures published at the same minute are one run; past events are skipped.
 
 ## Market shocks
 
@@ -98,8 +117,8 @@ Opt-in, read-only, on a temporary database, without orders.
 3. Refresh prices twice: the row count per ticker and interval grows only by the new bars.
 4. Alpaca news: each source shows status `ok` and a recent `last_fetch_ts`; after a stop of some hours the articles of the gap appear.
 5. Macro calendar: compare one known event with its official time (CPI comes out at 8:30 New York, 13:30 UTC in winter).
-   Nasdaq calls its time field `gmt`, and only a real answer can prove that it is. Read the event names too, and tune the
-   keywords: "Fed" also matches every speech with "Fed" in the title.
+   `test_nasdaq_and_the_official_calendars_agree_on_the_day` compares Nasdaq with BEA and the Federal Reserve when it answers.
+   Read the event names too, and tune the keywords: "Fed" also matches every speech with "Fed" in the title.
 6. Hourly bars: the first one of a US session starts at 14:30 UTC in winter, 13:30 in summer.
 7. Market shock: during a session, `SELECT payload FROM events WHERE type='job.ran' AND subject='job:alert_market'` shows
    a run at 10:30, 11:30 … 15:30 and 16:00 New York, and the inbox has no "Market shock check … not possible".
