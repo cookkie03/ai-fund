@@ -7,6 +7,13 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-23] IMPLEMENTAZIONE — Calendario economico unico e giro del cockpit
+
+- **Calendario (#164)**: contratto `EconomicEvent`, un parser per fonte e un'unione sola. Provato sulle fonti vere mentre Nasdaq rifiutava le richieste: restano le date ufficiali di BEA e Fed. FRED non ha ancora pianificato le date di gennaio di CPI e occupazione.
+- **Difetto trovato**: Nasdaq dà l'ora di New York sotto il nome `gmt` e il giorno dopo quello vero. Il Market Analyst sarebbe stato svegliato circa 19 ore dopo la pubblicazione. Corretto; la migrazione 19 cancella le date sbagliate e annulla gli avvisi in coda, che si ricreano da soli.
+- **Ciclo reale con Pi**: riuscito con il modello `free`, dati e broker finti; 8 turni, 17 minuti.
+- **Giro del cockpit su dati veri**: vanno mappa dell'analisi, pannelli di Markets, «Assign task», filtri dei trade chiusi. Difetti raccolti in #165. Non provato: motore fermo.
+
 ## [2026-12-23] OPERAZIONE — Debian aggiornata e primi controlli reali
 
 - **Posizioni**: senza stop perché gli ordini vecchi duravano un giorno. Luca ha scelto per ognuna: stop e target GTC rimessi o posizione chiusa. Riletto dal broker.

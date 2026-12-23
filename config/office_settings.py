@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from config.defaults import DEFAULT_DATA_VENDORS
+
 EffortLevel = Literal["low", "medium", "high"]
 ApprovalMode = Literal["auto", "manual"]
 
@@ -100,11 +102,10 @@ class DataVendorConfig(BaseModel):
 
     ``yfinance`` is the default keyless vendor for prices, ``sec`` for the
     financial statements (``fundamentals``).
-    Calendars use the OpenBB ``nasdaq`` extension (keyless): ``macro_calendar``
-    accepts multiple comma-separated vendors, merged and deduplicated (default
-    ``nasdaq``, USA + 19 countries). ``fred`` is selectable but its
-    ``economy.calendar`` queries each release one by one and takes minutes even
-    for a single day. ``earnings_calendar`` defaults to ``nasdaq``.
+    ``macro_calendar`` accepts several comma-separated vendors, merged into one
+    calendar (``data/providers/calendar_vendors.py``): Nasdaq gives the figures,
+    FRED, BEA and the Federal Reserve the official dates.
+    ``earnings_calendar`` defaults to ``nasdaq`` (keyless).
     News stays on Alpaca + RSS unless an OpenBB vendor is chosen (default
     ``alpaca``).
 
@@ -120,7 +121,7 @@ class DataVendorConfig(BaseModel):
     prices: str = "yfinance"
     fundamentals: str = "sec"
     news: str = "alpaca"
-    macro_calendar: str = "nasdaq"
+    macro_calendar: str = DEFAULT_DATA_VENDORS["macro_calendar"]
     earnings_calendar: str = "nasdaq"
     macro_series: str = "fred"
     fx: str = "yfinance"

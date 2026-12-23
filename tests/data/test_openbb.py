@@ -232,14 +232,14 @@ def test_openbb_history_uses_vendor_per_call():
 
 def test_openbb_econ_calendar_uses_configured_vendor():
     obb = _FakeObb()
-    provider = OpenBBProvider(client=obb, provider="fred")
+    provider = OpenBBProvider(client=obb, provider="fmp")
     result = provider.get_econ_calendar()
 
     assert len(result) == 1
     assert result[0]["kind"] == "macro"
     assert result[0]["ts"] == "2024-01-05T00:00:00+00:00"
-    assert result[0]["source"] == "openbb:fred"
-    assert obb.economy.calls == ["fred"]
+    assert result[0]["source"] == "openbb:fmp"
+    assert obb.economy.calls == ["fmp"]
 
 
 def test_openbb_earnings_calendar_uses_configured_vendor():
@@ -259,10 +259,10 @@ def test_openbb_earnings_calendar_uses_configured_vendor():
 
 def test_openbb_econ_calendar_merges_vendors_and_skips_failures():
     obb = _FakeObb()
-    provider = OpenBBProvider(client=obb, provider="fred,missing")
+    provider = OpenBBProvider(client=obb, provider="fmp,missing")
     result = provider.get_econ_calendar()
-    # "missing" does not serve the route: it is skipped, fred responds.
-    assert [r["source"] for r in result] == ["openbb:fred"]
+    # "missing" is not a calendar vendor: it is skipped, fmp responds.
+    assert [r["source"] for r in result] == ["openbb:fmp"]
 
 
 def test_openbb_news_routes_company_and_world():

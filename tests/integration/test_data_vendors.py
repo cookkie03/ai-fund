@@ -8,7 +8,9 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from data.cache import DataCache
+from data.economic_calendar import release_day
 from data.market_data_setup import CacheMarketDataAdapter, build_data_cache
+from data.providers.openbb import OpenBBProvider
 from storage.office_db import OfficeDB
 
 pytestmark = pytest.mark.integration
@@ -50,6 +52,24 @@ def test_a_foreign_company_has_statements_or_says_what_to_change(cache: DataCach
 def test_market_data(cache: DataCache, kind: str) -> None:
     rows = cache.get(kind)
     assert rows and not rows.stale
+
+
+def test_nasdaq_and_the_official_calendars_agree_on_the_day(cache: DataCache) -> None:
+    """Nasdaq may refuse: then there is nothing to compare and the test is skipped."""
+    vendor = OpenBBProvider(provider="nasdaq")
+    try:
+        nasdaq = vendor.get_econ_calendar()
+    except RuntimeError as exc:
+        pytest.skip(str(exc))
+    official = vendor.get_econ_calendar(provider="bea,federal_reserve")
+    for event in official:
+        when = datetime.fromisoformat(event["ts"])
+        release = release_day(event["title"], event["country"], when.date())
+        if when.date() > (datetime.now(UTC) + timedelta(days=7)).date():
+            continue  # beyond what Nasdaq was asked
+        same_name = [e for e in nasdaq if release and (release_day(e["title"], e["country"], when.date()) == release)]
+        if same_name:
+            assert event["ts"] in {e["ts"] for e in same_name}, event
 
 
 @pytest.mark.parametrize("interval", ["1d", "1h"])

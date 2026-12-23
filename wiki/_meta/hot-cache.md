@@ -12,7 +12,8 @@ tags:
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian
 
 - Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.
-- Aperti: chiave obbligatoria in OmniRoute (#13), quantità sbagliate in alcuni trade vecchi, Pi con Node 26, giro del cockpit. Dettagli nel log.
+- **Regola per tutto il progetto (Luca, ADR 0011)**: ogni dato ha un contratto nostro, un parser per fonte e un risultato unico. Primo caso il calendario economico (#164).
+- Aperti: difetti del cockpit (#165), quantità sbagliate in alcuni trade vecchi, Pi con Node 26, copie automatiche da collegare. OmniRoute resta senza chiave per scelta di Luca. Dettagli nel log.
 
 ## Sessione 2026-12-22 — Prima ondata unita in `main`
 

@@ -679,4 +679,15 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         );
         """,
     ),
+    (
+        19,
+        "019_wrong_nasdaq_calendar_times",
+        # Nasdaq events were stored one day late and with New York time read as UTC (#164). The next fetch
+        # stores them again, and the hourly job schedules the alerts at the right time.
+        """
+        DELETE FROM econ_calendar WHERE source = 'openbb:nasdaq';
+        DELETE FROM calendar_events WHERE kind = 'macro' AND source = 'openbb:nasdaq';
+        UPDATE scheduled_tasks SET status = 'cancelled' WHERE source = 'alert_calendar' AND status = 'pending';
+        """,
+    ),
 ]
