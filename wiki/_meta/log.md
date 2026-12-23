@@ -7,6 +7,12 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-23] IMPLEMENTAZIONE — Valutazione dei trade e conti nel cockpit
+
+- Issue #25 chiusa: valutazione di Luca (PR #155) e filtri dei trade chiusi (PR #159).
+- Conti: nessuna pagina prima di conoscere il conto (#155), menu dei conti riparato e nessun cambio da solo (#160). Letture fallite dichiarate in Assistant e ricerca (#161).
+- Verificato con i test offline, nel browser su un server sintetico con due conti e in CI; non su un'installazione reale.
+
 ## [2026-12-23] DOCUMENTAZIONE — Handoff per la macchina Debian
 
 - Nuova pagina [[artifacts/handoff-debian]]: richiesta iniziale, regole di lavoro, aggiornamento, controlli, prove con ordini, taratura, stato delle issue, scelte aperte. Le query sono state provate solo sullo schema di un database vuoto.
