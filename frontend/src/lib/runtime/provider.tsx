@@ -208,7 +208,8 @@ type AccountList = { targets: RuntimeTarget[]; running: RuntimeTarget[] };
  */
 function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
   const [list, setList] = useState<AccountList | null>(null);
-  const [failures, setFailures] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
 
   // `navigate` changes with the page: the list is read again then, so that a new account appears.
@@ -231,19 +232,22 @@ function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUna
         if (!alive) return;
         // 404: a Runtime from before the accounts. Any other failure is retried; the list already read stays.
         if (error instanceof RuntimeError && error.status === 404) setList(withoutList());
-        else timer = setTimeout(() => setFailures((n) => n + 1), RETRY_MS);
+        else {
+          setFailed(true);
+          timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
+        }
       },
     );
     return () => {
       alive = false;
       clearTimeout(timer);
     };
-  }, [onUnauthorized, navigate, failures]);
+  }, [onUnauthorized, navigate, attempt]);
 
   if (!list)
     return (
       <div className="flex min-h-svh items-center justify-center bg-background text-sm text-muted-foreground" aria-busy>
-        {failures > 0 ? "The accounts could not be loaded. Trying again…" : "Loading your accounts…"}
+        {failed ? "The accounts could not be loaded. Trying again…" : "Loading your accounts…"}
       </div>
     );
   return <Accounts targets={list.targets} running={list.running} onUnauthorized={onUnauthorized}>{children}</Accounts>;
