@@ -100,7 +100,7 @@ Poi:
 - **Pi:** i controlli di `docs/adr/0010-pi-agent-harness.md`, «Checks on a real installation»; `npm audit signatures --prefix agents/pi`.
 - **Backup:** scegliere con Luca `AI_FUND_BACKUP_DIR` (altro disco, non sincronizzato) e provare il ripristino su una copia (`docs/storage-verification.md`).
 - **Agenti esterni:** Claude Code e Codex reali, comandi in `docs/external-agents.md`.
-- **Cockpit:** Settings › Runtime health; mappa in fondo a Strumento › Analysis; pannelli di Markets ridimensionati e ricaricati; motore fermo → «Runtime unreachable», non la richiesta di password; «Assign task» aperto appena caricata la pagina → la finestra resta aperta; Portfolio › Performance › Closed trades → filtri, e «Reviews» per scrivere e correggere una valutazione, che la prossima analisi dello strumento deve citare con firma e data.
+- **Cockpit:** Settings › Runtime health; mappa in fondo a Strumento › Analysis; pannelli di Markets ridimensionati e ricaricati; motore fermo → «Runtime unreachable», non la richiesta di password; «Assign task» aperto appena caricata la pagina → la finestra resta aperta; Portfolio › Performance › Closed trades → filtri, e «Reviews» per scrivere e correggere una valutazione, che la prossima analisi dello strumento deve citare con firma e data. Se i conti sono almeno due: sceglierne un altro dal menu laterale → cambiano nome e dati; riavviarlo da Settings › Accounts mentre si cambia pagina → il cockpit resta su quel conto.
 
 ## 6. Prove con ordini (solo con il via libera di Luca)
 

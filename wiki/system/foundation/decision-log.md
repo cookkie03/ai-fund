@@ -24,6 +24,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 | Data | Decisione | Effetto |
 |------|-----------|---------|
 | 2026-12-23 | **Il cockpit non apre pagine finché non conosce il conto** | Prima letture e comandi partivano senza indicare il conto, e le finestre aperte si chiudevano perdendo il testo (PR #155) |
+| 2026-12-23 | **Il cockpit resta sul conto scelto anche se si ferma, e lo dice** | Prima passava da solo a un altro conto attivo e un comando poteva finire lì; il menu dei conti inoltre non funzionava. Cambia conto solo l'utente (PR #160) |
 | 2026-12-23 | **Valutazione di Luca sui trade e filtri (issue #25)** | Facoltativa, separata e con versioni. Gli agenti la leggono come opinione firmata e datata, mai mentre giudicano lo stesso trade; si cambia in un solo punto, `luca_opinion` (PR #155). I filtri dei trade chiusi usano la stessa query di `search_trades` (PR #159) |
 | 2026-12-22 | **Ufficio illustrato in pausa (issue #36)** | A Luca lo stile piace, ma è una vista in più: non sostituisce le altre e resta in disparte |
 | 2026-12-22 | **Trailing stop attivo sui trade nuovi (issue #151)** | Formula Q46 invariata. La bozza salva l'ATR con cui è stata calcolata; i trade già aperti non lo hanno e restano senza trailing. Se il broker rifiuta due volte di fila di spostare lo stop, un solo avviso in inbox (PR #154) |
