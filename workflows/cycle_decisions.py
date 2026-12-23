@@ -8,7 +8,7 @@ from decimal import Decimal
 from typing import Any
 
 from execution.earnings_embargo import earnings_fields
-from execution.order_draft import OrderDraft
+from execution.order_draft import OrderDraft, round_to_cents
 from execution.order_types import Outcome
 from execution.risk_gate import RiskGateContext
 from execution.risk_limits import active_gate_enabled, active_gate_limits
@@ -20,9 +20,6 @@ from scheduling.tasks import (
     next_session_day,
 )
 from storage.office_db import parse_state_json
-from workflows.cycle_rules import (
-    round_to_cents,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -179,6 +176,7 @@ class CycleDecisionsMixin:
                 else None
             ),
             notional=Decimal(str(draft_dict["notional"])),
+            atr=Decimal(str(draft_dict["atr"])) if draft_dict.get("atr") is not None else None,
         )
 
         account = self.env.broker_reader.get_account()

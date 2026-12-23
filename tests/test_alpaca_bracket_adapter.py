@@ -99,6 +99,34 @@ def test_a_leg_already_moved_is_followed_to_its_live_order():
     assert client.replaced[0][0] == "tp-leg-2"
 
 
+def test_a_stop_moved_many_times_costs_one_read_each_time():
+    """Without memory every move would walk all the earlier ones, up to the broker's request limit."""
+    orders = {"parent": _Client().parent}
+    orders["parent"].legs[1].replaced_by = None
+    orders["sl-leg"] = orders["parent"].legs[1]
+    reads = []
+
+    def get_order_by_id(order_id, filter=None):
+        reads.append(order_id)
+        return orders[order_id]
+
+    def replace_order_by_id(order_id, request):
+        new = SimpleNamespace(id=f"stop-{len(orders)}", order_type="stop", replaced_by=None, status="new", qty="10")
+        orders[order_id].replaced_by = new.id
+        orders[new.id] = new
+        return new
+
+    adapter = AlpacaBracketAdapter(
+        SimpleNamespace(get_order_by_id=get_order_by_id, replace_order_by_id=replace_order_by_id)
+    )
+    for price in range(5):
+        adapter.modify_stop("parent", Decimal(100 + price))
+    assert adapter.live_stop_quantity("parent") == 10
+    assert len(reads) == 6
+    # A restart forgets the ids and follows the moves once.
+    assert AlpacaBracketAdapter(adapter._client).live_stop_quantity("parent") == 10
+
+
 def test_missing_leg_raises():
     client = _Client()
     client.parent.legs = []

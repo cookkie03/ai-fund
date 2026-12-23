@@ -1,18 +1,10 @@
-"""Cycle rules shared by the cycle runner and its mixins: analyst roster, nudge limit, daily-budget exception and cent rounding."""
+"""Cycle rules shared by the cycle runner and its mixins: analyst roster, nudge limit and daily-budget exception."""
 
 from __future__ import annotations
-
-from decimal import ROUND_HALF_UP, Decimal
-from typing import Any
 
 
 class DailyBudgetExceeded(RuntimeError):
     """The agent spent its daily LLM budget: no call is made until tomorrow."""
-
-
-def round_to_cents(value: Any) -> Decimal:
-    """Stored drafts may predate cent rounding: brokers reject sub-penny prices."""
-    return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 # Market is part of the desk (canvas: Analyst Research = Market + Sentiment): it answers when

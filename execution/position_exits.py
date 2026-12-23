@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 
+from execution.order_draft import round_to_cents
 from execution.risk_gate import (
     GateOrder,
     RiskGateContext,
@@ -159,8 +160,8 @@ class PositionExits:
                 client_order_id=cid, symbol=ticker, qty=q, order_type=order_type,
                 limit_price=limit_price, bracket_order_id=entry_order.get("broker_order_id"),
                 residual_qty=remaining - q,
-                residual_stop=_dec(trade["stop_price"]) if trade.get("stop_price") else None,
-                residual_target=_dec(trade["target_price"]) if trade.get("target_price") else None,
+                residual_stop=round_to_cents(trade["stop_price"]) if trade.get("stop_price") else None,
+                residual_target=round_to_cents(trade["target_price"]) if trade.get("target_price") else None,
             )
         except Exception as exc:
             logger.exception("Broker close_position failed for %s", ticker)

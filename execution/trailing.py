@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import NamedTuple
 
+from execution.order_draft import round_to_cents
+
 DEFAULT_K_TRAIL_ACT = Decimal("1.5")
 DEFAULT_K_TRAIL = Decimal("1.0")
 
@@ -102,7 +104,8 @@ def next_trailing_stop(
     # Stop moves to break-even (entry) on activation, then trails highest - k_trail*atr.
     # Never lowered below current stop or below entry.
     trail_target = highest - (state.k_trail * atr)
-    new_stop = max(state.stop, state.entry, trail_target)
+    # In cents, the only prices the broker accepts: database, cockpit and broker hold the same number.
+    new_stop = max(state.stop, round_to_cents(max(state.entry, trail_target)))
     stop_changed = new_stop != state.stop
 
     new_state = TrailingState(

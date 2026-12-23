@@ -21,6 +21,18 @@ class FakeBrokerOrder:
     average_fill_price: Decimal | None = None
 
 
+class PriceRefused(Exception):
+    """Alpaca's answer to a price with more than two decimals."""
+
+    status_code = 422
+
+
+def _refuse_fractions_of_a_cent(*prices: Decimal | None) -> None:
+    for price in prices:
+        if price is not None and Decimal(str(price)) != round(Decimal(str(price)), 2):
+            raise PriceRefused(f"invalid price {price}: sub-penny increment")
+
+
 @dataclass
 class FakeBracketBroker:
     """In-memory fake implementing BracketBroker Protocol."""
@@ -51,6 +63,7 @@ class FakeBracketBroker:
     ) -> str:
         if client_order_id in self.client_map:
             return self.client_map[client_order_id]
+        _refuse_fractions_of_a_cent(limit_price, take_profit, stop_loss)
 
         self._order_counter += 1
         broker_order_id = f"b_ord_{self._order_counter:04d}"
@@ -72,6 +85,7 @@ class FakeBracketBroker:
     def modify_stop(self, broker_order_id: str, stop: Decimal) -> None:
         if broker_order_id not in self.orders:
             raise KeyError(f"Broker order {broker_order_id} not found")
+        _refuse_fractions_of_a_cent(stop)
         self.orders[broker_order_id].stop_loss = Decimal(str(stop))
         self.modified_stops.append((broker_order_id, Decimal(str(stop))))
 
@@ -79,6 +93,7 @@ class FakeBracketBroker:
         """Like Alpaca: the old take-profit order becomes "replaced" and a new one takes its place."""
         if broker_order_id not in self.orders:
             raise KeyError(f"Broker order {broker_order_id} not found")
+        _refuse_fractions_of_a_cent(take_profit)
         bracket = self.orders[broker_order_id]
         bracket.take_profit = Decimal(str(take_profit))
         self.modified_take_profits.append((broker_order_id, Decimal(str(take_profit))))
@@ -127,6 +142,7 @@ class FakeBracketBroker:
             leg_id = self.take_profit_legs.pop(bracket_order_id, None)
             if leg_id is not None:
                 self.orders[leg_id].status = "cancelled"
+        _refuse_fractions_of_a_cent(limit_price, residual_stop, residual_target)  # the bracket is already gone
         self._order_counter += 1
         sell_id = f"b_ord_{self._order_counter:04d}"
         self.orders[sell_id] = FakeBrokerOrder(
