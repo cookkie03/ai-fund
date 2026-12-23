@@ -16,11 +16,9 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from data.providers.openbb_macro import OpenBBMacroMixin
 from data.providers.openbb_records import (
-    as_utc,
     require_aware_utc,
     wide_record,
 )
@@ -29,6 +27,7 @@ from data.providers.openbb_statements import OpenBBStatementsMixin
 from ..models import PriceBar
 from ..openbb_gateway import OpenBBGateway, OpenBBGatewayError
 from ..symbols import SymbolResolver
+from ..vendor_times import as_utc
 
 logger = logging.getLogger(__name__)
 
@@ -36,18 +35,6 @@ logger = logging.getLogger(__name__)
 # pass through unchanged (e.g. 1m, 5m, 15m, 1h, 1d). The returned PriceBar
 # keeps the canonical interval.
 _OHLCV_INTERVAL_TO_VENDOR: dict[str, str] = {"1w": "1W"}
-# OpenBB hands over Yahoo intraday times as New York clock time without saying so.
-# Right for US listings, the only ones we trade today (other exchanges: issue #84).
-_YAHOO_ZONE = ZoneInfo("America/New_York")
-
-
-def _bar_start(value: Any, provider: str, interval: str) -> datetime:
-    """Start of a bar in UTC."""
-    start = as_utc(value)
-    if provider == "yfinance" and interval[-1] in "mh":
-        return start.replace(tzinfo=_YAHOO_ZONE).astimezone(UTC)
-    return start
-
 
 class OpenBBProvider(OpenBBMacroMixin, OpenBBStatementsMixin):
     """Normalizes OpenBB data into the internal contract.
@@ -172,7 +159,7 @@ class OpenBBProvider(OpenBBMacroMixin, OpenBBStatementsMixin):
             PriceBar(
                 symbol=symbol,
                 interval=interval,
-                timestamp=_bar_start(row.get("date"), provider, interval),
+                timestamp=as_utc(row.get("date")),
                 open=Decimal(str(row["open"])),
                 high=Decimal(str(row["high"])),
                 low=Decimal(str(row["low"])),
@@ -180,7 +167,7 @@ class OpenBBProvider(OpenBBMacroMixin, OpenBBStatementsMixin):
                 volume=Decimal(str(row["volume"])),
                 source=f"openbb:{provider}",
                 collected_at=collected_at,
-                reference_date=_bar_start(row.get("date"), provider, interval),
+                reference_date=as_utc(row.get("date")),
             )
             for row in records
         )

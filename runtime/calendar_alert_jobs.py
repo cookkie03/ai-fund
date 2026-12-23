@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
 from runtime.jobs import Job, get_last_run, record_job_run
-from scheduling.tasks import TaskSource
+from scheduling.tasks import TaskSource, market_day
 
 if TYPE_CHECKING:
     from runtime.core import Runtime
@@ -55,7 +55,7 @@ class EarningsAlertJob(Job):
         market_data = env.market_data
         db = office.db
 
-        today = now.date()
+        today = market_day(now if now.tzinfo else now.replace(tzinfo=UTC))
         rows = db.connection.execute(
             "SELECT DISTINCT UPPER(ticker) FROM trades WHERE closed_ts IS NULL"
         ).fetchall()

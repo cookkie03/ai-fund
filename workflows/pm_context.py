@@ -8,6 +8,7 @@ from typing import Any
 from analysis.trade_results import trade_facts
 from scheduling.tasks import (
     ScheduledTask,
+    market_day,
     translate_task,
 )
 from storage.office.reviews import luca_opinion
@@ -202,6 +203,6 @@ class PmContextMixin:
             open_positions_count=len(positions),
             limits=limits,
             enabled=enabled,
-            today=self.get_now().date(),
-            **earnings_fields(env.market_data, ticker, self.get_now().date(), limits),
+            today=market_day(self.get_now()),
+            **earnings_fields(env.market_data, ticker, market_day(self.get_now()), limits),
         )
