@@ -103,6 +103,37 @@ test("a task assigned in the cockpit becomes an order, sent only after the appro
   await expect.poll(() => host.rows(newest)[0].broker_order_id).not.toBeNull()
 })
 
+test("after choosing another account the commands reach that one, and it stays chosen when it stops", async () => {
+  await page.goto("/markets")
+  await page.getByRole("button", { name: /^Synthetic account Running/ }).click()
+  await page.getByRole("menuitem", { name: /Second account/ }).click()
+  await expect(page.getByRole("button", { name: /^Second account/ })).toBeVisible()
+  await expect(page.getByText("Live", { exact: true })).toBeVisible()
+  await page.getByRole("button", { name: "Add to watchlist" }).click()
+  await page.getByPlaceholder("e.g. AAPL or BRK.B").fill("GOOGL")
+  await page.getByPlaceholder("Required — the agents read it.").fill("Only in the second account")
+  await page.getByRole("button", { name: "Add", exact: true }).click()
+  const added = "SELECT ticker FROM watchlist WHERE ticker = 'GOOGL'"
+  await expect.poll(() => host.rows(added, "acc_2")).toHaveLength(1)
+  expect(host.rows(added)).toEqual([])
+
+  // The second account stops while the first one runs: the cockpit must not move to the first by itself.
+  await page.route("**/acct/acc_2/**", (route) => route.fulfill({ status: 503, json: { detail: "Runtime not available" } }))
+  await page.route("**/v1/accounts", async (route) => {
+    const accounts = await (await route.fetch()).json()
+    await route.fulfill({ json: accounts.map((a: { id: string }) => (a.id === "acc_2" ? { ...a, status: "stopped" } : a)) })
+  })
+  await page.getByRole("link", { name: "Portfolio" }).click()
+  await expect(page.getByText("Second account is not running")).toBeVisible()
+  await expect(page.getByRole("button", { name: /^Second account/ })).toBeVisible()
+
+  await page.unroute("**/acct/acc_2/**")
+  await page.unroute("**/v1/accounts")
+  await page.getByRole("button", { name: /^Second account/ }).click()
+  await page.getByRole("menuitem", { name: /Synthetic account/ }).click()
+  await expect(page.getByRole("button", { name: /^Synthetic account Running/ })).toBeVisible()
+})
+
 test("when the Runtime stops the cockpit says so, then catches up without a reload", async () => {
   await page.goto("/markets")
   await expect(page.getByText("Live", { exact: true })).toBeVisible()

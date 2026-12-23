@@ -40,7 +40,7 @@ from storage.office_db import OfficeDB  # noqa: E402
 from storage.registry import RegistryWriter  # noqa: E402
 from tests.fakes.bracket_broker import FakeBracketBroker  # noqa: E402
 
-ACCOUNT_NAME = "Synthetic account"
+ACCOUNT_NAMES = ("Synthetic account", "Second account")
 
 # What each analyst reads and writes before it replies: (tool, arguments besides the ticker).
 ANALYST_TOOLS: dict[str, list[tuple[str, dict[str, Any]]]] = {
@@ -158,16 +158,17 @@ class SyntheticSupervisor(Supervisor):
 
 
 def create_e2e_app(data_dir: Path, step_seconds: float = 0.3, empty: bool = False) -> Any:
-    """The cockpit host with one synthetic account, its data under ``data_dir``."""
+    """The cockpit host with two synthetic accounts, their data under ``data_dir``."""
     store = ControlStore(data_dir)
     if not store.list_accounts():
         # The folder is made after the account: an id whose folder exists is never given out again.
-        path = account_db_path("acc_1", data_dir)
-        account = store.create_account(ACCOUNT_NAME, "alpaca", "https://broker.invalid", str(path))
-        Path(path).parent.mkdir(parents=True, exist_ok=True)
-        store.set_secret(account.id, SECRET_KIND_BROKER, "api_key", "synthetic")
-        store.set_secret(account.id, SECRET_KIND_BROKER, "secret_key", "synthetic")
-        store.upsert_llm_endpoint(account.id, "synthetic", "https://model.invalid", "scripted", is_default=True)
+        for number, name in enumerate(ACCOUNT_NAMES, start=1):
+            path = account_db_path(f"acc_{number}", data_dir)
+            account = store.create_account(name, "alpaca", "https://broker.invalid", str(path))
+            Path(path).parent.mkdir(parents=True, exist_ok=True)
+            store.set_secret(account.id, SECRET_KIND_BROKER, "api_key", "synthetic")
+            store.set_secret(account.id, SECRET_KIND_BROKER, "secret_key", "synthetic")
+            store.upsert_llm_endpoint(account.id, "synthetic", "https://model.invalid", "scripted", is_default=True)
     supervisor = SyntheticSupervisor(store, step_seconds, empty)
     supervisor.start_all()
     return create_app(supervisor=supervisor, data_dir=data_dir)
