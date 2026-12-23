@@ -143,11 +143,11 @@ def test_the_limit_survives_a_restart(world):
     assert len(world.alerts()) == 1
 
 
-def test_a_missing_previous_close_is_reported_not_replaced_by_an_older_one(world):
-    world.previous_close = None
-    world.check(SPY=97.0)
-    assert world.alerts() == []
-    assert any("SPY" in text and "2026-12-07" in text for text in world.problems())
+def test_a_missing_previous_close_is_replaced_by_the_last_hourly_bar_of_that_day(world):
+    world.previous_close = None  # Yahoo sometimes skips a day; the hourly bars of Monday end at 99
+    world.check(SPY=97.0, TLT=97.0)
+    assert [(a["fund"], a["move"]) for a in world.alerts()] == [("SPY", "-2.02%"), ("TLT", "-2.02%")]
+    assert world.problems() == []
 
 
 def test_a_price_that_stopped_moving_is_reported_and_wakes_nobody(world):

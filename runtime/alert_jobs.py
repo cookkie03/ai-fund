@@ -254,16 +254,17 @@ class MarketShockJob(Job):
             raise RuntimeError(f"prices not refreshed: {hourly.error}")
         if not hourly or now - parse_ts(hourly[-1]["ts"]) > _MAX_PRICE_AGE:
             raise RuntimeError("no recent price")
-        earlier_days = [bar["ts"][:10] for bar in hourly if bar["ts"][:10] < today]
-        if not earlier_days:
+        earlier_bars = [bar for bar in hourly if bar["ts"][:10] < today]
+        if not earlier_bars:
             raise RuntimeError("no previous session")
+        last_bar = earlier_bars[-1]
         daily = cache.get("prices_ohlcv", key=fund, interval="1d")
         if daily.stale:
             raise RuntimeError(f"previous close not refreshed: {daily.error}")
         closes = {bar["ts"][:10]: bar["c"] for bar in daily}
-        if earlier_days[-1] not in closes:
-            raise RuntimeError(f"no close for {earlier_days[-1]}")
-        return _to_dec(hourly[-1]["c"]) / _to_dec(closes[earlier_days[-1]]) - 1
+        # Yahoo sometimes skips a day: the last hourly bar of that session ends close to the official close.
+        previous_close = closes.get(last_bar["ts"][:10], last_bar["c"])
+        return _to_dec(hourly[-1]["c"]) / _to_dec(previous_close) - 1
 
     def _level_already_alerted(self, fund: str, today: str) -> int:
         """Highest level that woke the agent today, read from the DB: a restart does not reset it."""

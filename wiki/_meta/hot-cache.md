@@ -9,6 +9,11 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-23 — AI Fund aggiornato su Debian
+
+- Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.
+- Aperti: chiave obbligatoria in OmniRoute (#13), quantità sbagliate in alcuni trade vecchi, Pi con Node 26, giro del cockpit. Dettagli nel log.
+
 ## Sessione 2026-12-22 — Prima ondata unita in `main`
 
 - **Chiuse**: #16, #17, #54, #66, #77, #87, #100. Unite le PR #86, #88–#91, #94–#97, #102, #104, #105 e #108.
