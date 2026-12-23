@@ -12,7 +12,7 @@ import { demoTargets } from "@/features/accounts/demo";
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 
 /** One Runtime per broker account. The backend has no registry: the list is frontend config. */
-export type RuntimeTarget = { id: string; url: string; label?: string };
+export type RuntimeTarget = { id: string; url: string; label?: string; /** The account list says that it does not run. */ stopped?: boolean };
 
 function readTargets(): RuntimeTarget[] {
   const raw = import.meta.env.VITE_COCKPIT_RUNTIMES as string | undefined;
@@ -200,14 +200,12 @@ export function RuntimeProvider({ children, onUnauthorized }: { children: ReactN
   );
 }
 
-type AccountList = { targets: RuntimeTarget[]; running: RuntimeTarget[] };
-
 /**
  * Reads the accounts before showing any page. A page shown earlier would send its reads and commands to no account
  * in particular, and would be mounted again when the list arrives, losing what was typed in it.
  */
 function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
-  const [list, setList] = useState<AccountList | null>(null);
+  const [list, setList] = useState<RuntimeTarget[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const navigate = useNavigate();
@@ -216,22 +214,20 @@ function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUna
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const withoutList = () => ({ targets: readTargets(), running: [] });
     new AccountsClient("", onUnauthorized).list().then(
       (accounts) => {
         if (!alive) return;
         if (accounts.length === 0) {
-          setList(withoutList());
+          setList(readTargets());
           navigate("/settings/accounts", { replace: true });
           return;
         }
-        const toTarget = (a: (typeof accounts)[number]) => ({ id: a.id, url: a.runtime_base, label: a.name });
-        setList({ targets: accounts.map(toTarget), running: accounts.filter((a) => a.status === "running").map(toTarget) });
+        setList(accounts.map((a) => ({ id: a.id, url: a.runtime_base, label: a.name, stopped: a.status !== "running" })));
       },
       (error) => {
         if (!alive) return;
         // 404: a Runtime from before the accounts. Any other failure is retried; the list already read stays.
-        if (error instanceof RuntimeError && error.status === 404) setList(withoutList());
+        if (error instanceof RuntimeError && error.status === 404) setList(readTargets());
         else {
           setFailed(true);
           timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
@@ -250,14 +246,19 @@ function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUna
         {failed ? "The accounts could not be loaded. Trying again…" : "Loading your accounts…"}
       </div>
     );
-  return <Accounts targets={list.targets} running={list.running} onUnauthorized={onUnauthorized}>{children}</Accounts>;
+  return <Accounts targets={list} onUnauthorized={onUnauthorized}>{children}</Accounts>;
 }
 
-/** Shows the selected account; one that is not running is listed but opens only when none is running. */
-function Accounts({ targets, running = [], onUnauthorized, children }: { targets: RuntimeTarget[]; running?: RuntimeTarget[]; onUnauthorized?: () => void; children: ReactNode }) {
-  const [chosen, setChosen] = useState(savedTargetId);
-  const usable = running.length > 0 ? running : targets;
-  const target = usable.find((t) => t.id === chosen) ?? usable[0];
+/**
+ * Shows one account and stays on it, even when it stops: only the user moves the cockpit to another one, or a command
+ * could reach an account they did not choose. The first time, it opens an account that runs.
+ */
+function Accounts({ targets, onUnauthorized, children }: { targets: RuntimeTarget[]; onUnauthorized?: () => void; children: ReactNode }) {
+  const [chosen, setChosen] = useState(() => {
+    const saved = savedTargetId();
+    return (targets.find((t) => t.id === saved) ?? targets.find((t) => !t.stopped) ?? targets[0]).id;
+  });
+  const target = targets.find((t) => t.id === chosen) ?? targets[0];
   const selectTarget = useCallback((id: string) => {
     setChosen(id);
     rememberTargetId(id);
