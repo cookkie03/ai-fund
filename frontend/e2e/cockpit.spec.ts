@@ -62,6 +62,27 @@ test("an alert rule saved in the cockpit reaches the database and comes back", a
   await expect(cooldown).toHaveValue("7")
 })
 
+test("no page opens and no command starts before the account is known", async () => {
+  const withoutAccount: string[] = []
+  const watch = (request: { url: () => string }) => {
+    const path = new URL(request.url()).pathname
+    if (/^\/v1\/(read|commands|events|health)/.test(path)) withoutAccount.push(path)
+  }
+  page.on("request", watch)
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await page.route("**/v1/accounts", async (route) => { await held; await route.continue() })
+
+  await page.goto("/agents/portfolio_manager")
+  await expect(page.getByText("Loading your accounts")).toBeVisible()
+  await expect(page.getByRole("button", { name: "Assign task" })).toHaveCount(0)
+  answer()
+  await expect(page.getByRole("button", { name: "Assign task" })).toBeVisible()
+  expect(withoutAccount).toEqual([])
+  await page.unroute("**/v1/accounts")
+  page.off("request", watch)
+})
+
 test("a task assigned in the cockpit becomes an order, sent only after the approval", async () => {
   await page.goto("/agents/portfolio_manager")
   await page.getByRole("button", { name: "Assign task" }).click()
