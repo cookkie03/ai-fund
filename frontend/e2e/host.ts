@@ -42,8 +42,8 @@ export class Host {
   }
 
   /** Rows read from the account's database file, not through the API. */
-  rows(sql: string): Record<string, unknown>[] {
-    const db = new DatabaseSync(path.join(this.dataDir, "accounts/acc_1/office.db"), { readOnly: true })
+  rows(sql: string, account = "acc_1"): Record<string, unknown>[] {
+    const db = new DatabaseSync(path.join(this.dataDir, `accounts/${account}/office.db`), { readOnly: true })
     try {
       return db.prepare(sql).all()
     } finally {

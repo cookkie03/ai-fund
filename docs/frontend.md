@@ -129,6 +129,10 @@ It uses `GET /v1/read/analysis_map?id=` (`runtime/reads/analysis_map.py`), which
 
 Not on the map, because it is not stored: the vendor behind each reading, and the order of an analysis older than the link between orders and proposals (#99).
 
+## Which account a page works on (2026-12-23)
+
+No page opens before the account list is known. The cockpit stays on the chosen account even when it stops, and says that it is not running: only the user moves it to another one, or a command could reach an account they did not choose. The first visit opens an account that runs.
+
 ## Browser tests (2026-12-22)
 
 `frontend/e2e/` checks the path browser → API → Runtime → database on the synthetic host (`scripts/e2e_cockpit_server.py`): the broker, the market data and the model are fake, everything between them and the browser is the production code.
@@ -140,7 +144,7 @@ npx playwright install chromium     # only the first time
 npm run e2e                         # about 35 seconds; E2E_PORT changes the port (default 8791)
 ```
 
-The suite starts the host on a new temporary database and deletes it at the end. In the CI the suite uses the Chrome of the machine. Its five tests are the steps of one visit, in order: access refused without a session; password created, a wrong one refused, sign-in; an alert rule saved and read back from the database file; a task that becomes an order, sent only after the approval; the Runtime killed and started again, with the page catching up without a reload. Keep it this small: a detail of one page belongs in a cheaper test.
+The suite starts the host on a new temporary database and deletes it at the end. In the CI the suite uses the Chrome of the machine. Its tests are the steps of one visit, in order: access refused without a session; password created, a wrong one refused, sign-in; an alert rule saved and read back from the database file; no page before the account is known; a task that becomes an order, sent only after the approval; another account chosen, with a command that reaches only its database; the Runtime killed and started again, with the page catching up without a reload. Keep it this small: a detail of one page belongs in a cheaper test.
 
 What it does not cover: a real broker, a real model, real vendors, and access from another device.
 

@@ -183,7 +183,7 @@ function AccountSwitcher() {
               <DropdownMenuItem
                 key={t.id}
                 disabled={!running}
-                onSelect={() => running && selectTarget(t.id)}
+                onClick={() => running && selectTarget(t.id)}
                 className={cn("gap-3", !running && "opacity-60")}
               >
                 <span className="flex min-w-0 flex-col leading-tight">
