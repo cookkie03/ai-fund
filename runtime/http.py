@@ -152,6 +152,7 @@ def create_app(
         get_attribution,
         get_backups,
         get_broker_orders,
+        get_closed_trades,
         get_equity_history,
         get_extractors,
         get_health,
@@ -205,6 +206,7 @@ def create_app(
         acct_router.get("/read/usage")(get_usage)
         acct_router.get("/read/annotations")(get_annotations)
         acct_router.get("/read/broker_orders")(get_broker_orders)
+        acct_router.get("/read/closed_trades")(get_closed_trades)
         acct_router.get("/read/extractors")(get_extractors)
         acct_router.get("/read/{name}")(execute_read)
         acct_router.get("/events")(stream_events)

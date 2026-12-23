@@ -59,6 +59,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `/v1/read/portfolio`: Latest portfolio snapshot (`ts`, `equity`, `cash`, `positions`).
     - `/v1/read/orders?status=&limit=`: List orders with optional filters. `proposal_id` is the proposal behind the order (null for orders made by hand or before migration 017).
     - `/v1/read/order?id=`: Detailed order with draft and lifecycle events.
+    - `/v1/read/closed_trades?ticker=&result=win|loss&exit_reason=&closed_from=&closed_to=&limit=`: `{"found": n, "trades": [...]}`: how many closed trades match, and the newest of them. Same filters as the agents' `search_trades`.
     - `/v1/read/trade_reviews?trade_id=`: One closed trade with its facts, the reasons of the agent and of the Portfolio Manager, and every version of its reviews. 404 when the trade is open or unknown.
     - `/v1/read/trades?ticker=&status=&limit=`: Trade records with entry/exit fills and PnL. Besides the stored fields each trade has `pnl` (realized; open: null), `r_multiple`, `duration_s`, `proposed_by`, `exit_reason`, `stop_price`, `target_price`, `qty_remaining` (see §2.5).
     - `/v1/read/cycles?ticker=&status=&limit=`: Analysis cycles.
