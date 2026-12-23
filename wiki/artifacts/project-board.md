@@ -64,7 +64,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [x] 🛠 **Protezione delle posizioni** — stop e target GTC, avviso se manca lo stop, Halt su tutti gli ordini, trailing stop, prezzi in centesimi (PR #147, #149, #150, #154); resta la prova sul conto, tra le prove Debian
 - [ ] 🛠 **ATR a 1h nelle bozze e nuovi `k`** — eseguire `scripts/calibrate_atr.py` su Debian, poi la scelta di Luca e una sola PR (#21)
 - [x] 🛠 **Cockpit: prova nel browser, mappa di un'analisi, pannelli separati** — PR #146, #152, #153 (#14, #46; di #69 resta aperta la mappa più ampia)
-- [ ] 🛠 **Ufficio illustrato** — bozza mostrata a Luca, in attesa della sua scelta (#36)
+- [ ] ⏸ **Ufficio illustrato** — stile approvato da Luca; vista in più, che non sostituisce le altre: in pausa sul branch `feat/36-office` (#36)
 - [ ] 🛠 **Container del motore senza permessi di amministratore** — prova su una copia del volume (#141)
 - [x] 🛠 **Collegare ogni ordine alla sua proposta** *(fatto 2026-12-22, #99)*
 - [ ] 🛠 **Valutazione dei trade** — giudizio in due passaggi, lezioni a inizio ciclo e `search_trades` in `main` (PR #119, #127); resta il cockpit → [[system/quant/trade-reviews]] (#25)

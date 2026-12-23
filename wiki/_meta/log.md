@@ -7,6 +7,11 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-23] DOCUMENTAZIONE — Handoff per la macchina Debian
+
+- Nuova pagina [[artifacts/handoff-debian]]: richiesta iniziale, regole di lavoro, aggiornamento, controlli, prove con ordini, taratura, stato delle issue, scelte aperte. Le query sono state provate solo sullo schema di un database vuoto.
+- Decisione di Luca: ufficio illustrato (#36) approvato nello stile e messo in pausa.
+
 ## [2026-12-22] IMPLEMENTAZIONE — Protezione delle posizioni e cockpit
 
 - Ordini: Halt su tutti gli ordini (PR #147), stop e target GTC e avviso se manca lo stop (#149), un controllo per ogni ciclo e correzione del ciclo interrotto dopo l'invio dell'ordine (#150), trailing stop e prezzi in centesimi (#154), script di taratura (#156).

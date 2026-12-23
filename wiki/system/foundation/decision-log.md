@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-22 | **Ufficio illustrato in pausa (issue #36)** | A Luca lo stile piace, ma è una vista in più: non sostituisce le altre e resta in disparte |
 | 2026-12-22 | **Trailing stop attivo sui trade nuovi (issue #151)** | Formula Q46 invariata. La bozza salva l'ATR con cui è stata calcolata; i trade già aperti non lo hanno e restano senza trailing. Se il broker rifiuta due volte di fila di spostare lo stop, un solo avviso in inbox (PR #154) |
 | 2026-12-22 | **Prezzi al broker sempre in centesimi** | Alpaca rifiuta più decimali: vale per bozze, trailing, chiusure manuali e stop o target scritti nel cockpit (PR #154) |
 | 2026-12-22 | **Ogni ciclo lascia un Controllo programmato (Q33, Q56)** | Un alert in attesa non vale come controllo. A borsa chiusa i giorni si contano dalla seduta successiva, così un acquisto vive almeno una seduta (PR #150). *Da decidere con Luca, senza urgenza:* consegnare i controlli all'apertura invece che alle 00:00 UTC |
