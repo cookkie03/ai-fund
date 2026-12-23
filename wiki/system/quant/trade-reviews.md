@@ -19,7 +19,7 @@ confidence: medium
 
 # Storico e autovalutazione dei trade
 
-> Specifica della issue #25. **Stato 2026-12-22: passi 1, 2 e 3 implementati** (#99, `workflows/trade_review.py`, `tools/agent_tools/trade_history.py`, migrazioni 017 e 018); manca il 4, il cockpit. Le scelte di Luca sono in «Deciso».
+> Specifica della issue #25. **Stato 2026-12-23: tutti i passi implementati** (#99, `workflows/trade_review.py`, `tools/agent_tools/trade_history.py`, migrazioni 017 e 018). Cockpit: Portfolio › Performance › Closed trades. Le scelte di Luca sono in «Deciso».
 
 ## Deciso da Luca (2026-12-22)
 

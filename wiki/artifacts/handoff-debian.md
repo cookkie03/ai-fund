@@ -100,7 +100,7 @@ Poi:
 - **Pi:** i controlli di `docs/adr/0010-pi-agent-harness.md`, «Checks on a real installation»; `npm audit signatures --prefix agents/pi`.
 - **Backup:** scegliere con Luca `AI_FUND_BACKUP_DIR` (altro disco, non sincronizzato) e provare il ripristino su una copia (`docs/storage-verification.md`).
 - **Agenti esterni:** Claude Code e Codex reali, comandi in `docs/external-agents.md`.
-- **Cockpit:** Settings › Runtime health; mappa in fondo a Strumento › Analysis; pannelli di Markets ridimensionati e ricaricati; motore fermo → «Runtime unreachable», non la richiesta di password.
+- **Cockpit:** Settings › Runtime health; mappa in fondo a Strumento › Analysis; pannelli di Markets ridimensionati e ricaricati; motore fermo → «Runtime unreachable», non la richiesta di password; «Assign task» aperto appena caricata la pagina → la finestra resta aperta; Portfolio › Performance › Closed trades → filtri, e «Reviews» per scrivere e correggere una valutazione, che la prossima analisi dello strumento deve citare con firma e data.
 
 ## 6. Prove con ordini (solo con il via libera di Luca)
 
@@ -141,12 +141,11 @@ Subito dopo si costruisce l'**avviso per un acquisto rimandato**, già approvato
 | Gruppo | Issue | Cosa manca |
 |---|---|---|
 | Solo prove su Debian | #13, #18, #22, #27, #78, #85 | Sezioni 5 e 6. #27 chiede anche l'OK di Luca su `docs/data-acquisition.md` e `docs/data-matrix.md`. Per #85 provare la PR #93 con i passi scritti lì: non unirla prima |
-| Quasi finita | #25 | Valutazione di Luca nel cockpit (PR #155) e filtri dei trade chiusi: controllare se le PR sono unite |
 | Alert e taratura | #21 | Sezione 7 |
 | Seconda ondata, motore | #84, #121, #141, #103, #107 | Calendari e festività; dati e comandi mancanti nella timeline; container senza permessi di amministratore (prova su una copia del volume); endpoint LLM di riserva; livelli di impegno veri |
 | Seconda ondata, agenti | #20, #29, #30, #44, #79, #80, #81 | Contratti e tool degli agenti, MCP, indicatori condivisi, metodologie e skill |
 | Seconda ondata, più grandi | #31, #62, #65, #68 | Notifiche email/Telegram; altri strumenti e broker (prima ETF USA, poi Interactive Brokers); previsioni; altri harness |
-| In pausa per scelta di Luca | #24, #36, #73, #74, #75, #76 | Nome, marchio e nuovo frontend. #36: lo stile gli piace, ma è una vista in più, da lasciare in disparte; il lavoro è nel branch `feat/36-office` |
+| In pausa per scelta di Luca | #24, #36, #73, #74, #75, #76 | Nome, marchio e nuovo frontend. #36: lo stile gli piace, ma è una vista in più, da lasciare in disparte; il lavoro è in due commit sul branch `feat/26-cockpit-views` |
 | Non toccare senza chiedere | #19, #35, #69, #101 | Ricerca web, quaderni, mappa più ampia (la piccola è fatta), app native solo se si verificano le condizioni scritte nella issue |
 
 Ordine consigliato: sezioni 3–6, taratura, poi #84 e #141, poi gli agenti partendo da #20 e #29, da cui dipendono gli altri.
@@ -168,3 +167,11 @@ Ordine consigliato: sezioni 3–6, taratura, poi #84 e #141, poi gli agenti part
 - `build_test_office` sta nel codice di produzione: andrebbe nei test.
 - Il pulsante di backup del cockpit copia solo il database di quel conto.
 - OmniRoute va protetto a parte.
+
+**Cockpit**, dal più importante:
+
+1. Vendita, modifica di stop e target, nuovo ordine, Halt e Resume non hanno una prova nel browser.
+2. Decisions › History mostra solo le ultime 200 voci tra ordini, proposte e azioni dell'Assistant, e la pagina non lo dice.
+3. Un'attività in coda non si può annullare, spostare o avviare subito (#121).
+4. «Manage alerts» e «Create alert» sono disattivati; le impostazioni delle notifiche sono vuote (#31).
+5. In Home mancano il costo del giorno rispetto al budget e il limite del rischio aperto.
