@@ -54,7 +54,7 @@ VENDORS: dict[str, tuple[str, str, str]] = {
 }
 
 # Optional by design: these vendors answer without the key OpenBB declares.
-KEYLESS_USE = {"nasdaq"}
+KEYLESS_USE = {"nasdaq", "sec"}
 
 GAPS = """\
 | Priority | Gap | Effect | Proposed step |
