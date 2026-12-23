@@ -13,6 +13,8 @@ import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { Panels } from "@/ds/blocks/panels"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { readFailed } from "@/app/data/read"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { AssistantView } from "@/app/assistant/assistant-view"
 import { turnOfConversation } from "@/app/assistant/turn"
@@ -109,8 +111,8 @@ function ConversationList({ onOpen, currentId }: { onOpen: (id: number | null) =
       <div className="-mx-2 min-h-0 flex-1 overflow-y-auto px-2">
         {list.isPending ? (
           <div className="flex flex-col gap-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-12" />)}</div>
-        ) : list.data?.state === "unavailable" ? (
-          <Empty className="py-8"><EmptyHeader><EmptyTitle>Not available</EmptyTitle><EmptyDescription>The Runtime does not expose its conversations yet.</EmptyDescription></EmptyHeader></Empty>
+        ) : readFailed(list) ? (
+          <NotLoaded what="The conversations" query={list} />
         ) : shown.length === 0 ? (
           <Empty className="py-8"><EmptyHeader><EmptyTitle>{q ? "No matches" : filter === "confirm" ? "Nothing to confirm" : filter === "archived" ? "No archived conversations" : "No conversations yet"}</EmptyTitle><EmptyDescription>{filter === "all" && !q ? "Start one with New, or from the Assistant panel on any page." : "Try another filter or search."}</EmptyDescription></EmptyHeader></Empty>
         ) : Object.entries(groups).map(([day, cs]) => (
