@@ -6,6 +6,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/ds/ui/input-grou
 import { Item, ItemContent, ItemDescription, ItemTitle } from "@/ds/ui/item"
 import { ScrollArea } from "@/ds/ui/scroll-area"
 import { usePortfolio, useWatchlist } from "@/lib/runtime/hooks"
+import { MissingReads } from "@/app/data/not-loaded"
+import { readFailed } from "@/app/data/read"
 import { instrumentPath } from "@/app/routes"
 
 /** ⌘K: jump to any instrument you hold or watch, or type a symbol to open it. */
@@ -47,8 +49,9 @@ export function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChan
           <InputGroupAddon><SearchIcon /></InputGroupAddon>
           <InputGroupInput autoFocus value={q} placeholder="Symbol, e.g. NVDA" onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && rows[0]) go(rows[0][0]) }} />
         </InputGroup>
+        <MissingReads reads={{ positions: portfolio, watchlist: watch }} />
         <ScrollArea className="max-h-80">
-          {rows.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Nothing matches.</p>}
+          {rows.length === 0 && !readFailed(portfolio) && !readFailed(watch) && <p className="py-6 text-center text-sm text-muted-foreground">Nothing matches.</p>}
           {rows.map(([s, d]) => (
             <Item key={s} size="sm" render={<button type="button" onClick={() => go(s)} />} className="w-full text-left hover:bg-muted">
               <ItemContent><ItemTitle>{s}</ItemTitle><ItemDescription>{d}</ItemDescription></ItemContent>

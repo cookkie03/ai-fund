@@ -3,6 +3,8 @@ import { Link } from "react-router-dom"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { AssistantPanel, type AssistantItem } from "@/ds/blocks/assistant"
 import { Button } from "@/ds/ui/button"
+import { NotLoaded } from "@/app/data/not-loaded"
+import { readFailed } from "@/app/data/read"
 import { useBridge } from "@/features/bridge/state"
 import { useConversation, useConversations } from "@/features/bridge/hooks"
 import { turnOfConversation } from "@/app/assistant/turn"
@@ -153,7 +155,7 @@ export function AssistantView({ variant, onClose }: { variant: "panel" | "sheet"
         if (availability === "unavailable") return sayDirect(text)
         void send(text, { context: context ? pageContext : null })
       }}
-      empty={
+      empty={currentId !== null && readFailed(conv) ? <NotLoaded what="The conversation" query={conv} /> :
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1"><span className="text-base font-medium">Ask the Assistant</span><span className="text-sm text-muted-foreground">It reads the whole fund and uses the same commands as the interface. Actions on capital are only proposed: you confirm them.</span></div>
           <div className="flex flex-col items-start gap-2">{SUGGESTIONS.map((s) => <Button key={s} variant="outline" size="sm" className="font-normal" onClick={() => setSeedLocal({ text: s, nonce: Date.now() })}>{s}</Button>)}</div>
