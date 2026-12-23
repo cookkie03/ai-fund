@@ -7,6 +7,16 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-23] OPERAZIONE — Debian aggiornata e primi controlli reali
+
+- **Posizioni**: senza stop perché gli ordini vecchi duravano un giorno. Luca ha scelto per ognuna: stop e target GTC rimessi o posizione chiusa. Riletto dal broker.
+- **Aggiornamento**: copia dei dati verificata, poi installata la versione `d55e2e8` di `main`; migrazione 18.
+- **Vendor veri**: 11 prove su 12. Nasdaq ha rifiutato il calendario economico in una prova (403), ma il motore lo aveva scaricato lo stesso giorno. FRED risponde.
+- **Scossoni di mercato (#162)**: Yahoo non aveva la chiusura giornaliera del 22 dicembre e il controllo si fermava. Decisione di Luca: usare l'ultima barra oraria di quella seduta.
+- **OmniRoute (#13)**: le chat rispondono anche senza chiave o con una chiave sbagliata; #13 resta aperta.
+- **Pi**: con Node 26 non raggiunge la rete (`--permission` ora la blocca); con Node 22, quello dell'immagine, i test passano.
+- **Dati storici**: la versione vecchia registrava solo l'ultimo pezzo di un acquisto eseguito in più parti, quindi alcuni trade vecchi hanno meno azioni del conto. Il codice attuale usa il totale; le righe vecchie restano da correggere.
+
 ## [2026-12-23] IMPLEMENTAZIONE — Valutazione dei trade e conti nel cockpit
 
 - Issue #25 chiusa: valutazione di Luca (PR #155) e filtri dei trade chiusi (PR #159).

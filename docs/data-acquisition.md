@@ -71,7 +71,8 @@ in OpenBB that needs no key, does not. Figures published at the same minute are 
 
 `MarketShockJob` (`runtime/alert_jobs.py`) compares SPY and TLT with the previous close at every hour of the session and
 wakes the Market Analyst from the move set in `MARKET_SHOCK_THRESHOLDS` (`config/defaults.py`). Each fund wakes it once a
-day, and once more if the move doubles. A missing or old price never counts as "no move": it is logged and, once a day per
+day, and once more if the move doubles. If the vendor skips the previous daily close, the last hourly bar of that session
+takes its place. A missing or old price never counts as "no move": it is logged and, once a day per
 fund, written in the inbox. On a holiday the broker's clock says that no price is due.
 
 ## Errors, crashes, old data
