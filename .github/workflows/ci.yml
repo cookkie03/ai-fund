@@ -91,6 +91,8 @@ jobs:
         with:
           persist-credentials: false
       # The commands of docs/deployment.md on a clean machine, without keys.
+      # A checkout may be readable by its owner only: the engine's own user must still read the code.
+      - run: chmod -R go-rwx runtime interface frontend agents ops
       - run: docker compose up -d --build --wait
       - run: curl -fsS http://127.0.0.1:3000/ | grep -q '<html'
       - name: The engine runs as a normal user
