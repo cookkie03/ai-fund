@@ -22,7 +22,7 @@ export type PastEvent = {
 export type PlannedItem = {
   id: string
   ts: string
-  type: "task" | "macro" | "earnings"
+  type: "task" | "macro" | "earnings" | "order_expiry"
   ticker: string | null
   agent: string | null
   source: string | null
@@ -60,7 +60,7 @@ export function fetchTimeline(client: RuntimeClient, params: { ticker?: string; 
         planned: arr(d.planned).map((r) => ({
           id: str(r.id) ?? "",
           ts: str(r.ts) ?? "",
-          type: r.type === "macro" || r.type === "earnings" ? r.type : "task",
+          type: r.type === "macro" || r.type === "earnings" || r.type === "order_expiry" ? r.type : "task",
           ticker: str(r.ticker),
           agent: str(r.agent),
           source: str(r.source),

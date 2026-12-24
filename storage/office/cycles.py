@@ -85,6 +85,20 @@ class CyclesMixin:
             (status, status, next_attempt_ts, merged_into, task_id),
         )
 
+    def cancel_pending_task(self, task_id: int) -> bool:
+        """Cancel a task; False when it is not in the queue any more."""
+        return self._connection.execute(
+            "UPDATE scheduled_tasks SET status = 'cancelled', next_attempt_ts = NULL WHERE id = ? AND status = 'pending'",
+            (task_id,),
+        ).rowcount == 1
+
+    def move_pending_task(self, task_id: int, when_ts: str) -> bool:
+        """Give a task a new time, also when it was waiting for a retry; False when it is not in the queue any more."""
+        return self._connection.execute(
+            "UPDATE scheduled_tasks SET when_ts = ?, next_attempt_ts = NULL WHERE id = ? AND status = 'pending'",
+            (when_ts, task_id),
+        ).rowcount == 1
+
     def record_failed_delivery(self, task_id: int, next_attempt_ts: str, max_attempts: int) -> bool:
         """Count a failed delivery: the task waits for the next attempt, or ends 'failed' after the last one.
 

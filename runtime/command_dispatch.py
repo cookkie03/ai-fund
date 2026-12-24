@@ -25,6 +25,7 @@ from runtime.commands import (
     BridgeRenameConversation,
     BridgeSay,
     BridgeStop,
+    ChangeTask,
     ClearSecret,
     ClosePosition,
     DecideProposal,
@@ -59,6 +60,7 @@ from runtime.events import EventBus, EventLog
 from runtime.handlers import (
     handle_add_dossier_note,
     handle_add_watchlist,
+    handle_change_task,
     handle_decide_proposal,
     handle_enqueue_task,
     handle_ingest_alert,
@@ -114,6 +116,7 @@ class RuntimeContext:
 
 HANDLER_MAP = {
     EnqueueTask: handle_enqueue_task,
+    ChangeTask: handle_change_task,
     Say: handle_say,
     UpsertAnnotation: handle_upsert_annotation,
     StrikeAnnotation: handle_strike_annotation,

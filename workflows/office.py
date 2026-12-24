@@ -373,6 +373,10 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
             if active_cycle is None and budget <= 0:
                 continue
 
+            ids = task.merged_from or (task.task_id,)
+            if any(self.db.get_scheduled_task(int(i))["status"] != "pending" for i in ids):
+                continue  # cancelled from the cockpit during this pass: the next pass reads the queue again
+
             try:
                 res = self.deliver(task, wait=False)
             except Exception as exc:
@@ -397,6 +401,9 @@ class Office(MarketAnalystActivationMixin, PmContextMixin, OfficeMaintenanceMixi
                             self.db.mark_scheduled_task(
                                 orig_id, status="merged", merged_into=primary_id
                             )
+                            if self.event_log is not None:
+                                payload = {"task_id": orig_id, "merged_into": primary_id}
+                                self.event_log.append("task.merged", f"task:{orig_id}", payload, "office")
                     except ValueError:
                         pass
 

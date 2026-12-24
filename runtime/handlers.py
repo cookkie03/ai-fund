@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from datetime import UTC
 from typing import TYPE_CHECKING, Any
 
 from runtime.commands import (
     AddDossierNote,
     AddWatchlist,
+    ChangeTask,
     CommandResult,
     DecideProposal,
     EnqueueTask,
@@ -61,6 +63,32 @@ def handle_enqueue_task(ctx: RuntimeContext, cmd: EnqueueTask, actor: str) -> Co
         )
 
     return CommandResult(ok=True, data={"task_id": task_id, "due": when_ts})
+
+
+def handle_change_task(ctx: RuntimeContext, cmd: ChangeTask, actor: str) -> CommandResult:
+    """Cancel, start now or move a task still in the queue; a task that has started is left alone."""
+    db = ctx.office.db
+    task = db.get_scheduled_task(cmd.task_id)
+    if task is None:
+        return CommandResult(ok=False, reasons=[f"Task {cmd.task_id} does not exist."])
+    if cmd.action == "cancel" and task["source"] == TaskSource.TRADE_REVIEW.value:
+        return CommandResult(ok=False, reasons=["The review of a closed trade cannot be cancelled: the next start would queue it again."])
+    when = cmd.when_ts.astimezone(UTC).isoformat().replace("+00:00", "Z") if cmd.when_ts else ctx.office.get_now_iso()
+    if cmd.action == "move" and cmd.when_ts <= ctx.office.get_now():
+        return CommandResult(ok=False, reasons=["The new time is already past."])
+
+    with db.transaction():
+        changed = db.cancel_pending_task(cmd.task_id) if cmd.action == "cancel" else db.move_pending_task(cmd.task_id, when)
+        if not changed:
+            status = db.get_scheduled_task(cmd.task_id)["status"]
+            return CommandResult(ok=False, reasons=[f"Task {cmd.task_id} is not in the queue any more: {status}."])
+        ctx.event_log.append(
+            type="task.cancelled" if cmd.action == "cancel" else "task.moved",
+            subject=f"task:{cmd.task_id}",
+            payload={"task_id": cmd.task_id, "when_ts": None if cmd.action == "cancel" else when},
+            actor=actor,
+        )
+    return CommandResult(ok=True, data={"task_id": cmd.task_id})
 
 
 def handle_say(ctx: RuntimeContext, cmd: Say, actor: str) -> CommandResult:

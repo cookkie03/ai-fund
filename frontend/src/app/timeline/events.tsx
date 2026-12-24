@@ -5,6 +5,7 @@ import type { ArmedRule, PastEvent, PlannedItem, TimelineRead } from "@/features
 import { num, obj, str } from "@/lib/runtime/contract-read"
 import { isSymbol, parseTs } from "@/lib/format"
 import { STATUS_LABEL } from "@/lib/orders"
+import { ChangeTask } from "@/app/timeline/change-task"
 import { instrumentPath, settingsPath } from "@/app/routes"
 
 /** Who put a task in the queue, in the words of the source filter (DECISIONS AG4). */
@@ -41,6 +42,12 @@ function pastEvent(e: PastEvent): TimelineEvent | null {
   switch (e.type) {
     case "task.delivered":
       return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: e.reason ?? `Task${on}`, detail: src?.label, source: src?.group, actor: e.agent ?? undefined, status: { label: "Delivered", tone: "outline" } }
+    case "task.merged":
+      return { ...base, kind: "task", title: e.reason ?? `Task${on}`, detail: "Joined to another task on the same instrument", source: src?.group, status: { label: "Merged", tone: "muted" } }
+    case "task.moved":
+      return { ...base, kind: "task", title: e.reason ?? `Task${on}`, detail: "Its time was changed", source: src?.group, status: { label: "Moved", tone: "outline" } }
+    case "task.cancelled":
+      return { ...base, kind: "task", title: e.reason ?? `Task${on}`, source: src?.group, status: { label: "Cancelled", tone: "muted" } }
     case "cycle.closed":
       return { ...base, kind: "analysis", title: `Analysis #${e.cycle_id ?? "?"}${on}`, detail: e.status ? OUTCOME[e.status] ?? e.status : undefined, status: e.status === "interrupted" ? { label: "Interrupted", tone: "warning" } : undefined }
     case "proposal.submitted":
@@ -78,10 +85,11 @@ function plannedEvent(p: PlannedItem, now: number): TimelineEvent | null {
   const ts = parseTs(p.ts)
   if (ts === null) return null
   const base = { id: p.id, ts, planned: true, tag: tagOf(p) }
+  if (p.type === "order_expiry") return { ...base, kind: "order", highlight: true, title: p.reason ?? "Order expires", status: { label: "Waiting for you", tone: "warning" } }
   if (p.type !== "task") return { ...base, kind: "market", title: p.reason ?? "Market event", detail: p.type === "earnings" ? "Earnings date" : "Macro release", source: "Calendar" }
   const src = p.source ? SOURCE[p.source] : undefined
   const status = p.attempts > 0 ? { label: `Retry ${p.attempts}`, tone: "warning" as const } : ts <= now ? { label: "Due, waiting to start", tone: "warning" as const } : { label: "Queued", tone: "outline" as const }
-  return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: p.reason ?? "Task", detail: [src?.label, p.agent ? `for the ${resolveActor(p.agent).name}` : null].filter(Boolean).join(", "), source: src?.group, actor: p.agent ?? undefined, status }
+  return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: p.reason ?? "Task", detail: [src?.label, p.agent ? `for the ${resolveActor(p.agent).name}` : null].filter(Boolean).join(", "), source: src?.group, actor: p.agent ?? undefined, status, action: <ChangeTask task={p} /> }
 }
 
 const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`)

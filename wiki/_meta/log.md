@@ -7,6 +7,11 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] IMPLEMENTAZIONE — Attività in coda modificabili (#121)
+
+- **Comando `change_task`** e pulsante «Change» su ogni attività in coda: annulla, avvia subito, cambia orario. Un'attività già partita viene rifiutata.
+- **Timeline**: mostra anche attività unite, spostate e annullate, e quando scade un ordine in attesa di approvazione.
+
 ## [2026-12-24] IMPLEMENTAZIONE — Chiusure a mano, stato dei job, grafico (#165)
 
 - **Posizioni chiuse a mano**: prezzo e risultato arrivano dalle vendite eseguite sul broker, anche per i trade già chiusi senza prezzo. Se le vendite non coprono tutte le azioni il prezzo resta sconosciuto; se il broker non si legge, il trade resta aperto fino alla lettura dopo.

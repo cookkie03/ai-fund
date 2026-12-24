@@ -172,6 +172,7 @@ export type RuntimeEvent = { id: number; type: string; data: Record<string, unkn
 
 export type CommandName =
   | "enqueue_task"
+  | "change_task"
   | "say"
   | "add_watchlist"
   | "remove_watchlist"
@@ -201,6 +202,8 @@ export type CommandName =
 
 export type CommandPayloads = {
   enqueue_task: { agent: string; ticker: string; reason: string; when_ts?: string };
+  /** Only for a task still in the queue. `when_ts` goes with "move". */
+  change_task: { task_id: number; action: "cancel" | "run_now" | "move"; when_ts?: string };
   say: { agent: string; chat: string; text: string };
   add_watchlist: { ticker: string; note?: string | null };
   remove_watchlist: { ticker: string };
