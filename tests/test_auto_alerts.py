@@ -179,6 +179,35 @@ def test_price_alert_level_condition():
     assert "within" in alerts[0]["reason"]
 
 
+@pytest.mark.parametrize(
+    ("proposals", "open_trade", "expected"),
+    [
+        ([("deferred", 102.0)], False, 1),
+        ([("deferred", 90.0)], False, 0),  # the price is far
+        ([("deferred", None)], False, 0),  # blocked by the Risk Gate, or a sell
+        ([("deferred", 102.0), ("rejected", None)], False, 0),  # a newer proposal replaces it
+        ([("deferred", 102.0)], True, 0),  # bought meanwhile: the levels of the trade count
+    ],
+)
+def test_price_alert_near_the_entry_of_a_deferred_buy(proposals, open_trade, expected):
+    now = _utc(2026, 1, 5, 15, 30)
+    data = FakeMarketData()
+    data.bars["AAPL"] = _make_bars("AAPL", n=20, base_close=100.0, atr=2.0)
+    data.bars["AAPL"][-1]["c"] = 102.5
+    positions = [{"ticker": "AAPL", "entry": 80.0, "qty": 10, "stop": 70.0, "target": 150.0}] if open_trade else None
+    office, db, _ = _office_with(data, now, positions=positions, watchlist=["AAPL"])
+    office.settings.alerts.price.atr_k = 50  # only the levels matter here
+    for status, entry in proposals:
+        db.connection.execute(
+            "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason, proposed_entry) "
+            "VALUES ('AAPL', 'ticker:AAPL', ?, 'buy', 0.5, ?, 'Trend', ?)", (status, _iso(now), entry),
+        )
+    _run_job(PriceAlertJob, office, now)
+    alerts = _alerts(db, TaskSource.ALERT_PRICE.value)
+    assert len(alerts) == expected
+    assert all("the entry of the buy you deferred" in a["reason"] for a in alerts)
+
+
 def test_price_alert_gap_condition():
     now = _utc(2026, 1, 5, 15, 30)
     data = FakeMarketData()

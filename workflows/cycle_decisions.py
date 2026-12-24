@@ -136,6 +136,9 @@ class CycleDecisionsMixin:
         self.db.connection.execute(
             "UPDATE proposals SET decision_reason = ? WHERE id = ?", (decision.get("reason"), proposal["id"])
         )
+        if decision.get("action") == "defer":
+            entry = self.env.entry_of_deferred_buy(proposal["id"])
+            self.db.connection.execute("UPDATE proposals SET proposed_entry = ? WHERE id = ?", (entry, proposal["id"]))
         return int(proposal["id"]) if proposal["direction"] == decision.get("action") else None
 
     def _process_order_flow(self, action: str, state: dict[str, Any], proposal_id: int | None = None) -> Outcome:
