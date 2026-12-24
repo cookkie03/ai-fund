@@ -53,10 +53,7 @@ class PriceAlertJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self._run(now)
-        except Exception:
-            logger.exception("Error executing PriceAlertJob")
+        self._run(now)
 
     def _run(self, now: datetime) -> None:
         office = self.runtime.office

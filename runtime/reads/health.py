@@ -64,7 +64,7 @@ class HealthReads:
         office = self._runtime.office
         db = office.db
         backups = db.list_backup_records(limit=1)
-        started_ts, job_runs, errors, last_run = self._with_conn(_health_rows)
+        started_ts, job_runs, job_ends, errors, last_run = self._with_conn(_health_rows)
         uptime_s = None
         if started_ts:
             started = datetime.fromisoformat(started_ts.replace("Z", "+00:00"))
@@ -82,15 +82,8 @@ class HealthReads:
                 "alert_mb": office.settings.db_size_alert_mb,
                 "last_backup_ts": backups[0]["ts"] if backups else None,
             },
-            # Outcome and next run of a job are not stored (#121).
             "jobs": [
-                {
-                    "name": job.name,
-                    "last_run_ts": job_runs.get(f"job:{job.name}"),
-                    "last_status": None,
-                    "last_error": None,
-                    "next_run_ts": None,
-                }
+                _job_state(job, job_runs.get(f"job:{job.name}"), job_ends.get(f"job:{job.name}"), office.halt.is_halted())
                 for job in self._runtime.scheduler.jobs
             ],
             "errors": errors,
@@ -119,14 +112,34 @@ def _git_commit() -> str | None:
         return None
 
 
-def _health_rows(conn: Any) -> tuple[str | None, dict[str, str], list[dict[str, Any]], dict[str, Any] | None]:
-    """Last start, last run of each job, recent errors and the last agent run."""
+def _job_state(job: Any, stored_run: str | None, stored_end: dict[str, Any] | None, halted: bool) -> dict[str, Any]:
+    """Last run, outcome and next run of a job: from memory, or from the events after a restart."""
+    if job.last_run is not None:
+        last_run, status, error = job.last_run.isoformat(), "error" if job.last_error else "ok", job.last_error
+    else:
+        last_run = stored_run if job.stores_runs else None
+        error = stored_end["error"] if stored_end else None
+        status = None if stored_end is None else "error" if error else "ok"
+    # During a halt no job runs, so the time computed before it is not true any more.
+    next_run = None if halted or job.next_due is None else job.next_due.isoformat()
+    return {"name": job.name, "last_run_ts": last_run, "last_status": status, "last_error": error, "next_run_ts": next_run}
+
+
+def _health_rows(
+    conn: Any,
+) -> tuple[str | None, dict[str, str], dict[str, dict[str, Any]], list[dict[str, Any]], dict[str, Any] | None]:
+    """Last start, last run and last outcome of each job, recent errors and the last agent run."""
     started = conn.execute("SELECT ts FROM events WHERE type = 'runtime.started' ORDER BY id DESC LIMIT 1").fetchone()
     jobs = conn.execute(
         "SELECT subject, COALESCE(json_extract(payload, '$.ts'), ts) AS ran FROM events "
         "WHERE id IN (SELECT MAX(id) FROM events WHERE type = 'job.ran' GROUP BY subject)"
     )
     job_runs = {row["subject"]: row["ran"] for row in jobs}
+    ends = conn.execute(
+        "SELECT subject, json_extract(payload, '$.error') AS error FROM events "
+        "WHERE id IN (SELECT MAX(id) FROM events WHERE type = 'job.finished' GROUP BY subject)"
+    )
+    job_ends = {row["subject"]: dict(row) for row in ends}
     errors = conn.execute(
         "SELECT ts, kind, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%error%' ORDER BY id DESC LIMIT 5"
     )
@@ -137,7 +150,7 @@ def _health_rows(conn: Any) -> tuple[str | None, dict[str, str], list[dict[str, 
         "FROM events WHERE type = 'agent.run_finished' AND json_extract(payload, '$.status') != 'RunCancelled' "
         "ORDER BY id DESC LIMIT 1"
     ).fetchone()
-    return started["ts"] if started else None, job_runs, recent, dict(run) if run else None
+    return started["ts"] if started else None, job_runs, job_ends, recent, dict(run) if run else None
 
 
 def _check_broker(office: Any) -> dict[str, Any]:

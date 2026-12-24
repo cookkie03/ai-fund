@@ -7,7 +7,7 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Any
 
-from execution.order_types import LiveExits
+from execution.order_types import LiveExits, Sale
 
 logger = logging.getLogger(__name__)
 
@@ -204,6 +204,25 @@ class AlpacaBracketAdapter:
                 price = Decimal(str(order.limit_price))
                 exits[symbol] = replace(known, target=price if known.target is None else min(known.target, price))
         return exits
+
+    def finished_sells(self, symbol: str) -> list[Sale]:
+        """Sells of a ticker already executed, whoever placed them; an unreadable broker raises."""
+        from alpaca.trading.enums import OrderSide, QueryOrderStatus
+        from alpaca.trading.requests import GetOrdersRequest
+
+        # Not nested: each leg of a bracket is listed on its own.
+        request = GetOrdersRequest(status=QueryOrderStatus.CLOSED, symbols=[symbol], side=OrderSide.SELL, limit=500)
+        sales = []
+        for order in self._client.get_orders(request):
+            if _text(order.side) != "sell" or not order.filled_qty or float(order.filled_qty) <= 0 or order.filled_at is None:
+                continue
+            kind = "other"
+            if order.stop_price is not None:
+                kind = "stop"
+            elif _text(order.order_class) in ("bracket", "oco"):
+                kind = "target"
+            sales.append(Sale(Decimal(str(order.filled_qty)), Decimal(str(order.filled_avg_price)), order.filled_at, kind))
+        return sales
 
     def modify_stop(self, broker_order_id: str, stop: Decimal) -> None:
         from alpaca.trading.requests import ReplaceOrderRequest

@@ -106,7 +106,7 @@ class Scheduler:
         for job in self.jobs:
             next_run = job.next_run(now)
             if next_run is not None and next_run <= now:
-                job.run(now)
+                self._run_job(job, now)
 
         # 4. Compute next due time across DB scheduled_tasks and jobs
         earliest_due_dt: datetime | None = None
@@ -124,6 +124,7 @@ class Scheduler:
 
         for job in self.jobs:
             nr = job.next_run(now_after)
+            job.next_due = nr
             if nr is not None:
                 if earliest_due_dt is None or nr < earliest_due_dt:
                     earliest_due_dt = nr
@@ -142,6 +143,18 @@ class Scheduler:
                     self.waiter.wait(timeout=0.0)
             else:
                 self.waiter.wait(timeout=diff)
+
+    def _run_job(self, job: Job, now: datetime) -> None:
+        """Run one job and keep how it went: an error stops this run only, not the scheduler."""
+        job.last_run, job.last_error = now, None
+        try:
+            job.run(now)
+        except Exception as exc:
+            logger.exception("Job %s failed", job.name)
+            job.last_error = str(exc) or type(exc).__name__
+        if job.stores_runs:
+            with self.runtime.office.db.transaction():
+                self.runtime.event_log.append("job.finished", f"job:{job.name}", {"error": job.last_error}, "scheduler")
 
     def run(self) -> None:
         """Main scheduler loop."""

@@ -29,6 +29,7 @@ class PositionStopsMixin:
         """Shares of each open trade that no live stop protects, by trade id; what cannot be read is left out."""
         self._stops_checked_at = time.monotonic()
         self._correct_bought_quantities()
+        self._price_trades_closed_without_a_price()
         self.live_exits = {}
         try:
             self.live_exits = self.broker.live_exits()
@@ -93,7 +94,8 @@ class PositionStopsMixin:
         """Old versions stored only the last piece of a buy filled in several pieces: read the total from its order."""
         rows = self.db.connection.execute(
             "SELECT t.*, o.broker_order_id FROM trades t JOIN orders o ON o.id = t.entry_order_id "
-            "WHERE t.closed_ts IS NULL AND COALESCE(t.closed_qty, 0) = 0 AND o.broker_order_id IS NOT NULL"
+            "WHERE o.broker_order_id IS NOT NULL AND ((t.closed_ts IS NULL AND COALESCE(t.closed_qty, 0) = 0) "
+            "OR (t.exit_reason = 'reconciled_unknown' AND t.exit_price IS NULL AND t.realized_pnl IS NULL))"
         ).fetchall()
         for trade in rows:
             if trade["id"] in self._quantities_checked:

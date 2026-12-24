@@ -7,6 +7,12 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] IMPLEMENTAZIONE — Chiusure a mano, stato dei job, grafico (#165)
+
+- **Posizioni chiuse a mano**: prezzo e risultato arrivano dalle vendite eseguite sul broker, anche per i trade già chiusi senza prezzo. Se le vendite non coprono tutte le azioni il prezzo resta sconosciuto; se il broker non si legge, il trade resta aperto fino alla lettura dopo.
+- **Job**: lo scheduler registra esito (evento `job.finished`) e prossima esecuzione, visibili in Runtime health. Durante un Halt la prossima esecuzione non si mostra.
+- **Grafico Performance**: non era un errore nei dati. Disegnava decine di migliaia di punti con un'animazione che si vedeva a metà; ora al massimo 500 punti, senza animazione.
+
 ## [2026-12-24] VERIFICA — Taratura dei `k` (#21)
 
 - Due anni di barre orarie di Yahoo, 10 titoli, 675 combinazioni: **nessuna zona stabile guadagna**, quindi si tengono i valori attuali. La migliore sul periodo di scelta rende in media 0,016 volte il rischio, con perdite cumulate fino a 59 volte.

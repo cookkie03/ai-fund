@@ -33,6 +33,17 @@ import { instrumentPath, PATH } from "@/app/routes"
 
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? "—" : `${(f * 100).toFixed(d)}%`)
 const DAY = 86_400_000
+const CHART_POINTS = 500
+
+/** The last value of each of 500 equal stretches of time: a month holds tens of thousands of snapshots, too many to draw. */
+function thinOut<T extends { t: number }>(points: T[]): T[] {
+  if (points.length <= CHART_POINTS) return points
+  const start = points[0].t
+  const step = (points.at(-1)!.t - start) / CHART_POINTS
+  const slot = (p: T) => Math.floor((p.t - start) / step)
+  return points.filter((p, i) => i === 0 || i === points.length - 1 || slot(p) !== slot(points[i + 1]))
+}
+
 const SPAN: Record<Period, number> = { "1D": DAY, "1W": 7 * DAY, "1M": 30 * DAY, "3M": 91 * DAY, "6M": 182 * DAY, YTD: 0, "1Y": 365 * DAY, "5Y": 1826 * DAY, ALL: Infinity }
 const SINCE: Record<Period, string> = { "1D": "today", "1W": "this week", "1M": "this month", "3M": "in 3 months", "6M": "in 6 months", YTD: "this year", "1Y": "in a year", "5Y": "in 5 years", ALL: "since inception" }
 
@@ -94,7 +105,7 @@ export function PortfolioPage() {
     const end = pts.at(-1)!.t
     const start = period === "YTD" ? new Date(new Date(end).getFullYear(), 0, 1).getTime() : end - SPAN[period]
     const inSpan = pts.filter((x) => x.t >= start)
-    const use = inSpan.length >= 2 ? inSpan : pts.slice(-2)
+    const use = thinOut(inSpan.length >= 2 ? inSpan : pts.slice(-2))
     const bars = benchmark.data ?? []
     const b0 = spy && bars.length ? bars.find((b) => b.time * 1000 >= use[0].t)?.close : undefined
     return use.map((x) => {

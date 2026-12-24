@@ -99,6 +99,7 @@ const EVENT_TYPES = [
   "halt.changed",
   "inbox.changed",
   "job.ran",
+  "job.finished",
   "message.appended",
   "order.created",
   "order.approved",
