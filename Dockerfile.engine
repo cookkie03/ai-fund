@@ -61,6 +61,8 @@ RUN uv run --no-sync python -c "import openbb; openbb.build()"
 # The engine runs as this user; the entrypoint gives it the files in /data first.
 RUN useradd --uid 1000 --create-home app
 COPY ops/engine-entrypoint.sh /usr/local/bin/engine-entrypoint
+# COPY keeps the permissions of the checkout, where a file may be readable by its owner only.
+RUN find /app ! -type l ! -perm -o=r -exec chmod a+rX {} +
 
 # Data volume: /data holds the office DB (trading-agent.db for existing installs), control.db, internal-token.
 # NOTE: the Python ``data/`` package lives under /app/data and is NOT part of

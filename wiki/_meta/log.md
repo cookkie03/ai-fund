@@ -26,6 +26,7 @@ tags:
 
 ## [2026-12-24] IMPLEMENTAZIONE — Motore senza permessi di amministratore (#141)
 
+- **Primo aggiornamento della produzione fallito**, versione precedente rimessa subito: 34 file della cartella principale erano leggibili solo dal proprietario e l'immagine ne copiava i permessi. Ora l'immagine li sistema da sola e la CI prova questo caso.
 - Il container parte come amministratore solo per consegnare i file all'utente `app` (numero 1000), poi il motore gira come `app`. Lo fa a ogni avvio, perché i comandi con `docker compose exec` lasciano file dell'amministratore.
 - Provato senza rete su volume vuoto, su uno scritto dalla versione precedente e su una copia di quello vero; provato anche il ritorno indietro.
 
