@@ -7,6 +7,12 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] IMPLEMENTAZIONE — Chiusure a mano, stato dei job, grafico (#165)
+
+- **Posizioni chiuse a mano**: prezzo e risultato arrivano dalle vendite eseguite sul broker, anche per i trade già chiusi senza prezzo. Se le vendite non coprono tutte le azioni il prezzo resta sconosciuto; se il broker non si legge, il trade resta aperto fino alla lettura dopo.
+- **Job**: lo scheduler registra esito (evento `job.finished`) e prossima esecuzione, visibili in Runtime health. Durante un Halt la prossima esecuzione non si mostra.
+- **Grafico Performance**: non era un errore nei dati. Disegnava decine di migliaia di punti con un'animazione che si vedeva a metà; ora al massimo 500 punti, senza animazione.
+
 ## [2026-12-23] IMPLEMENTAZIONE — Trade e cockpit seguono il broker (#165)
 
 - **Stop messi a mano**: ogni 5 minuti una sola lettura degli ordini attivi del conto. Uno stop messo a mano vale come protezione e il trade ne prende i livelli; una posizione senza trade mostra lo stop solo se copre tutte le azioni. Se il broker non si legge, lo stop è «sconosciuto», non «mancante».

@@ -182,6 +182,13 @@ class OrdersMixin:
             (qty, entry_price, json.dumps(events), trade_id),
         )
 
+    def set_exit_price(self, trade_id: int, exit_price: float, realized_pnl: float) -> None:
+        """Give a closed trade the price found later at the broker."""
+        self._connection.execute(
+            "UPDATE trades SET exit_price = ?, realized_pnl = ?, closed_qty = qty WHERE id = ?",
+            (exit_price, realized_pnl, trade_id),
+        )
+
     def add_trade_partial_close(
         self, trade_id: int, qty: float, pnl: float, events: list | str | None = None
     ) -> None:

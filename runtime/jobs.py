@@ -58,6 +58,11 @@ class Job(ABC):
     """Abstract base class for scheduled recurring jobs."""
 
     name: str
+    # Kept in memory by the scheduler for the Health page.
+    last_run: datetime | None = None
+    last_error: str | None = None
+    next_due: datetime | None = None
+    stores_runs: bool = True  # False for a job so frequent that its runs would only fill the event log
 
     @abstractmethod
     def next_run(self, now: datetime) -> datetime | None:
@@ -66,7 +71,7 @@ class Job(ABC):
 
     @abstractmethod
     def run(self, now: datetime) -> None:
-        """Execute the job."""
+        """Execute the job; an error goes up to the scheduler, which records it."""
         ...
 
 
@@ -140,9 +145,8 @@ class DataRefreshJob(Job):
             self.runtime.office.refresh_data(
                 force=False, kinds=list(SCHEDULED_KINDS), scheduler=self._adaptive()
             )
-        except Exception:
-            logger.exception("Error executing DataRefreshJob")
-        self._next = self._compute_next(now if now.tzinfo else now.replace(tzinfo=UTC))
+        finally:
+            self._next = self._compute_next(now if now.tzinfo else now.replace(tzinfo=UTC))
 
 
 class RetentionJob(Job):
@@ -164,11 +168,8 @@ class RetentionJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self.runtime.office.run_retention()
-            self.runtime.office.check_db_size()
-        except Exception:
-            logger.exception("Error executing RetentionJob")
+        self.runtime.office.run_retention()
+        self.runtime.office.check_db_size()
 
 
 class MarketAnalystFixedJob(Job):
@@ -196,10 +197,7 @@ class MarketAnalystFixedJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self.runtime.office.ensure_fixed_market_analyst_activations()
-        except Exception:
-            logger.exception("Error executing MarketAnalystFixedJob")
+        self.runtime.office.ensure_fixed_market_analyst_activations()
 
 
 class ExpirePendingOrdersJob(Job):
@@ -241,10 +239,7 @@ class ExpirePendingOrdersJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self.runtime.office.order_flow.expire_pending()
-        except Exception:
-            logger.exception("Error executing ExpirePendingOrdersJob")
+        self.runtime.office.order_flow.expire_pending()
 
 
 _RELEASE_RETRY = timedelta(seconds=60)
@@ -278,10 +273,7 @@ class ReleaseQueuedOrdersJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self.runtime.office.order_flow.release_queued()
-        except Exception:
-            logger.exception("Error executing ReleaseQueuedOrdersJob")
+        self.runtime.office.order_flow.release_queued()
 
 
 class PortfolioSyncJob(Job):
@@ -295,6 +287,7 @@ class PortfolioSyncJob(Job):
     """
 
     name = "portfolio_sync"
+    stores_runs = False
 
     def __init__(self, runtime: Runtime) -> None:
         self.runtime = runtime
@@ -312,11 +305,6 @@ class PortfolioSyncJob(Job):
 
     def run(self, now: datetime) -> None:
         self._last_run = now if now.tzinfo else now.replace(tzinfo=UTC)
-        try:
-            from runtime.portfolio_handlers import sync_portfolio
+        from runtime.portfolio_handlers import sync_portfolio
 
-            sync_portfolio(self.runtime.office, self.runtime.event_log, "system:portfolio_sync")
-        except Exception:
-            logger.exception("Error executing PortfolioSyncJob")
-
-
+        sync_portfolio(self.runtime.office, self.runtime.event_log, "system:portfolio_sync")

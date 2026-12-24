@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from decimal import Decimal
 
-from execution.order_types import LiveExits
+from execution.order_types import LiveExits, Sale
 
 
 @dataclass
@@ -49,7 +49,11 @@ class FakeBracketBroker:
     closed_positions: list[dict] = field(default_factory=list)
     take_profit_legs: dict[str, str] = field(default_factory=dict)  # bracket id -> live take-profit order id
     hand_placed: dict[str, LiveExits] = field(default_factory=dict)
+    hand_sold: dict[str, list[Sale]] = field(default_factory=dict)
     _order_counter: int = 0
+
+    def finished_sells(self, symbol: str) -> list[Sale]:
+        return self.hand_sold.get(symbol, [])
 
     def is_market_open(self) -> bool:
         return self.market_open

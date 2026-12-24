@@ -1,10 +1,11 @@
 """runtime_health shows stored or live values, and says so when it has none: nothing is made up."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 from bootstrap import build_test_office
 from runtime.core import Runtime
-from runtime.jobs import record_job_run
+from runtime.jobs import Job, record_job_run
 from storage.office_db import OfficeDB
 
 
@@ -73,3 +74,43 @@ def test_a_broker_that_does_not_answer_is_down(tmp_path):
     rt.office.broker_reader.get_account = fail
 
     assert rt.read.runtime_health()["broker"] == {"ok": False, "detail": "broker unreachable"}
+
+
+class _Job(Job):
+    name = "sample"
+
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+
+    def next_run(self, now):
+        return now if self.last_run is None else self.last_run + timedelta(hours=1)
+
+    def run(self, now) -> None:
+        if self.error:
+            raise self.error
+
+
+def _sample(rt: Runtime) -> dict:
+    return rt.read.runtime_health()["jobs"][0]
+
+
+def test_a_job_shows_its_outcome_and_its_next_run_also_after_a_restart(tmp_path):
+    rt = _runtime(tmp_path)
+    now = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
+    rt.scheduler.clock = lambda: now
+    rt.scheduler.waiter = SimpleNamespace(wait=lambda timeout=None: True, wake=lambda: None)
+    rt.scheduler.jobs = [_Job(ValueError("vendor down"))]
+
+    rt.scheduler.step()
+
+    job = _sample(rt)
+    assert (job["last_status"], job["last_error"]) == ("error", "vendor down")
+    assert job["next_run_ts"] == "2026-12-01T09:00:00+00:00"
+
+    rt.scheduler.jobs = [_Job()]  # a new process: nothing in memory
+    assert _sample(rt)["last_status"] == "error"
+    rt.scheduler.step()
+    assert _sample(rt)["last_status"] == "ok"
+
+    rt.office.halt.halt()
+    assert _sample(rt)["next_run_ts"] is None

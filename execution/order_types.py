@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import Any, Protocol, runtime_checkable
 
 from execution.order_draft import OrderDraft
 from execution.risk_gate import GateOrder
+
+
+@dataclass(frozen=True)
+class Sale:
+    """Shares sold at the broker: ``kind`` is "stop", "target" (the limit of a protected position) or "other"."""
+
+    quantity: Decimal
+    price: Decimal
+    filled_at: datetime
+    kind: str = "other"
 
 
 @dataclass(frozen=True)
@@ -54,6 +65,10 @@ class BracketBroker(Protocol):
 
     def live_exits(self) -> dict[str, LiveExits]:
         """Working stops and targets of the whole account, by ticker; an unreadable broker raises."""
+        ...
+
+    def finished_sells(self, symbol: str) -> list[Sale]:
+        """Sells of a ticker already executed, whoever placed them; an unreadable broker raises."""
         ...
 
     def find_by_client_id(self, client_order_id: str) -> Any | None:
