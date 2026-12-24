@@ -18,6 +18,17 @@ tags:
 - **Job**: lo scheduler registra esito (evento `job.finished`) e prossima esecuzione, visibili in Runtime health. Durante un Halt la prossima esecuzione non si mostra.
 - **Grafico Performance**: non era un errore nei dati. Disegnava decine di migliaia di punti con un'animazione che si vedeva a metà; ora al massimo 500 punti, senza animazione.
 
+## [2026-12-24] VERIFICA — Taratura dei `k` (#21)
+
+- Due anni di barre orarie di Yahoo, 10 titoli, 675 combinazioni: **nessuna zona stabile guadagna**, quindi si tengono i valori attuali. La migliore sul periodo di scelta rende in media 0,016 volte il rischio, con perdite cumulate fino a 59 volte.
+- Gli ingressi simulati non sono quelli degli agenti: il risultato riguarda le distanze, non la loro bravura.
+- Alert sul prezzo per titolo a settimana: circa 6 con `atr_k` 1,5, 4 con 2 (valore attuale), 3 con 2,5, meno di 2 con 3. Scelta di Luca.
+
+## [2026-12-24] IMPLEMENTAZIONE — Motore senza permessi di amministratore (#141)
+
+- Il container parte come amministratore solo per consegnare i file all'utente `app` (numero 1000), poi il motore gira come `app`. Lo fa a ogni avvio, perché i comandi con `docker compose exec` lasciano file dell'amministratore.
+- Provato senza rete su volume vuoto, su uno scritto dalla versione precedente e su una copia di quello vero; provato anche il ritorno indietro.
+
 ## [2026-12-23] IMPLEMENTAZIONE — Trade e cockpit seguono il broker (#165)
 
 - **Stop messi a mano**: ogni 5 minuti una sola lettura degli ordini attivi del conto. Uno stop messo a mano vale come protezione e il trade ne prende i livelli; una posizione senza trade mostra lo stop solo se copre tutte le azioni. Se il broker non si legge, lo stop è «sconosciuto», non «mancante».

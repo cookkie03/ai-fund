@@ -93,6 +93,8 @@ jobs:
       # The commands of docs/deployment.md on a clean machine, without keys.
       - run: docker compose up -d --build --wait
       - run: curl -fsS http://127.0.0.1:3000/ | grep -q '<html'
+      - name: The engine runs as a normal user
+        run: docker compose exec -T engine grep -q "^Uid:.1000.1000" /proc/1/status
       - name: The password survives a new container
         run: |
           curl -fsS -H 'Content-Type: application/json' -d '{"password":"ci-only-password"}' http://127.0.0.1:3000/v1/auth/setup
