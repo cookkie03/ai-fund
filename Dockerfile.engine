@@ -58,9 +58,14 @@ RUN uv sync --locked --no-dev
 # running server (which takes tens of seconds and makes early catalog calls fail).
 RUN uv run --no-sync python -c "import openbb; openbb.build()"
 
+# The engine runs as this user; the entrypoint gives it the files in /data first.
+RUN useradd --uid 1000 --create-home app
+COPY ops/engine-entrypoint.sh /usr/local/bin/engine-entrypoint
+
 # Data volume: /data holds the office DB (trading-agent.db for existing installs), control.db, internal-token.
 # NOTE: the Python ``data/`` package lives under /app/data and is NOT part of
 # the volume, so it can never be shadowed by a stale volume mount.
 VOLUME ["/data"]
 
+ENTRYPOINT ["engine-entrypoint"]
 CMD ["uv", "run", "--no-sync", "ai-fund", "run"]

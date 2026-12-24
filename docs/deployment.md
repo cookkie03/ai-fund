@@ -36,6 +36,8 @@ The LLM endpoint to enter in the cockpit is `http://omniroute:20128/v1`. The net
 
 **Update from a version before this page:** the OmniRoute network was part of `compose.yaml`. If you use OmniRoute, add the line above before updating, or the engine will not reach it. `compose.engine.yaml` no longer exists: use `compose.yaml`, which has the same data.
 
+**Update from a version whose engine ran as root:** nothing to do. The engine now runs as the normal user `app` (number 1000). At every start the files in the volume, and in the folder of `AI_FUND_BACKUP_DIR` when set, are first handed over to that user. To go back to the older version no change is needed: root can read them all. If your own user on this computer does not have number 1000, reading the copies in that folder needs `sudo`.
+
 **Update from a version called "Trading Agent":** rename the `TRADING_AGENT_*` variables in `.env` to `AI_FUND_*` and use the command `ai-fund`: the old names no longer work ([ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)). The volume and the database file keep their old names, so the data stays where it is.
 
 ## Every day
@@ -46,7 +48,7 @@ The LLM endpoint to enter in the cockpit is `http://omniroute:20128/v1`. The net
 | Follow the logs (about 50 MB are kept) | `docker compose logs -f engine` |
 | Restart | `docker compose restart engine` |
 | Stop, keeping the data | `docker compose stop` |
-| Use the command line | `docker compose exec -T engine uv run --no-sync ai-fund inbox` |
+| Use the command line | `docker compose exec -T -u app engine uv run --no-sync ai-fund inbox` |
 
 `healthy` means that the engine answers. The state of each account is in **Settings → Accounts**. The container starts again by itself after a crash or a reboot, unless you stopped it.
 
@@ -81,7 +83,7 @@ Save the short script of [Restoring a set](storage-verification.md#restoring-a-s
 
 ```bash
 docker compose stop
-docker compose run --rm --no-deps -T -v "$PWD/ai-fund-backup:/restore:ro" engine python3 - /restore < restore.py
+docker compose run --rm --no-deps -T --entrypoint "" -v "$PWD/ai-fund-backup:/restore:ro" engine python3 - /restore < restore.py
 docker compose up -d --wait
 ```
 
@@ -90,5 +92,7 @@ This also works on a new computer with an empty volume: password, accounts, keys
 ## What was tested
 
 On 2026-12-22, in a Linux container with a fake account whose broker and LLM do not exist: installation on an empty volume, password and account from the API, restart of Docker, update from the image of the day before, return to that image, loss of the volume and restore, stop with a cockpit open, connection to a stand-in for OmniRoute. The CI builds the image and starts it on every pull request.
+
+On 2026-12-24, without a network: the engine as a normal user on an empty volume, on a volume written by the version before, and on a copy of a real volume of 248 MB; a backup in each case; the return to the version before.
 
 Not tested: a computer other than Linux x86-64, a real broker, and Tailscale.

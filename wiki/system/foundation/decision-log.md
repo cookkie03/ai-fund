@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-24 | **Il motore gira come utente normale nel container (issue #141)** | A ogni avvio i file dei dati e dei backup passano all'utente `app` (1000). Tornare alla versione precedente non richiede nulla |
 | 2026-12-23 | **Gli orari delle fonti diventano UTC in un punto solo, `data/vendor_times.py` (issue #168)** | Richiesta di Luca: gestire bene i fusi. Ogni fonte che non scrive il fuso è in una tabella; se non c'è, l'orario viene rifiutato e non indovinato. «Oggi» per gli utili è il giorno di New York. Altri mercati: #84 |
 | 2026-12-23 | **Ogni dato è una «feature»: un contratto nostro, un parser per fonte, un risultato unico (issue #164, ADR 0011)** | Indicazione di Luca per tutto il progetto. Primo caso: calendario economico, che unisce Nasdaq, FRED, BEA e Federal Reserve. Le altre feature passano a questa forma una alla volta. Scelte tecniche del coordinatore, modificabili: fonti dirette solo dove OpenBB non arriva; BLS escluso perché vieta i programmi automatici; per i prezzi una seconda fonte sostituisce, non si mescola |
 | 2026-12-23 | **OmniRoute chiede la chiave anche per le chat (issue #13)** | Scelta di Luca, che cambia quella dello stesso giorno. `REQUIRE_API_KEY=true` in `~/.omniroute/.env`; senza chiave o con chiave falsa risponde 401 |
