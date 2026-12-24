@@ -44,6 +44,7 @@ class DraftingMixin:
                                             self.max_trading_days, self.calendar,
                                             first_day=next_session_day(self.get_now(), self.calendar))
         now = self._now_iso()
+        entry = self.entry_of_deferred_buy(proposal_id) if action == "defer" else None
         with self.db.transaction():
             row = self.db.connection.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
             if not row or row["status"] != "pending":
@@ -53,8 +54,8 @@ class DraftingMixin:
             if action == "accept" and row["direction"] not in ("buy", "sell"):
                 raise ValueError("Only buy or sell proposals can be accepted")
             self.db.connection.execute(
-                "UPDATE proposals SET status=?, decided_ts=?, decided_by=?, decision_reason=? WHERE id=? AND status='pending'",
-                (status, now, actor, reason.strip(), proposal_id),
+                "UPDATE proposals SET status=?, decided_ts=?, decided_by=?, decision_reason=?, proposed_entry=? WHERE id=? AND status='pending'",
+                (status, now, actor, reason.strip(), entry, proposal_id),
             )
             sym = row["ticker"]
             if action == "defer":
@@ -103,6 +104,17 @@ class DraftingMixin:
             "UPDATE cycles SET budget_used_json = ? WHERE id = ?",
             (json.dumps(budget_used), cycle_id),
         )
+
+    def entry_of_deferred_buy(self, proposal_id: int) -> float | None:
+        """Entry price the order would have now; None for a sell or when no draft is possible. A price alert watches it."""
+        row = self.db.connection.execute("SELECT ticker, direction FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
+        if row is None or row["direction"] != "buy":
+            return None
+        state = self._get_or_create_ticker_state(row["ticker"])
+        state.pop("draft", None)  # an old draft has an old price
+        self._recompute_draft_if_possible(row["ticker"], state)
+        draft = state.get("draft") or {}
+        return draft.get("entry") if draft.get("side") == "buy" else None
 
     def current_draft(self, ticker: str) -> dict[str, Any]:
         state = self._get_or_create_ticker_state(ticker)

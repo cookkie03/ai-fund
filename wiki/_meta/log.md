@@ -7,6 +7,11 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] IMPLEMENTAZIONE — Avviso per gli acquisti rimandati (#21)
+
+- Colonna `proposals.proposed_entry` (migrazione 020), scritta solo per gli acquisti rimandati per scelta, non per quelli fermati dal Risk Gate. `PriceAlertJob` la tratta come un livello in più.
+- Se il calcolo della bozza non riesce (prezzo non leggibile, limite di posizione già raggiunto) il prezzo manca e l'avviso non parte.
+
 ## [2026-12-24] IMPLEMENTAZIONE — Attività in coda modificabili (#121)
 
 - **Comando `change_task`** e pulsante «Change» su ogni attività in coda: annulla, avvia subito, cambia orario. Un'attività già partita viene rifiutata.
