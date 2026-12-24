@@ -40,10 +40,7 @@ class EarningsAlertJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self._run(now)
-        except Exception:
-            logger.exception("Error executing EarningsAlertJob")
+        self._run(now)
 
     def _run(self, now: datetime) -> None:
         office = self.runtime.office
@@ -150,10 +147,7 @@ class MacroAlertJob(Job):
 
     def run(self, now: datetime) -> None:
         record_job_run(self.runtime, self.name, now)
-        try:
-            self._run(now)
-        except Exception:
-            logger.exception("Error executing MacroAlertJob")
+        self._run(now)
 
     def _run(self, now: datetime) -> None:
         office = self.runtime.office

@@ -95,6 +95,8 @@ class TradeExitsMixin:
 
         inbox_msg = (
             f"Trade {tid} on {ticker} closed for reconciliation: broker position missing but fill not reconstructable"
+            if price_val is None
+            else f"Trade {tid} on {ticker} closed at the broker at {price_dec:.2f}"
             if exit_reason == "reconciled_unknown"
             else f"Trade {tid} on {ticker} closed via {exit_reason} at {price_dec}"
         )

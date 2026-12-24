@@ -69,7 +69,7 @@ class TradeReviewMixin:
             return
         trade = self.db.get_trade(trade_id)
         known, sources = self._known_before_entry(trade)
-        if trade["exit_price"] is None or trade["exit_reason"] == "reconciled_unknown":
+        if trade["exit_price"] is None:
             self._save_review(trade, "not_assessable", "Written by the system: the exit price is unknown.", None, sources)
             return
         if sources["proposal_id"] is None and sources["dossier_version"] is None:

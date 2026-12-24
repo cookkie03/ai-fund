@@ -33,8 +33,8 @@ export function EquityChart({ data, period = "1M", onPeriod, compare = false, on
               <XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} />
               <YAxis hide domain={["auto", "auto"]} />
               <ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" />} />
-              <Area dataKey="equity" type="monotone" stroke="var(--color-equity)" strokeWidth={2} fill="var(--color-equity)" fillOpacity={0.12} animationDuration={700} />
-              {compare && <Line dataKey="benchmark" type="monotone" stroke="var(--color-benchmark)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />}
+              <Area dataKey="equity" type="monotone" stroke="var(--color-equity)" strokeWidth={2} fill="var(--color-equity)" fillOpacity={0.12} isAnimationActive={false} />
+              {compare && <Line dataKey="benchmark" type="monotone" stroke="var(--color-benchmark)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} isAnimationActive={false} />}
             </AreaChart>
           </ChartContainer>
         )}

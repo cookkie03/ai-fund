@@ -9,6 +9,7 @@ from typing import Any, Literal
 
 from execution.active_orders import ActiveOrdersMixin
 from execution.broker_sync import BrokerSyncMixin
+from execution.closed_positions import ClosedPositionsMixin
 from execution.order_approvals import OrderApprovalsMixin
 from execution.order_cancellation import OrderCancellationMixin
 from execution.order_submission import OrderSubmissionMixin
@@ -28,6 +29,7 @@ class OrderFlow(
     OrderApprovalsMixin,
     OrderCancellationMixin,
     PositionStopsMixin,
+    ClosedPositionsMixin,
     BrokerSyncMixin,
 ):
     """Coordinates accepted order processing, risk gating, approval, and broker submission."""
@@ -56,6 +58,7 @@ class OrderFlow(
         # Stops and targets seen at the broker by the last check, by ticker; empty when they could not be read.
         self.live_exits: dict[str, LiveExits] = {}
         self._quantities_checked: set[int] = set()  # trades whose shares were compared with the broker's order
+        self._exits_checked: set[int] = set()  # closed trades whose missing price was looked for
 
     def is_market_open(self) -> bool:
         if self._is_market_open_fn is not None:
