@@ -72,7 +72,7 @@ class MarkInboxReadInput(BaseModel):
 
 
 class ReadOrdersInput(BaseModel):
-    status: str | None = Field(default=None, description="Filter by status (e.g. pending_approval, open, filled)")
+    status: str | None = Field(default=None, description="Filter by status (e.g. pending_approval, filled, rejected)")
     limit: int = Field(default=50, ge=1, le=200)
 
 

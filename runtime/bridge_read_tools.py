@@ -79,9 +79,20 @@ def add_bridge_read_tools(make_tool: Any, read: Any, runtime: Any, tools: Any) -
     tools.append(
         make_tool(
             "read_orders",
-            "Read recent orders with status filter (e.g. pending_approval, open, filled, rejected).",
+            "Read the orders AI Fund created, with status filter (e.g. pending_approval, filled, rejected). "
+            "Stops, targets and orders placed elsewhere are not here: use read_broker_orders.",
             bridge_schemas.ReadOrdersInput,
             h_read_orders,
+        )
+    )
+
+    tools.append(
+        make_tool(
+            "read_broker_orders",
+            "Read every order open at the broker now, stops and targets included. "
+            "Use it before saying which orders are open.",
+            bridge_schemas.EmptyBridgeInput,
+            lambda: read.broker_orders(status="open", limit=200),
         )
     )
 

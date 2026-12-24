@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] CORREZIONE — L'Assistant vede gli ordini attivi sul broker
+
+- Diceva «nessun ordine aperto» con stop e target attivi: leggeva solo gli ordini creati da AI Fund. Ora ha lo strumento `read_broker_orders`, in sola lettura.
+
 ## [2026-12-24] IMPLEMENTAZIONE — Attività in coda modificabili (#121)
 
 - **Comando `change_task`** e pulsante «Change» su ogni attività in coda: annulla, avvia subito, cambia orario. Un'attività già partita viene rifiutata.
