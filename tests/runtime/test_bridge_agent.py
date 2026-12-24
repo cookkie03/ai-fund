@@ -881,3 +881,21 @@ def test_bridge_turn_logs_the_usage_the_backend_reports(tmp_path, usage, expecte
         "SELECT tokens_in, tokens_out, cost FROM llm_calls WHERE agent = 'bridge' ORDER BY id DESC LIMIT 1"
     ).fetchone()
     assert (row["tokens_in"], row["tokens_out"], row["cost"]) == expected
+
+
+def test_assistant_reads_stops_and_targets_open_at_the_broker(tmp_path, monkeypatch):
+    """The Assistant said "no open orders" while stop and target were active at the broker."""
+    from runtime.bridge_tools import build_bridge_tools
+    from runtime.queries import ReadModel
+
+    asked = []
+
+    def broker_orders(self, limit=50, status="all"):
+        asked.append(status)
+        return [{"symbol": "AAPL", "order_type": "stop", "stop_price": 338.51}]
+
+    monkeypatch.setattr(ReadModel, "broker_orders", broker_orders)
+    rt = Runtime(office=build_test_office(db=OfficeDB(tmp_path / "bridge.db")))
+    tools = {t.name: t for t in build_bridge_tools(rt, conversation_id=1)}
+    result = tools["read_broker_orders"].execute(ToolCall(id="1", name="read_broker_orders", args={}))
+    assert result[0]["stop_price"] == 338.51 and asked == ["open"]

@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-24] CORREZIONE — L'Assistant vede gli ordini attivi sul broker
+
+- Diceva «nessun ordine aperto» con stop e target attivi: leggeva solo gli ordini creati da AI Fund. Ora ha lo strumento `read_broker_orders`, in sola lettura.
+
 ## [2026-12-24] IMPLEMENTAZIONE — Avviso per gli acquisti rimandati (#21)
 
 - Colonna `proposals.proposed_entry` (migrazione 020), scritta solo per gli acquisti rimandati per scelta, non per quelli fermati dal Risk Gate. `PriceAlertJob` la tratta come un livello in più.
