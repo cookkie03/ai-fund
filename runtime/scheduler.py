@@ -76,7 +76,7 @@ class Scheduler:
         if event.type in (
             "task.enqueued",
             "task.failed",
-            "task.merged",
+            "task.moved",
             "order.created",
             "order.status_changed",
             "halt.changed",

@@ -21,6 +21,7 @@ from runtime.commands import (
     BridgeRenameConversation,
     BridgeSay,
     BridgeStop,
+    ChangeTask,
     ClearSecret,
     ClosePosition,
     DecideProposal,
@@ -60,6 +61,7 @@ logger = logging.getLogger(__name__)
 
 _COMMAND_MAP = {
     "enqueue_task": EnqueueTask,
+    "change_task": ChangeTask,
     "say": Say,
     "upsert_annotation": UpsertAnnotation,
     "strike_annotation": StrikeAnnotation,

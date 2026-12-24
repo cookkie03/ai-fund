@@ -26,6 +26,8 @@ export type TimelineEvent = {
   source?: string
   /** The instrument, as a link rendered by the page. */
   tag?: { label: string; link: React.ReactElement }
+  /** A button the page puts at the end of the row. */
+  action?: React.ReactNode
 }
 
 /** An alert rule in force: it has a condition instead of a time. `link` opens its settings, when it has any. */
@@ -67,6 +69,7 @@ export function Timeline({ events, rules = [], now = Date.now() }: { events: Tim
         {e.tag && <Badge variant="outline" render={e.tag.link}>{e.tag.label}</Badge>}
         <span className="hidden text-xs text-muted-foreground sm:inline">{KIND_LABEL[e.kind]}</span>
         {e.status && <ToneBadge tone={e.status.tone}>{e.status.label}</ToneBadge>}
+        {e.action}
       </span>
     </div>
   )

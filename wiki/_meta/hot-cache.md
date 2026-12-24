@@ -13,6 +13,7 @@ tags:
 
 - Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.
 - **Fusi orari (#168)**: una fonte nuova va dichiarata in `data/vendor_times.py`, altrimenti i suoi orari sono rifiutati.
+- **Attività in coda (#121)**: dal cockpit si annullano, si avviano subito o si spostano (`change_task`); non quelle già partite.
 - **Regola per tutto il progetto (Luca, ADR 0011)**: ogni dato ha un contratto nostro, un parser per fonte e un risultato unico. Primo caso il calendario economico (#164).
 - Aperti:  Pi con Node 26, copie automatiche collegate a `ai-fund-backups/automatic`. OmniRoute ora chiede la chiave. Dettagli nel log.
 
