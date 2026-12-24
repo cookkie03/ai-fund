@@ -568,6 +568,8 @@ def test_direct_pm_decision_is_linked_to_the_proposal_of_the_cycle(
                                  source=TaskSource.AGENT, reason="Analyze"))
     proposal = db.connection.execute("SELECT * FROM proposals").fetchone()
     assert (proposal["reason"], proposal["decision_reason"]) == ("Opportunity", "Risk is small")
+    # Only a deferred buy keeps its entry price, for the price alert (#21).
+    assert (proposal["status"] == "deferred", proposal["proposed_entry"] is not None) == (not linked, not linked)
     orders = [row["proposal_id"] for row in db.connection.execute("SELECT proposal_id FROM orders")]
     assert orders == ([proposal["id"]] if linked else [])
 

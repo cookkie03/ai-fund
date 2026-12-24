@@ -70,7 +70,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `/v1/read/dossier?ticker=`: Latest structured dossier; `version` optionally reads a historical document snapshot. Missing dossiers return 404.
     - `/v1/read/dossier_history?ticker=&limit=`: Version, timestamp, author and changed sections, newest first.
     - `/v1/read/dossiers?limit=`: Latest dossier summaries.
-    - `/v1/read/proposals?status=&ticker=&limit=`: Proposals for the PM and Cockpit proposal queue. `reason` is the agent's, `decision_reason` the PM's (null when the system closed the proposal).
+    - `/v1/read/proposals?status=&ticker=&limit=`: Proposals for the PM and Cockpit proposal queue. `reason` is the agent's, `decision_reason` the PM's (null when the system closed the proposal). `proposed_entry` is the entry price of a buy the PM deferred: a price alert fires near it.
     - `/v1/read/watchlist`: Current watchlist symbols, notes and author (`added_by`).
     - `/v1/read/bars?ticker=&timeframe=&start=&end=&limit=`: OHLCV bars for lightweight-charts (`time` as UTC epoch s). If omitted, `timeframe` uses `[market].bar_timeframe` in `config/office.toml` (default `1h`).
     - `/v1/read/indicators?ticker=&timeframe=1h&names=ema20,rsi14,atr14,sma20,macd,pivot`: Series aligned with bars.

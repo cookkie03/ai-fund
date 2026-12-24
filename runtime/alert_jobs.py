@@ -163,6 +163,9 @@ class PriceAlertJob(Job):
         levels = self._levels_for(db, ticker)
         if levels and any(abs(close - lvl) <= level_d * atr for lvl in levels):
             fired.append(f"price {close:.2f} within {settings.level_distance_d}·ATR of a thesis level")
+        deferred_entry = None if levels else self._deferred_entry(db, ticker)
+        if deferred_entry is not None and abs(close - deferred_entry) <= level_d * atr:
+            fired.append(f"price {close:.2f} near {deferred_entry:.2f}, the entry of the buy you deferred")
 
         # Condition 4: opening gap >= g·ATR.
         gap = abs(open_px - prev_close)
@@ -207,6 +210,16 @@ class PriceAlertJob(Job):
             if val is not None:
                 levels.append(_to_dec(val))
         return levels
+
+    def _deferred_entry(self, db: Any, ticker: str) -> Decimal | None:
+        """Entry price of the ticker's last proposal, when it is a buy the Portfolio Manager deferred."""
+        row = db.connection.execute(
+            "SELECT status, proposed_entry FROM proposals WHERE UPPER(ticker) = UPPER(?) ORDER BY id DESC LIMIT 1",
+            (ticker,),
+        ).fetchone()
+        if row is None or row["status"] != "deferred" or row["proposed_entry"] is None:
+            return None
+        return _to_dec(row["proposed_entry"])
 
 
 class MarketShockJob(Job):

@@ -690,4 +690,9 @@ MIGRATIONS: list[tuple[int, str, str]] = [
         UPDATE scheduled_tasks SET status = 'cancelled' WHERE source = 'alert_calendar' AND status = 'pending';
         """,
     ),
+    (
+        20,
+        "020_proposed_entry_of_deferred_buys",
+        "ALTER TABLE proposals ADD COLUMN proposed_entry REAL;",
+    ),
 ]

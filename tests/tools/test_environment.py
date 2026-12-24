@@ -392,6 +392,7 @@ def test_pm_can_defer_proposal_and_cannot_decide_it_twice(test_setup):
     decided = ReadModel(db.path).proposals()[0]
     assert decided["status"] == "deferred"
     assert (decided["reason"], decided["decision_reason"]) == ("Trend", "Wait")
+    assert decided["proposed_entry"] == env.current_draft("AAPL")["draft"]["entry"] > 0
     assert db.due_scheduled_tasks("2026-06-11T00:00:00Z")
     with pytest.raises(ValueError):
         decide.execute(decision)
