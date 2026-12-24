@@ -24,6 +24,7 @@ The AI Fund single-writer Runtime process exposes an HTTP and Server-Sent Events
     - `X-Actor`: Identity of caller (e.g. `cli`, `cockpit`, `telegram`).
   - Supported commands:
     - `enqueue_task`: Enqueue manual analysis task for an agent on a ticker.
+    - `change_task`: Change a task still in the queue (`task_id`, `action`: `cancel`|`run_now`|`move`, `when_ts` with a time zone only for `move`). A task that has started is refused, and so is cancelling the review of a trade.
     - `say`: Post a user message to an agent's chat topic (sending to PM automatically schedules a task).
     - `add_watchlist` / `remove_watchlist`: Manage watchlist symbols. `added_by` is set from `X-Actor`.
     - `add_dossier_note`: Add a signed ticker note (`ticker`, `text`); requires non-empty `Idempotency-Key` and `X-Actor` headers.

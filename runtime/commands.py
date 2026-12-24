@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, field_validator, model_validator
 
 
 class CommandResult(BaseModel):
@@ -18,6 +18,20 @@ class EnqueueTask(BaseModel):
     ticker: str
     reason: str
     when_ts: str | None = None
+
+
+class ChangeTask(BaseModel):
+    """Cancel a task that has not started, start it now, or move it to ``when_ts``."""
+
+    task_id: int = Field(gt=0)
+    action: Literal["cancel", "run_now", "move"]
+    when_ts: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def a_move_needs_a_time(self) -> ChangeTask:
+        if (self.action == "move") != (self.when_ts is not None):
+            raise ValueError("when_ts goes with the action move, and only with it")
+        return self
 
 
 class Say(BaseModel):

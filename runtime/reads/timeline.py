@@ -10,6 +10,9 @@ from config.defaults import MARKET_SHOCK_THRESHOLDS
 # The events worth a line on the timeline; the rest (chat messages, tool calls, syncs) would only hide them.
 _PAST_TYPES = (
     "task.delivered",
+    "task.merged",
+    "task.moved",
+    "task.cancelled",
     "cycle.closed",
     "proposal.submitted",
     "proposal.decided",
@@ -39,6 +42,7 @@ class TimelineReads:
         planned = self._with_conn(lambda conn: _planned_tasks(conn, ticker, agent, limit))
         if agent is None:
             planned += self._calendar_until(now, ticker)
+            planned += self._orders_to_approve(ticker)
         return {
             "now": _iso(now),
             "past": self._with_conn(lambda conn: _past_events(conn, ticker, agent, limit)),
@@ -62,6 +66,27 @@ class TimelineReads:
             }
             for event in events
             if ticker is None or event["ticker"] == ticker
+        ]
+
+    def _orders_to_approve(self, ticker: str | None) -> list[dict[str, Any]]:
+        """The orders that wait for an approval, at the time they expire: all together, when the job runs."""
+        expiry = next((job.next_due for job in self._runtime.scheduler.jobs if job.name == "expire_pending"), None)
+        if expiry is None:
+            return []
+        sql = "SELECT id, ticker, side FROM orders WHERE approval_status = 'pending' AND (? IS NULL OR ticker = ?)"
+        rows = self._with_conn(lambda conn: conn.execute(sql, (ticker, ticker)).fetchall())
+        return [
+            {
+                "id": f"order:{row['id']}",
+                "ts": _iso(expiry),
+                "type": "order_expiry",
+                "ticker": row["ticker"],
+                "agent": None,
+                "source": None,
+                "reason": f"Order #{row['id']} to {row['side']} {row['ticker']} expires without your approval",
+                "attempts": 0,
+            }
+            for row in rows
         ]
 
     def _armed_rules(self, ticker: str | None) -> list[dict[str, Any]]:
@@ -107,7 +132,7 @@ def _past_events(conn: Any, ticker: str | None, agent: str | None, limit: int) -
             FROM events e
             LEFT JOIN orders o ON o.id = json_extract(e.payload, '$.order_id')
             LEFT JOIN scheduled_tasks t
-                ON e.type = 'task.delivered' AND t.id = CAST(json_extract(e.payload, '$.task_id') AS INTEGER)
+                ON e.type LIKE 'task.%' AND t.id = CAST(json_extract(e.payload, '$.task_id') AS INTEGER)
             -- proposal events name their proposal; order events reach it through the order (#99)
             LEFT JOIN proposals p
                 ON p.id = CASE WHEN e.type LIKE 'proposal.%' THEN json_extract(e.payload, '$.id') ELSE o.proposal_id END
