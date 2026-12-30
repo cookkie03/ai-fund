@@ -1,5 +1,7 @@
 # ADR 0009: AI Fund names for the CLI and the environment
 
+Note: the CLI is now `node server/src/main.ts`, see [ADR 0012](0012-one-language-typescript.md).
+
 Status: accepted by Luca on 2026-12-12 (repository cleanup, issue #61). Amended on 2026-12-21: the fallback and the command alias of point 2 and the reserved old prefix of point 3 are removed.
 
 ## Amendment 2026-12-21: the old environment names and command are removed

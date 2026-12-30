@@ -108,11 +108,11 @@ Known dated event on a single stock (e.g. earnings) that can cause a gap. Fundam
 ## Runtime
 
 **Runtime**:
-The only always-on process of the system. It owns the writable DB, the Trigger engine, the Analysis cycles, the order flow and the broker connection. One Runtime per broker account. Decision in `docs/adr/0003-single-writer-event-driven-runtime.md`.
+The part of the one program that works for one account. It owns the writable DB, the Trigger engine, the Analysis cycles, the order flow and the broker connection. One Runtime per broker account, all in the same process. Decisions in `docs/adr/0003-single-writer-event-driven-runtime.md` and `0007`.
 _Avoid_: engine, core service, cache, engine (for the process)
 
 **Client**:
-Any interface that talks to the Runtime without owning state: CLI, frontend (cockpit), Telegram bridge. It does not open the DB and has no broker credentials.
+Any interface that talks to the Runtime without owning state: command line, frontend (cockpit). It does not open the DB and has no broker credentials.
 
 **Command**:
 Typed Client request to change state (e.g. approve an order, Halt, `Say`). The Runtime validates it, executes it once per `command_id` and registers it in the Event log. Commands touching capital require explicit confirmation.

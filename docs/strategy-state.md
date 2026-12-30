@@ -1,5 +1,7 @@
 # Strategy state
 
+Superseded ([ADR 0012](adr/0012-one-language-typescript.md)): the TypeScript program has no `StrategyState` contract. Kept because the research notes link to it.
+
 Status: **initial contract implemented and verified** as of 2026-11-01. Not yet the final LangGraph schema.
 
 ## Scope

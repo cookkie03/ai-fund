@@ -1,5 +1,7 @@
 # Single Runtime: one always-on process, single DB writer, event-driven
 
+Note: Python and the Telegram bridge are superseded by [ADR 0012](0012-one-language-typescript.md).
+
 The system runs inside a **Runtime**: a single always-on process that owns the DB for writing, the scheduler, the agent cycles, the order flow and the broker connection. CLI, frontend and Telegram bridge are **clients** of the Runtime. They do not build their own Office, do not open the DB and have no broker credentials. They talk to the Runtime through three doors:
 
 - **Commands** typed, validated, audit-registered and idempotent;

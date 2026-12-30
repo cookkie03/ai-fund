@@ -1,5 +1,7 @@
 # 0005. Bridge Agent and Cockpit briefing
 
+Note: `office.toml`, the Python files and Pydantic are superseded by [ADR 0012](0012-one-language-typescript.md).
+
 - **Status**: Accepted
 - **Date**: 2026-11-23
 - **Author**: Backend team

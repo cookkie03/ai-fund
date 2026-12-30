@@ -1,5 +1,7 @@
 # ADR 0010: Pi runs the agents, one short process per agent turn
 
+Note: the separate process per turn is superseded by [ADR 0012](0012-one-language-typescript.md): Pi runs inside the program.
+
 Status: accepted by Luca on 2026-12-22 (issue #78). His reason: use only Pi's engine now, with a setting that makes it easy to move to the full Pi later.
 
 ## Context

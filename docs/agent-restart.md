@@ -1,6 +1,6 @@
 # Restart: agent definition
 
-Status: agreed starting point as of 2026-11-05; does not describe an already completed implementation. The shared source of decisions and next steps is the adjacent wiki, in particular `wiki/artifacts/project-board.md` and `wiki/artifacts/architettura.canvas`.
+Status: agreed starting point as of 2026-11-05; does not describe an already completed implementation. The shared source of decisions and next steps is the wiki, in particular `wiki/artifacts/project-board.md` and `wiki/artifacts/architettura.canvas`.
 
 ## Direction
 

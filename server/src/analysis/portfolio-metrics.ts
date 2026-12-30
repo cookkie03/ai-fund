@@ -1,6 +1,6 @@
 /**
  * Portfolio performance metrics: pure functions, no I/O.
- * The formulas are documented in `docs/dashboard.md` (section Portfolio). A metric with insufficient data is
+ * The formulas are documented in `docs/frontend.md` (section Portfolio numbers). A metric with insufficient data is
  * `null` and is listed in `insufficient`: never a number calculated on 3 points.
  */
 

@@ -19,12 +19,12 @@ A personal workspace for an autonomous multi-agent LLM trading office. The engin
 Not an approval queue and not a generic trading terminal. It is a shared workspace where a human and autonomous agents work on the same material (charts, news, theses, orders, portfolio) and see each other's marks. Autonomy is the default state; human presence is an optional, first-class participation, never a bottleneck.
 
 ## Operating Context
-Operates on desktop workstations and responsive displays alongside the Python engine running continuously (Docker/local). Active during US market sessions (NYSE/NASDAQ 09:30–16:00 EST), pre-market preparation, and post-market review. Interfaces with Alpaca broker accounts (each with its own credentials), local SQLite WAL database, and OpenAI-compatible LLM endpoints.
+Operates on desktop workstations and responsive displays alongside the program running continuously (Docker/local). Active during US market sessions (NYSE/NASDAQ 09:30–16:00 EST), pre-market preparation, and post-market review. Interfaces with Alpaca broker accounts (each with its own credentials), local SQLite WAL database, and OpenAI-compatible LLM endpoints.
 
 ## Capabilities and Constraints
 Six pages, one design system. The "wildcard colleague" idea runs through all of them: on every page Luca works on the same material as the agents, with the same reads and writes, and his marks sit beside theirs.
 
-1. **Assistant**: home. Natural-language conversation with the Bridge agent, Luca's peer: it reads everything, talks to every office agent and uses the same commands Luca has in the UI (capital-touching actions ask for confirmation). The agent runs in the Runtime (`runtime/bridge_runner.py`, `tools/bridge_tools.py`).
+1. **Assistant**: home. Natural-language conversation with the Bridge agent, Luca's peer: it reads everything, talks to every office agent and uses the same commands Luca has in the UI (capital-touching actions ask for confirmation). The agent runs in the Runtime (`server/src/bridge/`).
 2. **Agents**: the agents (list or a better arrangement), each with its chats open to read and write into, and the live stream of the tools it calls. Luca can talk directly to any specialist agent, not only through the Bridge.
 3. **Markets**: one dense, modern page in the manner of professional finance software, built on TradingView lightweight-charts as the Technical Analyst's main environment: price, volume and indicators on the chart, open and pending orders (approve or reject when an account runs in manual mode), the agents active on that instrument, and the watchlist shared with the agents, which Luca edits as a "wildcard colleague". Whatever an agent draws on a chart (levels, trend lines, indicators) appears there, and whatever Luca draws the agents can read.
 4. **News**: the news environment the agents use, through the same tools: Luca reads, filters, selects and sends news to agents, and sees which agent read or used what.
@@ -51,9 +51,9 @@ Cross-cutting:
 
 ## Evidence on Hand
 - `docs/frontend.md`: binding frontend design, trading-specific UX, and quality assurance rules.
-- `.scratch/agent-mvp/spec.md`: core system architecture, agent roles, trigger engine, order lifecycle, and risk limits.
+- `docs/architecture.md`: structure of the code and the main flows.
 - `README.md`: operational commands, Docker deployment, configuration structure, and cycle workflows.
-- `config/office.toml`: system parameters, budgets, schedules, and agent endpoints.
+- `server/src/config/office-settings.ts`: default settings, budgets, schedules and agents; they are changed in the Settings page.
 
 ## Product Principles
 1. **Autonomy First**: the office works without Luca; nothing in the interface implies it is waiting for him unless a real gate (manual account, halt) says so.

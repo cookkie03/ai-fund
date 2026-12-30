@@ -13,9 +13,9 @@ At the first visit the cockpit asks for a password of at least 10 characters. Un
 | Expiry | 30 days without use, or logout. An open event stream closes within 15 seconds of the end of its session |
 | Wrong passwords | 5 attempts per minute for each address. Behind Docker or a proxy all devices share one address, so they share the limit |
 | Requests from other websites | Refused when the `Origin` of the browser is not the address of the cockpit (CSRF) |
-| Server checks | Every route needs a session or a token, except the health check `/healthz` and the login itself. A test walks all the routes |
+| Server checks | Every `/v1` and `/acct` route needs a session or a token, except `/v1/auth/*` (the login itself). `/healthz` and the files of the cockpit page are public |
 
-**Forgotten password.** Whoever controls the computer can reset it. All the sessions end and the cockpit asks for a new password:
+**Forgotten password.** Whoever controls the computer can reset it: a file named `reset-password` in the data directory is read at the next start, which deletes the password and all sessions, then the file. The cockpit then asks for a new password:
 
 ```bash
 docker compose exec engine touch /data/reset-password && docker compose restart engine
@@ -56,20 +56,22 @@ curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:20128/v1/chat/
 
 ## Tokens for programs
 
-Programs send `Authorization: Bearer <token>`. The engine creates two token files in the data directory (`/data` in the container) at its first start, readable only by their owner.
+Programs send `Authorization: Bearer <token>`. The program creates two token files in the data directory (`/data` in the container) at its first start, readable only by their owner.
 
 | File | For | Allows |
 |---|---|---|
-| `internal-token` | the `ai-fund` command inside the machine | everything, including orders |
-| `read-only-token` | external agents and scripts | GET requests, event stream included |
+| `internal-token` | the command line on this machine, for `command` | everything, including orders |
+| `read-only-token` | the command line's reads, external agents and scripts | GET requests, event stream included |
 
 A missing or unknown token gets `401`. The read-only token on any other method gets `403` with `This token is read-only`.
 
-What the read-only token can see: positions, orders, chats, prompts and settings, but not the address of the broker. Broker, LLM and vendor keys are never returned by any route, only their last 4 characters. Give it only to programs you trust with that information.
+What the read-only token can see: positions, orders, chats, prompts and settings, but not the address of the broker. Broker, LLM and vendor keys are never returned by any route, only their last 4 characters.
+
+Agents run inside the program, in the same process as the broker keys (Pi, [ADR 0012](adr/0012-one-language-typescript.md)): they can only use the tools given to them, but a new Pi version must be read before it is installed. Give it only to programs you trust with that information.
 
 A GET never changes accounts, orders or settings. Two reads need a note:
 
 - the briefing shows only a summary that was already written, because writing a new one spends the Bridge's LLM budget;
 - prices and indicators can refresh the market data cache, as when the cockpit opens a chart, so they can use the data vendor's quota.
 
-To replace a token, delete its file and restart the engine: it creates a new one, and the old one stops working.
+To replace a token, delete its file and restart the program: it creates a new one, and the old one stops working. When `AI_FUND_API_TOKEN` is set, it takes the place of `internal-token`.

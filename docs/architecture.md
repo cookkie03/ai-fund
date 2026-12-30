@@ -2,70 +2,80 @@
 
 How the code is organized and why. Requirements and decisions live in the wiki (`wiki/system/foundation/codebase-architecture.md`, `decision-log.md`); decisions with lasting effect on the code are ADRs in [`docs/adr/`](adr/). This page is the source of truth for the module map and the dependency rules; the README links here instead of repeating them.
 
-## Process model
+## One program
 
-One Python process hosts every account ([ADR 0007](adr/0007-zero-config-multi-account.md)). The supervisor (`runtime/supervisor.py`) keeps one `Runtime` per account. Each `Runtime` (`runtime/core.py`) is the only writer of its account's SQLite database, under an exclusive OS lock ([ADR 0003](adr/0003-single-writer-event-driven-runtime.md)), and runs its own event-driven scheduler (`runtime/scheduler.py`). Clients (cockpit, CLI, MCP server, Telegram) only talk HTTP/SSE to `runtime/http.py`. The same process serves the compiled cockpit.
+The whole product is one TypeScript program ([ADR 0012](adr/0012-one-language-typescript.md)): `server/` holds accounts, agents, jobs, HTTP and serves the built pages of `frontend/`. Node 26 runs the `.ts` files directly, with no build step, on the SQLite built into Node.
 
-Files: `<data_dir>/control.db` (user, sessions, accounts, encrypted secrets, LLM endpoints) and `<data_dir>/accounts/<id>/office.db` (one per account). `config/paths.py` resolves both.
+`server/src/engine.ts` starts everything in one process; `server/src/main.ts` is the command line. The supervisor (`runtime/supervisor.ts`) keeps one account runtime (`runtime/account-runtime.ts`) per account. Each one is the only writer of its account's database, under an exclusive lock, and runs its own scheduler (`runtime/scheduler.ts`). The process has one thread: database calls are synchronous, network calls are asynchronous.
 
-## Packages and dependency direction
+The pages and the command line only talk HTTP and server-sent events to it. That passage, browser to program, is the only one left: the keys, the databases and the agents must not reach the browser.
 
-Imports go from top to bottom only; there are no package cycles (checked with an import-graph script during the #61 cleanup).
+Files: `<data_dir>/control.db` (user, sessions, accounts, encrypted secrets, LLM endpoints) and one database per account, `<data_dir>/accounts/<id>/office.db`. See [storage.md](storage.md).
+
+## Folders of `server/src`
+
+Imports go from top to bottom.
 
 ```text
-interface            CLI, MCP server and the HTTP client they share (thin clients of the Runtime)
-runtime              process host: Runtime, supervisor, HTTP API, commands and handlers, jobs, read model, Bridge
-bootstrap.py         composition root: builds the Office for an account from real or test components
-workflows            Office (task delivery and scheduling loop) and CycleRunner (one ticker analysis cycle)
-tools                what an agent can read and do, grouped per role
-execution            order drafts, Risk Gate, OrderFlow, TradeManager, broker reconciliation
-data                 DB-first data cache, OpenBB gateway and providers, symbol resolution
-storage              SQLite stores (office DB, control DB, auth, secrets), migrations, retention
-config               environment names, built-in defaults, paths, office settings
-leaf packages        agents (harness that runs them), analysis (pure calculations), brokers (Alpaca adapter),
-                     scheduling (scheduled-task rules), prompts (system prompts and loader)
+engine.ts, main.ts   start the program; command line (client.ts calls a running one)
+api                  HTTP: login, accounts, reads, commands, events, the built pages
+runtime, bridge      account runtime, supervisor, scheduler, jobs, commands, read model; the Assistant
+workflows            delivers tasks to agents and runs one analysis cycle
+tools                what an agent can read and do, per role
+execution            order drafts, Risk Gate, order flow, trades, broker reconciliation
+data                 database-first cache, vendor routing and one adapter per vendor (data/vendors/)
+storage              SQLite stores (office, control, auth, secrets), migrations, retention, backups
+config               environment names, defaults, paths, office settings
+leaf folders         agents (harness), analysis (pure calculations), brokers (Alpaca),
+                     scheduling (task rules), prompts (system prompts and loader)
 ```
 
+Small shared files at the root of `src`: `clock.ts`, `decimal.ts`, `mutex.ts`, `log.ts`.
+
+The direction has a few exceptions today: `runtime` and `bridge` use each other (the runtime builds the Bridge, the Bridge reads through `runtime/reads` and runs commands), `config/settings-store.ts` reads and writes settings versions through `storage`, and `data` and `analysis` import some types from above them.
+
 Rules:
-- Vendor SDKs stay in their adapter: Alpaca in `brokers/alpaca.py`, `data/providers/alpaca_news.py` and `runtime/broker_stream.py`, OpenBB behind `data/openbb_gateway.py`. Everything else uses project types.
-- `storage` persists and never calls a vendor or an LLM. The DB is the single source of truth ([docs/code-standards.md](code-standards.md)).
-- No agent tool sends an order to the broker. Orders reach the broker only through `execution/order_flow.py`, after the Risk Gate.
-- Environment variables (`AI_FUND_*`, [ADR 0009](adr/0009-ai-fund-names-with-legacy-fallback.md)) are named and read in `config/env.py`; built-in defaults are in `config/defaults.py`. Settings chosen in the cockpit are versioned in the DB ([ADR 0006](adr/0006-versioned-configuration.md)).
-- `bootstrap.py` is where implementations are chosen; modules receive their dependencies.
+
+- Vendor code stays in its adapter: `brokers/` for the broker, `data/vendors/` for data. Everything else uses the project's types.
+- `storage` persists and never calls a vendor or a model. The database is the single source of truth ([code-standards.md](code-standards.md)).
+- No agent tool sends an order to the broker. Orders reach it only through `execution/order-flow.ts`, after the Risk Gate.
+- Environment variables are named and read in `config/env.ts`; built-in defaults are in `config/defaults.ts`. Settings chosen in the cockpit are versioned in the database ([ADR 0006](adr/0006-versioned-configuration.md)).
+- Modules receive what they depend on; `runtime/account-runtime.ts` is where the parts of an account are chosen and joined. Tests and the synthetic office replace the broker, the model and the data there.
 
 ## Main flows
 
-**Analysis cycle.** A scheduled task (`scheduling/tasks.py`) reaches `Office.deliver` (`workflows/office.py`), which opens a cycle and runs `CycleRunner` (`workflows/cycle.py`). Each agent runs on the harness (below) with the tools from `AgentEnvironment.tools_for` (`tools/environment.py`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.py`, `execution/order_draft.py`); an accepted draft goes to the order flow (`workflows/cycle_decisions.py`).
+**Analysis cycle.** A scheduled task (`scheduling/tasks.ts`) is delivered by `workflows/office.ts`, which opens a cycle run by `workflows/cycle.ts`. Each agent runs on the harness with the tools of its role (`tools/`). The Portfolio Manager accepts or defers the order draft (`tools/drafting.ts`, `execution/order-draft.ts`); an accepted draft goes to the order flow (`workflows/cycle-decisions.ts`).
 
-A delivery that raises is retried after 1 minute, 2, 4… up to an hour; the task stays `pending`. After 8 failed deliveries it is `failed`, is not tried again, and the inbox says so.
+**Agent harness.** `agents/types.ts` is the contract; `agents/runtimes.ts` picks the runtime named in the agent's settings; `agents/harness.ts` runs Pi inside the process, with only the tools of the run ([ADR 0010](adr/0010-pi-agent-harness.md), ADR 0012). Every run ends with an `agent.run_finished` event.
 
-**Agent harness.** Cycle, Market Analyst and Bridge call `AgentHarness.run` (`agents/harness.py`); `agents/pi_harness.py` implements it with Pi, in one short Node process per agent turn (`agents/pi/`). Pi asks the model; every tool runs in Python. `agent_harness` in `config/office.toml` names the harness and `bootstrap._build_harness` builds it. Every run ends with an `agent.run_finished` event: run ID, agent, cycle, tokens, cost, error. See [ADR 0010](adr/0010-pi-agent-harness.md).
+**Orders.** `execution/order-submission.ts` passes an accepted draft through the halt, the Risk Gate (`execution/risk-gate.ts`) and the approval setting, then sends it once per `client_order_id`. A Portfolio Manager sell of a whole position moves the take profit of the open bracket; a partial one sells that part at the market price (`execution/sell-submission.ts`). Neither asks the user unless the approval setting says so. The halt is in `execution/order-cancellation.ts`; broker updates from the stream and the periodic sync are applied by `execution/broker-sync.ts`; fills open and close trades in `execution/trade-manager.ts`.
 
-**Orders.** `OrderFlow.process_accepted_order` (`execution/order_submission.py`) runs the Risk Gate (`execution/risk_gate.py`), queues the order for approval or submits it once per `client_order_id`. A Portfolio Manager sell sends no new order (`execution/sell_submission.py`): it moves the take profit of the open bracket, is stored with the id of that take-profit order, updates the target of the trade, and supersedes an earlier sell of the same position. The halt (`execution/order_cancellation.py`) cancels every working order and repeats at each broker sync until the resume; statuses change only when the broker confirms. It undoes a Portfolio Manager sell by putting the original target back, because cancelling a take profit would cancel the stop too. Entry brackets are GTC, so stop and target protect the position until they are cancelled. A buy still unfilled when the scheduled check of its ticker is due is cancelled before the cycle starts, or at the next broker sync. Each sync also compares every open trade with its live stop (`execution/position_stops.py`) and warns once in the Inbox when shares have none; it never places a stop. A trade whose position is gone takes price and time from the sale at the broker, also one made by hand (`execution/closed_positions.py`); while the sales cannot be read it stays open. Broker updates arrive from the stream or the periodic sync and are applied by `execution/broker_sync.py`; fills open and close trades in `TradeManager` (`execution/trade_manager.py`, `execution/trade_exits.py`). The portfolio sync (`runtime/portfolio_handlers.py`, every 15 s while the market is open) passes each held position's broker price to `TradeManager.on_price`, which trails the bracket's stop at the broker first and records it only once the broker holds it; the ATR is the one the order draft was computed with, stored with the order. Trades whose stop or ATR is a placeholder are never trailed.
+**Trade reviews.** A closed trade queues a review task for its ticker agent (`workflows/trade-review.ts`).
 
-**Trade reviews.** When a trade closes completely, `TradeManager` queues one task for its ticker agent (`trade_review`). The Office runs it outside any cycle (`workflows/trade_review.py`) as two separate runs: the first judges the decision and sees only what was recorded before the entry order was created; the second sees the result and writes one lesson. Each run has a single tool that only collects the answer. The review goes to `trade_reviews`, whose rows never change; profit, risk multiple and duration are calculated from `trades` (`analysis/trade_results.py`). A failed review is retried (1 minute, 2, 4… up to a day), and at startup the closed trades without a review are queued again, except those closed before migration 018. Each cycle opens with the last 3 lessons on its ticker (`workflows/pm_context.py`); the ticker agent and the Portfolio Manager find the rest with the read-only tool `search_trades`. Luca can add his own review from the cockpit (command `review_trade`): it is a separate row, optional, and it neither changes nor delays the agent's, which never sees it while judging that trade. Agents read his latest version as a signed, dated quote written by one function, `luca_opinion` (`storage/office/reviews.py`).
+**Commands.** `POST /v1/commands/{name}` (`api/commands.ts`) runs the command of `runtime/commands/table.ts` (and of the Bridge, `bridge/commands.ts`), checked with its `zod` schema. `runtime/commands/execute.ts` runs it once per key and records the outcome as an event. Committed events reach the event stream (`runtime/events.ts`, `api/events.ts`).
 
-**Commands.** `POST /v1/commands/{name}` (`runtime/api/commands.py`) validates a typed command (`runtime/commands.py`) and `Runtime.execute` runs its handler from `HANDLER_MAP` (`runtime/command_dispatch.py`) in one transaction with its events. Committed events go to the event log and the SSE stream (`runtime/events.py`, `runtime/api/events.py`).
+**Reads.** `GET /v1/read/{name}` is answered by the functions of `runtime/reads/`, listed in `api/reads.ts`; price bars and indicators are in `api/market.ts`.
 
-**Reads.** `GET /v1/read/*` (`runtime/api/reads.py`) is served by `ReadModel` (`runtime/queries.py`) over read-only connections; one mixin per cockpit area lives in `runtime/reads/`.
+**Market data.** `data/cache.ts` answers from the database while fresh and asks the vendors of `data/routes.ts` otherwise. See [data-acquisition.md](data-acquisition.md).
 
-**Market data.** `DataCache` (`data/cache.py`) answers from the DB while fresh and refetches through OpenBB otherwise; `data/market_data_setup.py` wires the vendor per data kind; `data/contracts.py` says what a vendor adapter must offer. Prices are fetched incrementally (`data/price_window.py`). See [data-acquisition.md](data-acquisition.md) and the generated [data-matrix.md](data-matrix.md).
+## Types shared with the pages
+
+`server/src/api/contract.ts` takes the types of every read and command from the functions that answer them. The frontend imports from it with `import type` only, so nothing is written twice and no server code reaches the browser.
 
 ## Code conventions
 
-- Large aggregates are split into mixins that keep the public class and its API: `OfficeDB` (`storage/office/`), `ReadModel` (`runtime/reads/`), `ControlStore`, `DataCache`, `OrderFlow`, `TradeManager`, `CycleRunner`, `Office`, `OpenBBProvider`, `BridgeRunner`. Each mixin module names its concern.
-- HTTP routes are registered per area by `register_<area>_routes` in `runtime/api/`; agent tools by `add_<group>_tools` in `tools/agent_tools/`; Bridge tools in `runtime/bridge_*_tools.py`.
-- Modules are named after their domain (snake_case in Python, kebab-case in the frontend). No `utils`, `helpers`, `common` or `misc` modules.
-- Every module opens with a one-line docstring stating its purpose.
+- Modules are named after their domain, kebab-case. No `utils`, `helpers`, `common` or `misc` modules.
+- Every module opens with a one-line `/** ... */` comment; every function has one.
 
 ## Files over 400 lines
 
 Kept on purpose:
-- `storage/migrations.py`: append-only list of applied schema migrations; editing or splitting applied entries is forbidden.
-- `runtime/core.py`, `storage/retention.py` (417–444 lines): each is dominated by one long method (command execution, the retention job). Splitting those methods changes control flow on decision paths and needs characterization tests first; it is not a pure move.
-- `scripts/dev_cockpit_scenario.py` and test modules over 400 lines: scenario data and test cases grouped by the behavior they cover.
-- Frontend: `src/lib/runtime/demo-data.ts` (demo fixtures), `src/ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages/components under redesign (`src/app/settings/accounts.tsx`, `src/app/pages/settings.tsx`, `src/features/chart/chart-view.tsx`), which are not restructured without Luca's approval.
+
+- `server/src/storage/migrations.ts`: append-only list of schema migrations; applied entries are never edited.
+- `server/src/brokers/alpaca.ts`: the one adapter of the broker.
+- Some test modules, grouped by the behavior they cover.
+- Frontend: `lib/runtime/demo-data.ts` (demo data), `ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages under redesign (`app/settings/accounts.tsx`, `app/pages/settings.tsx`, `features/chart/chart-view.tsx`), not restructured without Luca's approval.
 
 ## Frontend
 
-React + TypeScript (Vite). `src/app/` pages and shell, `src/features/<area>/` data access (`api.ts`, `hooks.ts`, types) per cockpit area, `src/ds/` the design system (shadcn/ui on Base UI), `src/lib/` runtime client and shared formatting. See [frontend.md](frontend.md).
+React and TypeScript (Vite). `src/app/` pages and shell, `src/features/<area>/` what belongs to one cockpit area, `src/ds/` the design system (shadcn/ui on Base UI), `src/lib/` the client of the program and shared formatting. See [frontend.md](frontend.md).
