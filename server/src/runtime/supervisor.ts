@@ -35,6 +35,7 @@ export function missingForAccount(store: ControlStore, account: AccountRow): str
   return missing;
 }
 
+/** A new account state with empty details. */
 function newState(accountId: string, status: AccountStatus, more: Partial<AccountState> = {}): AccountState {
   const empty = { status_detail: null, missing: [], runtime: null, config_version_at_start: null, started_at: null };
   return { account_id: accountId, status, ...empty, ...more };
@@ -145,6 +146,7 @@ export function createSupervisor(store: ControlStore, createRuntime: (account: A
     return startAccount(accountId);
   }
 
+  /** The runtimes of the accounts that are running. */
   const running = () => listAccounts(store).flatMap(({ id }) => {
     const state = states.get(id);
     return state?.status === "running" && state.runtime ? [state.runtime] : [];

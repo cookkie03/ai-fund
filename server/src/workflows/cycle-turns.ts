@@ -46,6 +46,7 @@ function situationHeader(cycle: CycleRef): string {
   );
 }
 
+/** The chat as messages for the model, seen from this agent's side. */
 function chatContext(cycle: CycleRef, agent: string, chatId: number): ChatMessage[] {
   return listMessages(cycle.office.db, chatId).map(({ author, text }) => ({
     role: author === agent ? "assistant" : author === "system" ? "system" : "user",
@@ -150,6 +151,7 @@ export async function agentTurn(cycle: Cycle, agent: string, chatId: number) {
   const tools = toolsFor(toolContextFor(cycle.office), agent, { chatId, cycleId: cycle.cycleId });
   const sentTo = new Set<string>();
 
+  /** Runs one tool call; blocks the Portfolio Manager's decision while it waits for analyst replies. */
   const runTool = async (call: ToolCall): Promise<string> => {
     if (isPortfolioManager(agent) && ["accept_order", "defer"].includes(call.name)) {
       const waiting = pendingAnalystReplies(cycle);

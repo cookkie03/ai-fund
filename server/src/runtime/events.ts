@@ -29,6 +29,7 @@ export type RuntimeEventLog = {
 export function createEventLog(db: OfficeDb, clock: Clock = systemClock): RuntimeEventLog {
   const listeners = new Set<EventListener>();
 
+  /** Gives the event to every listener; one that fails does not stop the others. */
   function publish(event: Event): void {
     for (const listener of [...listeners]) {
       try {
@@ -41,6 +42,7 @@ export function createEventLog(db: OfficeDb, clock: Clock = systemClock): Runtim
   }
 
   return {
+    /** Saves an event and tells the listeners once the database commit is done. */
     append({ type, subject, payload, actor, commandId = null }) {
       const isObject = payload !== null && typeof payload === "object" && !Array.isArray(payload);
       const text = JSON.stringify(isObject ? payload : { data: payload ?? null });
@@ -55,6 +57,7 @@ export function createEventLog(db: OfficeDb, clock: Clock = systemClock): Runtim
       return event;
     },
 
+    /** The saved events that come after this id, oldest first. */
     since(afterId, limit = -1) {
       const rows = db.all<Omit<Event, "payload"> & { payload: string }>(
         "SELECT id, ts, type, actor, subject, command_id, payload FROM events WHERE id > ? ORDER BY id ASC LIMIT ?",
@@ -63,6 +66,7 @@ export function createEventLog(db: OfficeDb, clock: Clock = systemClock): Runtim
       return rows.map((row) => ({ ...row, payload: JSON.parse(row.payload) }));
     },
 
+    /** Calls `listener` on each new event; returns the function that stops it. */
     listen(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

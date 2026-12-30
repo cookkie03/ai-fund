@@ -39,6 +39,7 @@ function gitCommit(): string | null {
   }
 }
 
+/** The size of a file in bytes, 0 when it does not exist. */
 function fileSize(path: string): number {
   return statSync(path, { throwIfNoEntry: false })?.size ?? 0;
 }
@@ -46,6 +47,7 @@ function fileSize(path: string): number {
 /** Last run, outcome and next run of each job, from the events the scheduler writes. */
 function jobStates(context: ReadContext) {
   const { db } = context;
+  /** For each subject, one column of its latest event of this type. */
   const latest = (type: string, column: string) => new Map(db.all(
     `SELECT subject, ${column} AS value FROM events ` +
       "WHERE id IN (SELECT MAX(id) FROM events WHERE type = ? GROUP BY subject)",

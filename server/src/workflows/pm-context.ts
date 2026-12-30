@@ -22,11 +22,13 @@ export function compactForCycle(office: Office, chatId: number, ticker: string, 
   compactChat(office.db, { chatId, summaryText, author: "system", cycleId, ts: now });
 }
 
+/** The value as text for a prompt, "None" for null. */
 function shown(value: unknown): string {
   if (value === undefined) return "";
   return value === null ? "None" : String(value);
 }
 
+/** The prompt line about the ticker's sector, or null. */
 function sectorViewLine(office: Office, ticker: string, state: Record<string, any>): string | null {
   const security = office.db.get<{ sector: string | null }>(
     "SELECT sector FROM securities WHERE UPPER(symbol) = UPPER(?)", ticker,
@@ -42,6 +44,7 @@ function sectorViewLine(office: Office, ticker: string, state: Record<string, an
   return `Sector view (${sector || "macro"}): ${typeof view === "string" ? view : JSON.stringify(view)}`;
 }
 
+/** The prompt line saying how the last decision on the ticker ended. */
 function previousDecisionLine(office: Office, ticker: string, state: Record<string, any>): string {
   const proposal = office.db.get<{ status: string; decision_reason: string | null; direction: string }>(
     "SELECT status, decision_reason, direction FROM proposals WHERE ticker = ? AND decided_ts IS NOT NULL " +

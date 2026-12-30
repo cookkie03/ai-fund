@@ -32,6 +32,7 @@ export function ingestExternalAlert(
   });
 }
 
+/** Marks a scheduled task as delivered. */
 function markDelivered(office: Office, task: ScheduledTask): void {
   if (task.taskId) markScheduledTask(office.db, { taskId: Number(task.taskId), status: "delivered" });
 }
@@ -179,6 +180,7 @@ export async function runOnce(office: Office, now: Date = office.flow.clock()): 
   const results: string[] = [];
 
   for (const task of tasks) {
+    if (office.stopping.signal.aborted) break; // a task delivered now would never start
     const active = isMarketAnalyst(task.agent) ? null : getActiveCycle(db, task.chat.toUpperCase().trim());
     if (!active && free <= 0) continue;
     const ids = task.mergedFrom.length > 0 ? task.mergedFrom : [task.taskId];

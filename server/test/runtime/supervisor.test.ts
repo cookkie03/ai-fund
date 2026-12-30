@@ -4,6 +4,7 @@ import { createSupervisor } from "../../src/runtime/supervisor.ts";
 import { createAccount, deleteAccount, openControlStore } from "../../src/storage/control.ts";
 import { addAccount, fakeRuntime, tempDir, type FakeRuntime } from "../api/fixtures.ts";
 
+/** Waits a few milliseconds. */
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
 
 /** A supervisor over `names` accounts; `change` alters each new fake runtime. */

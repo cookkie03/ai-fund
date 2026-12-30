@@ -10,6 +10,7 @@ import { runningSettings } from "./settings.ts";
 const log = logger("runtime.reads.tickers");
 const DAY_MS = 86_400_000;
 
+/** The requested number of rows, kept between 1 and `max`. */
 const capped = (limit: number, max: number) => Math.max(1, Math.min(limit, max));
 
 /** The stored state of a ticker, or null; an unreadable one is an error. */

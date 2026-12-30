@@ -64,6 +64,7 @@ function close(cycle: Cycle, result: string): string {
   return result;
 }
 
+/** Makes sure a future task is scheduled, then closes the cycle. */
 function closeAndSchedule(cycle: Cycle, result: string): string {
   ensureFutureScheduledTask(cycle);
   return close(cycle, result);
@@ -219,6 +220,7 @@ async function stepAgents(cycle: Cycle, agents: [string, number][]): Promise<str
   return null;
 }
 
+/** Steps the agents again and again until the cycle has a result. */
 async function loop(cycle: Cycle): Promise<string> {
   clearPreviousDecision(cycle);
   while (true) {

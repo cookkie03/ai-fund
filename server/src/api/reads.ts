@@ -49,6 +49,7 @@ export function readQuery<T extends z.ZodType>(context: Context, schema: T): z.i
 
 // The query is text: these turn it into the value a read takes.
 const integer = z.string().regex(/^\s*[+-]?\d+\s*$/, "Input should be a valid integer").transform(Number);
+/** A query parameter that is a whole number between `min` and `max`, with a default. */
 const bounded = (min: number, max: number, fallback: number) =>
   integer.pipe(z.number().min(min).max(max)).default(fallback);
 const optionalId = z.union([z.literal("").transform(() => null), integer]).optional();
@@ -62,14 +63,15 @@ export const dateTime = z.string().regex(DATE_TIME, "Input should be a valid dat
 export const hasZone = (value: string) => /(Z|[+-]\d\d:?\d\d)$/.test(value);
 
 type Query = Record<string, any>;
-type Read = { schema: z.ZodType; run: (runtime: AccountRuntime, query: any, context: Context) => unknown };
+type Read = { schema: z.ZodType; run: (runtime: AccountRuntime, query: any) => unknown };
 
 const none = z.object({});
-const read = <T extends z.ZodType>(
-  schema: T,
-  run: (runtime: AccountRuntime, query: z.infer<T>, context: Context) => unknown,
-): Read => ({ schema, run });
-const plain = (run: (runtime: AccountRuntime) => unknown): Read => ({ schema: none, run });
+/** Pairs the parameters a read accepts with the function that answers it. */
+const read = <T extends z.ZodType, R>(schema: T, run: (runtime: AccountRuntime, query: z.output<T>) => R) =>
+  ({ schema, run });
+/** A read that takes no parameters. */
+const plain = <R>(run: (runtime: AccountRuntime) => R) => ({ schema: none, run });
+/** The parameters of a read that only takes `limit`. */
 const limited = (fallback: number) => z.object({ limit: integer.default(fallback) });
 
 /** `value`, or a 404 with `detail` when the read found nothing. */
@@ -88,6 +90,7 @@ function knownPeriod(period: string): string {
   return period;
 }
 
+/** The usage between two dates; throws 422 when they lack a timezone or are in the wrong order. */
 function usageRange(runtime: AccountRuntime, query: Query) {
   const times = [query.from, query.to].filter((value) => value !== undefined);
   if (!times.every(hasZone)) throw new ReadError(422, "Dates must include a timezone");
@@ -104,12 +107,14 @@ function archivedFilter(value: string | undefined): boolean | null {
   return name === "true" || name === "1";
 }
 
+/** The ticker without outer spaces; throws 422 when it is empty. */
 function requiredTicker(value: string): string {
   if (!value.trim()) throw new ReadError(422, "ticker is required");
   return value.trim();
 }
 
-const READS: Record<string, Read> = {
+/** Every read by API name. The cockpit takes the types of its filters and answers from here. */
+export const READS = {
   equity_history: read(z.object({ from: text, to: text }), (rt, q) => equityHistory(rt, q)),
   portfolio_summary: plain(portfolioSummary),
   positions: plain(positions),
@@ -225,8 +230,16 @@ const READS: Record<string, Read> = {
     z.object({ status: text, conversation_id: optionalId, limit: integer.default(50) }),
     (rt, q) => bridgeActions(rt, q),
   ),
-  briefing: read(z.object({ since: text }), (rt, q) => briefing(rt, q)),
-};
+  briefing: read(z.object({ since: text }), (rt, q) => {
+    const answer = briefing(rt, q);
+    // Written in the background: a `briefing.updated` event makes the cockpit read again.
+    if (answer.summary_text === null) void rt.ensureBriefingSummary(answer.since);
+    return answer;
+  }),
+} satisfies Record<string, Read>;
+
+export type Reads = typeof READS;
+export const READ_NAMES = Object.keys(READS);
 
 /** Answers a `ReadError` as `{"detail": ...}`; every other error goes on to the app. */
 export async function answer(context: Context, work: () => unknown): Promise<Response> {
@@ -246,9 +259,9 @@ export function readRoutes(resolve: (context: Context) => AccountRuntime): Hono 
     const name = context.req.param("name");
     const key = name.toLowerCase().replaceAll("-", "_");
     return answer(context, () => {
-      const entry = Object.hasOwn(READS, key) ? READS[key] : undefined;
+      const entry: Read | undefined = Object.hasOwn(READS, key) ? READS[key as keyof Reads] : undefined;
       if (!entry) throw new ReadError(404, `Read endpoint '${name}' not found`);
-      return entry.run(resolve(context), readQuery(context, entry.schema), context);
+      return entry.run(resolve(context), readQuery(context, entry.schema));
     });
   });
   return app;

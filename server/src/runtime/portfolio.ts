@@ -58,6 +58,7 @@ export function latestSnapshot(db: OfficeDb): Snapshot | null {
   };
 }
 
+/** The sector of every known symbol. */
 function sectorMap(db: OfficeDb): Map<string, string> {
   const rows = db.all<{ symbol: string; sector: string | null }>("SELECT symbol, sector FROM securities");
   return new Map(rows.flatMap((row) => (row.sector ? [[row.symbol.toUpperCase(), row.sector] as const] : [])));
@@ -82,6 +83,7 @@ function snapshotPosition(position: any) {
   };
 }
 
+/** The latest daily closing price of a symbol, or null. */
 function lastClose(db: OfficeDb, symbol: string): number | null {
   const row = db.get<{ c: number }>(
     "SELECT c FROM prices_ohlcv WHERE symbol = ? AND interval = '1d' ORDER BY ts DESC LIMIT 1", symbol,
@@ -89,6 +91,7 @@ function lastClose(db: OfficeDb, symbol: string): number | null {
   return row ? Number(row.c) : null;
 }
 
+/** The stop and target of an order's draft, null when missing or unreadable. */
 function draftLevels(db: OfficeDb, orderId: number): [number | null, number | null] {
   const row = db.get<{ draft_json: string }>("SELECT draft_json FROM orders WHERE id = ?", orderId);
   if (!row) return [null, null];
@@ -120,6 +123,7 @@ export function tradeLevels(db: OfficeDb, trade: Row): [number | null, number | 
   return [stop === null ? null : Number(stop), target === null ? null : Number(target)];
 }
 
+/** True when a trade on this ticker was closed after the snapshot was taken. */
 function closedAfter(db: OfficeDb, ticker: string, snapshotTs: string): boolean {
   const snapshot = parseTs(snapshotTs);
   const rows = db.all<{ closed_ts: string }>(
@@ -142,6 +146,7 @@ export function openPositions(db: OfficeDb, now: Date): Position[] {
   }
   const sectors = sectorMap(db);
 
+  /** One open position with its value, profit and risk. */
   const build = (
     ticker: string, qty: number, entry: number, price: number,
     stop: number | null, target: number | null, trade: Row | null,
@@ -299,6 +304,7 @@ export function allocation(db: OfficeDb, now: Date, limits: RiskLimits) {
   };
 }
 
+/** Whether a value is "ok", "near" or "breach" against its minimum or maximum limit. */
 function limitStatus(current: number, threshold: number, minimum: boolean): "ok" | "near" | "breach" {
   if (minimum) {
     if (current < threshold) return "breach";
@@ -313,6 +319,7 @@ function highest<T>(items: T[], key: (item: T) => number): T | null {
   return items.reduce<T | null>((best, item) => (best === null || key(item) > key(best) ? item : best), null);
 }
 
+/** An amount with two decimals, as text. */
 const money = (value: number) => roundHalfEven(value, 2).toFixed(2);
 
 /** How much of each risk limit the open positions use now. */
@@ -322,6 +329,7 @@ export function limitsUsage(db: OfficeDb, now: Date, limits: RiskLimits) {
   const cash = snapshot?.cash ?? 0;
   const positions = openPositions(db, now);
   const usage: { limit: string; current: number; threshold: number; status: string; detail: string }[] = [];
+  /** Adds one line to the report of how much of each limit is used. */
   const add = (name: keyof RiskLimits, current: number, minimum: boolean, detail: string) => {
     const threshold = Number(limits[name]);
     usage.push({ limit: name, current, threshold, status: limitStatus(current, threshold, minimum), detail });

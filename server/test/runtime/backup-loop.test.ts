@@ -12,14 +12,17 @@ import { tempDir } from "../api/fixtures.ts";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const HOUR = 3_600_000;
+/** The time this many milliseconds after the start. */
 const after = (ms: number) => new Date(NOW.getTime() + ms);
 
+/** Builds the data folder, accounts and backup folder for a test. */
 function setup() {
   const data = join(tempDir(), "live");
   const store = openControlStore(data);
   const account = createAccount(store, "Main", "alpaca", null, accountDbPath("acc_1", data));
   const db = openOfficeDb(account.db_path);
   const folder = join(tempDir(), "copies");
+  /** A new backup loop. */
   const make = () => createBackupLoop(data, folder, () => [db]);
   return { db, folder, make };
 }

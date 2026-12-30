@@ -6,6 +6,7 @@ import type { Row } from "../storage/database.ts";
 import type { OfficeDb } from "../storage/office-db.ts";
 import { openPositions, UNKNOWN_SECTOR } from "./portfolio.ts";
 
+/** The trades closed since a date (all closed trades when there is no date). */
 function closedSince(db: OfficeDb, start: Date | null): Row[] {
   if (!start) return db.all("SELECT * FROM trades WHERE closed_ts IS NOT NULL");
   return db.all("SELECT * FROM trades WHERE closed_ts IS NOT NULL AND closed_ts >= ?", toIso(start));
@@ -23,6 +24,7 @@ function equityWindow(db: OfficeDb, start: Date | null): Point[] {
   return rows.map((row) => [row.ts, Number(row.equity)]);
 }
 
+/** The daily closing prices of a benchmark since a date. */
 function benchmarkPoints(db: OfficeDb, ticker: string, start: Date | null): Point[] {
   const since = start ? toIso(start) : null;
   return db.all(
@@ -64,6 +66,7 @@ export function attribution(db: OfficeDb, now: Date, period: string) {
   const byPosition = new Map<string, number>();
   const bySector = new Map<string, number>();
   const byAgent = new Map<string, { pnl: number; trades: number }>();
+  /** Adds a profit or loss to the totals of its position, sector and agent. */
   const add = (ticker: string, sector: string, proposedBy: string | null, pnl: number) => {
     byPosition.set(ticker, (byPosition.get(ticker) ?? 0) + pnl);
     bySector.set(sector, (bySector.get(sector) ?? 0) + pnl);
@@ -82,7 +85,9 @@ export function attribution(db: OfficeDb, now: Date, period: string) {
     add(position.ticker, position.sector, position.proposed_by, position.unrealized_pnl);
   }
 
+  /** The profit as a share of the base amount; null when the base is zero. */
   const fraction = (pnl: number) => (base ? pnl / base : null);
+  /** The totals sorted from the biggest to the smallest. */
   const ranked = (totals: Map<string, number>) => [...totals].sort((a, b) => b[1] - a[1]);
   return {
     by_position: ranked(byPosition).map(([ticker, pnl]) => ({ ticker, pnl, contribution_fraction: fraction(pnl) })),

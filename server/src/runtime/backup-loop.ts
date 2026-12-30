@@ -87,6 +87,7 @@ export function createBackupLoop(dataDir: string, folder: string, databases: () 
     start(): void {
       if (!timer) schedule(0);
     },
+    /** Cancels the next scheduled backup. */
     stop(): void {
       if (timer) clearTimeout(timer);
       timer = null;

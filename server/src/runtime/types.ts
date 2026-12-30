@@ -38,6 +38,8 @@ export type AccountRuntime = ReadContext & {
   events: RuntimeEventLog;
   /** Checks and runs a command by its API name; the same `commandId` never runs twice. */
   execute(name: string, payload: unknown, actor: string, commandId?: string | null): Promise<CommandResult>;
+  /** Writes the text of the briefing since a time, when it is missing. */
+  ensureBriefingSummary(since: string): Promise<void>;
   start(): Promise<void>;
   stop(): Promise<void>;
 };

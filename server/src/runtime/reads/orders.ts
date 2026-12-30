@@ -140,7 +140,9 @@ export async function brokerOrders(context: ReadContext, args: { limit?: number;
   const limit = Math.max(1, Math.min(args.limit ?? 50, 500));
   const found = await context.broker.getOrders({ status: args.status ?? "all", limit });
   const ours = new Set(context.db.all("SELECT client_order_id FROM orders").map((row) => row.client_order_id));
+  /** The value as a normal number, or null. */
   const number = (value: { toString(): string } | null) => (value === null ? null : Number(value.toString()));
+  /** An order and its legs as one flat list, each leg pointing to its parent. */
   const flatten = (item: Order, parent: string | null): object[] => [
     {
       id: item.id,

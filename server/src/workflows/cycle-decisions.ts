@@ -133,6 +133,7 @@ export function orderAccepted(result: Outcome): boolean {
 /** The Risk Gate's verdict on the dossier; a refusal also puts the ticker back to monitoring. */
 function writeVerdict(cycle: CycleRef, refusal: string | null): void {
   const { office, ticker } = cycle;
+  /** Saves one section of the ticker's dossier. */
   const write = (section: string, value: unknown) =>
     writeDossierSection(office.db, { ticker, section, value, author: "risk_gate", ts: nowText(office) });
   if (refusal !== null) write("status", "monitoring");

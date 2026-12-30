@@ -59,6 +59,8 @@ export type RefreshOptions = {
   force?: boolean;
   /** The refresh job: only what the adaptive timetable says is due, instead of each kind's TTL. */
   adaptive?: boolean;
+  /** Once aborted, what has not been asked yet is skipped. */
+  signal?: AbortSignal;
 };
 
 export type RefreshReport = {
@@ -82,9 +84,15 @@ export async function refresh(cache: DataCache, options: RefreshOptions = {}): P
   };
   const lastError: Record<string, string | null> = {};
   const schedule = scheduleOf(cache);
+  /** True when this kind of data was asked to be refreshed. */
   const wanted = (kind: CacheKind) => !kinds || kinds.includes(kind);
 
+  /** Refreshes one kind of data for one ticker and counts the outcome in the report. */
   async function one(kind: CacheKind, ticker: string | null): Promise<string> {
+    if (options.signal?.aborted) {
+      report.skipped += 1;
+      return "skipped";
+    }
     const now = cache.clock();
     if (adaptive && !force && nextDue(cache.db, kind, ticker, now, schedule) > now) {
       report.not_due += 1;

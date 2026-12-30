@@ -56,6 +56,7 @@ export async function activateMarketAnalyst(office: Office, task: ScheduledTask)
   const monitored = new Set(listWatchlist(db).map((row) => row.ticker.toUpperCase()));
   for (const position of await context.broker.getPositions()) monitored.add(position.symbol.toUpperCase());
 
+  /** Runs one tool call and wakes the Portfolio Manager when the analyst writes to it. */
   const runTool = async (call: ToolCall): Promise<string> => {
     const text = await executeTool(tools, call);
     if (text.startsWith("Error:")) {

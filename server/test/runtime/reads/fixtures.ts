@@ -25,6 +25,7 @@ export function testRuntime(fields: Partial<AccountRuntime> = {}): AccountRuntim
     broker: new FakeBroker(),
     marketData: fakeMarketData(),
     accountLabel: "Test account",
+    ensureBriefingSummary: async () => {},
     status: () => ({ brokerConfigured: true, streamConnected: false, streamError: null, nextRuns: {} }),
     ...fields,
   };

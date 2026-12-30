@@ -72,6 +72,7 @@ export function createOffice(parts: {
   };
 }
 
+/** Makes a queue that lets at most `size` jobs run at the same time. */
 function createPool(size: number): Office["pool"] {
   let free = size;
   const waiting: (() => void)[] = [];

@@ -11,12 +11,14 @@ import { parseWhen } from "../tools/context.ts";
 
 const log = logger("workflows.task-rows");
 
+/** The date of a scheduled task; throws when unreadable. */
 function instant(text: string): Date {
   const parsed = parseWhen(text);
   if (!parsed) throw new Error(`Unreadable time of a scheduled task: ${text}`);
   return parsed.date;
 }
 
+/** The data of a scheduled task; empty when missing or unreadable. */
 function dataOf(json: string): Record<string, unknown> {
   if (!json) return {};
   try {

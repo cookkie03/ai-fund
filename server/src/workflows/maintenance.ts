@@ -48,6 +48,7 @@ export function closeInterruptedCycle(office: Office, cycleId: number, ticker: s
   }
 }
 
+/** Marks the agent as idle; a failure is only logged. */
 function setIdle(office: Office, agent: string): void {
   try {
     setAgentStatus(office.db, { agent, status: "idle", ts: nowText(office) });
@@ -80,4 +81,15 @@ export function reconcileOpenCycles(office: Office, now: Date = office.flow.cloc
   // At startup no cycle is live: clear any working status not tied to a cycle.
   if (office.liveCycles.size === 0) for (const agent of workingAgentNames(db)) setIdle(office, agent);
   return recovery;
+}
+
+/**
+ * At startup, settles the proposals whose order was being sent when the process stopped: accepted when their
+ * order exists, deferred otherwise, so that none looks at work for ever.
+ */
+export function settleInterruptedProposals(office: Office): void {
+  office.db.run(
+    "UPDATE proposals SET status = CASE WHEN EXISTS (SELECT 1 FROM orders WHERE orders.proposal_id = proposals.id " +
+      "AND orders.status NOT IN ('rejected', 'cancelled', 'expired', 'superseded')) THEN 'accepted' ELSE 'deferred' END WHERE status = 'processing'",
+  );
 }

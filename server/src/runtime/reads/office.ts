@@ -114,6 +114,7 @@ export function chatTopics(context: ReadContext, args: { agent: string }) {
   }));
 }
 
+/** The fields of a chat message that the cockpit shows. */
 const message = (row: Row) => ({
   id: row.id,
   chat_id: row.chat_id,
@@ -134,6 +135,7 @@ export function chat(context: ReadContext, args: { agent: string; topic: string;
   ).map(message);
 }
 
+/** The fields of a cycle that the cockpit shows, with its messages. */
 const cycleView = (row: Row, messages: object[] = []) => ({
   id: row.id,
   ticker: row.ticker,

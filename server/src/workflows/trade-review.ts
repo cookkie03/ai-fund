@@ -95,6 +95,7 @@ async function ask<Input extends z.ZodObject>(
   const chatId = getOrCreateChat(office.db, spec.name, trade.ticker);
   const collector: ToolSpec = {
     ...tool,
+    /** Keeps the answer the model gave through the tool. */
     execute(args) {
       answers.push(args as z.infer<Input>);
       return "recorded";
@@ -120,6 +121,7 @@ async function ask<Input extends z.ZodObject>(
 
 /** A flat object as Python's `json.dumps` writes it, which the second prompt quotes. */
 function pythonDumps(answer: Record<string, string>): string {
+  /** Writes a text as a JSON string using only ASCII characters. */
   const quoted = (value: string) =>
     JSON.stringify(value).replace(/[\u007f-\uffff]/g, (char) => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
   return `{${Object.entries(answer).map(([key, value]) => `${quoted(key)}: ${quoted(value)}`).join(", ")}}`;
@@ -146,11 +148,13 @@ function saveReview(
   });
 }
 
+/** Writes the review of a closed trade, once; marks it not assessable when facts are missing. */
 async function reviewTrade(office: Office, tradeId: number): Promise<void> {
   const { db, settings } = office;
   if (hasAgentReview(db, tradeId)) return;
   const trade = getTrade(db, tradeId)!;
   const [known, sources] = knownBeforeEntry(office, trade);
+  /** Saves a "not assessable" review written by the system, with the reason. */
   const unknowable = (reason: string) =>
     saveReview(office, trade, "not_assessable", `Written by the system: ${reason}`, null, sources);
   if (trade.exit_price === null) return unknowable("the exit price is unknown.");

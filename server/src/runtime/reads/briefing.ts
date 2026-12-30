@@ -19,7 +19,9 @@ type Item = {
   severity: "info" | "attention" | "critical";
 };
 
+/** The first 80 characters of a text. */
 const head = (text: string) => Array.from(text).slice(0, 80).join("");
+/** A reference to the thing an item talks about. */
 const about = (type: string, id: number | string) => ({ type, id });
 
 /** Value of the account and its change since `since`, or null without a snapshot. */
@@ -47,6 +49,7 @@ function portfolioSince(context: ReadContext, since: string) {
   };
 }
 
+/** A closed or open trade as a briefing item. */
 const tradeItem = (row: Row): Item => {
   const status = row.closed_ts === null ? "open" : "closed";
   const entry = row.entry_price ? floatText(row.entry_price) : "0";
@@ -63,6 +66,7 @@ const tradeItem = (row: Row): Item => {
   };
 };
 
+/** An alert or error message as a briefing item. */
 const inboxItem = (row: Row, type: string, label: string, severity: Item["severity"]): Item => ({
   id: `${type.replace("_", "-")}-${row.id}`,
   type,
@@ -114,6 +118,7 @@ export function briefing(context: ReadContext, args: { since?: string | null } =
       "WHERE status IN ('accepted', 'rejected', 'deferred') AND decided_ts >= ? ORDER BY decided_ts DESC LIMIT 50",
     since,
   );
+  /** The latest 50 inbox messages of one kind since the start date. */
   const inbox = (kind: string) =>
     db.all("SELECT id, text, ts FROM inbox WHERE kind = ? AND ts >= ? ORDER BY id DESC LIMIT 50", kind, since);
   const alerts = inbox("alert");

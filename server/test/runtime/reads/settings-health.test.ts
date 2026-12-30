@@ -9,12 +9,14 @@ import { insert, openTrade, testRuntime } from "./fixtures.ts";
 
 const TS = "2026-06-10T12:00:00Z";
 
+/** Saves a settings version. */
 function saved(runtime: ReturnType<typeof testRuntime>, after: object): void {
   insert(runtime.db, "settings_versions", {
     version: 1, ts: TS, actor: "me", reason: "r", before_json: "{}", after_json: JSON.stringify(after),
   });
 }
 
+/** The setting with this key in the settings answer. */
 const item = (read: ReturnType<typeof settings>, key: string) =>
   read.sections.flatMap((section) => section.items).find((one: any) => one.key === key) as any;
 
@@ -96,6 +98,7 @@ test("extractors say when each kind is due and why it is paused", () => {
   const { db } = runtime;
   openTrade(db);
   insert(db, "watchlist", { ticker: "AAPL", added_ts: TS });
+  /** Saves a system state value. */
   const state = (key: string, value: object) => insert(db, "system_state", { key, value: JSON.stringify(value), updated_ts: TS });
   state("extractor.attempts", { "news|AAPL": TS });
   state("extractor.backoff.earnings", { until: "2026-06-11T00:00:00Z", error: "429" });

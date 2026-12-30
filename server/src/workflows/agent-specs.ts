@@ -15,6 +15,7 @@ const UNCONFIGURED: AgentConfig = { runtime: "pi", endpoint: "", model: "default
 /** The agent spent its daily LLM budget: no call is made until tomorrow. */
 export class DailyBudgetExceeded extends Error {}
 
+/** The settings of an agent; defaults when the agent is not configured. */
 function configOf(settings: OfficeSettings, agentName: string): AgentConfig {
   try {
     return getAgent(settings, agentName);

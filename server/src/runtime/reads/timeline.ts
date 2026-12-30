@@ -53,6 +53,7 @@ function ordersToApprove(context: ReadContext, ticker: string | null) {
 /** The alert rules in force and the tickers they watch. Nobody can know when they will fire. */
 function armedRules(context: ReadContext, ticker: string | null) {
   const { alerts } = runningSettings(context);
+  /** The symbols returned by a query. */
   const symbols = (sql: string) => context.db.all(sql).map((row) => String(row.symbol));
   const held = symbols("SELECT DISTINCT UPPER(ticker) AS symbol FROM trades WHERE closed_ts IS NULL");
   const watched = symbols("SELECT UPPER(ticker) AS symbol FROM watchlist");

@@ -9,6 +9,7 @@ import {
 } from "../performance.ts";
 import type { ReadContext } from "../types.ts";
 
+/** The risk limits in force now. */
 const limitsOf = (context: ReadContext) => activeLimits(context.db, context.settingsAtStart.limits);
 
 /** The limits in force, the range each may take and how much of it is used now. */
