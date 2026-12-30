@@ -83,7 +83,7 @@ test("an unreadable account blocks the accepted order", async () => {
 });
 
 for (const [tool, args, linked] of [
-  ["accept_order", { ticker: "AAPL", action: "buy", reason: "Risk is small" }, true],
+  ["accept_order", { ticker: "AAPL", action: "buy", quantity: 42, reason: "Risk is small" }, true],
   ["defer", { ticker: "AAPL", reason: "Risk is small" }, false],
 ] as const) {
   test(`${tool} is linked to the proposal pending in the cycle`, async () => {
@@ -97,7 +97,7 @@ for (const [tool, args, linked] of [
 
 test("a direct accept the gate refuses does not stay accepted", async () => {
   const settings = officeSettingsSchema.parse({ limits: { max_risk_per_trade_fraction: 0.000001 } });
-  const accept = calls(NEXT_CHECK, ["accept_order", { ticker: "AAPL", action: "buy", reason: "Try" }]);
+  const accept = calls(NEXT_CHECK, ["accept_order", { ticker: "AAPL", action: "buy", quantity: 142, reason: "Try" }]);
   const t = createTestOffice({
     script: { "ticker:AAPL": [calls(write("portfolio_manager"))], portfolio_manager: [accept] }, settings,
   });

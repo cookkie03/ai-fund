@@ -54,36 +54,52 @@ export async function readDraftMarket(context: ToolContext, ticker: string): Pro
 /** What the draft is for; `quantity` is the part of the position to sell, null for all of it. */
 type Intent = { side: Side; conviction: Decimal; quantity: number | null };
 
-/** The intent of the draft: the decision, else the last proposal, else a suggestion. */
-function intent(context: ToolContext, symbol: string, state: TickerState): Intent | null {
-  let conviction = dec("0.5");
-  /** Reads the conviction number; an unreadable one is only logged. */
-  const readConviction = (value: unknown) => {
-    try {
-      conviction = dec(value as number);
-    } catch (error) {
-      log.warning(`Conviction on ${symbol} unreadable`, error);
-    }
-  };
-  /** True for "buy" or "sell". */
-  const isSide = (value: unknown): value is Side => value === "buy" || value === "sell";
+/** The side the Portfolio Manager asks to see, or has decided. */
+export type AskedSide = { side: Side; quantity: number | null };
 
-  const decided = state.decision?.action;
-  if (isSide(decided)) return { side: decided, conviction, quantity: state.decision.quantity ?? null };
+const DEFAULT_CONVICTION = dec("0.5");
+
+/** True for "buy" or "sell". */
+const isSide = (value: unknown): value is Side => value === "buy" || value === "sell";
+
+/** A conviction as an exact number; a missing or unreadable one counts as the default. */
+function readConviction(symbol: string, value: unknown): Decimal {
+  if (value === undefined) return DEFAULT_CONVICTION;
+  try {
+    return dec(value as number);
+  } catch (error) {
+    log.warning(`Conviction on ${symbol} unreadable`, error);
+    return DEFAULT_CONVICTION;
+  }
+}
+
+/** What the last proposal says, else the first analyst who says buy or sell. */
+function proposedIntent(context: ToolContext, symbol: string, state: TickerState): Intent | null {
   const proposal = context.db.get<{ id: number; direction: string; conviction: number }>(
     "SELECT id, direction, conviction FROM proposals WHERE ticker = ? ORDER BY id DESC LIMIT 1", symbol,
   );
   if (proposal && isSide(proposal.direction)) {
-    readConviction(proposal.conviction);
     const part = state.partial_sell;
-    return { side: proposal.direction, conviction, quantity: part?.proposal_id === proposal.id ? part.quantity : null };
+    return {
+      side: proposal.direction,
+      conviction: readConviction(symbol, proposal.conviction),
+      quantity: part?.proposal_id === proposal.id ? part.quantity : null,
+    };
   }
-  for (const suggestion of Object.values<any>(state.suggestions ?? {})) {
-    if (!isSide(suggestion?.direction)) continue;
-    if (suggestion.conviction !== undefined) readConviction(suggestion.conviction);
-    return { side: suggestion.direction, conviction, quantity: null };
-  }
-  return null;
+  const suggestion = Object.values<any>(state.suggestions ?? {}).find((one) => isSide(one?.direction));
+  if (!suggestion) return null;
+  return { side: suggestion.direction, conviction: readConviction(symbol, suggestion.conviction), quantity: null };
+}
+
+/** The intent of the draft: the side asked for, else the one decided, else the one proposed. */
+function intent(context: ToolContext, symbol: string, state: TickerState, asked?: AskedSide): Intent | null {
+  const proposed = proposedIntent(context, symbol, state);
+  const { decision } = state;
+  const wanted = asked ?? (isSide(decision?.action) ? { side: decision.action, quantity: decision.quantity ?? null } : null);
+  if (!wanted) return proposed;
+  // The same conviction before and after the decision, so that entry and size are those already read (#179).
+  const conviction = proposed && proposed.side === wanted.side ? proposed.conviction : DEFAULT_CONVICTION;
+  return { ...wanted, conviction };
 }
 
 /** The ATR of the daily bars, or `null` with fewer than 15 of them. */
@@ -114,9 +130,11 @@ function floatText(value: number): string {
  * Sets `state.draft` when direction, price, ATR, equity (and, to sell, shares) exist; else leaves it.
  * Throws when something it needs cannot be read.
  */
-export function recomputeDraft(context: ToolContext, ticker: string, state: TickerState, market: DraftMarket): void {
+export function recomputeDraft(
+  context: ToolContext, ticker: string, state: TickerState, market: DraftMarket, asked?: AskedSide,
+): void {
   const symbol = ticker.toUpperCase().trim();
-  const wanted = intent(context, symbol, state);
+  const wanted = intent(context, symbol, state, asked);
   if (!wanted) return;
   const { side, conviction, quantity } = wanted;
 
@@ -185,11 +203,17 @@ export function tryRecomputeDraft(
   }
 }
 
-/** The order draft of a ticker as it is now; throws when the price or the account cannot be read. */
-export async function currentDraft(context: ToolContext, ticker: string): Promise<{ ticker: string; draft: any }> {
+/**
+ * The order draft of a ticker as it is now; throws when the price or the account cannot be read.
+ * `asked` gives the side when nobody proposed one.
+ */
+export async function currentDraft(
+  context: ToolContext, ticker: string, asked?: AskedSide,
+): Promise<{ ticker: string; draft: any }> {
   const market = await readDraftMarket(context, ticker);
   const state = tickerState(context.db, ticker);
-  recomputeDraft(context, ticker, state, market);
+  if (asked) delete state.draft; // an old draft may be of the other side
+  recomputeDraft(context, ticker, state, market, asked);
   return { ticker, draft: state.draft ?? null };
 }
 

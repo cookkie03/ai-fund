@@ -82,7 +82,8 @@ test("accept_order and defer require a scheduled check", async () => {
   const { db, context } = setup();
   /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object) => call(context, "pm", name, args);
-  const order = { ticker: "AAPL", action: "buy", reason: "Valuation attractive" };
+  const { quantity } = (await currentDraft(context, "AAPL", { side: "buy", quantity: null })).draft;
+  const order = { ticker: "AAPL", action: "buy", quantity, reason: "Valuation attractive" };
   await assert.rejects(pm("accept_order", order), /requires a future scheduled task/);
   await assert.rejects(pm("defer", { ticker: "AAPL", reason: "More data" }), /requires a future scheduled task/);
 
@@ -93,12 +94,37 @@ test("accept_order and defer require a scheduled check", async () => {
   assert.deepEqual([state.decision.action, state.decision.reason], ["buy", "Valuation attractive"]);
 });
 
+test("the Portfolio Manager accepts only the order it has seen (#179)", async () => {
+  const { db, marketData, context } = setup();
+  /** Calls a tool on AAPL as the Portfolio Manager. */
+  const pm = (name: string, args = {}) => call(context, "pm", name, { ticker: "AAPL", ...args });
+  await pm("schedule_next_check", { when: "2026-06-06T10:00:00Z" });
+  // Every analyst says hold: the draft is empty until a side is asked for.
+  assert.equal((await pm("read_draft")).draft, null);
+  const seen = (await pm("read_draft", { action: "buy" })).draft;
+
+  const accept = { action: "buy", reason: "Good" };
+  const other = pm("accept_order", { ...accept, quantity: seen.quantity + 3 });
+  await assert.rejects(other, new RegExp(`but for ${seen.quantity}: entry ${seen.entry}`));
+  assert.equal(JSON.parse(getTickerState(db, "AAPL")?.state_json ?? "{}").decision, undefined);
+  assert.deepEqual((await pm("accept_order", { ...accept, quantity: seen.quantity })).draft, seen);
+
+  marketData.ohlcv = async () => [];
+  await assert.rejects(pm("accept_order", { ...accept, quantity: seen.quantity }), /No buy draft can be computed/);
+});
+
+test("the draft read and the one accepted use the conviction of the proposal", async () => {
+  const { context } = setup();
+  await call(context, "ticker:AAPL", "submit_proposal", { ...PROPOSAL, conviction: 0.95 });
+  assert.deepEqual(await currentDraft(context, "AAPL", { side: "buy", quantity: null }), await currentDraft(context, "AAPL"));
+});
+
 test("a sell is accepted only on an open position, and an unreadable broker is not 'no position'", async () => {
   const { broker, context } = setup();
   /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object) => call(context, "pm", name, args);
   await pm("schedule_next_check", { ticker: "MSFT", when: "2026-06-04T10:00:00Z" });
-  const sell = { ticker: "MSFT", action: "sell", reason: "Take profits" };
+  const sell = { ticker: "MSFT", action: "sell", quantity: 1, reason: "Take profits" };
   await assert.rejects(pm("accept_order", sell), /no open position found/);
   broker.getPositions = async () => {
     throw new Error("broker unreachable");
@@ -116,9 +142,9 @@ test("a sell can be of part of the position, by proposal or by decision", async 
   await pm("schedule_next_check", { ticker: "AAPL", when: "2026-06-04T10:00:00Z" });
   const sell = { ticker: "AAPL", action: "sell", reason: "Reduce" };
   assert.equal((await pm("accept_order", { ...sell, quantity: 4 })).draft.quantity, 4);
-  assert.equal((await pm("accept_order", sell)).draft.quantity, 10);
-  assert.equal((await pm("accept_order", { ...sell, quantity: 40 })).draft.quantity, 10);
-  await assert.rejects(pm("accept_order", { ...sell, action: "buy", quantity: 4 }), /only for a sell/);
+  assert.equal((await pm("accept_order", { ...sell, quantity: 10 })).draft.quantity, 10);
+  await assert.rejects(pm("accept_order", { ...sell, quantity: 40 }), /not for 40 shares but for 10/);
+  await assert.rejects(pm("accept_order", { ...sell, quantity: 2.5 }), /not for 2\.5 shares but for 10/);
 
   db.run("DELETE FROM ticker_state");
   const { id } = await call(context, "ticker:AAPL", "submit_proposal", { ...PROPOSAL, direction: "sell" });

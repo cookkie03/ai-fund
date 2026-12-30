@@ -8,9 +8,7 @@ import { enqueueScheduledTask } from "../storage/office/cycles.ts";
 import { setTickerState, writeDossierSection } from "../storage/office/tickers.ts";
 import { nowIso, parseWhen, tickerState } from "./context.ts";
 import type { Caller, TickerState, ToolContext } from "./context.ts";
-import {
-  currentDraft, deferredBuyEntry, readDraftMarket, tryRecomputeDraft, type DraftMarket,
-} from "./drafting.ts";
+import { currentDraft, deferredBuyEntry } from "./drafting.ts";
 import { defineTool } from "./tool.ts";
 
 const decisionInput = z.object({
@@ -116,6 +114,24 @@ function requireFutureCheck(context: ToolContext, symbol: string): void {
   }
 }
 
+/**
+ * The draft the Portfolio Manager accepts: the order it has seen, never one computed after the decision (#179).
+ * A sell may name fewer shares than the position. Another quantity is refused with the real order.
+ */
+async function draftToAccept(context: ToolContext, symbol: string, side: "buy" | "sell", quantity: number) {
+  const { draft } = await currentDraft(context, symbol, { side, quantity: null });
+  if (!draft) throw new Error(`No ${side} draft can be computed for ${symbol}: nothing to accept. Use defer.`);
+  if (draft.quantity === quantity) return draft;
+  if (side === "sell" && quantity < draft.quantity && Number.isInteger(quantity)) {
+    return (await currentDraft(context, symbol, { side, quantity })).draft;
+  }
+  throw new Error(
+    `The ${side} draft of ${symbol} is not for ${quantity} shares but for ${draft.quantity}: entry ${draft.entry}, ` +
+      `stop ${draft.stop}, take profit ${draft.take_profit}, notional ${draft.notional}. ` +
+      "Judge this order, then accept it with its quantity or defer.",
+  );
+}
+
 /** The Portfolio Manager's own tools. */
 export function portfolioManagerTools(context: ToolContext, { agentName, cycleId }: Caller): ToolSpec[] {
   const { db, broker } = context;
@@ -162,9 +178,14 @@ export function portfolioManagerTools(context: ToolContext, { agentName, cycleId
     }),
     defineTool({
       name: "read_draft",
-      description: "Read the current computed order draft for a ticker.",
-      input: z.object({ ticker: z.string().describe("Ticker symbol") }),
-      execute: ({ ticker }) => currentDraft(context, ticker.toUpperCase().trim()),
+      description: "Read the current computed order draft for a ticker; pass action to see a buy or a sell.",
+      input: z.object({
+        ticker: z.string().describe("Ticker symbol"),
+        action: z.enum(["buy", "sell"]).nullable().default(null)
+          .describe("Side of the draft; needed when no proposal or analyst says buy or sell"),
+      }),
+      execute: ({ ticker, action }) =>
+        currentDraft(context, ticker.toUpperCase().trim(), action ? { side: action, quantity: null } : undefined),
     }),
     defineTool({
       name: "schedule_next_check",
@@ -189,35 +210,33 @@ export function portfolioManagerTools(context: ToolContext, { agentName, cycleId
     defineTool({
       name: "accept_order",
       description:
-        "Accept an order draft for execution (records decision and intent; " +
+        "Accept the order draft shown by read_draft, naming its quantity (records decision and intent; " +
         "requires a future scheduled check task; does not submit orders to broker).",
       input: z.object({
         ticker: z.string().describe("Ticker symbol"),
         action: z.enum(["buy", "sell"]).describe("Order action: buy, or sell on an open position"),
         reason: z.string().describe("Detailed rationale for the decision"),
-        quantity: z.int().positive().nullable().default(null)
-          .describe("Sells only: shares to sell now at market; empty sells the whole position at the draft price"),
+        quantity: z.number().positive().describe(
+          "Shares in the draft shown by read_draft for this action. A sell may name fewer: " +
+            "those are sold now at market, while the whole position is offered at the draft price",
+        ),
       }),
       execute: async ({ ticker, action, reason, quantity }) => {
         const symbol = ticker.toUpperCase().trim();
         requireFutureCheck(context, symbol);
-        if (action === "buy" && quantity !== null) throw new Error("quantity is only for a sell");
-        let market: DraftMarket | null = null;
         if (action === "sell") {
           const positions = await broker.getPositions();
           if (!positions.some((position) => position.symbol.toUpperCase() === symbol)) {
             throw new Error(`Cannot accept sell order: no open position found for ${symbol}`);
           }
-          market = await readDraftMarket(context, symbol);
-          requireFutureCheck(context, symbol); // the broker answered later: look again
         }
-        const state = decide(symbol, action, reason.trim(), "accepted", (changed) => {
-          if (!market) return;
-          changed.decision.quantity = quantity;
-          delete changed.draft; // it may be for another quantity
-          tryRecomputeDraft(context, symbol, changed, market);
+        const draft = await draftToAccept(context, symbol, action, quantity);
+        requireFutureCheck(context, symbol); // the broker answered later: look again
+        decide(symbol, action, reason.trim(), "accepted", (state) => {
+          state.decision.quantity = action === "sell" ? quantity : null;
+          state.draft = draft;
         });
-        return { status: "accepted", ticker: symbol, action, reason: reason.trim(), draft: state.draft ?? null };
+        return { status: "accepted", ticker: symbol, action, reason: reason.trim(), draft };
       },
     }),
     defineTool({
