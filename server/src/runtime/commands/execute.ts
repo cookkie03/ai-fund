@@ -10,7 +10,7 @@ export const UNKNOWN_OUTCOME =
   "The outcome of this command is unknown: it was started and its result was never saved. " +
   "Check the orders and positions before sending it again with a new key";
 
-type Attempt = { commandId: string | null; actor: string; command: Command };
+type Attempt = { commandId: string | null; actor: string; command: Command; reason?: string | null };
 
 /**
  * The `execute` of an account. `bridge` holds the Bridge commands, registered by their own package. It throws
@@ -32,7 +32,8 @@ export function createExecute(context: CommandContext, bridge: CommandTable = {}
     // A preview changes nothing, so it leaves no record and can be asked again.
     if ((input as { dry_run?: boolean }).dry_run) return await command.run(context, input, meta);
 
-    const record = { commandId: commandId || null, actor, command };
+    const { reason } = input as { reason?: string | null };
+    const record = { commandId: commandId || null, actor, command, reason };
     if (!record.commandId) return run(context, record, input);
     const waiting = running.get(record.commandId);
     if (waiting) return waiting;
@@ -67,7 +68,7 @@ function append(context: CommandContext, type: string, record: Attempt, payload:
   context.events.append({
     type,
     subject: `command:${record.command.event}`,
-    payload: { command: record.command.event, ...payload },
+    payload: { command: record.command.event, ...(record.reason ? { reason: record.reason } : {}), ...payload },
     actor: record.actor,
     commandId: record.commandId,
   });

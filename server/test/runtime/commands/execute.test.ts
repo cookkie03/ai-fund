@@ -78,6 +78,14 @@ test("the record carries the command's name, result, actor and key", async () =>
   assert.equal(event!.payload.command, "EnqueueTask");
 });
 
+test("the reason given for a sale is kept in its record", async () => {
+  const desk = commandDesk();
+  await desk.buy();
+  await desk.execute("close_position", { ticker: "AAPL", confirm: true, reason: "Thesis broken" }, "cli", "why");
+  const event = desk.events.since(0).find((one) => one.command_id === "why" && one.type === "command.accepted");
+  assert.equal(event!.payload.reason, "Thesis broken");
+});
+
 for (const [name, payload, table] of [
   ["say", { agent: "pm", chat: "AAPL", text: "Buy?" }, "messages"],
   ["enqueue_task", TASK, "scheduled_tasks"],

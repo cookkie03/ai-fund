@@ -131,7 +131,7 @@ const closePosition = external(
     limit_price: price,
     dry_run: z.boolean().default(false),
     confirm: z.boolean().default(false),
-    reason: z.string().nullish(), // sent by the cockpit, not used
+    reason: z.string().nullish(), // kept in the event that records the command
   })
     .refine((input) => input.order_type !== "limit" || (input.limit_price ?? 0) > 0, {
       message: "limit_price is required for limit orders",
@@ -161,7 +161,7 @@ const modifyExit = external(
     target_price: price,
     dry_run: z.boolean().default(false),
     confirm: z.boolean().default(false),
-    reason: z.string().nullish(), // sent by the cockpit, not used
+    reason: z.string().nullish(), // kept in the event that records the command
   })
     .refine((input) => input.stop_price != null || input.target_price != null, {
       message: "stop_price or target_price is required",
