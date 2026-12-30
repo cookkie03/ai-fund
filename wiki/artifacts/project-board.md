@@ -71,7 +71,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 - [ ] 🛠 **Quaderni degli agenti** → [[system/agents/agent-notebooks]] (#35)
 - [x] 🛠 **Copie automatiche del database** *(fatto 2026-12-22, #109)* — su Debian resta da scegliere la cartella (`AI_FUND_BACKUP_DIR`) e provare un ripristino
 - [ ] 🛠 **Avviso quando il prezzo si avvicina all'ingresso di un acquisto rimandato** — dopo la taratura dei `k` (#21)
-- [ ] 🛠 **Tutto il prodotto in TypeScript, un solo programma** (#177) — ramo `refactor/177-typescript`; mancano pagine, documenti, confronto con Python e PR → [[system/foundation/decision-log]]
+- [ ] 🛠 **Tutto il prodotto in TypeScript, un solo programma** (#177) — ramo `refactor/177-typescript`; fatto; mancano unione della PR e prova su Debian (immagine Docker, volume reale) → [[system/foundation/decision-log]]
 - [ ] 🛠 **Motore degli orari: mercati, fonti, agenti e fuso di chi legge** (#178) — dopo la conversione a TypeScript (#177); corregge anche l'analisi pre-mercato, che oggi parte alle 9 UTC
 - [ ] 🛠 **Calendari di mercato e più mercati aperti insieme** (#84) — condivide il modulo degli orari con #178
 - [ ] 🛠 **Prova reale del Runtime su Minisforum** — container `engine` aggiornato, Alpaca paper + LLM reale: stream connesso, riconciliazione, un ciclo completo. Ultimo gate prima di ordini reali; Luca la rimanda a dopo il cockpit (frontend prima, per avere visibilità) → [[system/foundation/architecture#Runtime unico — 2026-11-20]]

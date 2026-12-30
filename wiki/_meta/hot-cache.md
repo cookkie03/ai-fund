@@ -9,11 +9,11 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
-## Sessione 2026-12-30 — Conversione a TypeScript in corso
+## Sessione 2026-12-30 — Conversione a TypeScript da unire
 
-- **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è ancora in Python.
+- **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è in Python finché Luca non unisce la PR.
 - **Un solo programma**: motore, agenti e cockpit nello stesso processo; le pagine usano i tipi del motore (`useRead`, `useCommand`).
-- **Fatto nel ramo**: tutto il motore, vendite del Portfolio Manager comprese. **In corso**: conversione delle pagine e della demo, documenti, prova di confronto con Python, poi rimozione di Python e PR.
+- **Fatto nel ramo**: motore, pagine, demo, documenti, confronto con Python e sua rimozione. **Prima di aggiornare Debian**: copia del volume, poi costruzione dell'immagine, mai provata.
 - **Orari** (#178): motore unico da fare dopo la conversione, che mantiene gli orari di oggi, difetti compresi. #84 resta per i calendari dei mercati.
 
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian

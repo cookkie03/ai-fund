@@ -97,7 +97,7 @@ for (const [tool, args, linked] of [
 
 test("a direct accept the gate refuses does not stay accepted", async () => {
   const settings = officeSettingsSchema.parse({ limits: { max_risk_per_trade_fraction: 0.000001 } });
-  const accept = calls(NEXT_CHECK, ["accept_order", { ticker: "AAPL", action: "buy", quantity: 142, reason: "Try" }]);
+  const accept = calls(NEXT_CHECK, ["accept_order", { ticker: "AAPL", action: "buy", quantity: 67, reason: "Try" }]);
   const t = createTestOffice({
     script: { "ticker:AAPL": [calls(write("portfolio_manager"))], portfolio_manager: [accept] }, settings,
   });

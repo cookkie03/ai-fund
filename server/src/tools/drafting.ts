@@ -95,7 +95,8 @@ function proposedIntent(context: ToolContext, symbol: string, state: TickerState
 function intent(context: ToolContext, symbol: string, state: TickerState, asked?: AskedSide): Intent | null {
   const proposed = proposedIntent(context, symbol, state);
   const { decision } = state;
-  const wanted = asked ?? (isSide(decision?.action) ? { side: decision.action, quantity: decision.quantity ?? null } : null);
+  const decided = isSide(decision?.action) ? { side: decision.action, quantity: decision.quantity ?? null } : null;
+  const wanted = asked ?? decided;
   if (!wanted) return proposed;
   // The same conviction before and after the decision, so that entry and size are those already read (#179).
   const conviction = proposed && proposed.side === wanted.side ? proposed.conviction : DEFAULT_CONVICTION;

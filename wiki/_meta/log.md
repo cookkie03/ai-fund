@@ -7,6 +7,15 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] SVILUPPO — Conversione a TypeScript completata, in attesa di unione (#177)
+
+- Pagine, demo e ufficio finto per le prove convertiti; programma Python, bot Telegram e revisione dei log rimossi.
+- Confronto con il programma Python sugli stessi dati inventati: 77 letture e 45 comandi. Restano solo differenze spiegate: testi dei messaggi, orari di avvio, prezzi finti, campi sempre vuoti tolti.
+- Portata in TypeScript la correzione #179 arrivata su `main`: il Portfolio Manager indica la quantità della bozza letta; solo una vendita può indicarne meno.
+- Difetti corretti nelle pagine: limiti di rischio che non si salvavano, eliminazione di un conto, conferma delle azioni dell'Assistant, «Rimanda». Il motivo di una vendita manuale ora resta registrato.
+- Il testo con cui si valutano i trade chiusi si modifica in Impostazioni › Agenti.
+- Verifiche: 888 prove del motore, 7 nel browser, tutte le pagine aperte senza errori. **Non provati**: immagine Docker, volume di Debian, broker e fonti dati reali.
+
 ## [2026-12-30] SVILUPPO — Un solo programma e vendite del Portfolio Manager (#177)
 
 - Un processo fa girare conti, agenti, lavori programmati e cockpit; le pagine prendono i tipi dalle funzioni del motore.
@@ -28,6 +37,10 @@ tags:
 - Luca: i fusi orari vanno gestiti con un meccanismo unico, valido per mercati diversi, per la posizione dell'istanza e per gli orari delle notizie, e comodo per gli agenti.
 - La issue elenca i difetti di oggi: analisi pre-mercato alle 9 UTC, New York scritto nel codice, notizie RSS senza data trattate come appena uscite, agenti che convertono gli orari da soli.
 - #84 resta per sessioni, festività e più mercati aperti insieme. La conversione a TypeScript (#177) non cambia gli orari.
+## [2026-12-30] CORREZIONE — Il Portfolio Manager accetta solo l'ordine che ha visto (#179)
+
+- Emerso dalle prove su paper: con tutti gli analisti su «hold» la bozza era vuota, il PM accettava lo stesso e la quantità veniva calcolata dopo. Ragionava su 10 azioni, l'ordine ne aveva 13.
+- `read_draft` accetta il lato (`action`); `accept_order` chiede la quantità della bozza e, se non coincide, rifiuta mostrando l'ordine vero. Bozza letta e bozza accettata usano ora la stessa convinzione.
 
 ## [2026-12-24] CORREZIONE — L'Assistant vede gli ordini attivi sul broker
 
