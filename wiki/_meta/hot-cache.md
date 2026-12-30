@@ -9,6 +9,11 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-30 — Conversione a TypeScript in corso
+
+- **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è ancora in Python.
+- **Orari** (#178): motore unico da fare dopo la conversione, che mantiene gli orari di oggi, difetti compresi. #84 resta per i calendari dei mercati.
+
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian
 
 - Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.

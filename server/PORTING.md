@@ -39,6 +39,9 @@ user could reasonably want to change becomes a setting, with its label and descr
   `??` but not when 0 or "" must fall through. `None` in JSON is `null`; use `null` for stored or API values.
 - Dates: Python `date`/`weekday()` start on Monday = 0, JavaScript `getUTCDay()` on Sunday = 0. Use UTC getters. New York
   time through `Intl.DateTimeFormat` with `America/New_York`.
+- Time zones get their own engine after the port (issue #178). Keep today's times, wrong ones included, and mark a known
+  defect with `// Issue #178`. Write no new conversion: reuse `src/scheduling/tasks.ts` (New York day and session) and
+  `src/data/vendor-times.ts` (vendor times), and report what they do not cover.
 - Validate external input (HTTP bodies, tool arguments, vendor answers, settings) with `zod`. No other new dependency.
 - Errors: trading paths fail closed. "No data" (`null`, `[]`) is never used for "the read failed" (throw). No empty
   `catch`; a broad catch must log and be visible in the state. See `docs/code-standards.md`.

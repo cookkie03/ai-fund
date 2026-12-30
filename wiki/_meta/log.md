@@ -7,6 +7,12 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] DECISIONE — Motore degli orari in una issue separata (#178)
+
+- Luca: i fusi orari vanno gestiti con un meccanismo unico, valido per mercati diversi, per la posizione dell'istanza e per gli orari delle notizie, e comodo per gli agenti.
+- La issue elenca i difetti di oggi: analisi pre-mercato alle 9 UTC, New York scritto nel codice, notizie RSS senza data trattate come appena uscite, agenti che convertono gli orari da soli.
+- #84 resta per sessioni, festività e più mercati aperti insieme. La conversione a TypeScript (#177) non cambia gli orari.
+
 ## [2026-12-24] CORREZIONE — L'Assistant vede gli ordini attivi sul broker
 
 - Diceva «nessun ordine aperto» con stop e target attivi: leggeva solo gli ordini creati da AI Fund. Ora ha lo strumento `read_broker_orders`, in sola lettura.
