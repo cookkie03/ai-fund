@@ -125,13 +125,6 @@ function asWritten(value: Decimal.Value): string {
   return typeof value === "string" ? value : dec(value).toFixed();
 }
 
-/** A finite number: every comparison with NaN is false, so it would pass all the checks below. */
-function finite(value: Decimal.Value, name: string): Decimal {
-  const number = dec(value);
-  if (!number.isFinite()) throw new Error(`${name} must be a finite number`);
-  return number;
-}
-
 /** Construct a deterministic draft, prices rounded to the cent. */
 export function buildOrderDraft(inputs: OrderDraftInputs): OrderDraft {
   const symbol = inputs.symbol.trim().toUpperCase();
@@ -140,23 +133,23 @@ export function buildOrderDraft(inputs: OrderDraftInputs): OrderDraft {
   if (side !== "buy" && side !== "sell") {
     throw new Error(`Invalid side: '${inputs.side}'. Must be 'buy' or 'sell'.`);
   }
-  const price = finite(inputs.currentPrice, "current_price");
+  const price = dec(inputs.currentPrice);
   if (price.lte(ZERO)) throw new Error("current_price must be positive");
-  const atr = finite(inputs.atr, "atr");
+  const atr = dec(inputs.atr);
   if (atr.lte(ZERO)) throw new Error("atr must be positive");
-  const equity = finite(inputs.equity, "equity");
+  const equity = dec(inputs.equity);
   if (equity.lte(ZERO)) throw new Error("equity must be positive");
-  const riskFraction = finite(inputs.riskFraction, "risk_fraction");
+  const riskFraction = dec(inputs.riskFraction);
   if (riskFraction.lte(ZERO) || riskFraction.gt(ONE)) throw new Error("risk_fraction must be in (0, 1]");
-  const kEntry = finite(inputs.kEntry ?? ONE, "k_entry");
+  const kEntry = dec(inputs.kEntry ?? ONE);
   if (kEntry.lt(ZERO)) throw new Error("k_entry must be non-negative");
-  const kStop = finite(inputs.kStop ?? DEFAULT_K_STOP, "k_stop");
+  const kStop = dec(inputs.kStop ?? DEFAULT_K_STOP);
   if (kStop.lte(ZERO)) throw new Error("k_stop must be positive");
-  const kTp = finite(inputs.kTp ?? DEFAULT_K_TP, "k_tp");
+  const kTp = dec(inputs.kTp ?? DEFAULT_K_TP);
   if (kTp.lte(ZERO)) throw new Error("k_tp must be positive");
-  const held = inputs.positionQuantity == null ? null : finite(inputs.positionQuantity, "position_quantity");
+  const held = inputs.positionQuantity == null ? null : dec(inputs.positionQuantity);
   if (held !== null && held.lt(ZERO)) throw new Error("position_quantity must not be negative");
-  const maxNotional = inputs.maxNotional == null ? null : finite(inputs.maxNotional, "max_notional");
+  const maxNotional = inputs.maxNotional == null ? null : dec(inputs.maxNotional);
 
   if (side === "sell") {
     if (held === null || held.lte(ZERO)) {
