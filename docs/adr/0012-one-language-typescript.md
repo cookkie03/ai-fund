@@ -24,6 +24,10 @@ The only library without a TypeScript version was OpenBB: we used about 15 of it
 
 This also replaces "our Python code" in [ADR 0002](0002-own-code-not-openalice-fork.md): the code is still our own, not a fork.
 
+7. **The repository only initialises and starts the server.** Everything a user may change is in the cockpit and saved in the
+   database: keys, models, system prompts, vendors, limits, alerts, and the runtime of each agent. `config/office.toml` goes away.
+   Pi is the runtime we keep; the setting makes room for others, such as OpenCode, without promising them.
+
 ## Consequences
 
 - The paid vendors OpenBB offered (FMP, Intrinio, Polygon, Tiingo, Benzinga, Trading Economics) are not available until someone

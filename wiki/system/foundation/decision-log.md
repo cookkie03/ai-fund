@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-30 | **Il repository serve solo ad avviare il server già configurato; tutto ciò che l'utente può cambiare sta nel cockpit** | Specifica di Luca: chiavi, modelli, system prompt, runtime di ogni agente, fonti, limiti, avvisi. Niente file di impostazioni (`config/office.toml` sparisce); variabili d'ambiente solo per porta, indirizzo e cartelle. Si tiene Pi; altri runtime, come OpenCode, si potranno aggiungere (ADR 0012, #177) |
 | 2026-12-30 | **Tutto il prodotto passa a TypeScript (issue #177, ADR 0012)** | Scelta di Luca, per avere meno codice e un solo linguaggio. Il motore vive in `server/`, eseguito da Node; schema del database e cifratura restano uguali, così i dati esistenti si aprono. *In corso sul branch `refactor/177-typescript`* |
 | 2026-12-30 | **I dati di mercato non passano più da OpenBB** | Luca ha chiesto di fare come TradingAgents di Tauric: una tabella dice quali fonti servono ogni dato e in che ordine, con un adapter nostro per fonte. Supera «solo OpenBB» dell'ADR 0011. Si perdono, finché non servono, le fonti a pagamento |
 | 2026-12-30 | **Tolto il secondario** | Scelta di Luca: bot Telegram, server MCP, script di benchmark e taratura, log-review |

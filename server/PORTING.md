@@ -10,6 +10,13 @@ modules that have one reader. Mixins disappear: a module exports plain functions
 work on (`db: Database`, `flow: OrderFlow`). Tests: `server/test/<package>/<module>.test.ts`.
 Import direction is the one in `docs/architecture.md`.
 
+## What the repository is for (Luca, 2026-12-30)
+
+It initialises and starts the server with working defaults. Everything a user may change (keys, models, runtime of each agent,
+system prompts, vendors, limits, alerts, times) is a setting in the database, visible and editable in the cockpit. No settings
+file. Environment variables only for what must exist before the cockpit opens: host, port, folders, API token. A constant that a
+user could reasonably want to change becomes a setting, with its label and description in `config/settings-store.ts`.
+
 ## Rules
 
 - Node 26 runs the `.ts` files directly: import with the `.ts` extension, `import type` for types, no enums, no
