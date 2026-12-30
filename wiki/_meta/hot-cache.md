@@ -9,6 +9,12 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
+
+- Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).
+- Già deciso: connettori, skill e MCP configurabili e assegnabili agli agenti; Quant al posto di Technical; fonte per ogni numero; `install.sh` con porta fissa 4318.
+- Il codice di OpenBot non si copia: licenza non commerciale. Il redesign viene per ultimo, in un'altra chat.
+
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian
 
 - Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.

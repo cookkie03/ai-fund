@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] ANALISI — Catalogo TradingAgents + OpenBot
+
+- Lette le due repository e scritto [[artifacts/catalogo-tradingagents-openbot]]: 118 voci numerate, confronto con AI Fund, scelte già fatte da Luca, quattro domande aperte. Nessun codice.
+
 ## [2026-12-30] CORREZIONE — Il Portfolio Manager accetta solo l'ordine che ha visto (#179)
 
 - Emerso dalle prove su paper: con tutti gli analisti su «hold» la bozza era vuota, il PM accettava lo stesso e la quantità veniva calcolata dopo. Ragionava su 10 azioni, l'ordine ne aveva 13.
