@@ -1,8 +1,8 @@
 import * as React from "react"
-import { ArrowUpIcon, CheckIcon, ChevronDownIcon, LinkIcon, Maximize2Icon, PaperclipIcon, PanelRightCloseIcon, PlusIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react"
+import { ArrowUpIcon, CheckIcon, ChevronDownIcon, LinkIcon, Maximize2Icon, PanelRightCloseIcon, PlusIcon, SquareIcon, SquarePenIcon, XIcon } from "lucide-react"
 import { Message, MessageAvatar, MessageContent, MessageFooter, MessageHeader } from "@/ds/ui/message"
 import { Bubble, BubbleContent } from "@/ds/ui/bubble"
-import { Trace, TraceCollapsible, TraceCollapsibleContent, TraceCollapsibleTrigger, TraceDescription, TraceLine, TraceTitle } from "@/ds/ui/trace"
+import { Trace, TraceLine, TraceTitle } from "@/ds/ui/trace"
 import { Attachment, AttachmentAction, AttachmentContent, AttachmentDescription, AttachmentGroup, AttachmentMedia, AttachmentTitle } from "@/ds/ui/attachment"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupTextarea } from "@/ds/ui/input-group"
 import { Popover, PopoverContent, PopoverTrigger } from "@/ds/ui/popover"
@@ -18,11 +18,10 @@ import { ToneBadge } from "@/ds/identity/status-badge"
 import { cn } from "cn"
 
 export type AssistantRef = { label: string; link?: React.ReactElement }
-export type AssistantTrace = { title: string; time?: string; lines: { tool: string; detail?: string }[] }
 
 export type AssistantItem =
   | { kind: "user"; id: string; text: string; time: string; context?: string; failed?: string[]; onRetry?: () => void; onDiscard?: () => void }
-  | { kind: "assistant"; id: string; text?: string; time: string; refs?: AssistantRef[]; trace?: AssistantTrace }
+  | { kind: "assistant"; id: string; text?: string; time: string; refs?: AssistantRef[] }
   | { kind: "relay"; id: string; actor: string; text: string; time: string }
   | { kind: "error"; id: string; text: string; time: string }
   | {
@@ -37,12 +36,12 @@ export type AssistantItem =
       onConfirm?: () => void
       onDismiss?: () => void
       busy?: boolean
-      /** Why Confirm is off for this action right now (halt, unreachable Runtime). */
+      /** Why Confirm is off for this action right now (halt, program unreachable). */
       blocked?: string
     }
 
 export type AssistantConversation = { id: number; title: string; when: string; running?: boolean; pending?: number }
-export type AssistantAgent = { actor: string; status?: string }
+export type AssistantAgent = { actor: string }
 
 const ACTION_STATUS: Record<string, { label: string; tone: "warning" | "outline" | "success" | "destructive" | "muted" }> = {
   pending: { label: "To confirm", tone: "warning" },
@@ -52,9 +51,10 @@ const ACTION_STATUS: Record<string, { label: string; tone: "warning" | "outline"
   failed: { label: "Failed", tone: "destructive" },
 }
 
-function ActionCard({ a, capitalOff, capitalReason }: { a: Extract<AssistantItem, { kind: "action" }>; capitalOff?: boolean; capitalReason?: string }) {
+/** A proposed action with its details, and Dismiss or Confirm while it waits. */
+function ActionCard({ a }: { a: Extract<AssistantItem, { kind: "action" }> }) {
   const st = ACTION_STATUS[a.status] ?? ACTION_STATUS.pending
-  const off = a.blocked ?? (capitalOff ? capitalReason ?? "" : undefined)
+  const off = a.blocked
   return (
     <Card size="sm" className="w-full gap-3 p-4">
       <div className="flex items-center gap-2"><ToneBadge tone={st.tone}>{st.label}</ToneBadge>{a.meta && <span className="ml-auto text-xs text-muted-foreground">{a.meta}</span>}</div>
@@ -78,20 +78,8 @@ function ActionCard({ a, capitalOff, capitalReason }: { a: Extract<AssistantItem
   )
 }
 
-function TraceBlock({ t }: { t: AssistantTrace }) {
-  return (
-    <Trace>
-      <TraceCollapsible>
-        <TraceCollapsibleTrigger><TraceTitle>{t.title}</TraceTitle>{t.time && <TraceDescription>{t.time}</TraceDescription>}</TraceCollapsibleTrigger>
-        <TraceCollapsibleContent>
-          {t.lines.map((l, i) => <TraceLine key={i}><TraceTitle>{l.tool}</TraceTitle>{l.detail && <TraceDescription>{l.detail}</TraceDescription>}</TraceLine>)}
-        </TraceCollapsibleContent>
-      </TraceCollapsible>
-    </Trace>
-  )
-}
-
-function Item({ it, capitalOff, capitalReason }: { it: AssistantItem; capitalOff?: boolean; capitalReason?: string }) {
+/** One entry of the conversation, drawn by its kind. */
+function Item({ it }: { it: AssistantItem }) {
   if (it.kind === "user")
     return (
       <Message align="end">
@@ -118,12 +106,11 @@ function Item({ it, capitalOff, capitalReason }: { it: AssistantItem; capitalOff
     )
   if (it.kind === "error")
     return <p className="text-xs text-destructive">{it.text} · {it.time}</p>
-  if (it.kind === "action") return <ActionCard a={it} capitalOff={capitalOff} capitalReason={capitalReason} />
+  if (it.kind === "action") return <ActionCard a={it} />
   return (
     <Message>
       <MessageAvatar><AgentAvatar actor="assistant" size="sm" /></MessageAvatar>
       <MessageContent className="items-start">
-        {it.trace && <TraceBlock t={it.trace} />}
         {it.text && <Bubble variant="ghost" className="w-full"><BubbleContent className="whitespace-pre-wrap">{it.text}</BubbleContent></Bubble>}
         {it.refs && it.refs.length > 0 && <div className="flex flex-wrap gap-1">{it.refs.map((r) => <Badge key={r.label} variant="outline" render={r.link}>{r.label}</Badge>)}</div>}
         <MessageFooter className="px-0">{it.time}</MessageFooter>
@@ -135,7 +122,7 @@ function Item({ it, capitalOff, capitalReason }: { it: AssistantItem; capitalOff
 /**
  * The Assistant: right panel on desktop (mirror of the sidebar), full-height sheet on phone, body of the Assistant page.
  * Keeps everything the old side Bridge did (DECISIONS §14 A0): conversation switcher, open in the page, page context,
- * @agent, tool traces, relayed replies, actions to confirm, references, Not sent with Retry, Stop, fallback.
+ * @agent, the running tool, relayed replies, actions to confirm, references, Not sent with Retry, Stop.
  */
 export function AssistantPanel({
   variant = "panel",
@@ -150,10 +137,7 @@ export function AssistantPanel({
   items,
   loading,
   empty,
-  unavailable,
   unreachable,
-  capitalOff,
-  capitalReason,
   running,
   onStop,
   context,
@@ -162,9 +146,6 @@ export function AssistantPanel({
   seed,
   sending,
   onSend,
-  model,
-  effort,
-  modelNote,
 }: {
   variant?: "panel" | "sheet" | "page"
   title: string
@@ -178,10 +159,7 @@ export function AssistantPanel({
   items: AssistantItem[]
   loading?: boolean
   empty?: React.ReactNode
-  unavailable?: string | null
   unreachable?: boolean
-  capitalOff?: boolean
-  capitalReason?: string
   running?: string | null
   onStop?: () => void
   context?: string | null
@@ -190,9 +168,6 @@ export function AssistantPanel({
   seed?: { text: string; nonce: number } | null
   sending?: boolean
   onSend?: (text: string) => void
-  model?: string
-  effort?: string
-  modelNote?: string
 }) {
   const [draft, setDraft] = React.useState("")
   const [atOpen, setAtOpen] = React.useState(false)
@@ -204,6 +179,7 @@ export function AssistantPanel({
       setDraft(seed.text)
     }
   }, [seed])
+  /** Sends the typed text and empties the box. */
   const send = () => {
     const t = draft.trim()
     if (!t || unreachable) return
@@ -243,14 +219,13 @@ export function AssistantPanel({
         {!page && onClose && <Button variant="ghost" size="icon-sm" aria-label={variant === "sheet" ? "Close" : "Collapse the Assistant panel"} title={variant === "sheet" ? "Close" : "Collapse · ⌘J"} onClick={onClose}>{variant === "sheet" ? <XIcon /> : <PanelRightCloseIcon />}</Button>}
       </div>
 
-      {unavailable && <Alert className="mx-4 mt-4 w-auto"><AlertTitle>Assistant not available</AlertTitle><AlertDescription>The Runtime does not expose {unavailable} yet. Messages with @agent still go straight to that agent.</AlertDescription></Alert>}
       {unreachable && <Alert variant="destructive" className="mx-4 mt-4 w-auto"><AlertTitle>Runtime unreachable</AlertTitle><AlertDescription>The conversation comes back as soon as it answers. Sending is paused.</AlertDescription></Alert>}
 
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto">
         <div className={cn("flex flex-col gap-4 p-4", col)}>
           {loading && <div className="flex flex-col gap-4" aria-label="Loading the conversation"><Skeleton className="h-12 w-2/3 self-end" /><Skeleton className="h-20 w-5/6" /><Skeleton className="h-10 w-1/2 self-end" /></div>}
           {!loading && items.length === 0 && empty}
-          {items.map((it) => <Item key={it.id} it={it} capitalOff={capitalOff} capitalReason={capitalReason} />)}
+          {items.map((it) => <Item key={it.id} it={it} />)}
           {running && <Message><MessageAvatar><AgentAvatar actor="assistant" size="sm" /></MessageAvatar><Trace><TraceLine status="running"><TraceTitle>{running}</TraceTitle></TraceLine></Trace></Message>}
         </div>
       </div>
@@ -261,7 +236,7 @@ export function AssistantPanel({
             <span className="px-2 py-1 text-xs text-muted-foreground">The Assistant will write to</span>
             {agents.map((g) => (
               <button key={g.actor} type="button" className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => { setDraft((d) => `@${g.actor} ${d.replace(/@$/, "")}`); setAtOpen(false) }}>
-                <AgentAvatar actor={g.actor} size="sm" />{resolveActor(g.actor).name}{g.status && <span className="ml-auto text-xs text-muted-foreground">{g.status}</span>}
+                <AgentAvatar actor={g.actor} size="sm" />{resolveActor(g.actor).name}
               </button>
             ))}
           </div>
@@ -289,10 +264,7 @@ export function AssistantPanel({
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send() } }}
           />
           <InputGroupAddon align="block-end">
-            <InputGroupButton size="icon-xs" aria-label="Attach a file" disabled title="Attachments need the Runtime (not exposed yet)"><PaperclipIcon /></InputGroupButton>
             <InputGroupButton size="xs" aria-label="Write to an agent" disabled={unreachable} onClick={() => setAtOpen((o) => !o)}>@</InputGroupButton>
-            {model && <InputGroupButton size="xs" disabled title={modelNote}>{model}</InputGroupButton>}
-            {effort && <InputGroupButton size="xs" disabled title={modelNote}>{effort}</InputGroupButton>}
             <span className="ml-auto mr-1 text-xs text-muted-foreground"><Kbd>↵</Kbd></span>
             {showStop ? (
               <InputGroupButton variant="outline" size="icon-sm" className="rounded-full" aria-label="Stop the Assistant's turn" onClick={onStop}><SquareIcon /></InputGroupButton>

@@ -74,7 +74,7 @@ Kept on purpose:
 - `server/src/storage/migrations.ts`: append-only list of schema migrations; applied entries are never edited.
 - `server/src/brokers/alpaca.ts`: the one adapter of the broker.
 - Some test modules, grouped by the behavior they cover.
-- Frontend: `lib/runtime/demo-data.ts` (demo data), `ds/ui/sidebar.tsx` (vendored shadcn/ui component), and pages under redesign (`app/settings/accounts.tsx`, `app/pages/settings.tsx`, `features/chart/chart-view.tsx`), not restructured without Luca's approval.
+- Frontend: `ds/ui/` (shadcn/ui components, kept as published).
 
 ## Frontend
 

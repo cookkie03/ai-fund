@@ -18,7 +18,7 @@ export const TV = {
 export function chartAuthor(actor: string | null | undefined): { id: string; initials: string; color: string; human: boolean } {
   const id = (actor ?? "").trim().toLowerCase()
   if (!id || ["luca", "user", "cockpit", "cli", "telegram"].includes(id)) return { id: "luca", initials: "You", color: TV.warn, human: true }
-  if (id === "risk_manager") return { id, initials: "RM", color: TV.down, human: false }
+  if (id === "risk_analyst") return { id, initials: "RM", color: TV.down, human: false }
   if (id === "portfolio_manager") return { id, initials: "PM", color: TV.up, human: false }
   const scoped = /^(ticker|bond|company|topic):(.+)$/.exec(id)
   if (scoped) return { id, initials: scoped[2].slice(0, 2).toUpperCase(), color: TV.accent, human: false }

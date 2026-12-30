@@ -5,6 +5,7 @@ import { cn } from "cn"
 
 /** Panel sizes are a convenience of this browser: without storage every block opens at its default size. */
 const storage = {
+  /** The saved sizes, or null when storage cannot be read. */
   getItem: (key: string) => {
     try {
       return localStorage.getItem(key)
@@ -12,6 +13,7 @@ const storage = {
       return null
     }
   },
+  /** Saves the sizes; does nothing when storage cannot be written. */
   setItem: (key: string, value: string) => {
     try {
       localStorage.setItem(key, value)

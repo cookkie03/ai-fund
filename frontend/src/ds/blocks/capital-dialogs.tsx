@@ -12,6 +12,7 @@ import { ToneBadge } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { cn } from "cn"
 
+/** A dollar amount or "—"; `sign` also writes the plus. */
 const usd = (v: number | null | undefined, sign = false) =>
   v === null || v === undefined || !Number.isFinite(v) ? "—" : `${v < 0 ? "−" : sign && v > 0 ? "+" : ""}$${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
@@ -59,7 +60,8 @@ export function PreviewBox({ rows, gate, loading, note }: { rows: [string, React
   )
 }
 
-function Reason({ value, onChange, placeholder = "Required — the agents read it." }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+/** The "Reason" text box of the order dialog. */
+function Reason({ value, onChange, placeholder = "Required — recorded in the activity log." }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
   return <Field><FieldLabel>Reason</FieldLabel><Textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} /></Field>
 }
 
@@ -91,6 +93,7 @@ export function SellDialog({ open, onOpenChange, symbol, held, price, preview, p
   React.useEffect(() => { if (open) onChange?.({ qty: shares, orderType: type, limit: lim }) }, [open, shares, type, lim]) // eslint-disable-line react-hooks/exhaustive-deps
   const frac = held ? shares / held : 0
   const shown = unit === "shares" ? String(shares) : unit === "usd" ? (shares * px).toFixed(2) : (frac * 100).toFixed(0)
+  /** Turns what was typed (shares, dollars or percent) into a number of shares. */
   const setFrom = (v: string) => {
     const n = Number(v.replace(/[^0-9.]/g, "")) || 0
     const s = unit === "shares" ? n : unit === "usd" ? (px ? n / px : 0) : (held * n) / 100
@@ -145,11 +148,12 @@ export function ExitsDialog({ open, onOpenChange, symbol, price, stop, target, p
   React.useEffect(() => { if (open) { setS(stop?.toString() ?? ""); setT(target?.toString() ?? ""); setReason("") } }, [open, stop, target])
   const sv = s === "" ? null : Number(s), tv = t === "" ? null : Number(t)
   React.useEffect(() => { if (open) onChange?.({ stop: sv, target: tv }) }, [open, sv, tv]) // eslint-disable-line react-hooks/exhaustive-deps
+  /** How far a level is from the price, in words. */
   const dist = (v: number | null) => (v !== null && price ? `${(((v - price) / price) * 100).toFixed(1)}% from price` : "")
   const changed = sv !== stop || tv !== target
   return (
     <Surface open={open} onOpenChange={onOpenChange} title={`Modify exits · ${symbol}`} description={price ? `Last $${price.toFixed(2)}. Both exits are sent together as one change.` : "Both exits are sent together as one change."}
-      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!!disabledReason || busy || !changed || reason.trim().length < 3 || preview?.gate?.ok === false} onClick={() => onSubmit({ stop: sv, target: tv, reason: reason.trim() })}>Update exits</Button></>}>
+      footer={<><Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button><Button disabled={!!disabledReason || busy || !changed || (sv === null && tv === null) || reason.trim().length < 3 || preview?.gate?.ok === false} onClick={() => onSubmit({ stop: sv, target: tv, reason: reason.trim() })}>Update exits</Button></>}>
       <div className="grid grid-cols-2 gap-3">
         <Field><FieldLabel>Stop loss</FieldLabel><Input inputMode="decimal" value={s} onChange={(e) => setS(e.target.value)} placeholder="None" /><FieldDescription>Now {stop !== null ? `$${stop.toFixed(2)}` : "none"} · {dist(sv)}</FieldDescription></Field>
         <Field><FieldLabel>Take profit</FieldLabel><Input inputMode="decimal" value={t} onChange={(e) => setT(e.target.value)} placeholder="None" /><FieldDescription>Now {target !== null ? `$${target.toFixed(2)}` : "none"} · {dist(tv)}</FieldDescription></Field>
@@ -201,11 +205,13 @@ export function OrderDialog({ open, onOpenChange, symbol, price, equity, default
   const key = JSON.stringify(values)
   React.useEffect(() => { if (open && shares > 0) onChange?.(values) }, [open, key]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = unit === "shares" ? String(shares) : unit === "usd" ? (shares * px).toFixed(2) : eq ? ((shares * px * 100) / eq).toFixed(2) : "0"
+  /** Turns what was typed (shares, dollars or percent) into a number of shares. */
   const setFrom = (v: string) => {
     const n = Number(v.replace(/[^0-9.]/g, "")) || 0
     setShares(Math.max(0, Math.round(unit === "shares" ? n : unit === "usd" ? (px ? n / px : 0) : px ? (eq * n) / 100 / px : 0)))
   }
   const needLimit = type === "limit" || type === "stop_limit", needStop = type === "stop" || type === "stop_limit"
+  /** True for a price above zero. */
   const pos = (n: number | null) => n !== null && Number.isFinite(n) && n > 0
   const pricesMissing = (needLimit && !pos(values.limit)) || (needStop && !pos(values.stop))
   return (

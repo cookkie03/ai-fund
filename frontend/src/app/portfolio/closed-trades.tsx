@@ -8,17 +8,20 @@ import { Skeleton } from "@/ds/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
 import { AgentAvatar } from "@/ds/identity/agent-avatar"
 import { Delta } from "@/ds/identity/delta"
-import { useClosedTrades, type ClosedTradesFilters } from "@/features/portfolio/trade-reviews"
+import { useRead } from "@/lib/runtime/hooks"
+import type { ReadQuery } from "@/lib/runtime/client"
 import { fmtDay } from "@/lib/format"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed } from "@/app/data/read"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { TradeReviewsSheet } from "@/app/portfolio/trade-reviews"
 import { EXIT } from "@/app/timeline/events"
 import { PATH } from "@/app/routes"
 
 const PAGE = 12
-const NO_FILTERS: ClosedTradesFilters = { ticker: "", result: "", exit_reason: "", closed_from: "" }
+type Filters = ReadQuery<"closed_trades">
+const NO_FILTERS: Filters = { ticker: "", closed_from: "" }
+const EXIT_REASONS = ["tp", "sl", "pm_sell", "expired", "reconciled_unknown"] as const
 const PERIODS = { "30": "Last 30 days", "90": "Last 90 days", "365": "Last year" }
+/** The day that many days ago (YYYY-MM-DD), or empty for no limit. */
 const daysAgo = (days: string) => (days ? new Date(Date.now() - Number(days) * 86_400_000).toISOString().slice(0, 10) : "")
 
 /** Portfolio › Performance: every closed trade, filtered by the Runtime, each with its reviews (#25). */
@@ -27,11 +30,14 @@ export function ClosedTrades() {
   const [period, setPeriod] = useState("")
   const [limit, setLimit] = useState(PAGE)
   const [reviewing, setReviewing] = useState<{ id: number; ticker: string } | null>(null)
-  const q = useClosedTrades(filters, limit)
-  const read = okData(q.data)
+  const q = useRead("closed_trades", { ...filters, limit }, { keep: true })
+  const read = q.data
   const filtered = Object.values(filters).some(Boolean)
-  const change = (next: Partial<ClosedTradesFilters>) => { setFilters((now) => ({ ...now, ...next })); setLimit(PAGE) }
+  /** Applies filters and goes back to the first page. */
+  const change = (next: Partial<Filters>) => { setFilters((now) => ({ ...now, ...next })); setLimit(PAGE) }
+  /** Removes every filter. */
   const clear = () => { change(NO_FILTERS); setPeriod("") }
+  /** One filter drop-down; `any` is the choice that filters nothing. */
   const select = (label: string, value: string, options: Record<string, string>, any: string, onChange: (value: string) => void) => (
     <NativeSelect size="sm" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <NativeSelectOption value="">{any}</NativeSelectOption>
@@ -43,9 +49,9 @@ export function ClosedTrades() {
       <CardHeader><CardTitle>Closed trades{read ? ` · ${read.found}` : ""}</CardTitle><CardDescription>What happened, and how the agent and you judge the decision</CardDescription></CardHeader>
       <CardContent className="flex flex-col gap-3 px-0">
         <div className="flex flex-wrap items-center gap-2 px-6">
-          <Input aria-label="Instrument" placeholder="Instrument" className="h-8 w-28 uppercase" value={filters.ticker} onChange={(e) => change({ ticker: e.target.value.trim().toUpperCase() })} />
-          {select("Result", filters.result, { win: "Won", loss: "Lost" }, "Any result", (result) => change({ result }))}
-          {select("Exit", filters.exit_reason, EXIT, "Any exit", (exit_reason) => change({ exit_reason }))}
+          <Input aria-label="Instrument" placeholder="Instrument" className="h-8 w-28 uppercase" value={String(filters.ticker)} onChange={(e) => change({ ticker: e.target.value.trim().toUpperCase() })} />
+          {select("Result", filters.result ?? "", { win: "Won", loss: "Lost" }, "Any result", (value) => change({ result: value === "win" || value === "loss" ? value : undefined }))}
+          {select("Exit", filters.exit_reason ?? "", EXIT, "Any exit", (value) => change({ exit_reason: EXIT_REASONS.find((reason) => reason === value) }))}
           {select("Period", period, PERIODS, "Any time", (days) => { setPeriod(days); change({ closed_from: daysAgo(days) }) })}
           {filtered && <Button variant="ghost" size="sm" onClick={clear}>Clear</Button>}
         </div>
@@ -62,8 +68,8 @@ export function ClosedTrades() {
                       <TableCell className="pl-6 font-medium">{t.ticker}</TableCell>
                       <TableCell className="text-muted-foreground">{fmtDay(t.closed_ts)}</TableCell>
                       <TableCell className="text-muted-foreground">{t.exit_reason ? EXIT[t.exit_reason] ?? t.exit_reason : "—"}</TableCell>
-                      <TableCell className="text-right">{t.pnl !== null ? <Delta value={t.pnl} kind="amount" /> : "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{t.multiple?.toFixed(1) ?? "—"}</TableCell>
+                      <TableCell className="text-right">{typeof t.pnl === "number" ? <Delta value={t.pnl} kind="amount" /> : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{typeof t.multiple_of_initial_risk === "number" ? t.multiple_of_initial_risk.toFixed(1) : "—"}</TableCell>
                       <TableCell>{t.proposed_by ? <AgentAvatar actor={t.proposed_by} size="sm" showName /> : "—"}</TableCell>
                       <TableCell className="pr-6 text-right"><Button variant="ghost" size="xs" onClick={() => setReviewing({ id: t.id, ticker: t.ticker })}>Reviews</Button><Button variant="ghost" size="xs" nativeButton={false} render={<Link to={`${PATH.decisions}?tab=history&instrument=${t.ticker}`} />}>Decision history</Button></TableCell>
                     </TableRow>

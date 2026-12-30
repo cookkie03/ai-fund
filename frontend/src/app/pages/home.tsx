@@ -16,15 +16,11 @@ import { NeedsYouList } from "@/ds/blocks/needs-you"
 import { LimitBar } from "@/ds/blocks/risk"
 import { StatCard, money } from "@/ds/blocks/stat-card"
 import { ActivityFeed } from "@/ds/blocks/agents"
-import { useEquityHistory, usePortfolio } from "@/lib/runtime/hooks"
-import { useSummary, usePositions, useAllocation } from "@/features/portfolio/hooks"
-import { useOfficeAgents } from "@/features/office/hooks"
-import { useBriefing } from "@/features/bridge/hooks"
+import { useRead } from "@/lib/runtime/hooks"
 import { fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useNeedsYou } from "@/app/data/needs-you"
-import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { PATH, agentPath } from "@/app/routes"
 
 const DAY = 86_400_000
@@ -34,17 +30,17 @@ const SINCE: Record<string, string> = { "1D": "today", "1W": "this week", "1M": 
 /** Home — how the fund is doing; what needs you is the next section (DECISIONS §9). */
 export function HomePage() {
   const [period, setPeriod] = useState<"1D" | "1W" | "1M">("1D")
-  const portfolio = usePortfolio()
-  const history = useEquityHistory()
-  const summary = useSummary()
-  const positions = usePositions()
-  const allocation = useAllocation()
-  const agents = useOfficeAgents()
-  const briefing = useBriefing()
+  const history = useRead("equity_history")
+  const summary = useRead("portfolio_summary", {}, { every: 30 })
+  const positions = useRead("positions", {}, { every: 30 })
+  const allocation = useRead("allocation")
+  const agents = useRead("agents", {}, { every: 30 })
+  const briefing = useRead("briefing", {}, { every: 120 })
   const needs = useNeedsYou()
 
-  const s = sourced(summary.data)
-  const value = s?.equity ?? portfolio.data?.equity ?? null
+  // An account never synced comes back zeroed with no time: that is "no snapshot", not $0.
+  const s = summary.data?.ts ? summary.data : null
+  const value = s?.equity ?? null
   const curve = useMemo(() => {
     const pts = (history.data ?? []).map((p) => ({ t: parseTs(p.ts) ?? 0, equity: p.equity }))
     const end = pts.at(-1)?.t ?? Date.now()
@@ -55,16 +51,15 @@ export function HomePage() {
   const change = value !== null && first ? value - first : null
   const changePct = change !== null && first ? (change / first) * 100 : null
 
-  const pos = sourced(positions.data) ?? []
+  const pos = positions.data ?? []
   const openRisk = pos.reduce((a, p) => a + (p.open_risk_fraction ?? 0), 0) * 100
-  const alloc = sourced(allocation.data)
+  const alloc = allocation.data
   const cashW = alloc ? alloc.cash.weight * 100 : s && s.equity ? (s.cash / s.equity) * 100 : null
-  const reserve = alloc?.cash.min_reserve != null ? alloc.cash.min_reserve * 100 : s?.cash_reserve_fraction != null ? s.cash_reserve_fraction * 100 : null
+  const reserve = alloc ? alloc.cash.min_reserve * 100 : null
 
-  const team = sourced(agents.data) ?? []
-  const b = okData(briefing.data)
-  const feed = (b?.items ?? []).slice(0, 5).map((it) => ({ id: it.id, actor: it.ticker ? `ticker:${it.ticker}` : "system", text: it.title, time: fmtWhen(it.ts), meta: it.detail ?? undefined }))
-  const loading = summary.isPending && portfolio.isPending
+  const team = agents.data ?? []
+  const feed = (briefing.data?.items ?? []).slice(0, 5).map((it) => ({ id: it.id, actor: it.ticker ? `ticker:${it.ticker}` : "system", text: it.title, time: fmtWhen(it.ts), meta: it.detail ?? undefined }))
+  const loading = summary.isPending
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -100,7 +95,7 @@ export function HomePage() {
             </Card>
             <Card>
               <CardHeader><CardDescription>Open risk</CardDescription><CardTitle className="text-2xl font-semibold tabular-nums">{pos.length ? `${openRisk.toFixed(1)}%` : "—"}</CardTitle></CardHeader>
-              <CardContent className="text-sm text-muted-foreground">{pos.length ? "Loss to every stop, as a share of the fund. A limit for it is not exposed yet." : positions.isPending ? "Loading…" : readFailed(positions) ? "The positions could not be loaded." : "No open positions."}</CardContent>
+              <CardContent className="text-sm text-muted-foreground">{pos.length ? "Loss to every stop, as a share of the fund. No risk limit applies to the total." : positions.isPending ? "Loading…" : readFailed(positions) ? "The positions could not be loaded." : "No open positions."}</CardContent>
             </Card>
           </>
         )}
@@ -116,8 +111,8 @@ export function HomePage() {
           <CardAction className="flex items-center gap-1">
             {team.slice(0, 8).map((a) => (
               <HoverCard key={a.name}>
-                <HoverCardTrigger render={<Link to={agentPath(a.name)} />}><AgentAvatar actor={a.name} size="sm" status={a.status ?? undefined} /></HoverCardTrigger>
-                <HoverCardContent className="w-64 text-sm"><span className="font-medium">{resolveActor(a.name).name}</span><p className="text-muted-foreground">{a.current?.label ?? (a.status === "working" ? "Working" : "Idle")}</p></HoverCardContent>
+                <HoverCardTrigger render={<Link to={agentPath(a.name)} />}><AgentAvatar actor={a.name} size="sm" status={a.status} /></HoverCardTrigger>
+                <HoverCardContent className="w-64 text-sm"><span className="font-medium">{resolveActor(a.name).name}</span><p className="text-muted-foreground">{a.current_task?.ticker ?? a.current_task?.theme ?? (a.status === "working" ? "Working" : "Idle")}</p></HoverCardContent>
               </HoverCard>
             ))}
             <Button variant="ghost" size="sm" nativeButton={false} render={<Link to={PATH.agents} />}>Agents</Button>

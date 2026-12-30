@@ -1,67 +1,41 @@
 import { useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
-import { toast } from "sonner"
 import type { NeedItem } from "@/ds/blocks/needs-you"
-import { DecideDialog, type Proposal as DsProposal } from "@/ds/blocks/proposals"
 import { ReasonDialog } from "@/ds/blocks/reason-dialog"
-import { useOrders, useCommand, CommandRefused } from "@/lib/runtime/hooks"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
+import type { ReadAnswer } from "@/lib/runtime/client"
 import { useRuntime } from "@/lib/runtime/provider"
 import { orderBucket, orderFigures } from "@/lib/orders"
 import { fmtAge, fmtMoney, fmtPrice, fmtQty, parseTs } from "@/lib/format"
-import { useProposals } from "@/features/dossier/hooks"
-import { useBridgeActions, useBriefing } from "@/features/bridge/hooks"
-import type { Proposal } from "@/features/dossier/types"
 import { actionTitle, ORDER_COMMANDS } from "@/app/assistant/describe"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { useBridge } from "@/features/bridge/state"
-import { MissingReads } from "./not-loaded"
-import { okData, readFailed } from "./read"
+import { DecideProposal } from "./decide-proposal"
+import { MissingReads, readFailed } from "./not-loaded"
 
+/** How long ago a time was, for example "3 h". */
 const age = (ts: string | null | undefined) => fmtAge(parseTs(ts ?? null))
-
-export function toDsProposal(p: Proposal): DsProposal {
-  return {
-    id: String(p.id),
-    agent: p.agent,
-    instrument: p.ticker,
-    side: (p.direction ?? "").toLowerCase().startsWith("s") ? "Sell" : "Long",
-    conviction: p.conviction ?? 0,
-    size: p.sizing_fraction !== null ? `${(p.sizing_fraction * 100).toFixed(1)}%` : "—",
-    rr: p.risk_reward ?? 0,
-    waiting: age(p.submitted_ts),
-  }
-}
 
 /** Everything that waits for the user, most urgent first, with its actions and the dialogs they open (Home, Decisions). */
 export function useNeedsYou() {
-  const { client, connection, health } = useRuntime()
-  const qc = useQueryClient()
+  const { connection, health } = useRuntime()
   const ui = useUi()
   const bridge = useBridge()
-  const orders = useOrders()
-  const proposals = useProposals({ status: "pending" })
-  const actions = useBridgeActions("pending")
-  const briefing = useBriefing()
-  const [deciding, setDeciding] = useState<Proposal | null>(null)
+  const orders = useRead("orders", { limit: 200 }, { every: 30 })
+  const proposals = useRead("proposals", { status: "pending", limit: 100 }, { every: 30 })
+  const actions = useRead("bridge_actions", { status: "pending" }, { every: 30 })
+  const briefing = useRead("briefing", {}, { every: 120 })
+  const [deciding, setDeciding] = useState<ReadAnswer<"proposals">[number] | null>(null)
   const [rejecting, setRejecting] = useState<number | null>(null)
   const unreachable = !connection.reachable && !connection.booting
   const halted = !!health?.halted
   const off = unreachable ? "Runtime unreachable" : null
 
-  const approve = useCommand("approve_order", { success: "Order approved: it goes to the risk gate and the broker", invalidate: [["orders"], ["bridge"]] })
-  const reject = useCommand("reject_order", { success: "Order rejected", invalidate: [["orders"], ["bridge"]] })
-  const decide = useCommand("decide_proposal", { success: "Decision sent to the Portfolio Manager", invalidate: [["proposals"], ["bridge"]] })
-  const actDecide = useMutation({
-    mutationFn: async ({ id, decision }: { id: number; decision: "confirm" | "dismiss" }) => {
-      const res = await client.command("bridge_action_decide", { action_id: id, decision, confirm: decision === "confirm" })
-      if (!res.ok) throw new CommandRefused(res.reasons)
-    },
-    onError: (e) => toast.error("The Runtime refused the action", { description: e instanceof CommandRefused ? e.reasons.join(" · ") : String(e) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["bridge"] }),
-  })
-  const markSeen = useCommand("mark_briefing_seen", { invalidate: [["bridge", "briefing"]] })
+  const approve = useCommand("approve_order", { success: "Order approved: it goes to the risk gate and the broker" })
+  const reject = useCommand("reject_order", { success: "Order rejected" })
+  const actDecide = useCommand("bridge_action_decide")
+  const markSeen = useCommand("mark_briefing_seen")
 
   const items = useMemo<NeedItem[]>(() => {
     const out: (NeedItem & { _ts: number; _rank: number })[] = []
@@ -82,7 +56,7 @@ export function useNeedsYou() {
         _rank: 1,
       })
     }
-    for (const p of okData(proposals.data) ?? []) {
+    for (const p of proposals.data ?? []) {
       out.push({
         id: `p${p.id}`,
         kind: "pm",
@@ -98,7 +72,7 @@ export function useNeedsYou() {
         _rank: 2,
       })
     }
-    for (const a of okData(actions.data) ?? []) {
+    for (const a of actions.data ?? []) {
       const blocked = ORDER_COMMANDS.has(a.command) && halted ? "Trading halted" : off
       out.push({
         id: `a${a.id}`,
@@ -106,17 +80,16 @@ export function useNeedsYou() {
         group: "confirm",
         title: actionTitle(a),
         detail: a.summary && a.summary !== actionTitle(a) ? a.summary : "Proposed by the Assistant",
-        age: age(a.decided_ts),
+        age: age(a.created_ts),
         actions: [
-          { label: "Cancel", onClick: () => actDecide.mutate({ id: a.id, decision: "dismiss" }), disabled: off ?? false },
-          { label: "Confirm", onClick: () => actDecide.mutate({ id: a.id, decision: "confirm" }), disabled: blocked ?? false },
+          { label: "Cancel", onClick: () => actDecide.mutate({ action_id: a.id, decision: "dismiss" }), disabled: off ?? false },
+          { label: "Confirm", onClick: () => actDecide.mutate({ action_id: a.id, decision: "confirm", confirm: true }), disabled: blocked ?? false },
         ],
-        _ts: Date.now(),
+        _ts: parseTs(a.created_ts) ?? 0,
         _rank: 0,
       })
     }
-    const b = okData(briefing.data)
-    for (const it of b?.items ?? []) {
+    for (const it of briefing.data?.items ?? []) {
       if (["order_pending", "proposal_pending"].includes(it.type)) continue
       if (it.severity === "info" && !["alert", "agent_error", "halt"].includes(it.type)) continue
       out.push({
@@ -141,20 +114,7 @@ export function useNeedsYou() {
   const dialogs = (
     <>
       {deciding && (
-        <DecideDialog
-          p={toDsProposal(deciding)}
-          open
-          halted={halted}
-          onOpenChange={(o) => !o && setDeciding(null)}
-          onSubmit={({ action, reason, size, until }) => {
-            const map = { accept: "accept", postpone: "defer", reject: "reject", ask: "ask" } as const
-            const frac = size ? Number(String(size).replace(/[^0-9.]/g, "")) / 100 : NaN
-            decide.mutate(
-              { proposal_id: deciding.id, action: map[action], reason, confirm: true, ...(action === "accept" && Number.isFinite(frac) && frac > 0 ? { sizing_fraction: frac } : {}), ...(action === "postpone" && until ? { next_check_date: until.toISOString().slice(0, 10) } : {}) },
-              { onSuccess: () => setDeciding(null) },
-            )
-          }}
-        />
+        <DecideProposal proposal={deciding} open onOpenChange={(open) => !open && setDeciding(null)} />
       )}
       <ReasonDialog
         open={rejecting !== null}

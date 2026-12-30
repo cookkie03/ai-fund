@@ -72,6 +72,6 @@ The drawings need these blocks. Each one is built once and shared:
 - Pages only compose `@/ds` and use layout utilities. Colours, radii, type sizes and shadows come from components.
 - Text sizes stay on the DS type scale: balance 36, page title and figure 24, section 16, body and label 14, caption 12.
 - Colour only for up/down (with sign or arrow) and attention.
-- No Radix; Lucide icons through `@/ds/icons`.
+- No Radix; Lucide icons.
 - The UI speaks to the user ("you"), never by name (§8e).
 - Backend gaps found while wiring (for example `open_risk`, the activity feed, the decision register) stay as visible empty or "not exposed yet" states. They are listed on the project board, not faked.

@@ -1,3 +1,4 @@
+/** The dialog that adds a task to an agent's queue. */
 import { useState } from "react"
 import { Button } from "@/ds/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/ds/ui/field"
@@ -20,11 +21,13 @@ export function AssignTaskDialog({ agent, ticker: fixedTicker, open, onOpenChang
   const [ticker, setTicker] = useState("")
   const [when, setWhen] = useState<"next" | "at">("next")
   const [at, setAt] = useState("")
-  const enqueue = useCommand("enqueue_task", { success: "Task added to the agent's queue", invalidate: [["office"], ["cycles"]] })
+  const enqueue = useCommand("enqueue_task", { success: "Task added to the agent's queue" })
   const sym = (fixedTicker ?? ticker).trim().toUpperCase()
   const atMs = at ? new Date(at).getTime() : NaN
   const ok = !!agent && !!what.trim() && isSymbol(sym) && (when === "next" || (Number.isFinite(atMs) && atMs > Date.now())) && connection.reachable
+  /** Closes the dialog and empties the fields. */
   const close = () => { onOpenChange(false); setWhat(""); setTicker(""); setWhen("next"); setAt("") }
+  /** Sends the task when the form is complete. */
   const submit = () => {
     if (!ok || !agent) return
     enqueue.mutate({ agent, ticker: sym, reason: what.trim(), ...(when === "at" ? { when_ts: new Date(atMs).toISOString() } : {}) }, { onSuccess: close })

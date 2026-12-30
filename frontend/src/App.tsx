@@ -1,3 +1,4 @@
+/** The app: sign-in, providers and page routes. */
 import { lazy, Suspense, type ReactNode } from "react"
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useParams } from "react-router-dom"
 import { MotionConfig } from "motion/react"
@@ -13,6 +14,7 @@ import { UiStateProvider } from "@/app/ui-state"
 import { AuthProvider, useAuth } from "@/app/auth/auth-provider"
 import { AuthScreen, UnreachableScreen } from "@/app/auth/auth-screen"
 
+/** A page loaded only when it is first shown. */
 const named = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) => lazy(() => load().then((m) => ({ default: m[name] })))
 
 const HomePage = named(() => import("@/app/pages/home"), "HomePage")
@@ -26,12 +28,14 @@ const AgentDetailPage = named(() => import("@/app/pages/agent-detail"), "AgentDe
 const NewsPage = named(() => import("@/app/pages/news"), "NewsPage")
 const SettingsPage = named(() => import("@/app/pages/settings"), "SettingsPage")
 
+/** A route's page, with an empty space while it loads. */
 const page = (el: ReactNode) => <Suspense fallback={<div className="flex-1" aria-busy />}>{el}</Suspense>
 
 /** The demo has no server: hash routing keeps every view reachable on GitHub Pages, including a
  * refresh or a shared link. The real cockpit keeps clean paths behind the engine's static server. */
 const Router = { demo: HashRouter, live: BrowserRouter }
 
+/** Sends the old `/ticker/...` address to the instrument page. */
 function TickerRedirect() {
   const { symbol } = useParams()
   return <Navigate to={`/instrument/${symbol ?? ""}`} replace />
@@ -93,6 +97,7 @@ function AuthedContent({ Shell }: { Shell: typeof BrowserRouter | typeof HashRou
   return <CockpitShell Shell={Shell} onUnauthorized={expire} onLogout={() => void logout()} />
 }
 
+/** The root of the app. */
 export function App() {
   const Shell = DEMO ? Router.demo : Router.live
 

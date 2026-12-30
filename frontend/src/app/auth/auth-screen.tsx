@@ -1,3 +1,4 @@
+/** The screens shown before the cockpit: first password, sign in, and program unreachable. */
 import { useState, type FormEvent } from "react"
 import { AfMark } from "@/ds/identity/af-mark"
 import { Button } from "@/ds/ui/button"
@@ -17,6 +18,7 @@ export function AuthScreen({ mode }: { mode: "setup" | "login" }) {
   const [busy, setBusy] = useState(false)
   const isSetup = mode === "setup"
 
+  /** Checks the password fields, then creates the password or signs in. */
   async function submit(e: FormEvent) {
     e.preventDefault()
     setError(null)
@@ -71,7 +73,7 @@ export function AuthScreen({ mode }: { mode: "setup" | "login" }) {
   )
 }
 
-/** Shown instead of the sign-in while the Runtime does not answer. */
+/** Shown instead of the sign-in while the program does not answer. */
 export function UnreachableScreen() {
   const { retry } = useAuth()
   return (

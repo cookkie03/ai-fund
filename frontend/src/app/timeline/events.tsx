@@ -1,12 +1,17 @@
+/** Turns the timeline read into the rows and alert rules that the Timeline block draws. */
 import { Link } from "react-router-dom"
 import type { TimelineEvent, TimelineRule } from "@/ds/blocks/timeline"
 import { resolveActor } from "@/ds/identity/agent-avatar"
-import type { ArmedRule, PastEvent, PlannedItem, TimelineRead } from "@/features/timeline/api"
-import { num, obj, str } from "@/lib/runtime/contract-read"
+import type { ReadAnswer } from "@/lib/runtime/client"
 import { isSymbol, parseTs } from "@/lib/format"
 import { STATUS_LABEL } from "@/lib/orders"
 import { ChangeTask } from "@/app/timeline/change-task"
 import { instrumentPath, settingsPath } from "@/app/routes"
+
+type TimelineRead = ReadAnswer<"timeline">
+type PastEvent = TimelineRead["past"][number]
+type PlannedItem = TimelineRead["planned"][number]
+type ArmedRule = TimelineRead["armed"][number]
 
 /** Who put a task in the queue, in the words of the source filter (DECISIONS AG4). */
 const SOURCE: Record<string, { group: string; label: string }> = {
@@ -31,8 +36,10 @@ function tagOf({ ticker, agent, source }: PastEvent | PlannedItem) {
   if (!ticker || !isSymbol(ticker) || agent === "market_analyst" || source === "alert_calendar") return undefined
   return { label: ticker, link: <Link to={instrumentPath(ticker)} /> }
 }
+/** "Buy", "Sell" or just "Order". */
 const side = (s: string | null) => (s === "sell" ? "Sell" : s === "buy" ? "Buy" : "Order")
 
+/** One stored event as a row; null for a type the timeline does not show. */
 function pastEvent(e: PastEvent): TimelineEvent | null {
   const ts = parseTs(e.ts)
   if (ts === null) return null
@@ -81,6 +88,7 @@ function pastEvent(e: PastEvent): TimelineEvent | null {
   }
 }
 
+/** One thing with a future time as a row. */
 function plannedEvent(p: PlannedItem, now: number): TimelineEvent | null {
   const ts = parseTs(p.ts)
   if (ts === null) return null
@@ -92,25 +100,28 @@ function plannedEvent(p: PlannedItem, now: number): TimelineEvent | null {
   return { ...base, kind: src?.group === "Rules" ? "alert" : "task", title: p.reason ?? "Task", detail: [src?.label, p.agent ? `for the ${resolveActor(p.agent).name}` : null].filter(Boolean).join(", "), source: src?.group, actor: p.agent ?? undefined, status, action: <ChangeTask task={p} /> }
 }
 
+/** The words joined as "a, b or c". */
 const and = (words: string[]) => (words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} or ${words.at(-1)}`)
 
+/** One alert rule in force, with its condition in words. */
 function rule(r: ArmedRule): TimelineRule {
-  const s = r.settings
-  const n = (key: string) => num(s[key]) ?? "?"
-  const on = s.enabled === true
+  const on = r.settings.enabled
   const link = <Link to={settingsPath("alerts")} />
-  if (r.kind === "price")
-    return { id: r.kind, title: "Price alert", on, tickers: r.tickers, link, condition: `At each bar close in market hours: a move of ${n("atr_k")}× ATR, volume ${n("volume_multiplier")}× the usual, an opening gap of ${n("gap_g")}× ATR, or a price within ${n("level_distance_d")}× ATR of entry, stop or target.` }
+  if (r.kind === "price") {
+    const s = r.settings
+    return { id: r.kind, title: "Price alert", on, tickers: r.tickers, link, condition: `At each bar close in market hours: a move of ${s.atr_k}× ATR, volume ${s.volume_multiplier}× the usual, an opening gap of ${s.gap_g}× ATR, or a price within ${s.level_distance_d}× ATR of entry, stop or target.` }
+  }
   if (r.kind === "market") {
-    const moves = Object.entries(obj(s.thresholds) ?? {}).map(([fund, move]) => `${fund} moves ${(num(move) ?? 0) * 100}%`)
+    const moves = Object.entries(r.settings.thresholds).map(([fund, move]) => `${fund} moves ${move * 100}%`)
     return { id: r.kind, title: "Market shock alert", on, tickers: [], condition: `Every hour of the session: ${and(moves)} from the previous close, up or down. It wakes the Market Analyst.` }
   }
-  if (r.kind === "earnings") return { id: r.kind, title: "Earnings alert", on, tickers: r.tickers, link, condition: `A held company reports within ${n("window_days")} trading days.` }
-  const words = (str(s.keywords) ?? "").split(",").map((w) => w.trim()).filter(Boolean)
-  return { id: r.kind, title: "Macro alert", on, tickers: [], link, condition: `${n("lead_minutes")} minutes before a release in ${str(s.countries) ?? "any country"} that names ${and(words) || "anything"}. It joins the queue once the calendar publishes the date.` }
+  if (r.kind === "earnings") return { id: r.kind, title: "Earnings alert", on, tickers: r.tickers, link, condition: `A held company reports within ${r.settings.window_days} trading days.` }
+  const s = r.settings
+  const words = s.keywords.split(",").map((w) => w.trim()).filter(Boolean)
+  return { id: r.kind, title: "Macro alert", on, tickers: [], link, condition: `${s.lead_minutes} minutes before a release in ${s.countries || "any country"} that names ${and(words) || "anything"}. It joins the queue once the calendar publishes the date.` }
 }
 
-/** The Runtime's timeline as the shared Timeline block draws it. */
+/** The timeline read as the shared Timeline block draws it. */
 export function timelineView(read: TimelineRead, now: number): { events: TimelineEvent[]; rules: TimelineRule[] } {
   const events = [...read.planned.map((p) => plannedEvent(p, now)), ...read.past.map(pastEvent)].filter((e): e is TimelineEvent => !!e)
   return { events, rules: read.armed.map(rule) }

@@ -1,6 +1,7 @@
 import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "lucide-react"
 import { cn } from "cn"
 
+/** The value without its sign, as a percentage or as money. */
 const fmt = (v: number, kind: "percent" | "amount", currency: string) =>
   kind === "percent"
     ? `${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`

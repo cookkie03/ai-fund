@@ -12,8 +12,11 @@ export const PATH: Record<Section, string> = {
   settings: "/settings",
 }
 
+/** The address of an instrument's page. */
 export const instrumentPath = (symbol: string) => `/instrument/${encodeURIComponent(symbol.toUpperCase())}`
+/** The address of an agent's page. */
 export const agentPath = (agent: string) => `/agents/${encodeURIComponent(agent)}`
+/** The address of Settings, or of one of its sections. */
 export const settingsPath = (section?: string) => (section ? `/settings/${section}` : "/settings")
 
 /** Which nav item a path belongs to. */

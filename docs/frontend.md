@@ -84,7 +84,7 @@ The routes are in `server/src/api/`. Every `/v1` and `/acct/{id}/v1` route needs
 
 ## Public static demo (2026-12-06)
 
-The GitHub Pages demo reuses the same UI and the same typed `RuntimeClient`, but replaces HTTP transport with `DemoRuntimeClient` (`frontend/src/lib/runtime/demo-client.ts`). The synthetic dataset lives in `frontend/src/lib/runtime/demo-data.ts`: it answers all `/v1/read/*` reads, `/v1/commands/*` commands and `/v1/health` without network. The demo client is selected only with `VITE_DEMO=1`, set by `npm run build:demo` (`vite build --mode demo`).
+The GitHub Pages demo reuses the same UI and the same typed `RuntimeClient`, but replaces HTTP transport with `DemoRuntimeClient` (`frontend/src/lib/runtime/demo-client.ts`). The synthetic dataset lives in `frontend/src/lib/runtime/demo/`: it answers all `/v1/read/*` reads, `/v1/commands/*` commands and `/v1/health` without network. The demo client is selected only with `VITE_DEMO=1`, set by `npm run build:demo` (`vite build --mode demo`).
 
 - **Isolation**: in demo no `fetch`, `EventSource`, credential or internal endpoint is used; commands modify only in-memory state and queries are invalidated locally instead of SSE.
 - **Routing**: the demo build uses `HashRouter` and base `/ai-fund/`, so refresh and direct links work on Pages without server fallback. The normal build remains on `BrowserRouter` and base `/`.

@@ -9,13 +9,16 @@ import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { AgentAvatar } from "@/ds/identity/agent-avatar"
 import { Delta } from "@/ds/identity/delta"
 import { ToneBadge, type Tone } from "@/ds/identity/status-badge"
-import { useTradeReviews, type DecisionQuality, type TradeReview, type TradeReviewsRead } from "@/features/portfolio/trade-reviews"
-import { useCommand } from "@/lib/runtime/hooks"
+import type { CommandInput, ReadAnswer } from "@/lib/runtime/client"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtPrice, fmtWhen } from "@/lib/format"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed } from "@/app/data/read"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { EXIT } from "@/app/timeline/events"
+
+type TradeReviews = NonNullable<ReadAnswer<"trade_reviews">>
+type TradeReview = TradeReviews["reviews"][number]
+type DecisionQuality = CommandInput<"review_trade">["decision_quality"]
 
 const QUALITY: Record<TradeReview["decision_quality"], { label: string; tone: Tone }> = {
   good: { label: "Good decision", tone: "success" },
@@ -27,8 +30,8 @@ const LESSON_LIMIT = 300
 
 /** One closed trade: the facts, why it was opened, the agent's review and, kept apart, the user's own (#25). */
 export function TradeReviewsSheet({ trade, onClose }: { trade: { id: number; ticker: string } | null; onClose: () => void }) {
-  const q = useTradeReviews(trade?.id ?? null)
-  const detail = okData(q.data)
+  const q = useRead("trade_reviews", { trade_id: trade?.id }, { enabled: trade !== null })
+  const detail = q.data
   return (
     <Sheet open={trade !== null} onOpenChange={(open) => !open && onClose()}>
       <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-lg">
@@ -37,22 +40,23 @@ export function TradeReviewsSheet({ trade, onClose }: { trade: { id: number; tic
           <SheetDescription>A good decision can lose money and a poor one can earn it: the result and the decision are judged apart.</SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-6 px-4 pb-6">
-          {q.isPending ? <Skeleton className="h-64" /> : detail ? <Detail key={detail.trade_id} detail={detail} /> : readFailed(q) ? <NotLoaded what="The reviews" query={q} /> : <p className="text-sm text-muted-foreground">This trade is not in the database.</p>}
+          {detail ? <Detail key={detail.trade_id} detail={detail} /> : readFailed(q) ? <NotLoaded what="The reviews" query={q} /> : <Skeleton className="h-64" />}
         </div>
       </SheetContent>
     </Sheet>
   )
 }
 
-function Detail({ detail }: { detail: TradeReviewsRead }) {
+/** The facts of the trade, the reasons it was opened and both reviews. */
+function Detail({ detail }: { detail: TradeReviews }) {
   const byAgent = detail.reviews.filter((r) => r.author.startsWith("ticker:"))
   const mine = detail.reviews.filter((r) => r.author === "luca")
   const facts: [string, ReactNode][] = [
-    ["Result", detail.pnl !== null ? <Delta value={detail.pnl} kind="amount" /> : "Not recorded"],
-    ["Times the initial risk", detail.multiple_of_initial_risk ?? "Not recorded"],
+    ["Result", typeof detail.pnl === "number" ? <Delta value={detail.pnl} kind="amount" /> : "Not recorded"],
+    ["Times the initial risk", typeof detail.multiple_of_initial_risk === "number" ? detail.multiple_of_initial_risk : "Not recorded"],
     ["Entry → exit", `${price(detail.entry_price)} → ${price(detail.exit_price)}`],
     ["Exit", detail.exit_reason ? EXIT[detail.exit_reason] ?? detail.exit_reason : "Not recorded"],
-    ["Held for", detail.days !== null ? `${detail.days} days` : "Not recorded"],
+    ["Held for", `${detail.days} days`],
     ["Closed", fmtWhen(detail.closed_ts)],
   ]
   return (
@@ -72,8 +76,10 @@ function Detail({ detail }: { detail: TradeReviewsRead }) {
   )
 }
 
-const price = (p: number | null) => (p !== null ? `$${fmtPrice(p)}` : "not recorded")
+/** A price of the trade; one that was not saved reads "unknown". */
+const price = (p: number | "unknown" | null) => (typeof p === "number" ? `$${fmtPrice(p)}` : "not recorded")
 
+/** One titled part of the sheet. */
 const Block = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="flex flex-col gap-2 border-t pt-4"><h3 className="text-sm font-medium">{title}</h3>{children}</section>
 )
@@ -96,21 +102,24 @@ function Reviews({ reviews }: { reviews: TradeReview[] }) {
   )
 }
 
+/** Your review of the trade: shown, or written and corrected. */
 function OwnReview({ tradeId, reviews }: { tradeId: number; reviews: TradeReview[] }) {
   const { connection } = useRuntime()
-  const save = useCommand("review_trade", { success: "Review saved", invalidate: [["pf", "trade_reviews"]] })
+  const save = useCommand("review_trade", { success: "Review saved" })
   const [writing, setWriting] = useState(false)
   const [choice, setChoice] = useState<DecisionQuality | null>(null)
   const [reasoning, setReasoning] = useState("")
   const [lesson, setLesson] = useState("")
   const current = reviews[0]
 
+  /** Opens the form with what is already written. */
   const start = () => {
     setChoice(current && current.decision_quality !== "not_assessable" ? current.decision_quality : null)
     setReasoning(current?.reasoning ?? "")
     setLesson(current?.lesson ?? "")
     setWriting(true)
   }
+  /** Saves the review and closes the form. */
   const submit = () => {
     if (!choice) return
     save.mutate({ trade_id: tradeId, decision_quality: choice, reasoning: reasoning.trim(), lesson: lesson.trim() || null }, { onSuccess: () => setWriting(false) })

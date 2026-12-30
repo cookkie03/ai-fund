@@ -1,3 +1,4 @@
+/** The page of one agent: tasks, conversations, tool calls and costs. */
 import { useMemo, useState } from "react"
 import { Link, useParams, useSearchParams } from "react-router-dom"
 import { MessageSquareIcon, PlusIcon, SettingsIcon } from "lucide-react"
@@ -18,24 +19,29 @@ import { instrumentPath, PATH, settingsPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
 import { AgentTasks } from "@/app/timeline/operational-timeline"
-import { DAYS, useTeam } from "@/app/agents/team"
+import { DAYS, PERIOD_LABEL, PERIODS, periodStart, useTeam, type UsagePeriod } from "@/app/agents/team"
 import { StatusBadge } from "@/app/pages/agents"
 import { useBridge } from "@/features/bridge/state"
-import { PERIOD_LABEL, useChat, useChatTopics, useToolCalls, useUsage, type UsagePeriod } from "@/features/office/hooks"
-import { useProposals } from "@/features/dossier/hooks"
-import { useCycles } from "@/lib/runtime/hooks"
-import { fmtAge, fmtMoney, fmtVolume, fmtWhen, parseTs } from "@/lib/format"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed, sourced } from "@/app/data/read"
+import type { ReadAnswer } from "@/lib/runtime/client"
+import { useRead } from "@/lib/runtime/hooks"
+import { fmtAge, fmtMoney, fmtVolume, fmtWhen, isSymbol, parseTs } from "@/lib/format"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { cn } from "cn"
 
-const PERIODS: UsagePeriod[] = ["today", "7d", "30d"]
-const CYCLE: Record<string, { label: string; tone: Tone }> = { open: { label: "Running", tone: "secondary" }, closed: { label: "Delivered", tone: "outline" }, failed: { label: "Failed", tone: "destructive" }, merged: { label: "Merged", tone: "muted" } }
-const PROPOSAL: Record<string, Tone> = { pending: "warning", approved: "success", rejected: "muted", deferred: "outline" }
+const CYCLE: Record<string, { label: string; tone: Tone }> = { open: { label: "Running", tone: "secondary" }, closed: { label: "Delivered", tone: "outline" } }
+const PROPOSAL: Record<string, Tone> = { pending: "warning", accepted: "success", rejected: "muted", deferred: "outline" }
 
+/** The first three parameters of a tool call, in one line. */
 const summarize = (v: unknown): string => {
   if (!v || typeof v !== "object") return v == null ? "" : String(v)
-  return Object.entries(v as Record<string, unknown>).slice(0, 3).map(([k, x]) => `${k} ${typeof x === "object" ? "…" : String(x)}`).join(" · ")
+  return Object.entries(v).slice(0, 3).map(([k, x]) => `${k} ${typeof x === "object" ? "…" : String(x)}`).join(" · ")
+}
+
+/** The name of a conversation, from its topic. */
+function topicTitle(topic: string): string {
+  if (topic === "cockpit") return "With you"
+  if (isSymbol(topic)) return topic
+  return topic.replace(/[-_]/g, " ").replace(/^./, (c) => c.toUpperCase())
 }
 
 /** Agent detail (DECISIONS §17): one agent, what it is doing, what it said, the tools it called and what it costs. Same page for core agents and desks. */
@@ -45,6 +51,7 @@ export function AgentDetailPage() {
   const mobile = useIsMobile()
   const [params, setParams] = useSearchParams()
   const tab = params.get("tab") ?? "activity"
+  /** Shows a tab, with its filter when one is given. */
   const setTab = (t: string, extra?: Record<string, string>) => setParams(() => new URLSearchParams({ tab: t, ...extra }), { replace: true })
   const [period, setPeriod] = useState<UsagePeriod>("today")
   const [assign, setAssign] = useState(false)
@@ -59,13 +66,14 @@ export function AgentDetailPage() {
   const title = desk && ticker ? `${ticker} desk` : who.name
   useCrumbs([{ label: "Agents", to: PATH.agents }, { label: title }])
 
-  const usageQ = useUsage(agent, period)
-  const tools = useToolCalls(agent)
-  const calls = sourced(tools.data) ?? []
-  const failures = calls.filter((c) => c.status === "error").length
-  const usage = usageQ.data && usageQ.data.source !== "unavailable" ? usageQ.data.data.find((u) => u.agent === agent) ?? usageQ.data.data[0] ?? null : null
+  const usageQ = useRead("usage", { agent, from: periodStart(period) })
+  const tools = useRead("tool_calls", { agent, limit: 100 }, { every: 30 })
+  const calls = tools.data ?? []
+  const failures = calls.filter((c) => !c.success).length
+  const usage = usageQ.data?.[0] ?? null
   const budget = m?.budget != null ? m.budget * DAYS[period] : null
 
+  /** Opens the Assistant with a message to this agent started. */
   const message = () => { bridge.seedComposer(`@${agent} `); ui.setAssistantOpen(true) }
 
   return (
@@ -93,7 +101,7 @@ export function AgentDetailPage() {
         {[
           ["Cost today", m?.usage ? fmtMoney(m.usage.cost) : "—", m?.budget ? `of ${fmtMoney(m.budget)} daily budget` : undefined, !!(m?.usage && m.budget && m.usage.cost > m.budget)],
           ["Tokens today", m?.usage ? `${fmtVolume(m.usage.tokens_in)} in · ${fmtVolume(m.usage.tokens_out)} out` : "—", undefined, false],
-          ["Tool calls", sourced(tools.data) ? String(calls.length) : "—", failures ? `${failures} failed` : readFailed(tools) ? "Not available" : sourced(tools.data) ? "None failed" : undefined, failures > 0],
+          ["Tool calls", tools.data ? String(calls.length) : "—", failures ? `${failures} failed` : readFailed(tools) ? "Not available" : tools.data ? "None failed" : undefined, failures > 0],
           ["Last activity", m?.lastActivity ? fmtAge(parseTs(m.lastActivity)) : "—", undefined, false],
         ].map(([k, v, d, warn]) => (
           <Card key={String(k)} size="sm"><CardHeader><CardDescription>{k}</CardDescription><CardTitle className="text-base font-semibold tabular-nums">{loading ? <Skeleton className="h-5 w-16" /> : v}</CardTitle>{d && (k === "Tool calls" && failures ? <button type="button" className="justify-self-start text-xs text-warning hover:underline" onClick={() => setTab("tools", { filter: "errors" })}>{d}</button> : <span className={cn("text-xs", warn ? "text-warning" : "text-muted-foreground")}>{d}</span>)}</CardHeader></Card>
@@ -128,10 +136,11 @@ export function AgentDetailPage() {
   )
 }
 
+/** The tasks of the agent and the proposals that concern it. */
 function Activity({ agent, ticker, pm }: { agent: string; ticker: string | null; pm: boolean }) {
-  const cycles = useCycles(ticker)
-  const proposals = useProposals(pm ? { status: "pending" } : ticker ? { ticker } : {})
-  const props = okData(proposals.data) ?? []
+  const cycles = useRead("cycles", { ticker: ticker ?? undefined }, { enabled: !!ticker })
+  const proposals = useRead("proposals", pm ? { status: "pending" } : ticker ? { ticker } : {})
+  const props = proposals.data ?? []
   const mine = pm ? props : props.filter((p) => p.agent === agent || p.ticker === ticker)
   const recent = cycles.data ?? []
   return (
@@ -173,11 +182,11 @@ function Activity({ agent, ticker, pm }: { agent: string; ticker: string | null;
 
 /** Read-only history (AD5): writing goes through the Assistant, so there is no second chat. */
 function Conversations({ agent, mobile, onMessage }: { agent: string; mobile: boolean; onMessage: () => void }) {
-  const topicsQ = useChatTopics(agent)
-  const topics = sourced(topicsQ.data) ?? []
+  const topicsQ = useRead("chat_topics", { agent })
+  const topics = topicsQ.data ?? []
   const [sel, setSel] = useState<string | null>(null)
   const topic = sel ?? topics[0]?.topic ?? null
-  const chat = useChat(agent, topic)
+  const chat = useRead("chat", { agent, topic: topic ?? undefined, limit: 500 }, { enabled: !!topic })
   const messages = useMemo(() => (chat.data ?? []).map((x) => ({ id: String(x.id), actor: x.author, text: x.text, time: fmtWhen(x.ts) })), [chat.data])
   if (topicsQ.isPending) return <Skeleton className="h-48" />
   if (readFailed(topicsQ)) return <NotLoaded what="The conversations" query={topicsQ} className="border py-8" />
@@ -187,11 +196,10 @@ function Conversations({ agent, mobile, onMessage }: { agent: string; mobile: bo
       <div className="flex flex-col gap-1">
         {topics.map((t) => (
           <button key={t.topic} type="button" onClick={() => setSel(t.topic)} className={cn("flex flex-col rounded-lg px-3 py-2 text-left hover:bg-muted", t.topic === topic && "bg-muted")}>
-            <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{t.topic === "cockpit" ? "With you" : t.title}</span><span className="text-xs text-muted-foreground tabular-nums">{t.message_count}</span></span>
+            <span className="flex items-center justify-between gap-2"><span className="truncate text-sm font-medium">{topicTitle(t.topic)}</span><span className="text-xs text-muted-foreground tabular-nums">{t.message_count}</span></span>
             {t.last_message && <span className="truncate text-xs text-muted-foreground">{t.last_message.text}</span>}
           </button>
         ))}
-        {topicsQ.data?.source === "derived" && <p className="px-3 pt-2 text-xs text-muted-foreground">List rebuilt from recent cycles and the watchlist.</p>}
       </div>
       <div className="flex min-w-0 flex-col gap-4 rounded-xl border p-4">
         {chat.isPending ? <Skeleton className="h-40" /> : readFailed(chat) ? <NotLoaded what="The messages" query={chat} /> : messages.length === 0 ? <p className="text-sm text-muted-foreground">No messages in this conversation.</p> : <ChatThread messages={messages} />}
@@ -201,10 +209,11 @@ function Conversations({ agent, mobile, onMessage }: { agent: string; mobile: bo
   )
 }
 
-function ToolCalls({ loading, calls, errorsOnly, onFilter }: { loading: boolean; calls: { id: number; tool: string; status: "running" | "ok" | "error"; ts: string; duration_ms: number | null; params: unknown; result: unknown; error: string | null; compacted: { params: boolean; result: boolean } }[]; errorsOnly: boolean; onFilter: (errors: boolean) => void }) {
+/** The tool calls of the agent, all of them or only the failed ones. */
+function ToolCalls({ loading, calls, errorsOnly, onFilter }: { loading: boolean; calls: ReadAnswer<"tool_calls">; errorsOnly: boolean; onFilter: (errors: boolean) => void }) {
   if (loading) return <Skeleton className="h-48" />
-  const shown = errorsOnly ? calls.filter((c) => c.status === "error") : calls
-  const errors = calls.filter((c) => c.status === "error").length
+  const shown = errorsOnly ? calls.filter((c) => !c.success) : calls
+  const errors = calls.filter((c) => !c.success).length
   return (
     <div className="flex flex-col gap-3">
       <ToggleGroup value={[errorsOnly ? "errors" : "all"]} onValueChange={(v) => v[0] && onFilter(v[0] === "errors")} variant="outline" size="sm" className="self-start">
@@ -214,7 +223,7 @@ function ToolCalls({ loading, calls, errorsOnly, onFilter }: { loading: boolean;
       {shown.length === 0 ? <p className="text-sm text-muted-foreground">{errorsOnly ? "No failed calls." : "No tool calls yet."}</p> : (
         <div className="flex flex-col gap-1">
           {shown.map((c) => (
-            <ToolCallRow key={c.id} call={{ id: String(c.id), tool: c.tool, summary: c.error ?? summarize(c.params), status: c.status, duration: c.duration_ms != null ? `${c.duration_ms} ms` : undefined, time: fmtWhen(c.ts), input: c.compacted.params ? "Compacted by retention" : c.params ?? undefined, output: c.compacted.result ? "Compacted by retention" : c.result ?? undefined }} />
+            <ToolCallRow key={c.id} call={{ id: String(c.id), tool: c.tool, summary: c.error ?? summarize(c.params), status: c.success ? "ok" : "error", duration: c.duration_ms != null ? `${c.duration_ms} ms` : undefined, time: fmtWhen(c.ts), input: c.compacted ? "Compacted by retention" : c.params ?? undefined, output: c.compacted ? "Compacted by retention" : c.result ?? undefined }} />
           ))}
         </div>
       )}

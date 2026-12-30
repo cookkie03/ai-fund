@@ -1,7 +1,6 @@
+/** The Assistant page: the list of conversations and the open one. */
 import { useMemo, useState } from "react"
-import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { ArchiveIcon, ArchiveRestoreIcon, ChevronLeftIcon, MoreHorizontalIcon, PencilIcon, SearchIcon, SquarePenIcon } from "lucide-react"
-import { toast } from "sonner"
 import { Button } from "@/ds/ui/button"
 import { Surface } from "@/ds/blocks/capital-dialogs"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/ds/ui/dropdown-menu"
@@ -13,21 +12,21 @@ import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { Panels } from "@/ds/blocks/panels"
 import { ToneBadge } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { readFailed } from "@/app/data/read"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { AssistantView } from "@/app/assistant/assistant-view"
 import { turnOfConversation } from "@/app/assistant/turn"
 import { useBridge } from "@/features/bridge/state"
-import { useConversations } from "@/features/bridge/hooks"
-import type { ConversationSummary } from "@/features/bridge/types"
+import type { ReadAnswer } from "@/lib/runtime/client"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
-import { CommandRefused } from "@/lib/runtime/hooks"
 import { fmtDay, parseTs } from "@/lib/format"
 import { cn } from "cn"
 
 type Filter = "all" | "confirm" | "archived"
+type ConversationSummary = ReadAnswer<"bridge_conversations">[number]
 
+/** The day heading of a conversation: Today, Yesterday or the date. */
 function dayOf(ts: string): string {
   const ms = parseTs(ts)
   if (ms === null) return "Earlier"
@@ -36,22 +35,8 @@ function dayOf(ts: string): string {
   return diff === 0 ? "Today" : diff === 1 ? "Yesterday" : fmtDay(ts)
 }
 
+/** The hour and minute of a time, or nothing when it cannot be read. */
 const timeOf = (ts: string) => { const ms = parseTs(ts); return ms === null ? "" : new Date(ms).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) }
-
-function useConversationCommand(name: "bridge_rename_conversation" | "bridge_archive_conversation") {
-  const { client } = useRuntime()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: async (payload: Record<string, unknown>) => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res = await client.command(name, payload as any)
-      if (!res.ok) throw new CommandRefused(res.reasons)
-      return res
-    },
-    onError: (e) => toast.error("The Runtime refused the command", { description: e instanceof CommandRefused ? e.reasons.join(" · ") : String(e) }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ["bridge"] }),
-  })
-}
 
 /** The Assistant page (DECISIONS §14 A10): conversations on the left, the same Assistant full width with a centred column. */
 export function AssistantPage() {
@@ -59,6 +44,7 @@ export function AssistantPage() {
   const mobile = useIsMobile()
   const { currentId, select } = useBridge()
   const [showList, setShowList] = useState(true)
+  /** Shows a conversation (null: a new one) and, on a phone, leaves the list. */
   const open = (id: number | null) => { select(id); setShowList(false) }
 
   if (mobile) {
@@ -81,16 +67,17 @@ export function AssistantPage() {
   )
 }
 
+/** The conversations grouped by day, with search, filters and rename or archive. */
 function ConversationList({ onOpen, currentId }: { onOpen: (id: number | null) => void; currentId: number | null }) {
   const [q, setQ] = useState("")
   const [filter, setFilter] = useState<Filter>("all")
-  const list = useConversations({ q, archived: filter === "archived" })
+  const list = useRead("bridge_conversations", { limit: 100, q: q || undefined, archived: filter === "archived" }, { every: 30, keep: true })
   const { live } = useBridge()
   const { connection } = useRuntime()
   const [renaming, setRenaming] = useState<ConversationSummary | null>(null)
-  const archive = useConversationCommand("bridge_archive_conversation")
+  const archive = useCommand("bridge_archive_conversation")
 
-  const rows = list.data?.state === "ok" ? list.data.data : []
+  const rows = list.data ?? []
   const shown = filter === "confirm" ? rows.filter((c) => c.pending_actions > 0) : rows
   const groups = useMemo(() => shown.reduce<Record<string, ConversationSummary[]>>((acc, c) => { (acc[dayOf(c.updated_ts)] ??= []).push(c); return acc }, {}), [shown])
   const toConfirm = rows.filter((c) => c.pending_actions > 0).length
@@ -152,11 +139,13 @@ function ConversationList({ onOpen, currentId }: { onOpen: (id: number | null) =
   )
 }
 
+/** The dialog that gives a conversation a new title. */
 function RenameDialog({ conversation, onClose }: { conversation: ConversationSummary | null; onClose: () => void }) {
-  const rename = useConversationCommand("bridge_rename_conversation")
+  const rename = useCommand("bridge_rename_conversation")
   const [title, setTitle] = useState("")
   const [prev, setPrev] = useState<number | null>(null)
   if (conversation && conversation.id !== prev) { setPrev(conversation.id); setTitle(conversation.title) }
+  /** Sends the new title when it changed, then closes. */
   const save = () => {
     const t = title.trim()
     if (conversation && t && t !== conversation.title) rename.mutate({ conversation_id: conversation.id, title: t })

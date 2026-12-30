@@ -1,19 +1,21 @@
+/** The bell with the messages of the inbox. */
 import { Link } from "react-router-dom"
 import { NotificationsPopover, type NotificationItem, type NotificationSeverity } from "@/ds/blocks/notifications"
-import { useInbox, useCommand } from "@/lib/runtime/hooks"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtWhen } from "@/lib/format"
-import { readFailed } from "@/app/data/read"
+import { readFailed } from "@/app/data/not-loaded"
 import { PATH, settingsPath } from "@/app/routes"
 
-const SEVERITY: Record<string, NotificationSeverity> = { risk: "critical", halt: "critical", approval: "review", alert: "review", agent_error: "review" }
-const WHERE: Record<string, string> = { risk: "Risk gate", approval: "Decisions", alert: "Alert", info: "Fund" }
+/** How urgent each kind of inbox message is; the others are information. */
+const SEVERITY: Record<string, NotificationSeverity> = { halt: "critical", backup_error: "critical", error: "review", warning: "review", order_rejected: "review", alert: "review" }
+const WHERE: Record<string, string> = { halt: "Trading", error: "Agents", backup_error: "Backups", order_rejected: "Orders", order_executed: "Orders", risk_limits_updated: "Risk limits", alert: "Alert" }
 
-/** The bell, wired to the Runtime inbox. */
+/** The bell, wired to the inbox. */
 export function Notifications({ size }: { size?: "icon-sm" | "icon" }) {
-  const inbox = useInbox()
+  const inbox = useRead("inbox")
   const { connection } = useRuntime()
-  const markRead = useCommand("mark_inbox_read", { invalidate: [["inbox"]] })
+  const markRead = useCommand("mark_inbox_read")
   const items: NotificationItem[] = (inbox.data ?? []).map((i) => ({
     id: String(i.id),
     severity: SEVERITY[i.kind] ?? "info",
@@ -21,7 +23,6 @@ export function Notifications({ size }: { size?: "icon-sm" | "icon" }) {
     where: WHERE[i.kind],
     time: fmtWhen(i.ts),
     unread: !i.read,
-    actions: i.kind === "approval" || i.kind === "risk" ? [{ label: "Open in Decisions", link: <Link to={PATH.decisions} /> }] : undefined,
   }))
   return (
     <NotificationsPopover

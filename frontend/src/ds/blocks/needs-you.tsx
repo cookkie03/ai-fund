@@ -33,6 +33,7 @@ export type NeedItem = {
   onOpen?: () => void
 }
 
+/** One button of a row; a reason to be disabled shows as a tooltip. */
 function ActionButton({ a }: { a: NeedAction }) {
   const btn = (
     <Button size="sm" variant={a.destructive ? "destructive" : a.primary ? "default" : "outline"} disabled={!!a.disabled} onClick={a.onClick} nativeButton={!a.link} render={a.link}>
@@ -70,6 +71,7 @@ export function NeedsYouList({
   bare?: boolean
 }) {
   const [tab, setTab] = React.useState<string>("all")
+  /** How many items a tab holds; "—" when nothing was found but part of the list is missing. */
   const count = (g: string) => items.filter((i) => g === "all" || i.group === g).length || (missing ? "—" : 0)
   const LABEL: Record<string, string> = { all: "All", approve: "To approve", pm: "Waiting for PM", confirm: "To confirm", alerts: "Alerts" }
   const shown = items.filter((i) => tab === "all" || i.group === tab)

@@ -1,17 +1,22 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+/** The state of the Assistant shared by every page: the open conversation, messages on their way and the page context. */
+import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { matchPath, useLocation } from "react-router-dom";
 import { tickerOf } from "@/lib/authors";
 import { resolveActor } from "@/ds/identity/agent-avatar";
-import { RuntimeError } from "@/lib/runtime/client";
-import { CommandRefused } from "@/lib/runtime/hooks";
+import { CommandRefused, errorText, RuntimeError, type ReadAnswer } from "@/lib/runtime/client";
+import { useCommand, useRead } from "@/lib/runtime/hooks";
 import { useRuntime } from "@/lib/runtime/provider";
-import { useConversation, useConversations } from "./hooks";
-import type { BridgeContext, LiveTurn } from "./types";
 
 const CURRENT_KEY = "cockpit.bridge.conversation";
 
-/** A message Luca sent that the conversation read does not show yet. */
+/** The page the user is on when writing: lets the Assistant read "this" without asking. */
+export type BridgeContext = NonNullable<ReadAnswer<"bridge_conversation">["messages"][number]["context"]>;
+
+/** Live turn state from `bridge.status` events, per conversation. */
+export type LiveTurn = { status: "thinking" | "tool" | "idle"; tool: string | null; at: number };
+
+/** A message the user sent that the conversation read does not show yet. */
 export type PendingSend = { key: string; conversationId: number | null; text: string; context: BridgeContext | null; failed: string[] | null };
 
 type SendOpts = { conversationId?: number | null; context?: BridgeContext | null };
@@ -20,14 +25,9 @@ type BridgeState = {
   /** null = a new conversation not created yet. */
   currentId: number | null;
   select: (id: number | null) => void;
-  /** `unavailable` while the Runtime has no Bridge reads: the panel falls back to `say`. */
-  availability: "loading" | "ready" | "unavailable" | "error";
-  endpoint: string | null;
-  /** The page's context, attached to every message sent from the side Bridge. */
+  /** The page's context, attached to every message sent from the side panel. */
   pageContext: BridgeContext | null;
   contextLabel: (c: BridgeContext | null) => string | null;
-  /** Pages with a selection (Portfolio's position) declare it here. */
-  setPageRef: (ref: { type: string; id: string; ticker?: string | null } | null) => void;
   live: Record<number, LiveTurn>;
   pending: PendingSend[];
   sending: boolean;
@@ -41,6 +41,7 @@ type BridgeState = {
 
 const Ctx = createContext<BridgeState | null>(null);
 
+/** The conversation that was open the last time, if the browser remembers one. */
 function loadCurrent(): number | null {
   try {
     const raw = localStorage.getItem(CURRENT_KEY);
@@ -53,18 +54,19 @@ function loadCurrent(): number | null {
 
 const PAGE_LABEL: Record<string, string> = { markets: "Markets", instrument: "Instrument", portfolio: "Portfolio", decisions: "Decisions", agents: "Agents", news: "News", settings: "Settings", home: "Home", assistant: "Assistant" };
 
+/** A page context in words, for example "Agents · Risk Analyst"; null when there is nothing to say. */
 function contextLabel(c: BridgeContext | null): string | null {
   if (!c) return null;
   const page = PAGE_LABEL[c.page] ?? c.page;
   if (c.ref?.type === "agent") return `${page} · ${resolveActor(c.ref.id).name}`;
-  if (c.ref?.type === "position") return `${page} · position ${c.ref.id}`;
   if (c.ref?.type === "briefing_item") return c.ticker ? `Briefing · ${c.ticker}` : "Briefing";
   if (c.ref && c.ref.type !== "ticker") return `${page} · ${c.ref.type} ${c.ref.id}`;
   if (c.ticker) return `${page} · ${c.ticker}`;
   return c.page === "assistant" ? null : page;
 }
 
-function useRouteContext(declared: { type: string; id: string; ticker?: string | null } | null): BridgeContext | null {
+/** What the current address says the user is looking at; null on the Assistant page itself. */
+function useRouteContext(): BridgeContext | null {
   const { pathname, search } = useLocation();
   return useMemo(() => {
     if (pathname.startsWith("/assistant")) return null;
@@ -77,29 +79,26 @@ function useRouteContext(declared: { type: string; id: string; ticker?: string |
       const t = tk.params.symbol.toUpperCase();
       return { page: "instrument", ticker: t, ref: { type: "ticker", id: t } };
     }
-    if (pathname.startsWith("/portfolio") || pathname.startsWith("/decisions")) {
-      const page = pathname.startsWith("/portfolio") ? "portfolio" : "decisions";
-      return { page, ticker: declared?.ticker ?? null, ref: declared ? { type: declared.type, id: declared.id } : null };
-    }
     const ag = matchPath("/agents/:agent", pathname);
     if (ag?.params.agent) return { page: "agents", ticker: tickerOf(ag.params.agent), ref: { type: "agent", id: ag.params.agent } };
-    if (pathname === "/") return { page: "home", ticker: null, ref: null };
     return { page: pathname.split("/")[1] || "home", ticker: null, ref: null };
-  }, [pathname, search, declared]);
+  }, [pathname, search]);
 }
 
+/** Holds the Assistant's state for the whole app, so it survives a change of page. */
 export function BridgeProvider({ children }: { children: ReactNode }) {
-  const { client, onEvent } = useRuntime();
-  const qc = useQueryClient();
+  const { onEvent } = useRuntime();
+  const queries = useQueryClient();
   const [currentId, setCurrentId] = useState<number | null>(loadCurrent);
-  const [declared, setDeclared] = useState<{ type: string; id: string; ticker?: string | null } | null>(null);
   const [live, setLive] = useState<Record<number, LiveTurn>>({});
   const [pending, setPending] = useState<PendingSend[]>([]);
   const [seed, setSeed] = useState<BridgeState["seed"]>(null);
-  const pageContext = useRouteContext(declared);
-  const list = useConversations();
-  const current = useConversation(currentId);
+  const pageContext = useRouteContext();
+  const list = useRead("bridge_conversations", { limit: 100, archived: false }, { every: 30 });
+  const current = useRead("bridge_conversation", { id: currentId ?? undefined, limit: 100 }, { every: 30, enabled: currentId !== null });
+  const gone = current.error instanceof RuntimeError && current.error.status === 404;
 
+  /** Opens a conversation (null: a new one) and remembers it in this browser. */
   const select = useCallback((id: number | null) => {
     setCurrentId(id);
     try {
@@ -112,9 +111,9 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
 
   // A remembered conversation that no longer exists (other account, deleted DB) falls back to the latest.
   useEffect(() => {
-    if (current.data?.state !== "missing" || list.data?.state !== "ok") return;
-    select(list.data.data.find((c) => c.id !== currentId)?.id ?? null);
-  }, [current.data, list.data, currentId, select]);
+    if (!gone || !list.data) return;
+    select(list.data.find((c) => c.id !== currentId)?.id ?? null);
+  }, [gone, list.data, currentId, select]);
 
   // bridge.status: "thinking" → "tool" (with the tool's name) → "idle", per conversation.
   useEffect(
@@ -130,65 +129,48 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
     [onEvent],
   );
 
-  const say = useMutation({
-    mutationFn: async (p: PendingSend) => {
-      const res = await client.command("bridge_say", { conversation_id: p.conversationId, text: p.text, context: p.context });
-      if (!res.ok) throw new CommandRefused(res.reasons);
-      const id = Number((res.data as Record<string, unknown>).conversation_id);
-      return Number.isFinite(id) ? id : null;
-    },
-  });
+  const say = useCommand("bridge_say", { toastError: false });
+  const { mutateAsync } = say;
 
+  /** Sends one message, showing it as pending until the conversation has it, or as failed with the reason. */
   const run = useCallback(
     async (p: PendingSend): Promise<number | null> => {
       setPending((list) => [...list.filter((x) => x.key !== p.key), { ...p, failed: null }]);
       try {
-        const id = await say.mutateAsync(p);
-        if (id !== null && p.conversationId === null) {
+        const { conversation_id: id } = await mutateAsync({ conversation_id: p.conversationId, text: p.text, context: p.context });
+        if (p.conversationId === null) {
           setPending((list) => list.map((x) => (x.key === p.key ? { ...x, conversationId: id } : x)));
           select(id);
         }
-        await Promise.all([qc.invalidateQueries({ queryKey: ["bridge", "conversation"] }), qc.invalidateQueries({ queryKey: ["bridge", "conversations"] })]);
+        // Wait for the conversation to show the message before dropping the pending copy.
+        await queries.invalidateQueries({ queryKey: ["bridge_conversation"] });
         setPending((list) => list.filter((x) => x.key !== p.key));
         return id;
-      } catch (err) {
-        const reasons =
-          err instanceof CommandRefused
-            ? err.reasons.length
-              ? err.reasons
-              : ["No reason given"]
-            : err instanceof RuntimeError && err.unreachable
-              ? ["Runtime unreachable: the message was not sent."]
-              : err instanceof RuntimeError && err.status === 404
-                ? ["The Runtime does not expose bridge_say yet."]
-                : [err instanceof Error ? err.message : String(err)];
+      } catch (error) {
+        const reasons = error instanceof CommandRefused && error.reasons.length ? error.reasons : [errorText(error)];
         setPending((list) => list.map((x) => (x.key === p.key ? { ...x, failed: reasons } : x)));
         return null;
       }
     },
-    [say, qc, select],
+    [mutateAsync, queries, select],
   );
 
+  /** Sends a new message to the open conversation, or to the one in `opts`. */
   const send = useCallback(
     (text: string, opts: SendOpts = {}) =>
-      run({ key: crypto.randomUUID(), conversationId: opts.conversationId === undefined ? currentId : opts.conversationId, text, context: opts.context === undefined ? null : opts.context, failed: null }),
+      run({ key: crypto.randomUUID(), conversationId: opts.conversationId === undefined ? currentId : opts.conversationId, text, context: opts.context ?? null, failed: null }),
     [run, currentId],
   );
 
   const pendingRef = useRef(pending);
   pendingRef.current = pending;
 
-  const value = useMemo<BridgeState>(() => {
-    const d = list.data;
-    const availability: BridgeState["availability"] = list.isPending ? "loading" : list.isError ? "error" : d?.state === "unavailable" ? "unavailable" : "ready";
-    return {
+  const value = useMemo<BridgeState>(
+    () => ({
       currentId,
       select,
-      availability,
-      endpoint: d?.state === "unavailable" ? d.endpoint : null,
       pageContext,
       contextLabel,
-      setPageRef: setDeclared,
       live,
       pending,
       sending: say.isPending,
@@ -200,12 +182,14 @@ export function BridgeProvider({ children }: { children: ReactNode }) {
       discard: (key) => setPending((list) => list.filter((x) => x.key !== key)),
       seed,
       seedComposer: (text) => setSeed({ text, nonce: Date.now() }),
-    };
-  }, [list.data, list.isPending, list.isError, currentId, select, pageContext, live, pending, say.isPending, send, run, seed]);
+    }),
+    [currentId, select, pageContext, live, pending, say.isPending, send, run, seed],
+  );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+/** The Assistant's shared state; only inside `BridgeProvider`. */
 export function useBridge(): BridgeState {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error("useBridge outside BridgeProvider");

@@ -13,36 +13,32 @@ import { Skeleton } from "@/ds/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ds/ui/tabs"
 import { Textarea } from "@/ds/ui/textarea"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/ds/ui/tooltip"
 import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { AgentAvatar, resolveActor } from "@/ds/identity/agent-avatar"
 import { Delta } from "@/ds/identity/delta"
 import { ToneBadge } from "@/ds/identity/status-badge"
-import { DecideDialog } from "@/ds/blocks/proposals"
 import { Mosaic } from "@/ds/blocks/mosaic"
 import { Timeline, type TimelineEvent } from "@/ds/blocks/timeline"
 import { money } from "@/ds/blocks/stat-card"
-import { useDossier, useDossierHistory, useProposals } from "@/features/dossier/hooks"
-import { usePositions } from "@/features/portfolio/hooks"
-import { useTimeline } from "@/features/timeline/hooks"
 import { timelineView } from "@/app/timeline/events"
-import { useAnnotations, useBars, useCommand, useCycles, useOrders, useWatchlist } from "@/lib/runtime/hooks"
+import { RuntimeError, type ReadAnswer } from "@/lib/runtime/client"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { useBridge } from "@/features/bridge/state"
 import { orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtDay, fmtPrice, fmtQty, fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed, sourced } from "@/app/data/read"
-import { ExitsFlow, OrderFlow, SellFlow, useCapitalOff } from "@/app/data/capital"
-import { toDsProposal } from "@/app/data/needs-you"
+import { MissingReads, NotLoaded, readFailed } from "@/app/data/not-loaded"
+import { ExitsFlow, OrderFlow, SellFlow } from "@/app/data/capital"
+import { DecideProposal } from "@/app/data/decide-proposal"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { AnalysisMapCard } from "@/app/analysis/analysis-map"
 import { useUi } from "@/app/ui-state"
-import { PATH } from "@/app/routes"
+import { PATH, settingsPath } from "@/app/routes"
 
 const SPECIALISTS = ["technical_analyst", "fundamental_analyst", "sentiment_analyst", "market_analyst", "risk_analyst"]
+/** A share of 1 as a percentage, or "—". */
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? "—" : `${(f * 100).toFixed(d)}%`)
 
 /** Instrument — everything we know and decide about one instrument, updated in real time (DECISIONS §12). */
@@ -52,16 +48,17 @@ export function InstrumentPage() {
   const { connection } = useRuntime()
   const ui = useUi()
   const bridge = useBridge()
-  const dossierQ = useDossier(symbol)
-  const historyQ = useDossierHistory(symbol)
-  const positions = usePositions()
-  const proposals = useProposals({ ticker: symbol, status: "pending" })
-  const cycles = useCycles(symbol)
-  const orders = useOrders()
-  const watchlist = useWatchlist()
-  const timelineQ = useTimeline({ ticker: symbol })
-  const bars = useBars(symbol, "1d", 5)
-  const drawings = useAnnotations(symbol)
+  const dossierQ = useRead("dossier", { ticker: symbol })
+  const historyQ = useRead("dossier_history", { ticker: symbol, limit: 30 }, { every: 120 })
+  const positions = useRead("positions", {}, { every: 30 })
+  const proposals = useRead("proposals", { ticker: symbol, status: "pending" }, { every: 30 })
+  const cycles = useRead("cycles", { ticker: symbol, limit: 10 })
+  const orders = useRead("orders", { ticker: symbol, limit: 200 }, { every: 30 })
+  const watchlist = useRead("watchlist")
+  const timelineQ = useRead("timeline", { ticker: symbol })
+  const bars = useRead("bars", { ticker: symbol, timeframe: "1d", limit: 5 })
+  const drawings = useRead("annotations", { ticker: symbol, include_struck: true })
+  const allocation = useRead("allocation")
   const [tab, setTab] = useState("overview")
   const [sell, setSell] = useState(false)
   const [exits, setExits] = useState(false)
@@ -71,48 +68,53 @@ export function InstrumentPage() {
   const [levels, setLevels] = useState<ChartLevel[]>([])
   const [hidden, toggleHidden] = useHiddenAuthors()
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
-  const capitalOff = useCapitalOff()
 
-  const reads = { "investment state": dossierQ, "its versions": historyQ, position: positions, proposals, analyses: cycles, orders, "tasks and alerts": timelineQ, drawings }
-  const d = okData(dossierQ.data)
-  const pos = (sourced(positions.data) ?? []).find((p) => p.ticker === symbol) ?? null
+  // "Dossier not found" means no agent has written one yet, not that the read failed.
+  const noDossier = dossierQ.error instanceof RuntimeError && dossierQ.error.status === 404
+  const dossierFailed = readFailed(dossierQ) && !noDossier
+  const reads = { ...(noDossier ? {} : { "investment state": dossierQ }), "its versions": historyQ, position: positions, proposals, analyses: cycles, orders, "tasks and alerts": timelineQ, drawings }
+  const d = dossierQ.data
+  const pos = positions.data?.find((p) => p.ticker === symbol) ?? null
   // Say only what was read: an unread position is not "not in portfolio", and the watchlist is checked.
   const onWatchlist = watchlist.data?.some((w) => w.ticker === symbol)
-  const notHeld = positions.isPending ? "Loading…" : !sourced(positions.data) ? "Position not available" : onWatchlist ? "Not in portfolio · on the watchlist" : "Not in portfolio"
-  const proposal = (okData(proposals.data) ?? [])[0] ?? null
+  const notHeld = positions.isPending ? "Loading…" : !positions.data ? "Position not available" : onWatchlist ? "Not in portfolio · on the watchlist" : "Not in portfolio"
+  const proposal = proposals.data?.[0] ?? null
+  const sectorExposure = allocation.data?.by_sector.find((row) => row.sector === pos?.sector)?.weight
   const running = (cycles.data ?? []).find((c) => !c.closed_ts) ?? null
   const b = bars.data ?? []
   const last = b.at(-1)?.close ?? d?.identity.current_price ?? pos?.current_price ?? null
   const prev = b.length > 1 ? b[b.length - 2].close : null
   const dayPct = last !== null && prev ? ((last - prev) / prev) * 100 : null
+  /** Opens the Assistant with the start of a question. */
   const ask = (text: string) => { bridge.seedComposer(text); ui.setAssistantOpen(true) }
   const desks = d?.desks ?? []
+  /** The current sections written by one specialist. */
   const byAgent = (a: string) => desks.filter((f) => f.agent === a && f.status !== "superseded")
 
-  const stored = useMemo(() => {
-    const read = sourced(timelineQ.data)
-    return read ? timelineView(read, Date.now()) : null
-  }, [timelineQ.data])
+  const stored = useMemo(() => (timelineQ.data ? timelineView(timelineQ.data, Date.now()) : null), [timelineQ.data])
   const timeline = useMemo<TimelineEvent[]>(() => {
     const out: TimelineEvent[] = []
     for (const x of d?.decisions ?? []) out.push({ id: `d${x.ts}${x.actor}`, ts: parseTs(x.ts) ?? 0, kind: "decision", title: `${resolveActor(x.actor).name} · ${x.action}`, detail: x.reason ?? undefined, actor: x.actor })
     for (const x of d?.lessons ?? []) out.push({ id: `l${x.ts}`, ts: parseTs(x.ts) ?? 0, kind: "lesson", title: "Lesson", detail: x.text })
-    for (const v of historyQ.data && okData(historyQ.data) ? okData(historyQ.data)! : []) out.push({ id: `v${v.version}`, ts: parseTs(v.ts) ?? 0, kind: "version", title: `Investment state v${v.version}`, detail: v.sections_changed.length ? `Changed: ${v.sections_changed.join(", ")}` : undefined, actor: v.author })
+    for (const v of historyQ.data ?? []) out.push({ id: `v${v.version}`, ts: parseTs(v.ts) ?? 0, kind: "version", title: `Investment state v${v.version}`, detail: v.sections_changed.length ? `Changed: ${v.sections_changed.join(", ")}` : undefined, actor: v.author })
     for (const c of cycles.data ?? []) out.push({ id: `c${c.id}`, ts: parseTs(c.opened_ts) ?? 0, kind: "analysis", title: `Analysis #${c.id}`, detail: c.outcome ?? (c.closed_ts ? "Closed" : "Running"), status: c.closed_ts ? undefined : { label: "Running", tone: "success" } })
-    for (const o of (orders.data ?? []).filter((o) => o.ticker === symbol)) {
+    for (const o of orders.data ?? []) {
       const f = orderFigures(o)
       out.push({ id: `o${o.id}`, ts: parseTs(o.created_ts) ?? 0, kind: "order", highlight: true, title: `${o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} ${fmtQty(f.qty)} @ ${f.entry !== null ? `$${fmtPrice(f.entry)}` : "market"}`, detail: `Order #${o.id}`, status: { label: STATUS_LABEL[o.status] ?? o.status, tone: o.status === "filled" ? "success" : "outline" } })
     }
     // Orders, analyses and decisions come from their own reads above; the timeline adds the queue, the alerts and the calendar.
     out.push(...(stored?.events ?? []).filter((e) => e.kind === "task" || e.kind === "alert" || e.kind === "market" || e.kind === "lesson"))
-    for (const c of d?.thesis?.catalysts ?? []) if (c.date) out.push({ id: `cat${c.text}`, ts: parseTs(c.date) ?? 0, kind: "market", title: c.text })
+    // The agents write catalysts freely: only those with a date and a text can go on the timeline.
+    for (const c of d?.thesis?.catalysts ?? []) {
+      if (typeof c.date === "string" && typeof c.text === "string") out.push({ id: `cat${c.text}`, ts: parseTs(c.date) ?? 0, kind: "market", title: c.text })
+    }
     return out
-  }, [d, historyQ.data, cycles.data, orders.data, stored, symbol])
+  }, [d, historyQ.data, cycles.data, orders.data, stored])
 
   const tiles = [
     ...(running ? [{ id: "run", span: 2 as const, node: (
       <Card size="sm"><CardHeader><CardTitle className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-success ds-breathe" />Running now</CardTitle><CardDescription>One analysis at a time · alerts that fire meanwhile reach it as messages</CardDescription></CardHeader>
-        <CardContent className="text-sm">Analysis #{running.id} · since {fmtWhen(running.opened_ts)}{running.messages.length ? ` · ${running.messages.length} messages` : ""}</CardContent></Card>) }] : []),
+        <CardContent className="text-sm">Analysis #{running.id} · since {fmtWhen(running.opened_ts)}</CardContent></Card>) }] : []),
     { id: "state", node: (
       <Card size="sm"><CardHeader><CardTitle>Investment state</CardTitle><CardDescription>{d ? `v${d.version}${d.updated_ts ? ` · ${fmtWhen(d.updated_ts)}` : ""}${d.updated_by ? ` · ${resolveActor(d.updated_by).name}` : ""}${d.stale_count ? ` · ${d.stale_count} stale` : ""}` : "No investment state yet"}</CardDescription></CardHeader>
         <CardContent>{d?.thesis ? <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4"><div><dt className="text-xs text-muted-foreground">Direction</dt><dd className="font-medium capitalize">{d.thesis.direction}</dd></div><div><dt className="text-xs text-muted-foreground">Conviction</dt><dd className="font-medium tabular-nums">{d.thesis.conviction?.toFixed(2) ?? "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Horizon</dt><dd className="font-medium">{d.thesis.time_horizon ?? "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Next check</dt><dd className="font-medium">{fmtDay(d.thesis.next_check_date)}</dd></div></dl> : <p className="text-sm text-muted-foreground">The agents write it at their first analysis.</p>}</CardContent></Card>) },
@@ -123,9 +125,10 @@ export function InstrumentPage() {
       <Card size="sm"><CardHeader><CardTitle>Thesis</CardTitle><CardDescription>Why we {pos ? "hold" : "watch"} it</CardDescription></CardHeader>
         <CardContent className="flex flex-col gap-1.5 text-sm">{d.thesis.pro.map((x) => <span key={x}><span className="text-success">+</span> {x}</span>)}{d.thesis.contro.map((x) => <span key={x}><span className="text-destructive">−</span> {x}</span>)}</CardContent></Card>) }] : []),
     ...(d?.proposal || proposal ? [{ id: "prop", node: (
-      <Card size="sm"><CardHeader><CardTitle>Proposal & risk gate</CardTitle><CardDescription>{proposal ? `${proposal.direction ?? "Proposal"}${proposal.sizing_fraction != null ? ` ${pct(proposal.sizing_fraction)}` : ""} · ${proposal.status}` : d?.proposal?.status}</CardDescription>{d?.risk && <CardAction><ToneBadge tone={d.risk.guardrails.every((g) => g.ok) ? "success" : "destructive"}>{d.risk.verdict}</ToneBadge></CardAction>}</CardHeader>
+      <Card size="sm"><CardHeader><CardTitle>Proposal & risk gate</CardTitle><CardDescription>{proposal ? `${proposal.direction ?? "Proposal"}${proposal.sizing_fraction != null ? ` ${pct(proposal.sizing_fraction)}` : ""} · ${proposal.status}` : d?.proposal?.status}</CardDescription>{d?.risk && <CardAction><ToneBadge tone={riskTone(d.risk)}>{d.risk.verdict}</ToneBadge></CardAction>}</CardHeader>
         <CardContent className="flex flex-col gap-3 text-sm">
           {d?.proposal && <dl className="grid grid-cols-4 gap-2 tabular-nums"><div><dt className="text-xs text-muted-foreground">Entry</dt><dd>{d.proposal.entry_price != null ? `$${fmtPrice(d.proposal.entry_price)}` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Stop</dt><dd>{d.proposal.stop_price != null ? `$${fmtPrice(d.proposal.stop_price)}` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">Target</dt><dd>{d.proposal.target_price != null ? `$${fmtPrice(d.proposal.target_price)}` : "—"}</dd></div><div><dt className="text-xs text-muted-foreground">R:R</dt><dd>{d.proposal.risk_reward?.toFixed(2) ?? "—"}</dd></div></dl>}
+          {d?.risk && d.risk.guardrails.length === 0 && <p className="text-xs text-muted-foreground">No single rule checks were recorded.</p>}
           {d?.risk && <div className="flex flex-wrap gap-1">{d.risk.guardrails.map((g) => <ToneBadge key={g.rule} tone={g.ok ? "outline" : "destructive"}>{g.rule}{g.detail ? ` ${g.detail}` : ""}</ToneBadge>)}</div>}
         </CardContent></Card>) }] : []),
     { id: "spec", node: (
@@ -136,10 +139,10 @@ export function InstrumentPage() {
         <CardContent className="flex flex-col gap-2 text-sm">{timeline.filter((e) => e.planned ?? e.ts > Date.now()).sort((x, y) => x.ts - y.ts).slice(0, 4).map((e) => <span key={e.id} className="flex gap-2"><span className="w-16 text-muted-foreground tabular-nums">{fmtDay(new Date(e.ts).toISOString())}</span>{e.title}</span>)}{!timeline.some((e) => e.planned ?? e.ts > Date.now()) && <span className="text-muted-foreground">{timelineQ.isPending ? "Loading…" : readFailed(timelineQ) ? "The schedule could not be loaded." : "Nothing scheduled."}</span>}<Button variant="ghost" size="xs" className="self-start" onClick={() => setTab("timeline")}>Full timeline</Button></CardContent></Card>) },
     { id: "fit", node: (
       <Card size="sm"><CardHeader><CardTitle>Portfolio fit</CardTitle><CardDescription>How it sits in the fund</CardDescription></CardHeader>
-        <CardContent className="grid grid-cols-3 gap-3 text-sm"><div><span className="text-xs text-muted-foreground">Weight</span><div className="font-medium tabular-nums">{pct(pos?.weight ?? d?.portfolio.position_weight)}</div></div><div><span className="text-xs text-muted-foreground">Sector</span><div className="font-medium">{pos?.sector ?? d?.identity.sector ?? "—"}</div></div><div><span className="text-xs text-muted-foreground">Sector exposure</span><div className="font-medium tabular-nums">{pct(d?.portfolio.sector_exposure)}</div></div></CardContent></Card>) },
+        <CardContent className="grid grid-cols-3 gap-3 text-sm"><div><span className="text-xs text-muted-foreground">Weight</span><div className="font-medium tabular-nums">{pct(pos?.weight ?? d?.portfolio.position_weight)}</div></div><div><span className="text-xs text-muted-foreground">Sector</span><div className="font-medium">{d?.identity.sector ?? pos?.sector ?? "—"}</div></div><div><span className="text-xs text-muted-foreground">Sector exposure</span><div className="font-medium tabular-nums">{pct(sectorExposure)}</div></div></CardContent></Card>) },
     { id: "facts", node: (
       <Card size="sm"><CardHeader><CardTitle>Key facts</CardTitle></CardHeader>
-        <CardContent><dl className="grid grid-cols-2 gap-2 text-sm">{([["Sector", d?.identity.sector], ["Industry", d?.identity.industry], ["Market cap", d?.identity.market_cap != null ? `$${(d.identity.market_cap / 1e9).toFixed(0)}B` : null], ["Currency", d?.identity.currency]] as [string, string | null | undefined][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd>{v}</dd></div>)}</dl></CardContent></Card>) },
+        <CardContent><dl className="grid grid-cols-2 gap-2 text-sm">{Object.entries({ Sector: d?.identity.sector, Industry: d?.identity.industry }).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd>{v}</dd></div>)}</dl></CardContent></Card>) },
   ]
 
   return (
@@ -159,9 +162,9 @@ export function InstrumentPage() {
           <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
             <TabsList><TabsTrigger value="overview">Overview</TabsTrigger><TabsTrigger value="analysis">Analysis</TabsTrigger><TabsTrigger value="chart">Chart</TabsTrigger><TabsTrigger value="timeline">Timeline</TabsTrigger></TabsList>
             <TabsContent value="overview" className="mt-4">
-              {dossierQ.isPending ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div> : readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Mosaic tiles={tiles} storageKey="aifund.instrument.overview" />}
+              {dossierQ.isPending ? <div className="grid gap-4 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-36" />)}</div> : dossierFailed ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Mosaic tiles={tiles} storageKey="aifund.instrument.overview" />}
             </TabsContent>
-            <TabsContent value="analysis" className="mt-4 flex flex-col gap-4">{readFailed(dossierQ) ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} />}<AnalysisMapCard symbol={symbol} /></TabsContent>
+            <TabsContent value="analysis" className="mt-4 flex flex-col gap-4">{dossierFailed ? <NotLoaded what="The investment state" query={dossierQ} className="border py-8" /> : <Analysis symbol={symbol} desks={desks} thesis={d?.thesis ?? null} notes={d?.notes ?? []} />}<AnalysisMapCard symbol={symbol} /></TabsContent>
             <TabsContent value="chart" className="mt-4 flex flex-col gap-4">
               <MarketChart symbol={symbol} height={460} hiddenAuthors={hidden} focus={focus} onLevels={(l) => setLevels(l)} />
               <Card>
@@ -202,12 +205,12 @@ export function InstrumentPage() {
           {proposal && (
             <Card size="sm">
               <CardHeader><CardTitle>Proposal</CardTitle><CardDescription>{proposal.direction ?? "Proposal"}{proposal.sizing_fraction != null ? ` ${pct(proposal.sizing_fraction)}` : ""} · waiting for the PM</CardDescription></CardHeader>
-              <CardFooter className="grid grid-cols-2 gap-2"><Button variant="ghost" size="sm" onClick={() => ask(`About the ${symbol} proposal #${proposal.id}: `)}>Ask</Button><Button variant="outline" size="sm" disabled={!!capitalOff && !connection.reachable} onClick={() => setDeciding(true)}>Decide for PM</Button></CardFooter>
+              <CardFooter className="grid grid-cols-2 gap-2"><Button variant="ghost" size="sm" onClick={() => ask(`About the ${symbol} proposal #${proposal.id}: `)}>Ask</Button><Button variant="outline" size="sm" disabled={!connection.reachable} onClick={() => setDeciding(true)}>Decide for PM</Button></CardFooter>
             </Card>
           )}
           <Card size="sm" className="py-2">
             <CardContent className="flex flex-col px-2">
-              <Tooltip><TooltipTrigger render={<span />}><Item size="sm" className="opacity-60"><BellIcon className="size-4" /><ItemContent><ItemTitle>Manage alerts</ItemTitle></ItemContent></Item></TooltipTrigger><TooltipContent>Alert rules need the Runtime (not exposed yet)</TooltipContent></Tooltip>
+              <Item size="sm" render={<Link to={settingsPath("alerts")} />} className="hover:bg-muted"><BellIcon className="size-4" /><ItemContent><ItemTitle>Manage alerts</ItemTitle></ItemContent></Item>
               <Item size="sm" render={<button type="button" onClick={() => setReminder(true)} disabled={!connection.reachable} />} className="text-left hover:bg-muted"><ClockIcon className="size-4" /><ItemContent><ItemTitle>Add reminder</ItemTitle></ItemContent></Item>
               <Item size="sm" render={<button type="button" onClick={() => ask(`@ticker:${symbol} `)} />} className="text-left hover:bg-muted"><MessageSquareIcon className="size-4" /><ItemContent><ItemTitle>Agent chat</ItemTitle><ItemDescription>Writes to the {symbol} agent through the Assistant</ItemDescription></ItemContent></Item>
             </CardContent>
@@ -218,30 +221,24 @@ export function InstrumentPage() {
 
       <SellFlow position={pos ? { symbol, qty: pos.qty, price: pos.current_price, stop: pos.stop_price, target: pos.target_price } : null} open={sell} onOpenChange={setSell} />
       <ExitsFlow position={pos ? { symbol, qty: pos.qty, price: pos.current_price, stop: pos.stop_price, target: pos.target_price } : null} open={exits} onOpenChange={setExits} />
-      <OrderFlow symbol={symbol} price={last} bracket={d?.proposal ? { stop: d.proposal.stop_price, target: d.proposal.target_price } : undefined} open={order} onOpenChange={setOrder} />
+      <OrderFlow symbol={symbol} price={last} bracket={d?.proposal ? { stop: d.proposal.stop_price ?? null, target: d.proposal.target_price ?? null } : undefined} open={order} onOpenChange={setOrder} />
       {proposal && <DecideProposal open={deciding} onOpenChange={setDeciding} proposal={proposal} />}
       <ReminderDialog open={reminder} onOpenChange={setReminder} symbol={symbol} />
     </div>
   )
 }
 
-function DecideProposal({ open, onOpenChange, proposal }: { open: boolean; onOpenChange: (o: boolean) => void; proposal: Parameters<typeof toDsProposal>[0] }) {
-  const { health } = useRuntime()
-  const decide = useCommand("decide_proposal", { success: "Decision sent to the Portfolio Manager", invalidate: [["proposals"], ["dossier"]] })
-  return (
-    <DecideDialog p={toDsProposal(proposal)} open={open} onOpenChange={onOpenChange} halted={!!health?.halted}
-      onSubmit={({ action, reason, size, until }) => {
-        const map = { accept: "accept", postpone: "defer", reject: "reject", ask: "ask" } as const
-        const frac = size ? Number(String(size).replace(/[^0-9.]/g, "")) / 100 : NaN
-        decide.mutate({ proposal_id: proposal.id, action: map[action], reason, confirm: true, ...(action === "accept" && Number.isFinite(frac) && frac > 0 ? { sizing_fraction: frac } : {}), ...(action === "postpone" && until ? { next_check_date: until.toISOString().slice(0, 10) } : {}) }, { onSuccess: () => onOpenChange(false) })
-      }} />
-  )
+/** The colour of the risk verdict; with no single checks recorded it never claims that all passed. */
+function riskTone(risk: NonNullable<ReadAnswer<"dossier">["risk"]>) {
+  if (risk.verdict === "declined" || risk.guardrails.some((g) => !g.ok)) return "destructive"
+  return risk.guardrails.length ? "success" : "outline"
 }
 
+/** Puts a task in the queue of the ticker agent, now or at a chosen time. */
 function ReminderDialog({ open, onOpenChange, symbol }: { open: boolean; onOpenChange: (o: boolean) => void; symbol: string }) {
   const [reason, setReason] = useState("")
   const [when, setWhen] = useState("")
-  const enqueue = useCommand("enqueue_task", { success: "Reminder added to the agent's queue", invalidate: [["cycles"]] })
+  const enqueue = useCommand("enqueue_task", { success: "Reminder added to the agent's queue" })
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
@@ -254,11 +251,13 @@ function ReminderDialog({ open, onOpenChange, symbol }: { open: boolean; onOpenC
   )
 }
 
-function Analysis({ symbol, desks, thesis, notes }: { symbol: string; desks: { agent: string; section: string; text: string; ts: string; status: string }[]; thesis: { direction: string; conviction: number | null; pro: string[]; contro: string[]; author: string; ts: string } | null; notes: { id: number | string; author: string; text: string; ts: string }[] }) {
+/** What each specialist, the Portfolio Manager and you wrote about the instrument. */
+function Analysis({ symbol, desks, thesis, notes }: { symbol: string } & Pick<ReadAnswer<"dossier">, "desks" | "thesis" | "notes">) {
   const [who, setWho] = useState("synthesis")
   const [note, setNote] = useState("")
-  const add = useCommand("add_dossier_note", { success: "Note added: the agents read it at the next analysis", invalidate: [["dossier"]] })
+  const add = useCommand("add_dossier_note", { success: "Note added: the agents read it at the next analysis" })
   const agents = ["synthesis", ...SPECIALISTS, "you"]
+  /** The short name of a tab. */
   const label = (a: string) => (a === "synthesis" ? "Synthesis" : a === "you" ? "Your notes" : resolveActor(a).name.replace(" Analyst", "").replace(" Manager", ""))
   const facts = desks.filter((f) => f.agent === who)
   return (

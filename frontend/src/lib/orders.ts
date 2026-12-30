@@ -1,21 +1,17 @@
 import { toNum } from "./format";
-import type { Order } from "./runtime/types";
+import type { ReadAnswer } from "./runtime/client";
 
-/**
- * The Runtime's OrderDTO reads qty/limit_price/stop_loss from keys the draft does not use
- * (the draft stores quantity/entry/stop): read the draft first, the DTO fields as fallback.
- */
+export type Order = ReadAnswer<"orders">[number];
+
+/** The figures of an order: the read already has the prices; risk, size in dollars and R:R come from its draft. */
 export function orderFigures(o: Order) {
-  const d = o.draft_json ?? {};
-  const qty = toNum(d.quantity) ?? (o.qty || null);
-  const entry = toNum(d.entry) ?? o.limit_price;
-  const stop = toNum(d.stop) ?? o.stop_loss;
-  const tp = toNum(d.take_profit) ?? o.take_profit;
+  const { limit_price: entry, stop_loss: stop, take_profit: tp, draft_json: draft } = o;
+  const qty = o.qty || null;
   const rr =
-    toNum(d.risk_reward) ??
+    toNum(draft.risk_reward) ??
     (entry !== null && stop !== null && tp !== null && entry !== stop ? Math.abs(tp - entry) / Math.abs(entry - stop) : null);
-  const risk = toNum(d.risk_amount) ?? (entry !== null && stop !== null && qty !== null ? Math.abs(entry - stop) * qty : null);
-  const notional = toNum(d.notional) ?? (entry !== null && qty !== null ? entry * qty : null);
+  const risk = toNum(draft.risk_amount) ?? (entry !== null && stop !== null && qty !== null ? Math.abs(entry - stop) * qty : null);
+  const notional = toNum(draft.notional) ?? (entry !== null && qty !== null ? entry * qty : null);
   return { qty, entry, stop, tp, rr, risk, notional };
 }
 
@@ -23,6 +19,7 @@ export type OrderBucket = "pending" | "open" | "done";
 
 const OPEN = new Set(["submitted", "open", "queued", "accepted", "new", "partially_filled", "deferred", "pending_new"]);
 
+/** Where an order stands: waiting for approval, still alive, or over. */
 export function orderBucket(o: Order): OrderBucket {
   if (o.approval_status === "pending" && o.status === "pending") return "pending";
   if (OPEN.has(o.status) || o.status === "pending") return "open";
@@ -44,15 +41,4 @@ export const STATUS_LABEL: Record<string, string> = {
   canceled: "Cancelled",
   rejected: "Rejected",
   expired: "Expired",
-};
-
-/** Risk Gate limits (PRODUCT.md): shown wherever an order can be approved. */
-export const RISK_LIMITS = {
-  minRR: 1.5,
-  tradeRiskPct: 1,
-  positionPct: 10,
-  sectorPct: 30,
-  maxPositions: 30,
-  cashReservePct: 5,
-  earningsEmbargoDays: 0,
 };

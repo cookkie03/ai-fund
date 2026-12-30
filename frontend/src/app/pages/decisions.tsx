@@ -12,19 +12,17 @@ import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { AgentAvatar, resolveActor } from "@/ds/identity/agent-avatar"
 import { ToneBadge, type Tone } from "@/ds/identity/status-badge"
 import { NeedsYouList } from "@/ds/blocks/needs-you"
-import { useOrders } from "@/lib/runtime/hooks"
+import { useRead } from "@/lib/runtime/hooks"
 import { orderBucket, orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtDay, fmtPrice, fmtQty, fmtWhen, parseTs } from "@/lib/format"
-import { useProposals } from "@/features/dossier/hooks"
-import { useBridgeActions } from "@/features/bridge/hooks"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { useNeedsYou } from "@/app/data/needs-you"
-import { MissingReads } from "@/app/data/not-loaded"
-import { okData, readFailed } from "@/app/data/read"
+import { MissingReads, readFailed } from "@/app/data/not-loaded"
 import { actionTitle } from "@/app/assistant/describe"
 import { instrumentPath } from "@/app/routes"
 
+/** One decision already taken, as the history lists it. */
 type HistoryRow = {
   id: string
   ts: number
@@ -43,9 +41,9 @@ export function DecisionsPage() {
   useCrumbs([{ label: "Decisions" }])
   const [params, setParams] = useSearchParams()
   const needs = useNeedsYou()
-  const orders = useOrders()
-  const proposals = useProposals()
-  const actions = useBridgeActions()
+  const orders = useRead("orders", { limit: 200 }, { every: 30 })
+  const proposals = useRead("proposals", { limit: 100 }, { every: 30 })
+  const actions = useRead("bridge_actions", {}, { every: 30 })
   const historyReads = { orders, proposals, "Assistant actions": actions }
   const historyQueries = Object.values(historyReads)
   const [q, setQ] = useState(params.get("instrument") ?? "")
@@ -62,16 +60,16 @@ export function DecisionsPage() {
       const done = orderBucket(o) === "done"
       out.push({
         id: `o${o.id}`,
-        ts: parseTs(o.updated_ts ?? o.created_ts) ?? 0,
+        ts: parseTs(o.created_ts) ?? 0,
         actor: "luca",
         what: o.approval_status === "approved" ? "Approved" : "Rejected",
         instrument: o.ticker,
-        reason: o.rejection_reason ?? `${o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} ${fmtQty(f.qty)} ${o.ticker}`,
+        reason: `${o.side.toLowerCase() === "sell" ? "Sell" : "Buy"} ${fmtQty(f.qty)} ${o.ticker}`,
         outcome: o.approval_status === "rejected" ? { label: "Not sent", tone: "muted" } : o.status === "filled" ? { label: "Filled", tone: "success" } : done ? { label: STATUS_LABEL[o.status] ?? o.status, tone: "muted" } : { label: "Working", tone: "outline" },
         detail: [["Order", `#${o.id}`], ["Quantity", fmtQty(f.qty)], ["Entry", f.entry !== null ? `$${fmtPrice(f.entry)}` : "—"], ["Stop", f.stop !== null ? `$${fmtPrice(f.stop)}` : "—"], ["Target", f.tp !== null ? `$${fmtPrice(f.tp)}` : "—"], ["Status", STATUS_LABEL[o.status] ?? o.status]],
       })
     }
-    for (const p of okData(proposals.data) ?? []) {
+    for (const p of proposals.data ?? []) {
       if (p.status === "pending" || !p.decided_ts) continue
       const what = ({ accepted: "Accepted", rejected: "Rejected", deferred: "Postponed", asked: "Asked" } as const)[p.status as "accepted"] ?? "Accepted"
       out.push({
@@ -85,7 +83,7 @@ export function DecisionsPage() {
         detail: [["Proposal", `#${p.id}`], ["Proposed by", resolveActor(p.agent).name], ["Proposed because", p.reason ?? "—"], ["Direction", p.direction ?? "—"], ["Conviction", p.conviction?.toFixed(2) ?? "—"], ["Size", p.sizing_fraction != null ? `${(p.sizing_fraction * 100).toFixed(1)}%` : "—"], ["R:R", p.risk_reward?.toFixed(1) ?? "—"]],
       })
     }
-    for (const a of okData(actions.data) ?? []) {
+    for (const a of actions.data ?? []) {
       if (a.status === "pending" || !a.decided_ts) continue
       out.push({
         id: `a${a.id}`,
@@ -140,7 +138,7 @@ export function DecisionsPage() {
               </div>
               <MissingReads reads={historyReads} />
               {shown.length === 0 && historyQueries.some((query) => query.isPending) ? <Skeleton className="h-40" /> : shown.length === 0 && historyQueries.some(readFailed) ? null : shown.length === 0 ? (
-                <Empty className="py-10"><EmptyHeader><EmptyTitle>No decisions yet</EmptyTitle><EmptyDescription>Approvals, rejections and the PM's decisions appear here with their outcome. A full decision register needs the Runtime (not exposed yet): this history is rebuilt from orders, proposals and Assistant actions.</EmptyDescription></EmptyHeader></Empty>
+                <Empty className="py-10"><EmptyHeader><EmptyTitle>No decisions yet</EmptyTitle><EmptyDescription>Approvals, rejections and the PM's decisions appear here with their outcome. This history is built from orders, proposals and Assistant actions.</EmptyDescription></EmptyHeader></Empty>
               ) : Object.entries(byDay).map(([day, rows]) => (
                 <div key={day} className="flex flex-col">
                   <span className="pb-1 text-xs font-medium text-muted-foreground">{day}</span>
