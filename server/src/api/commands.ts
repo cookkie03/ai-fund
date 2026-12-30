@@ -1,21 +1,14 @@
 /** `POST /commands/{name}`: hands a typed command to the account's runtime. */
 import { Hono, type Context } from "hono";
 import { z } from "zod";
+import { BRIDGE_COMMAND_NAMES, COMMANDS } from "../runtime/commands/table.ts";
 import type { AccountRuntime } from "../runtime/types.ts";
 import { fail, invalidInput } from "./auth.ts";
 
 /** The account of a request; throws the 503 answer when it is not running. */
 export type Resolve = (c: Context) => AccountRuntime;
 
-export const COMMAND_NAMES = new Set([
-  "enqueue_task", "change_task", "say", "upsert_annotation", "strike_annotation", "add_dossier_note",
-  "add_watchlist", "decide_proposal", "review_trade", "remove_watchlist", "approve_order", "update_risk_limits",
-  "close_position", "modify_exit", "reject_order", "halt", "resume", "reconcile_broker", "refresh_data",
-  "mark_inbox_read", "ingest_alert", "update_settings", "restore_settings", "update_prompt", "restore_prompt",
-  "set_secret", "clear_secret", "test_connection", "backup_db", "forward_news", "add_news_source",
-  "set_news_source_enabled", "remove_news_source", "refresh_news", "bridge_say", "bridge_rename_conversation",
-  "bridge_archive_conversation", "bridge_stop", "bridge_action_decide", "mark_briefing_seen",
-]);
+const COMMAND_NAMES = new Set([...Object.keys(COMMANDS), ...BRIDGE_COMMAND_NAMES]);
 
 // These are signed: who did it and a key that makes a retry harmless are required.
 const SIGNED = new Set(["add_dossier_note", "decide_proposal"]);
