@@ -14,35 +14,7 @@ jobs:
   backend:
     name: Backend tests (offline)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
-        with:
-          version: '0.13.9'
-          python-version: '3.11'
-      # Pi runs the agents: its tests start the real process (agents/pi)
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: '22'
-      - run: npm ci --ignore-scripts
-        working-directory: agents/pi
-      - run: uv sync --locked
-      # Build OpenBB's extension package up front, as Dockerfile.engine does. Otherwise the
-      # first `import openbb` happens inside a request worker thread and its build step
-      # fails installing a SIGTERM handler outside the main thread.
-      - run: uv run --no-sync python -c "import openbb; openbb.build()"
-      - run: uv run --no-sync pytest -m 'not integration'
-
-  frontend:
-    name: Frontend build
-    runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -51,10 +23,36 @@ jobs:
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci --ignore-scripts
+        working-directory: server
+      - run: npm run typecheck
+        working-directory: server
+      - run: npm test
+        working-directory: server
+
+  # The pages take their types from the server: both folders are installed.
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci --ignore-scripts
+        working-directory: server
       - run: npm ci
+        working-directory: frontend
       - run: npm run build
+        working-directory: frontend
       - run: npm run build:demo
+        working-directory: frontend
 
   browser:
     name: Cockpit in the browser
@@ -64,21 +62,18 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
-        with:
-          version: '0.13.9'
-          python-version: '3.11'
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '26'
           cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - run: uv sync --locked
+          cache-dependency-path: '*/package-lock.json'
+      - run: npm ci --ignore-scripts
+        working-directory: server
       - run: npm ci
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
-      # Synthetic data only: no broker, no model, no key (scripts/e2e_cockpit_server.py).
+      # Synthetic data only: no broker, no model, no key (server/dev/host.ts).
       - run: npm run e2e
         working-directory: frontend
 
@@ -92,7 +87,7 @@ jobs:
           persist-credentials: false
       # The commands of docs/deployment.md on a clean machine, without keys.
       # A checkout may be readable by its owner only: the engine's own user must still read the code.
-      - run: chmod -R go-rwx runtime interface frontend agents ops
+      - run: chmod -R go-rwx server frontend ops
       - run: docker compose up -d --build --wait
       - run: curl -fsS http://127.0.0.1:3000/ | grep -q '<html'
       - name: The engine runs as a normal user

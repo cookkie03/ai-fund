@@ -1,8 +1,6 @@
 services:
   engine:
-    build:
-      context: .
-      dockerfile: Dockerfile.engine
+    build: .
     # Optional: a new installation needs no .env (docs/configuration.md).
     env_file:
       - path: .env
@@ -17,7 +15,7 @@ services:
     ports:
       - "127.0.0.1:${COCKPIT_PUBLIC_PORT:-3000}:8765"
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz')"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8765/healthz').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 3
