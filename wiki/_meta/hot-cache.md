@@ -12,7 +12,7 @@ tags:
 ## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
 
 - Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).
-- Già deciso: connettori, skill e MCP configurabili e assegnabili agli agenti; Quant al posto di Technical; fonte per ogni numero; `install.sh` con porta fissa 4318.
+- Già deciso: una pagina ciascuno per fonti dati, provider LLM, runtime, broker e skill, valide per tutto il sistema, con chiavi API; skill aggiornate solo con «Update»; Quant al posto di Technical; fonte per ogni numero; `install.sh` con porta fissa 4318.
 - Riferimento per l'esperienza d'uso: OpenBot (molte impostazioni chiare, controllo per agente, robustezza), voci U1–U20.
 - Il codice di OpenBot non si copia: licenza non commerciale. Il redesign viene per ultimo, in un'altra chat.
 

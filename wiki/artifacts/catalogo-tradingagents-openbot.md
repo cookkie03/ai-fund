@@ -7,7 +7,7 @@ tags:
   - architecture
   - roadmap
 created: 2026-12-30
-updated: 2026-12-30
+updated: 2026-12-31
 status: draft
 related:
   - "[[system/foundation/decision-log]]"
@@ -123,7 +123,7 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 |---|---|---|---|---|---|
 | T47 | Decisione registrata | Cinque livelli, orizzonte, motivazione | cinque livelli decisi il 2026-12-21 | — | aggiungere l'orizzonte |
 | T48 | Verifica contro l'indice | Dopo 5 sedute confronta con SPY e scrive una lezione | valutazione dei trade chiusi | ✅ con tempi a scelta | adatta: l'utente sceglie una o più scadenze e l'indice |
-| T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | tolto il 2026-05-26 | ✅ | adatta: vedi domanda 1 |
+| T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | il Risk Analyst sostiene già la tesi contraria, ma prima che la tesi esista | ✅ punto da scegliere | adatta: vedi domanda 1 |
 | T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ⬜ | no: triplica i costi e il Risk Gate decide comunque |
 | T51 | Prova sul passato *(v0.7.1)* | Valuta le decisioni su titoli e date passate | manca | ⬜ | dopo: il modello può già conoscere quel passato, quindi il risultato inganna |
 
@@ -143,31 +143,41 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 
 # Parte 2 — OpenBot: architettura, funzioni e stile
 
-## 2.1 Connettori (il punto centrale chiesto da Luca)
+## 2.1 Pagine dei componenti (✅ indicazione di Luca, 2026-12-31)
 
-Da OpenBot: un catalogo in cui **ogni connettore è un file descrittivo** (nome, descrizione, icona, esempi di domande, indirizzo, tipo di accesso). Il segreto non sta mai nel file: lo inserisce l'utente al collegamento. Il catalogo ha 269 voci, fra cui Alpha Vantage, TradingView, Kensho (S&P Global), CoinGecko, Interactive Brokers e SnapTrade.
+I «connettori» di OpenBot servono solo come esempio di esperienza d'uso. AI Fund non ha un catalogo di server MCP: ha **quattro tipi di componente**, più le skill. Ognuno ha la sua pagina, sul modello della pagina delle skill di OpenBot. È l'unico punto in cui si configurano, e la configurazione vale per tutto il sistema.
 
-| N. | Cosa | Come funziona da loro | AI Fund | Scelta | Consiglio |
-|---|---|---|---|---|---|
-| O1 | Pagina dei connettori | Catalogo, collega, scollega, prova | tabella delle fonti nel codice | ✅ | prendi |
-| O2 | Server MCP | Remoti o locali, consegnati a ogni agente all'avvio della sessione | manca (#30) | ✅ | prendi |
-| O3 | Accesso con chiave o con login nel browser | OAuth con rinnovo automatico | solo chiavi | ✅ | prendi |
-| O4 | Segreti cifrati e mascherati | Mai nei log né nei prompt | cifrati | ✅ | tenere, estendere ai connettori |
-| O5 | Chi può usare cosa | Tutti gli agenti o solo alcuni | manca | ✅ | adatta: un connettore nuovo parte da nessun agente |
-| O6 | Più account per lo stesso servizio | Una riga per account | conti Alpaca | ⬜ | dopo |
-| O7 | Regole legate a un servizio | Istruzioni che riceve solo chi usa quel connettore | manca | ⬜ | prendi: per esempio «prezzi in ritardo di 15 minuti» |
-| O8 | Avvio pigro dei server MCP | Il processo parte alla prima chiamata | manca | ⬜ | prendi: il PC è uno solo |
-| O9 | Catalogo aggiornato senza nuova versione | Il catalogo si scarica a parte | manca | ⬜ | dopo |
-
-**Proposta di definizione per AI Fund.** Tre tipi di componente, una sola pagina e le stesse azioni (attiva, configura, prova, assegna, aggiorna, rimuovi):
-
-| Tipo | Cos'è | Esempi |
+| Pagina | Cosa contiene | Chi la usa |
 |---|---|---|
-| Fonte dati | Alimenta il sistema e gli agenti con dati in forma nostra (ADR 0011) | SEC, Yahoo, FRED, Tauric API, Polymarket |
-| Server MCP | Strumenti di altri, usati solo dagli agenti | TradingView, Kensho, Alpha Vantage |
-| Skill | Istruzioni su come fare un lavoro | dcf-valuation, thesis-review |
+| Fonti dati | SEC, Yahoo, FRED, Nasdaq, Tauric API, Polymarket… Chiave, parametri, dati offerti (testi compresi), ordine di riserva | Il sistema e gli agenti |
+| Provider LLM | Indirizzo, chiave, modelli disponibili, consumi | Ogni agente sceglie un modello |
+| Runtime | Pi oggi; altri in seguito, sostituibili | Ogni agente sceglie un runtime |
+| Broker | Alpaca oggi; altri in seguito, sostituibili | Ogni conto sceglie una connessione |
+| Skill | Da GitHub, scritte dall'utente, create dal sistema | Assegnate agli agenti |
 
-Per ogni fonte dati si dichiara **tutto ciò che offre** (per SEC anche i testi, non solo i numeri), i parametri modificabili, i limiti d'uso e l'ordine di riserva. Le azioni sul broker restano fuori: **nessun connettore può inviare ordini**, passa tutto da bozza, Risk Gate e Order Flow. Vale anche per i server MCP dei broker, che offrono strumenti per gli ordini.
+**Accesso**: principalmente chiavi API, nessun login. I server MCP restano nella issue #30 e non hanno una pagina in questa fase.
+
+**Struttura comune delle pagine**, dai comportamenti visti in OpenBot:
+
+| N. | Elemento | Comportamento |
+|---|---|---|
+| O1 | Elenco con stato | Collegato, chiave mancante, errore, spento. Ricerca e filtri |
+| O2 | Scheda del componente | A cosa serve, cosa offre, limiti, chi lo sta usando |
+| O3 | Chiave API | Si incolla, si salva cifrata, poi si vedono solo le ultime quattro cifre |
+| O4 | Pulsante «Prova» | Una richiesta vera, con risultato leggibile, prima di salvare |
+| O5 | Acceso o spento | Se qualcuno lo usa, dice chi e cosa cambiare prima di spegnerlo |
+| O6 | Aggiungi personalizzato | Per i provider LLM compatibili basta indirizzo e chiave. Una fonte dati nuova richiede un nostro parser (ADR 0011) |
+| O7 | Avvertenze del componente | Istruzioni date solo a chi lo usa, per esempio «prezzi in ritardo» |
+| O8 | Errore con soluzione | Dagli altri punti del cockpit un link porta alla scheda da sistemare |
+| O9 | Ordine di riserva | Si trascinano le fonti o i modelli nell'ordine voluto |
+
+**Forma propria per ogni pagina.** La struttura è comune, il disegno no: Luca apprezza che in OpenBot ogni cosa abbia un posto e un aspetto che ne richiama la funzione. Le fonti mostrano quali dati coprono e quanto sono fresche; i provider mostrano modelli e consumi; i runtime mostrano gli agenti che ci girano; i broker mostrano conti e stato del collegamento.
+
+**Differenza rispetto a oggi**: nel ramo TypeScript chiavi delle fonti e provider LLM si impostano dentro ogni conto. Diventano comuni a tutto il sistema.
+
+**Conto e broker (da confermare)**: il conto è di AI Fund (storico, agenti, limiti) e punta a una connessione broker configurata nella sua pagina. Si può cambiare broker solo senza posizioni né ordini aperti, perché quelli restano sul broker vecchio.
+
+Nessun componente può scavalcare bozza, Risk Gate e Order Flow.
 
 ## 2.2 Skill
 
@@ -177,7 +187,7 @@ Per ogni fonte dati si dichiara **tutto ciò che offre** (per SEC anche i testi,
 | O11 | Importazione da GitHub | Si incolla un link, si vede l'anteprima, si installa la versione di un commit preciso | manca | ✅ | prendi |
 | O12 | Cartella di `npx skills` | Legge le skill installate con quel comando | manca | ✅ | adatta: importazione dal cockpit, stesso formato |
 | O13 | File di blocco con impronte | Si accorge se una skill installata è stata modificata | manca | ⬜ | prendi: serve agli aggiornamenti |
-| O14 | Aggiornamento da GitHub | Per le skill da GitHub non ho trovato un controllo automatico di nuove versioni; c'è per quelle del loro catalogo e locali | manca | ✅ | da costruire: vedi domanda 2 |
+| O14 | Aggiornamento da GitHub | Per le skill da GitHub non ho trovato un controllo automatico. `npx skills` ha `check` (novità e modifiche locali) e `update` (nuovo commit nel file di blocco) | manca | ✅ solo a mano | pulsante «Update» per skill e per tutte. Mai da solo. Se la skill è stata modificata, avvisa prima di sostituirla |
 | O15 | Versioni conservate | Ogni revisione resta, si può tornare indietro | manca | ⬜ | prendi |
 | O16 | «Aggiungi anche ai nuovi agenti» | Elenco di skill iniziali | manca | ⬜ | prendi |
 | O17 | Segnalazione dei problemi | Skill non valida, troppo grande, in conflitto | manca | ⬜ | prendi |
@@ -199,8 +209,10 @@ Come funziona da loro:
 | O20 | Memorie essenziali e cercabili | lezioni | prendi: poche sempre nel prompt, le altre si cercano |
 | O21 | Archivio al posto della cancellazione | manca | prendi |
 | O22 | L'utente vince sempre | da definire | prendi |
-| O23 | Suggerimento di skill | manca | prendi in modalità «chiedi prima» |
-| O24 | Correzione di una skill durante il lavoro | manca | no nei cicli di trading: cambierebbe le regole a metà decisione |
+| O23 | Creazione di skill | manca | ✅ in linea di massima automatica; vedi domanda 2 |
+| O24 | Modifica di una skill | manca | ✅ in linea di massima automatica, ma vale dal ciclo successivo, mai a metà decisione |
+
+**Protezioni di OpenBot in modalità automatica** (è quella predefinita): al massimo una skill per revisione; un secondo passaggio, senza strumenti, scrive il testo; modifica solo le skill locali, mai quelle scaricate; la nuova versione arriva solo all'agente che l'ha imparata; le versioni vecchie restano; nella chat compare «Created skill» o «Revised skill». Non c'è un pulsante per annullare: si chiede all'agente.
 
 Differenza da tenere presente: in OpenBot il segnale è la correzione dell'utente, nel trading è il risultato, che è **rumoroso**. Una perdita non dimostra che il metodo sia sbagliato. Una skill si cambia dopo più casi simili e non dopo uno, e la valutazione T48 fornisce le prove.
 
@@ -300,7 +312,7 @@ Luca, 2026-12-30: di OpenBot gli è piaciuta tutta l'esperienza, perché è ricc
 | U3 | Pagina di ogni agente | Nome, istruzioni, modello, riserve, permessi, memoria, skill, routine, notifiche in un posto solo | modello e prompt | prendi: è il cuore del «mettere le mani» |
 | U4 | Tre livelli invece di acceso o spento | Automatico, chiedi prima, spento | approvazione degli ordini | prendi per memorie, skill, aggiornamenti, ordini |
 | U5 | Il controllo giusto per il dato | Liste, interruttori, selettori, anteprime | le fonti si scrivono **a mano come testo** («sec, yfinance») | prendi: elenco da riordinare, con stato di ogni fonte |
-| U6 | «Prova» accanto alla configurazione | Notifica di prova, prova del server MCP | alcune verifiche dei conti | prendi per ogni connettore e modello |
+| U6 | «Prova» accanto alla configurazione | Notifica di prova, prova del server MCP | alcune verifiche dei conti | prendi per ogni componente |
 | U7 | Effetto immediato | Quasi tutto vale dal turno successivo | molte voci chiedono il riavvio del conto | prendi: il riavvio resta un'eccezione dichiarata |
 | U8 | Personalizzazione | Tema, caratteri, dimensioni, spaziatura, movimento, suoni, notifiche per tipo | tema chiaro e scuro | prendi le notifiche per tipo; il resto nel redesign |
 | U9 | Impostazioni avanzate separate | Le voci comuni prima, «Avanzate» in fondo | tutto allo stesso livello | prendi: tante opzioni, mai tutte insieme |
@@ -334,7 +346,7 @@ App mobile e orologio, voce, controllo del computer, browser integrato, WhatsApp
 # Ordine consigliato
 
 1. **Base**: T40 prove, T42 dati non istruzioni, T43 limiti, O49 registro.
-2. **Componenti**: O1–O5 connettori, O10–O15 skill, T1–T2 agenti.
+2. **Componenti**: O1–O9 pagine dei componenti, O10–O15 skill, T1–T2 agenti.
 3. **Contenuti**: T22–T28 calcoli, T29–T36 dati, T6–T21 skill. Una skill senza i suoi dati e calcoli non serve.
 4. **Decisione**: T48 verifiche, T49 dibattito, poi O19–O23 miglioramento automatico.
 5. **Prodotto**: O50–O52 installazione, O41 e O43 modelli e costi.
@@ -346,7 +358,54 @@ Tutto parte dopo la PR #181.
 
 # Domande aperte
 
-1. **Dibattito bull e bear: quando?** Fu tolto il 2026-05-26 su indicazione di Salvatore, perché ridondante. Consiglio: solo prima di un acquisto, un giro, con il PM come giudice e l'obbligo di citare le prove (T40).
-2. **Aggiornamento delle skill da GitHub: automatico o con conferma?** Una skill cambia il comportamento di agenti che muovono denaro. Consiglio: il controllo è automatico, l'installazione mostra le differenze e aspetta un clic.
-3. **Skill suggerite dal sistema: automatiche o con conferma?** Consiglio: con conferma. Le memorie invece automatiche, visibili e annullabili.
-4. **La definizione di connettore** (§2.1) corrisponde a ciò che Luca intende?
+## 1. Dove mettere il dibattito bull e bear
+
+Fu tolto il 2026-05-26 su indicazione di Salvatore, perché ridondante. Oggi il Risk Analyst sostiene già la tesi contraria, ma risponde **insieme agli altri analisti, prima che la tesi sia scritta**: critica un'idea generale, non la proposta vera.
+
+**A — Sulla tesi, solo per gli acquisti (consigliata).** Nessun agente nuovo: l'agente del ticker difende, il Risk Analyst attacca, il PM giudica.
+
+```mermaid
+flowchart LR
+  A[Analisti] --> T[Tesi: buy]
+  T --> B[Bear: Risk attacca]
+  B --> R[Bull: agente del ticker risponde]
+  R --> P[PM decide]
+  P --> G[Risk Gate]
+```
+
+**B — Due agenti dedicati, in ogni ciclo.** Come TradingAgents v0.7.1.
+
+```mermaid
+flowchart LR
+  A[Analisti] --> U[Bull]
+  A --> E[Bear]
+  U <--> E
+  U --> T[Agente del ticker giudica e scrive la tesi]
+  E --> T
+  T --> P[PM decide] --> G[Risk Gate]
+```
+
+**C — Su richiesta del PM.** Solo quando il PM ha dubbi.
+
+```mermaid
+flowchart LR
+  T[Proposta] --> P{PM ha dubbi?}
+  P -- no --> G[Decide, poi Risk Gate]
+  P -- sì --> D[Bull e bear] --> P
+```
+
+| | A | B | C |
+|---|---|---|---|
+| Quando | Ogni proposta di acquisto | Ogni ciclo, anche per «hold» | Quando lo chiede il PM |
+| Agenti nuovi | nessuno | due | nessuno |
+| Turni in più | circa 2 | almeno 2, più il giudizio | da 0 a 2 |
+| Punto forte | Critica la proposta vera | Punti di vista più netti | Costa poco |
+| Rischio | Il Risk Analyst ha due compiti | È ciò che Salvatore trovò ridondante | Il PM sicuro di sé non lo chiede mai |
+
+## 2. Skill create e modificate dal sistema
+
+Luca propende per l'automatico. Proposta: automatico, con le protezioni di OpenBot più tre: vale dal ciclo successivo, pulsante «Torna alla versione precedente», nessuna skill nata da un solo trade in perdita. Resta la scelta fra automatico, chiedi prima e spento.
+
+## 3. Conto e broker
+
+Va bene la regola in §2.1?

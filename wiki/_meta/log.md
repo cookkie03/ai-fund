@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-31] DECISIONE — Pagine dei componenti e aggiornamento delle skill
+
+- Risposte di Luca registrate nel catalogo: cinque pagine al posto dei connettori, «Update» a mano per le skill. Aggiunte tre proposte con diagrammi per il dibattito bull e bear.
+
 ## [2026-12-30] ANALISI — Catalogo TradingAgents + OpenBot
 
 - Lette le due repository e scritto [[artifacts/catalogo-tradingagents-openbot]]: 138 voci numerate, confronto con AI Fund, scelte già fatte da Luca, quattro domande aperte. Nessun codice.
