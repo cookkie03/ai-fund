@@ -9,7 +9,7 @@ tags:
 
 ## [2026-12-30] ANALISI — Catalogo TradingAgents + OpenBot
 
-- Lette le due repository e scritto [[artifacts/catalogo-tradingagents-openbot]]: 118 voci numerate, confronto con AI Fund, scelte già fatte da Luca, quattro domande aperte. Nessun codice.
+- Lette le due repository e scritto [[artifacts/catalogo-tradingagents-openbot]]: 138 voci numerate, confronto con AI Fund, scelte già fatte da Luca, quattro domande aperte. Nessun codice.
 
 ## [2026-12-30] CORREZIONE — Il Portfolio Manager accetta solo l'ordine che ha visto (#179)
 

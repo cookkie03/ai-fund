@@ -13,6 +13,7 @@ tags:
 
 - Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).
 - Già deciso: connettori, skill e MCP configurabili e assegnabili agli agenti; Quant al posto di Technical; fonte per ogni numero; `install.sh` con porta fissa 4318.
+- Riferimento per l'esperienza d'uso: OpenBot (molte impostazioni chiare, controllo per agente, robustezza), voci U1–U20.
 - Il codice di OpenBot non si copia: licenza non commerciale. Il redesign viene per ultimo, in un'altra chat.
 
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian

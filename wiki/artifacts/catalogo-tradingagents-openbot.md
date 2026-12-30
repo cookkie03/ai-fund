@@ -287,9 +287,47 @@ La porta 4318 è quella che risponde oggi dietro il servizio Tailscale `fund`. I
 
 Da prendere: il metodo dei token, la gerarchia per toni, un solo accento. Da non copiare: marchio, icone, codice dei componenti.
 
-## 2.11 Cosa lasciare in OpenBot
+## 2.11 Esperienza d'uso (✅ tutta voluta da Luca)
 
-App mobile e orologio, voce, controllo del computer, browser integrato, WhatsApp, Discord e Slack, CRM, email, tabelle, App Studio, giochi, crediti e pagamenti, squadre con ruoli. Non servono a un fondo gestito da una persona. Le notifiche restano in #31.
+Luca, 2026-12-30: di OpenBot gli è piaciuta tutta l'esperienza, perché è ricco di impostazioni, dà la sensazione di avere il controllo in mano ed è robusto. Tradotto in voci concrete:
+
+### Controllo: tante impostazioni, ma leggibili
+
+| N. | Cosa | In OpenBot | AI Fund | Consiglio |
+|---|---|---|---|---|
+| U1 | Ogni impostazione dice cosa cambia | Nome breve più una frase sull'effetto («quando è spento, l'agente si ferma dopo la risposta») | frasi spesso tecniche («k·ATR», «budget») | riscriverle tutte dal punto di vista dell'effetto |
+| U2 | Valore generale, eccezione per agente | «Gli agenti seguono questi valori, se non li cambi per un agente» | valori generali, pochi per agente | prendi, con «usa il valore generale» |
+| U3 | Pagina di ogni agente | Nome, istruzioni, modello, riserve, permessi, memoria, skill, routine, notifiche in un posto solo | modello e prompt | prendi: è il cuore del «mettere le mani» |
+| U4 | Tre livelli invece di acceso o spento | Automatico, chiedi prima, spento | approvazione degli ordini | prendi per memorie, skill, aggiornamenti, ordini |
+| U5 | Il controllo giusto per il dato | Liste, interruttori, selettori, anteprime | le fonti si scrivono **a mano come testo** («sec, yfinance») | prendi: elenco da riordinare, con stato di ogni fonte |
+| U6 | «Prova» accanto alla configurazione | Notifica di prova, prova del server MCP | alcune verifiche dei conti | prendi per ogni connettore e modello |
+| U7 | Effetto immediato | Quasi tutto vale dal turno successivo | molte voci chiedono il riavvio del conto | prendi: il riavvio resta un'eccezione dichiarata |
+| U8 | Personalizzazione | Tema, caratteri, dimensioni, spaziatura, movimento, suoni, notifiche per tipo | tema chiaro e scuro | prendi le notifiche per tipo; il resto nel redesign |
+| U9 | Impostazioni avanzate separate | Le voci comuni prima, «Avanzate» in fondo | tutto allo stesso livello | prendi: tante opzioni, mai tutte insieme |
+| U10 | Cerca e collega un'impostazione | Un link apre la voce giusta | manca | prendi: un errore porta alla voce che lo risolve |
+
+I limiti del Risk Gate restano modificabili, sempre con conferma, motivo e storico.
+
+### Robustezza: perché sembra che funzioni sempre
+
+| N. | Cosa | In OpenBot | AI Fund | Consiglio |
+|---|---|---|---|---|
+| U11 | Nulla va perso con un riavvio | Il DB è l'unica fonte; code e lavori riprendono | stessa regola | tenere e provarla con un riavvio a metà ciclo |
+| U12 | Un errore si vede e dice cosa fare | «Non ho potuto leggere i consumi», mai uno zero finto; pulsanti per riprovare | letture fallite dichiarate | aggiungere sempre l'azione successiva |
+| U13 | Si vede sempre cosa sta succedendo | Agente al lavoro, passo del piano, lavoro in sottofondo, coda | timeline e stato | prendi: stato vivo in ogni pagina |
+| U14 | Fermare, riprendere, riassegnare | Su ogni lavoro | Halt e modifica delle attività in coda | estendere ai cicli in corso |
+| U15 | Un guasto resta isolato | Un server MCP rotto dà un avviso, l'agente continua | riserva fra le fonti | prendi |
+| U16 | Due modifiche insieme non si cancellano | Se il file è cambiato nel frattempo, avvisa e tiene il testo dell'utente | da verificare | prendi per prompt e skill |
+| U17 | Modifiche recuperabili | Versioni di skill e flussi, archivio delle memorie | versioni dei prompt | estendere a skill, connettori e impostazioni |
+| U18 | Migrazioni provate sui dati veri | Prove di conservazione, errore e ripresa | migrazioni numerate | prendi |
+| U19 | Prove dell'intero percorso | Preferite ai test piccoli, sulle parti critiche: dati, denaro, accessi | prova del cockpit nel browser | prendi, partendo da ordine, riavvio e connettore |
+| U20 | Regole controllate da programmi | Struttura e interfaccia verificate a ogni modifica | test sugli standard | prendi |
+
+**Come leggerlo.** AI Fund ha già molte impostazioni: il divario è soprattutto nel modo in cui sono presentate e nel controllo per agente. La ricchezza va tenuta con una regola: ogni opzione ha un valore iniziale sensato, una frase chiara e un effetto reale. Un'opzione che nessuno può provare toglie robustezza invece di aggiungerla.
+
+## 2.12 Cosa lasciare in OpenBot
+
+App mobile e orologio, voce, controllo del computer, browser integrato, WhatsApp, Discord e Slack, CRM, email, tabelle, App Studio, giochi, crediti e pagamenti, squadre con ruoli. Non servono a un fondo gestito da una persona. Le notifiche restano in #31. L'apprezzamento di Luca per OpenBot riguarda l'esperienza, non questi prodotti a parte: se ne vuole qualcuno, lo dice.
 
 ---
 
@@ -301,6 +339,8 @@ App mobile e orologio, voce, controllo del computer, browser integrato, WhatsApp
 4. **Decisione**: T48 verifiche, T49 dibattito, poi O19–O23 miglioramento automatico.
 5. **Prodotto**: O50–O52 installazione, O41 e O43 modelli e costi.
 6. **Redesign**, in un'altra chat.
+
+Le voci U1–U20 non sono una fase: sono i requisiti con cui si costruisce ogni pagina e ogni funzione.
 
 Tutto parte dopo la PR #181.
 
