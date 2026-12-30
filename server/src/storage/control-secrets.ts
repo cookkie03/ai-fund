@@ -99,10 +99,11 @@ export function upsertLlmEndpoint(
   });
 }
 
-/** Removes an endpoint; another one becomes the default if it was. */
+/** Removes an endpoint and its key; another one becomes the default if it was. */
 export function deleteLlmEndpoint(store: ControlStore, accountId: string, name: string): void {
   store.db.transaction(() => {
     store.db.run("DELETE FROM llm_endpoints WHERE account_id = ? AND name = ?", accountId, name);
+    store.db.run("DELETE FROM account_secrets WHERE account_id = ? AND kind = 'llm' AND name = ?", accountId, name);
     ensureDefaultEndpoint(store, accountId);
     store.db.run(BUMP, accountId);
   });
