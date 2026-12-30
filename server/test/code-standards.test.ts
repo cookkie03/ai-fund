@@ -8,7 +8,11 @@ import { sourceFiles, undocumented } from "../scripts/undocumented.ts";
 const SERVER = join(import.meta.dirname, "..");
 
 test("every function has a comment that says what it does", () => {
-  const files = ["src", "test", "dev", "scripts"].flatMap((folder) => sourceFiles(join(SERVER, folder)));
+  const server = ["src", "test", "dev", "scripts"].flatMap((folder) => sourceFiles(join(SERVER, folder)));
+  // ds/ui holds the shadcn/ui components as their authors publish them.
+  const cockpit = ["src", "e2e"].flatMap((folder) => sourceFiles(join(SERVER, "../frontend", folder)))
+    .filter((file) => !file.includes("/src/ds/ui/"));
+  const files = [...server, ...cockpit];
   assert.ok(files.length > 100);
   assert.deepEqual(files.flatMap(undocumented), []);
 });

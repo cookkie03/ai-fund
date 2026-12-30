@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { errorText, logger } from "../../log.ts";
+import packageFile from "../../../package.json" with { type: "json" };
 import { listBackupRecords } from "../../storage/office/versions.ts";
 import { isHalted } from "../../execution/system-halt.ts";
 import type { ReadContext } from "../types.ts";
@@ -9,7 +10,7 @@ import { floatText } from "./float-text.ts";
 import { runningSettings } from "./settings.ts";
 
 const log = logger("runtime.reads.health");
-const RUNTIME_VERSION = "0.1.0";
+const RUNTIME_VERSION = packageFile.version;
 
 /** The one-line state the cockpit polls. */
 export function health(context: ReadContext & { accountLabel: string }) {

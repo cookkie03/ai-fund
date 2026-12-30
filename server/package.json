@@ -4,9 +4,10 @@
   "version": "0.3.0",
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
+    "dev": "node dev/dev.ts",
     "start": "node src/main.ts run",
     "calibrate-atr": "node scripts/calibrate-atr.ts",
     "typecheck": "tsc",
