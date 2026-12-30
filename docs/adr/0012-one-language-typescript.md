@@ -1,6 +1,6 @@
 # ADR 0012: the whole product is TypeScript, market data comes from direct adapters
 
-Status: decided by Luca on 2026-12-30 (issue #177). In progress on the branch `refactor/177-typescript`.
+Status: decided by Luca on 2026-12-30 (issue #177), implemented.
 
 ## Context
 
