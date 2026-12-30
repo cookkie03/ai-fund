@@ -20,7 +20,7 @@ The only library without a TypeScript version was OpenBB: we used about 15 of it
    has one adapter that returns our own contract. This keeps [ADR 0011](0011-one-contract-per-data-feature.md) and drops its rule
    "OpenBB stays the way to every vendor it covers". The next vendor is asked only when the previous one is unavailable.
 5. **Data folders stay valid.** Same tables, same migrations, same encryption: an existing installation opens as it is.
-6. **Removed**: Telegram bot, MCP server, benchmark and calibration scripts, log review, the `TRADING_AGENT_*` names.
+6. **Removed**: Telegram bot, MCP server, benchmark script, log review, the `TRADING_AGENT_*` names.
 
 This also replaces "our Python code" in [ADR 0002](0002-own-code-not-openalice-fork.md): the code is still our own, not a fork.
 
