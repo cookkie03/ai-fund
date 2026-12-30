@@ -9,15 +9,18 @@ const log = logger("execution.system-halt");
 /** Cancels the working orders at the broker and records the outcome; the order flow provides it. */
 export type CancelOrders = () => Promise<void>;
 
+/** The saved value and time of a system state key, or undefined. */
 function read(db: OfficeDb, key: string): { value: string; updated_ts: string } | undefined {
   createTable(db);
   return db.get("SELECT value, updated_ts FROM system_state WHERE key = ?", key);
 }
 
+/** Creates the system state table if it does not exist. */
 function createTable(db: OfficeDb): void {
   db.exec("CREATE TABLE IF NOT EXISTS system_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)");
 }
 
+/** Saves a system state value, replacing the old one. */
 function write(db: OfficeDb, key: string, value: string, ts: string): void {
   createTable(db);
   db.run(

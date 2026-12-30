@@ -170,6 +170,7 @@ export function clearLoginFailures(ip: string): void {
   loginAttempts.delete(ip);
 }
 
+/** The slow, salted fingerprint of a password, so the password itself is never stored. */
 function scrypt(password: string, salt: Buffer): Buffer {
   return scryptSync(password, salt, 64, { N: 2 ** 14, r: 8, p: 1 });
 }
@@ -179,14 +180,17 @@ function sessionKey(sessionId: string): string {
   return createHash("sha256").update(sessionId, "utf8").digest("hex");
 }
 
+/** The date that is this many days later. */
 function daysAfter(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000);
 }
 
+/** The token stored in the file, or "" when the file does not exist. */
 function readToken(path: string): string {
   return isFile(path) ? readFileSync(path, "utf8").trim() : "";
 }
 
+/** The token in the file; creates a new random one when it is missing or empty. */
 function ensureTokenFile(path: string): string {
   const stored = readToken(path);
   if (stored) return stored;

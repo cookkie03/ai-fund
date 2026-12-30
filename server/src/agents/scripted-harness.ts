@@ -24,8 +24,10 @@ export type ScriptedHarness = AgentHarness & { calls: ScriptedCall[]; callsFor(a
 export function scriptedHarness(script: Script): ScriptedHarness {
   const calls: ScriptedCall[] = [];
   const turns = new Map<string, number>();
+  /** The recorded calls made to this agent. */
   const callsFor = (agentName: string) => calls.filter((call) => call.agent.name === agentName);
 
+  /** Records one model call and returns what the script answers; throws when the script gives an Error. */
   async function step(agent: AgentSpec, messages: ChatMessage[], tools: ToolSpec[]): Promise<ScriptStep> {
     const turn = turns.get(agent.name) ?? 0;
     turns.set(agent.name, turn + 1);
@@ -40,6 +42,7 @@ export function scriptedHarness(script: Script): ScriptedHarness {
     calls,
     callsFor,
     close: () => {},
+    /** Plays the scripted replies for the agent, running the tools they ask for, like a real run without a model. */
     async run(agent, messages, tools, options) {
       const added: ChatMessage[] = [];
       let content = "";
@@ -71,6 +74,7 @@ export function scriptedHarness(script: Script): ScriptedHarness {
 
 const TICKERS = ["AAPL", "GOOGL", "META", "MSFT", "AMD", "JPM", "XOM", "LLY", "TSLA", "NVDA"];
 
+/** A token and cost usage record. */
 function usage(prompt_tokens: number, completion_tokens: number, cost: number): Usage {
   return { prompt_tokens, completion_tokens, cost };
 }

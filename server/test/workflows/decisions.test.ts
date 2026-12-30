@@ -18,6 +18,7 @@ const TEXT = {
   risk_reward: "2", risk_amount: "100", notional: "1500", atr: null,
 };
 const STATE = { draft: { side: "buy", text: TEXT } };
+/** The cycle reference for AAPL. */
 const cycleOf = (t: ReturnType<typeof createTestOffice>) => ({ office: t.office, ticker: "AAPL", cycleId: 0 });
 
 test("a corrupt state is reported once per cycle and read as empty", () => {
@@ -58,6 +59,7 @@ for (const chosenBy of ["nobody", "thesis"]) {
       setTickerState(t.db, { ticker: "AAPL", state: { thesis: { next_check_date: "2026-01-09" } } });
     }
     ensureFutureScheduledTask(cycleOf(t));
+    /** The current status of the bought order. */
     const status = () => t.db.get<{ status: string }>("SELECT status FROM orders WHERE id = ?", bought.order_id!)!.status;
     for (const [at, expected] of [["2026-01-09T21:30:00Z", "submitted"], ["2026-01-12T00:00:00Z", "cancelled"]]) {
       t.time.now = new Date(at!);

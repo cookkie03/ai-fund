@@ -16,6 +16,7 @@ function bar(db: OfficeDb, ts: string, interval: string, [o, h, l, c, v]: number
   );
 }
 
+/** The stored price bars as rows of values. */
 const bars = (db: OfficeDb) =>
   db.all("SELECT interval, ts, o, h, l, c, v FROM prices_ohlcv ORDER BY ts").map((row) => Object.values(row));
 

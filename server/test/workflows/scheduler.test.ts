@@ -17,14 +17,19 @@ import { calls, createTestOffice, NOW, taskFor, write } from "./office-desk.ts";
 
 type TestOffice = ReturnType<typeof createTestOffice>;
 
+/** Schedules a task for a chat. */
 const enqueue = (t: TestOffice, chat = "AAPL", reason = "check") =>
   enqueueScheduledTask(t.db, {
     agent: "portfolio_manager", chat, whenTs: "2026-06-01T10:00:00Z", source: "manual", reason,
   });
+/** The time this many seconds after the start. */
 const after = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+/** The statuses of the manual tasks. */
 const statuses = (t: TestOffice) => t.column("SELECT status FROM scheduled_tasks WHERE source = 'manual' ORDER BY id");
+/** The number of cycles. */
 const cycles = (t: TestOffice) => t.column("SELECT COUNT(*) FROM cycles")[0];
 
+/** Runs the scheduler once at this many seconds after the start. */
 async function pass(t: TestOffice, seconds = 0) {
   t.time.now = after(seconds);
   const results = await runOnce(t.office, t.time.now);
@@ -37,6 +42,7 @@ function breakEvent(t: TestOffice, type: string, times: number): { failures: num
   const real = t.db.eventLog!;
   const broken = { failures: 0 };
   t.db.eventLog = {
+    /** Saves an event, failing on purpose the first times for one type. */
     append(event) {
       if (event.type === type && broken.failures < times) {
         broken.failures += 1;

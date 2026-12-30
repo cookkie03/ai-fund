@@ -91,6 +91,7 @@ export function tickerAgentTools(context: ToolContext, { agentName, cycleId }: C
               "VALUES (?, ?, 'pending', ?, ?, ?, ?, ?)",
             symbol, agentName, direction, conviction, now, why, cycleId,
           ).id;
+          /** Saves one section of the ticker's dossier. */
           const write = (section: string, value: unknown) =>
             writeDossierSection(db, { ticker: symbol, section, value, author: agentName, ts: now });
           write("status", "proposed");

@@ -45,6 +45,7 @@ const TRANSACTION_CODES: Record<string, string> = {
   Z: "Deposit into or withdrawal from voting trust",
 };
 
+/** The readable name of a code; the code itself when unknown; null when there is no code. */
 const describe = (names: Record<string, string>, code: string | null) => (code ? (names[code] ?? code) : null);
 
 /** Every `<name><value>…</value></name>` below an element, by name. */
@@ -58,6 +59,7 @@ function valuesBelow(node: XmlNode, into: Map<string, string> = new Map()): Map<
 /** The text of the footnotes an element points to, or null. */
 function footnotesOf(row: XmlNode, footnotes: Map<string, string>): string | null {
   const ids = new Set<string>();
+  /** Collects the footnote ids found in this node and inside it. */
   const walk = (node: XmlNode) => {
     if (node.name === "footnoteId" && node.attrs.id) ids.add(node.attrs.id);
     node.children.forEach(walk);
@@ -77,6 +79,7 @@ export function parseForm4(xml: string, symbol: string, filingUrl: string): Insi
   const root = parseXml(xml.trim());
   const owners = children(root, "reportingOwner");
   const relationship = find(owners[0], "reportingOwnerRelationship");
+  /** One field of all the filing owners, joined with ";", or null. */
   const all = (name: string) => owners.map((owner) => textOf(owner, "reportingOwnerId", name)).join(";") || null;
   const footnotes = new Map(
     children(find(root, "footnotes"), "footnote").map((note) => [note.attrs.id ?? "", note.text.trim()]),
@@ -105,7 +108,9 @@ export function parseForm4(xml: string, symbol: string, filingUrl: string): Insi
   ];
   return rows.map((row) => {
     const values = valuesBelow(row);
+    /** The value of a field, or null. */
     const get = (name: string) => values.get(name) ?? null;
+    /** A field read as a number. */
     const number = (name: string) => toNumber(values.get(name));
     const acquired = get("transactionAcquiredDisposedCode");
     const ownership = get("directOrIndirectOwnership");

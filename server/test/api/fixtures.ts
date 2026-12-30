@@ -36,6 +36,7 @@ export function fakeRuntime(account: Pick<AccountRow, "name">): FakeRuntime {
     answer: (_name: string, _payload: unknown): CommandResult => ({ ok: true, data: {}, reasons: [] }),
     events: {
       ...log,
+      /** Listens for events and counts the active listeners. */
       listen(listener: EventListener) {
         const off = log.listen(listener);
         runtime.listeners += 1;
@@ -45,11 +46,15 @@ export function fakeRuntime(account: Pick<AccountRow, "name">): FakeRuntime {
         };
       },
     },
+    /** Records the command and returns the fake answer. */
     async execute(name: string, payload: unknown, actor: string, commandId?: string | null) {
       runtime.calls.push([name, payload, actor, commandId]);
       return runtime.answer(name, payload);
     },
+    /** Starts nothing in the fake runtime. */
+    async ensureBriefingSummary() {},
     async start() {},
+    /** Records that the fake runtime was stopped. */
     async stop() {
       runtime.stopped = true;
     },
@@ -65,6 +70,7 @@ export function fakeReads(resolve: Resolve): Hono {
   return app;
 }
 
+/** A new empty temporary folder. */
 export function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "api-"));
 }

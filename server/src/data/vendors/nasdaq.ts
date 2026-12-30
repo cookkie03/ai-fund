@@ -28,6 +28,7 @@ async function askDay<T>(path: string, day: string, data: z.ZodType<T>): Promise
   return answer.data == null ? null : parseAnswer("nasdaq", data, answer.data);
 }
 
+/** All the days from start to end, both included. */
 function days(start: string, end: string): string[] {
   const list = [];
   for (let day = start; day <= end; day = addDays(day, 1)) list.push(day);

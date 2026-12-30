@@ -7,6 +7,7 @@ import { nowIso } from "./context.ts";
 import type { Caller, ToolContext } from "./context.ts";
 import { defineTool } from "./tool.ts";
 
+/** The ticker in upper case; throws when empty. */
 function cleanTicker(ticker: string): string {
   const symbol = ticker.trim().toUpperCase();
   if (!symbol) throw new Error("Ticker is required");
@@ -70,8 +71,10 @@ function symbolsOf(args: { ticker: string | null; tickers: string[] | null }): s
 /** The watchlist tools of every agent except subagents. */
 export function watchlistTools(context: ToolContext, { agentName }: Caller): ToolSpec[] {
   const { db } = context;
+  /** Adds one ticker to the watchlist. */
   const add = (ticker: string, reason: string) =>
     addToWatchlist(db, { ticker, reason, actor: agentName, addedTs: nowIso(context) });
+  /** Removes one ticker from the watchlist. */
   const remove = (ticker: string, reason: string) => removeFromWatchlist(db, { ticker, reason, actor: agentName });
 
   /** Applies one change to every symbol, all or none, and returns the new list. */

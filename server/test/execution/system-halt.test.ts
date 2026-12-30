@@ -7,6 +7,7 @@ import { cancelsOrders, haltedSince, haltSystem, isHalted, resumeSystem } from "
 import { type NewEvent, openOfficeDb } from "../../src/storage/office-db.ts";
 import { listInbox } from "../../src/storage/office/versions.ts";
 
+/** A test database with recorded events. */
 function open(path = ":memory:") {
   const db = openOfficeDb(path);
   const events: NewEvent[] = [];

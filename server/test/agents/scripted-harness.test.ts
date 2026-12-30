@@ -6,6 +6,7 @@ import { scriptedBridge, scriptedHarness } from "../../src/agents/scripted-harne
 import { agentSpec, HarnessError } from "../../src/agents/types.ts";
 import type { ChatMessage } from "../../src/agents/types.ts";
 
+/** A test agent with this name. */
 const agent = (name: string) => agentSpec({ name, role: name, model: "m", endpoint: "e" });
 const CALL = { id: "1", name: "search", args: { query: "x" } };
 const RUN = { maxReplies: 5, runTool: (call: { name: string }) => `result of ${call.name}` };

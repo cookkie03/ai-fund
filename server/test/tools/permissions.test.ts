@@ -30,7 +30,9 @@ test("each role has exactly its tools", () => {
 
 test("coefficients are set strictly by competence and bounds", async () => {
   const { db, context } = setup();
+  /** Sets the coefficients of AAPL. */
   const set = (agent: string, args: object) => call(context, agent, "set_coefficients", { ticker: "AAPL", ...args });
+  /** The stored coefficients of AAPL. */
   const stored = () => JSON.parse(getTickerState(db, "AAPL")!.state_json).coefficients;
 
   await set("risk_analyst", { k_entry: 0.5, risk_fraction: 0.01 });

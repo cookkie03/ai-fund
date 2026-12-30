@@ -30,6 +30,7 @@ export const THRESHOLDS: Record<LimitName, { min: number; max: number; integer: 
 const LIMIT_NAMES = Object.keys(THRESHOLDS) as LimitName[];
 
 type RuleDescription = { label: string; description: string; thresholds: LimitName[]; locked: boolean };
+/** The description of one risk rule for the cockpit. */
 const rule = (label: string, description: string, ...thresholds: LimitName[]): RuleDescription =>
   ({ label, description, thresholds, locked: false });
 
@@ -89,6 +90,7 @@ export function activeLimits(db: OfficeDb, settings: OfficeSettings["limits"]): 
 
 /** The stored limits as the Risk Gate reads them; a value that is not a number throws. */
 export function gateLimitsFrom(limits: RiskLimits): GateLimits {
+  /** The value as a whole number. */
   const count = (value: number) => Math.trunc(dec(value).toNumber());
   return {
     maxRiskPerTrade: dec(limits.max_risk_per_trade_fraction),

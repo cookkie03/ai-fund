@@ -88,6 +88,7 @@ export function createApp(options: AppOptions): Hono {
   app.use("/v1/*", requireAuth(keys));
   app.use("/acct/*", requireAuth(keys));
 
+  /** The running account a request is about (the first one if the URL names none); throws 503 if none runs. */
   const resolve: Resolve = (c) => {
     const accountId = c.req.param("accountId");
     if (accountId === undefined) {
@@ -100,11 +101,13 @@ export function createApp(options: AppOptions): Hono {
     return state.runtime;
   };
 
+  /** Marks the account's configuration as changed and restarts it if it is running. */
   const restartForNewModel = async (accountId: string) => {
     bumpConfigVersion(controlStore, accountId);
     await supervisor.restartIfRunning(accountId);
   };
 
+  /** Builds the routes that work on one account: market data, reads, commands and events. */
   const accountApi = () => {
     const api = new Hono();
     // Before the reads: their generic `/read/:name` would take `/read/bars`.

@@ -43,6 +43,7 @@ function checkKey(value: string | null | undefined): void {
   }
 }
 
+/** The custom key name without outer spaces; throws 422 if invalid, 409 if the prefix is reserved. */
 function customKeyName(raw: string): string {
   const key = raw.trim();
   if (!CUSTOM_KEY_NAME.test(key)) throw fail(422, "Invalid custom key name");
@@ -56,6 +57,7 @@ function customKeyName(raw: string): string {
 export function accountRoutes({ controlStore: store, supervisor, checks }: AccountsDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
 
+  /** The account with this id; throws 404 when there is none. */
   function knownAccount(accountId: string) {
     const account = getAccount(store, accountId);
     if (!account) throw fail(404, `Unknown account: '${accountId}'`);

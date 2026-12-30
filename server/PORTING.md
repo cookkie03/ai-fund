@@ -48,8 +48,8 @@ user could reasonably want to change becomes a setting, with its label and descr
 - Delete instead of porting: legacy `TRADING_AGENT_*` names, code with no caller (check with grep, tests do not count),
   compatibility layers inside the code, re-exports, comments about the Python past, "Q (Luca)/A" notes. **Keep**
   everything needed to open an existing data folder: migrations, encryption, password hashes, stored settings.
-- Style: small functions, early returns, plain names, one-line `/** */` on each module and each exported function, a comment
-  only for a "why". Luca reads this code while learning: no clever types, no generics for a single use, no class when a
+- Style: small functions, early returns, plain names, one-line `/** */` on each module and on **every named function**, exported or
+  not, nested ones and named arrow functions too, saying in plain words what it does; inside a function a comment only for a "why". Luca reads this code while learning: no clever types, no generics for a single use, no class when a
   function will do. English only.
 - Files under about 400 lines.
 

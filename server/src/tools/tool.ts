@@ -36,6 +36,7 @@ export function recorded(context: ToolContext, caller: Caller, tool: ToolSpec): 
   const { agentName: agent, chatId, cycleId } = caller;
   const { name } = tool;
 
+  /** Writes an event about this tool to the event log. */
   function publish(type: string, payload: Record<string, unknown>): void {
     context.db.eventLog?.append({
       type,
@@ -45,6 +46,7 @@ export function recorded(context: ToolContext, caller: Caller, tool: ToolSpec): 
     });
   }
 
+  /** Records the finished tool call and announces it; a failure to record is only logged. */
   function finish(params: object, started: number, result: unknown, error: string | null): void {
     const duration = Math.round(performance.now() - started);
     try {
@@ -60,6 +62,7 @@ export function recorded(context: ToolContext, caller: Caller, tool: ToolSpec): 
 
   return {
     ...tool,
+    /** Runs the tool, recording the call whether it succeeds or throws. */
     async execute(args: Record<string, unknown>) {
       const started = performance.now();
       const params = serialize(args) as object;

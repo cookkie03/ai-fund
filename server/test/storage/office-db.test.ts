@@ -13,8 +13,10 @@ import * as tickers from "../../src/storage/office/tickers.ts";
 import * as versions from "../../src/storage/office/versions.ts";
 import { newPath } from "./fixtures/office.ts";
 
+/** A new empty database in memory. */
 const open = () => openOfficeDb(":memory:");
 
+/** A test database with recorded events. */
 function withEvents() {
   const db = open();
   const events: NewEvent[] = [];
@@ -22,6 +24,7 @@ function withEvents() {
   return { db, events };
 }
 
+/** Adds a test order. */
 function addOrder(db: ReturnType<typeof open>, clientOrderId = "order-001") {
   return orders.insertOrder(db, {
     ticker: "AAPL", side: "buy", draft: { entry: 100 }, draftHash: "h", approvalStatus: "auto",
@@ -205,7 +208,7 @@ test("changes are published, and an agent's reply reaches the Bridge once, after
   logToolCall(db, { agent: "pm", tool: "macro", chatId });
   bridge.setBriefingSeen(db, "2026-01-01T00:00:00Z");
   assert.deepEqual(events.map((e) => e.type), [
-    "bridge.conversation", "chat.message", "chat.message", "bridge.message", "bridge.message", "chat.message",
+    "bridge.conversation", "chat.message", "chat.message", "bridge.message", "chat.message",
     "bridge.action", "bridge.action", "tool.called", "briefing.updated",
   ]);
 });

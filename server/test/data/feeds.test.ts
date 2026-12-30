@@ -7,6 +7,7 @@ import { addDays } from "../../src/data/vendor-times.ts";
 import { fixture, serve, YAHOO_SESSION } from "./vendors/fake.ts";
 
 const today = new Date().toISOString().slice(0, 10);
+/** A fake account for data requests. */
 const account = (settings: Record<string, string> = {}, credentials: Record<string, string> = {}) =>
   ({ settings, credentials });
 
@@ -23,7 +24,9 @@ function chart(count: number): string {
 test("bars are stored under our symbol, whatever the vendor calls it", async () => {
   serve([["chart/BRK.B", new Response("{}", { status: 404 })], ["chart/BRK-B", chart(2)]]);
   const bars = await priceBars(
-    { ...account(), spellings: { resolve: () => ["BRK-B"], remember() {}, forgetFailure() {} } },
+    { ...account(), spellings: { resolve: () => ["BRK-B"],
+      /** Remembers nothing. */ remember() {},
+      /** Has no failures to forget. */ forgetFailure() {} } },
     " brk.b ", new Date(`${addDays(today, -5)}T00:00:00Z`), new Date());
   assert.deepEqual(bars.map((bar) => bar.symbol), ["BRK.B", "BRK.B"]);
 });
@@ -70,6 +73,7 @@ test("macro basket without a FRED key: official sources, the spread and exchange
     ["sdmx.oecd.org", oecd], ["effr", fixture("effr.json")], ["datadownload", h15], ["v8/finance/chart", chart(3)],
   ]);
   const rows = await macroSeries(account());
+  /** The last stored row of a macro series. */
   const latest = (id: string) => rows.filter((row) => row.series_id === id).at(-1);
   assert.equal(latest("T10Y2Y")?.value, 0.5);
   assert.equal(latest("DGS3M")?.value, 4);

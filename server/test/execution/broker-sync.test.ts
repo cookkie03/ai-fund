@@ -12,6 +12,7 @@ import { breakMethod, createDesk, position } from "./desk.ts";
 
 type Desk = ReturnType<typeof createDesk>;
 
+/** A test broker trade update. */
 function update(event: string, id: string, side: string, price: number, more: Partial<TradeUpdate> = {}): TradeUpdate {
   return {
     event, price: dec(price), qty: dec(10), timestamp: `2026-06-01T10:${event === "fill" && side === "sell" ? "30" : "05"}:00Z`,
@@ -107,12 +108,15 @@ test("a position gone takes price and reason from the filled leg of its bracket"
   assert.equal(desk.inbox("position_without_stop").length, 0);
 });
 
+/** A test sale. */
 const sale = (shares: number, price: number, at: Date, kind: Sale["kind"] = "other"): Sale =>
   ({ quantity: dec(shares), price: dec(price), filled_at: at.toISOString(), kind });
 const T0 = new Date("2026-12-01T15:00:00Z");
+/** The time this many hours after the start. */
 const hour = (hours: number) => new Date(T0.getTime() + hours * 3_600_000);
 
 test("the sales must cover every share, between the opening and the closing", () => {
+  /** The price of the closing sale, or null. */
   const price = (sales: ReturnType<typeof sale>[]) =>
     closingSale(sales, dec(10), T0, hour(5))?.price.toNumber() ?? null;
   assert.equal(price([sale(10, 12, hour(1))]), 12);
@@ -123,6 +127,7 @@ test("the sales must cover every share, between the opening and the closing", ()
   assert.equal(price([]), null);
 });
 
+/** A sale made just after now. */
 const soldNow = (price: number, kind: Sale["kind"] = "other") => sale(10, price, new Date(Date.now() + 1000), kind);
 
 for (const [kind, reason] of [["other", "reconciled_unknown"], ["stop", "sl"], ["target", "tp"]] as const) {
@@ -171,12 +176,15 @@ test("a trade closed without its price is reported, and gets the price once", as
   assert.equal(desk.inbox("trade_exit_price_found").length, 1);
 });
 
+/** Buys and then removes the stop at the broker. */
 async function boughtWithoutStop(desk: Desk) {
   const bought = await desk.buy();
   desk.broker.orders.get(bought.broker_order_id!)!.stop_loss = null; // the bracket's stop expired
   return bought;
 }
+/** The inbox warnings about a position without a stop. */
 const warnings = (desk: Desk) => desk.inbox("position_without_stop");
+/** The live stop (and target) orders that cover this many shares. */
 const exitsOf = (shares: number, stop: number, target: number | null = null) =>
   ({ stop_quantity: dec(shares), stop: dec(stop), target: target === null ? null : dec(target) });
 
@@ -308,6 +316,7 @@ async function oldBuy(desk: Desk) {
   desk.db.run("UPDATE orders SET created_ts = '2026-06-01T15:00:00Z' WHERE id = ?", bought.order_id);
   return bought;
 }
+/** Schedules a future check of a ticker. */
 const scheduleCheck = (desk: Desk, whenTs = "2026-06-03T00:00:00Z", chat = "AAPL", source = "agent") =>
   enqueueScheduledTask(desk.db, { agent: "portfolio_manager", chat, whenTs, source, reason: "Next check" });
 

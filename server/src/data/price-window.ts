@@ -25,6 +25,7 @@ export function storedTime(text: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** The time of a price bar in milliseconds; throws when unreadable. */
 function barTime(bar: Bar): number {
   const time = storedTime(bar.ts);
   if (!time) throw new Error(`Unreadable bar time: ${bar.ts}`);

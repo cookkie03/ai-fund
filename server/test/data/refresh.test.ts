@@ -30,6 +30,7 @@ test("prices of a name near a level refresh faster than a far one, all slow down
     db.run("INSERT INTO prices_ohlcv (symbol, ts, interval, o, h, l, c, v, source, fetched_at) VALUES ('AAPL', ?, '1d', 100, 101, 99, 100, 1, 's', ?)",
       `2026-11-${10 + day}`, "2026-11-30T00:00:00Z");
   }
+  /** The refresh interval in hours for a ticker with this draft price. */
   const hours = (price: number, now: Date) => {
     db.run("INSERT OR REPLACE INTO ticker_state (ticker, state_json, updated_ts) VALUES ('AAPL', ?, 'x')",
       JSON.stringify({ draft: { entry: price } }));
@@ -43,6 +44,7 @@ test("prices of a name near a level refresh faster than a far one, all slow down
 test("the pause doubles up to one hour and survives in the database", () => {
   const { db } = world();
   const error = new Error("429 Too Many Requests");
+  /** Records a rate limit and returns the minutes to wait. */
   const minutes = () => (recordRateLimit(db, "news", error, MONDAY_OPEN).getTime() - MONDAY_OPEN.getTime()) / 60_000;
   assert.deepEqual([minutes(), minutes(), minutes()], [1, 2, 4]);
   for (let i = 0; i < 6; i += 1) minutes();
@@ -70,6 +72,7 @@ test("adaptive refresh asks only what is due, waits after a failure and reports 
     },
   });
   addWatchlist(db, { ticker: "AAPL" });
+  /** Runs an adaptive refresh of insider data. */
   const run = () => refresh(cache, { adaptive: true, kinds: ["insider"] });
   assert.equal((await run()).errors.length, 1);
   at("2026-12-07T17:00:00Z");
@@ -83,6 +86,7 @@ test("adaptive refresh asks only what is due, waits after a failure and reports 
 });
 
 test("market data: a quote never invents a price, only upcoming events are listed", async () => {
+  /** A fake macro calendar event. */
   const event = (title: string, ts: string) => ({ kind: "macro", title, ts, source: "nasdaq", country: "US" });
   const { cache } = world("2026-12-09T17:00:00Z", {
     prices: async () => [],

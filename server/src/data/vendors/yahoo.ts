@@ -8,6 +8,7 @@ import { addDays, dayStart, wallClock } from "../vendor-times.ts";
 import { fetchText, parseAnswer, parseJson, VendorUnavailable, waitTurn } from "./http.ts";
 
 const log = logger("data.yahoo");
+/** Sends the library's messages to the debug log only. */
 const quiet = (...parts: unknown[]) => log.debug(parts.join(" "));
 
 /** Every request of the library waits its turn and has a timeout. */
@@ -124,6 +125,7 @@ const CONSENSUS: Record<string, string> = {
   current_price: "currentPrice",
 };
 
+/** Copies the wanted fields under our names, keeping only texts and finite numbers. */
 function pick(source: Record<string, unknown>, names: Record<string, string>): Record<string, number | string> {
   const picked: Record<string, number | string> = {};
   for (const [ours, theirs] of Object.entries(names)) {

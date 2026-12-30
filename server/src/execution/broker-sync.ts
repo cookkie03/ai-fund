@@ -29,6 +29,7 @@ export function applyBrokerUpdate(flow: OrderFlow, update: TradeUpdate): void {
   flow.db.transaction(() => applyInTransaction(flow, update));
 }
 
+/** Records in the database what a broker trade update means for the order and its trade. */
 function applyInTransaction(flow: OrderFlow, update: TradeUpdate): void {
   const { db } = flow;
   const event = update.event.toLowerCase().trim();
@@ -89,6 +90,7 @@ function applyInTransaction(flow: OrderFlow, update: TradeUpdate): void {
   });
 }
 
+/** Why a trade closed: the explicit reason if known, otherwise guessed from the order type and price. */
 function exitReasonOf(explicit: string | null, orderType: string, price: Decimal | null, trade: TradeRow): ExitReason {
   if (explicit === "tp" || explicit === "sl" || explicit === "pm_sell" || explicit === "expired") return explicit;
   if (orderType === "stop" || orderType === "stop_limit") return "sl";

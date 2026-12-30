@@ -26,6 +26,7 @@ export function releaseDay(title: string, country: string | null, day: string): 
  * An event with only a date is left out when another vendor describes the same release.
  */
 export function mergeEvents(events: EconomicEvent[]): EconomicEvent[] {
+  /** The day of an event, as YYYY-MM-DD. */
   const day = (event: EconomicEvent) => event.ts.slice(0, 10);
   const detailed = events.filter((event) => !DATES_ONLY_SOURCES.includes(event.source));
   const covered = new Set(detailed.map((event) => releaseDay(event.title, event.country, day(event))));

@@ -7,6 +7,7 @@ import { gateCheck, submitOrder } from "./order-submission.ts";
 import { nowText, outcome, type Outcome, type OrderFlow, type RiskContext } from "./order-types.ts";
 import { isHalted } from "./system-halt.ts";
 
+/** The order draft saved in the database row. */
 const storedDraft = (order: OrderRow): OrderDraft => orderDraft(parseDraftJson(order.draft_json));
 
 /**
@@ -21,6 +22,7 @@ export async function approve(
   if (!order || order.approval_status !== "pending") {
     return outcome({ status: "deferred", reasons: [`Order ${orderId} is not pending approval`] });
   }
+  /** The result for an order left waiting, with the reasons. */
   const deferred = (reasons: string[]) => outcome({ status: "deferred", order_id: orderId, reasons });
 
   if (current.draft && draftHash(current.draft) !== order.draft_hash) {

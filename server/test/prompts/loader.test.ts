@@ -57,6 +57,7 @@ test("hashes are the SHA-256 of the text, stable, and different for each agent",
 });
 
 test("the stored database version wins over the file", () => {
+  /** A fake lookup of the stored prompt version. */
   const latestVersion = (agent: string) => (agent === "portfolio_manager" ? { text: "Stored v3.", version: 3 } : null);
   const stored = loadPrompt("pm", { latestVersion });
   assert.deepEqual(stored, {

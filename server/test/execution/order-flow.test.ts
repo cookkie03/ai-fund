@@ -164,6 +164,7 @@ test("a closed market does not hold the order back", async () => {
 
 test("queued orders are released, only the newest one per ticker and side", async () => {
   const desk = createDesk();
+  /** Adds a queued order to the database. */
   const queue = (cid: string) => insertOrder(desk.db, {
     ticker: "MSFT", side: "buy", draft: BUY.text, draftHash: draftHash(BUY), approvalStatus: "auto",
     clientOrderId: cid, status: "queued",

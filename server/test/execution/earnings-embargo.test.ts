@@ -4,10 +4,12 @@ import { dec } from "../../src/decimal.ts";
 import { earningsFields } from "../../src/execution/earnings-embargo.ts";
 import type { GateLimits } from "../../src/execution/risk-gate.ts";
 
+/** Test risk limits with this earnings blackout. */
 const limits = (days: number): GateLimits => ({
   maxRiskPerTrade: dec("0.01"), maxPositionSize: dec("0.1"), maxSectorExposure: dec("0.3"), maxOpenPositions: 30,
   minCashReserve: dec("0.05"), minRiskReward: dec("1.5"), earningsBlackoutTradingDays: days, enabled: {},
 });
+/** Reads the earnings fields when the calendar gives this answer. */
 const read = (answer: unknown) =>
   earningsFields({ earningsDates: async () => answer }, "AAPL", "2026-11-16", limits(2));
 const unreadable = { nextEarningsDate: null, earningsDateUnreadable: true };

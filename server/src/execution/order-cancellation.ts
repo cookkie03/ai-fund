@@ -45,6 +45,7 @@ export async function cancelBuysPastCheck(flow: OrderFlow, now: string): Promise
   for (const row of rows) await tryToCancel(flow, row.id, "Scheduled check reached", row.check_ts);
 }
 
+/** Cancels one order; a failure is logged and reported so it can be tried again later. */
 async function tryToCancel(flow: OrderFlow, orderId: number, reason: string, since: string): Promise<void> {
   const order = getOrder(flow.db, orderId)!; // read again: earlier cancels awaited the broker
   if (!WORKING.includes(order.status)) return;
@@ -57,6 +58,7 @@ async function tryToCancel(flow: OrderFlow, orderId: number, reason: string, sin
   }
 }
 
+/** Cancels an order that is still working, undoing what a sell had changed. */
 async function cancelWorkingOrder(flow: OrderFlow, order: OrderRow, reason: string, since: string): Promise<void> {
   const { db, broker } = flow;
   const orderId = order.id;

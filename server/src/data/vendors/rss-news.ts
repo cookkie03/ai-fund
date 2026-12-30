@@ -34,6 +34,7 @@ for (const [net, bits] of [
   ["fe80::", 10], ["ff00::", 8],
 ] as const) PRIVATE.addSubnet(net, bits, "ipv6");
 
+/** True when every address of the host is public, not on a private network. */
 async function isPublicHost(host: string): Promise<boolean> {
   const addresses = await lookup(host.replace(/^\[|\]$/g, ""), { all: true });
   return addresses.every(({ address }) => !PRIVATE.check(address, isIPv6(address) ? "ipv6" : "ipv4"));
@@ -85,6 +86,7 @@ function published(text: string | null): string {
   return toIso(Number.isNaN(date.getTime()) ? new Date() : date);
 }
 
+/** One news item from an RSS entry; null when the title or link is missing. */
 function rssItem(node: XmlNode, source: string): FeedItem | null {
   const headline = textOf(node, "title");
   const url = textOf(node, "link");
@@ -93,6 +95,7 @@ function rssItem(node: XmlNode, source: string): FeedItem | null {
   return { headline, summary, url, published_at: published(textOf(node, "pubDate")), source };
 }
 
+/** One news item from an Atom entry; null when the title or link is missing. */
 function atomEntry(node: XmlNode, source: string): FeedItem | null {
   const headline = textOf(node, "title");
   const link = find(node, "link");

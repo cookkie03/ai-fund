@@ -28,8 +28,11 @@ export function symbolVariants(symbol: string): string[] {
 
 /** A resolver that remembers, in `system_state`, the spelling that worked for each vendor and symbol. */
 export function symbolResolver(db: Database, clock: Clock): Spellings {
+  /** The saved symbol spellings and failures, or an empty start. */
   const load = (): Learned => ({ map: {}, failures: {}, ...readState<Learned>(db, STATE_KEY) });
+  /** Saves the learned symbol spellings. */
   const save = (learned: Learned) => writeState(db, STATE_KEY, learned, toIso(clock()));
+  /** The vendor name in lower case and the symbol in upper case. */
   const names = (vendor: string, symbol: string) =>
     [vendor.trim().toLowerCase(), symbol.trim().toUpperCase()] as const;
 
@@ -47,6 +50,7 @@ export function symbolResolver(db: Database, clock: Clock): Spellings {
       return until && until > clock() ? [canonical] : variants;
     },
 
+    /** Records the spelling that worked for a vendor. */
     remember(vendorName, symbol, spelling) {
       const [vendor, canonical] = names(vendorName, symbol);
       const found = spelling.trim().toUpperCase();
@@ -58,6 +62,7 @@ export function symbolResolver(db: Database, clock: Clock): Spellings {
       log.info(`symbol ${canonical} resolved to ${found} for vendor ${vendor}`);
     },
 
+    /** Records that no spelling works, so they are not all tried again for a day. */
     forgetFailure(vendorName, symbol) {
       const [vendor, canonical] = names(vendorName, symbol);
       if (!vendor || !canonical) return;

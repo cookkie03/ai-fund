@@ -19,6 +19,7 @@ test("Nasdaq earnings: one request per day, numbers without the dollar sign", as
 });
 
 test("Nasdaq puts an event one day late: it is asked one day later and moved back", async () => {
+  /** A Nasdaq calendar row. */
   const row = (gmt: string, eventName: string) =>
     ({ gmt, eventName, country: "United States", actual: "&nbsp;", consensus: "3.1%", previous: " " });
   const rows = [row("08:30", "CPI"), row("All Day", "Holiday")];
@@ -34,6 +35,7 @@ test("Nasdaq: the recorded answer, a day without rows and an error message", asy
   assert.equal((await nasdaqEconomicEvents("2026-12-22", "2026-12-22")).length, 5);
   serve([["economicevents", JSON.stringify({ data: { rows: null }, status: {} })]]);
   assert.deepEqual(await nasdaqEconomicEvents("2026-12-22", "2026-12-22"), []);
+  /** A Nasdaq error answer. */
   const failure = (errorMessage: string) => JSON.stringify({ data: null, status: { bCodeMessage: [{ errorMessage }] } });
   serve([["economicevents", failure("Economic Events Calendar: No record found.")]]);
   assert.deepEqual(await nasdaqEconomicEvents("2027-01-02", "2027-01-02"), []);

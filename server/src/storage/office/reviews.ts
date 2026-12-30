@@ -50,6 +50,7 @@ export function closedTrades(db: Database, filters: {
 } = {}): ClosedTradeRow[] {
   const conditions = ["t.closed_ts IS NOT NULL"];
   const params: Param[] = [];
+  /** Adds a filter to the query when a value is given. */
   const add = (condition: string, value: Param) => {
     if (value == null) return;
     conditions.push(condition);

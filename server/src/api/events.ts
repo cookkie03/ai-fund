@@ -22,7 +22,9 @@ function eventStream(runtime: AccountRuntime, after: number | null, alive: () =>
   const unread = new Set<number>();
   let checkedAt = Date.now();
   let open = true;
+  /** Ends the current wait for events; does nothing while nobody is waiting. */
   let wake = () => {};
+  /** Stops listening for events; does nothing until the stream has started. */
   let unlisten = () => {};
 
   /** Forgets the client: after this the stream is never written again. */
@@ -35,6 +37,7 @@ function eventStream(runtime: AccountRuntime, after: number | null, alive: () =>
   /** True when a new event arrived, false when the heartbeat is due. */
   const waitForEvent = () =>
     new Promise<boolean>((resolve) => {
+      /** Ends the wait: true when an event woke it, false when the time ran out. */
       const done = (woken: boolean) => {
         clearTimeout(timer);
         wake = () => {};
@@ -46,6 +49,7 @@ function eventStream(runtime: AccountRuntime, after: number | null, alive: () =>
 
   return new ReadableStream<Uint8Array>(
     {
+      /** Starts listening for new events; a client that falls too far behind is disconnected. */
       start(controller) {
         unlisten = runtime.events.listen((event) => {
           if (!open) return; // an event published from inside another can still reach a released client
@@ -56,6 +60,7 @@ function eventStream(runtime: AccountRuntime, after: number | null, alive: () =>
         });
       },
 
+      /** Sends the client the next events, or a ping when none arrive; closes when access is no longer allowed. */
       async pull(controller) {
         while (open) {
           if (Date.now() - checkedAt >= times.recheckMs) {

@@ -44,6 +44,7 @@ export async function readInput<S extends z.ZodType>(c: Context, schema: S): Pro
 
 /** Constant-time: both sides are hashed, so not even the length shows. */
 function sameText(a: string, b: string): boolean {
+  /** The SHA-256 fingerprint of a text. */
   const hash = (text: string) => createHash("sha256").update(text).digest();
   return timingSafeEqual(hash(a), hash(b));
 }
@@ -60,6 +61,7 @@ export function authenticate(c: Context, keys: Keys): Credential | null {
   return session && validateSession(keys.authStore, session) ? "session" : null;
 }
 
+/** Puts the session cookie in the response. */
 function sendSessionCookie(c: Context, sessionId: string): void {
   setCookie(c, SESSION_COOKIE_NAME, sessionId, {
     httpOnly: true,
@@ -108,6 +110,7 @@ function clientAddress(c: Context): string {
 export function authRoutes(authStore: Database): Hono {
   const app = new Hono();
 
+  /** Opens a session for the only user and sends the cookie; throws 409 when no user exists. */
   const logIn = (c: Context) => {
     const userId = getUserId(authStore);
     if (userId === null) throw fail(409, "No user configured");

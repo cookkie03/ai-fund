@@ -82,6 +82,7 @@ export class Database {
     if (this.#depth === 0) this.#runAfterCommit();
   }
 
+  /** Runs the callbacks waiting for the commit; a failing one is only logged. */
   #runAfterCommit(): void {
     const callbacks = this.#afterCommit;
     this.#afterCommit = [];
@@ -94,11 +95,13 @@ export class Database {
     }
   }
 
+  /** Closes the database. */
   close(): void {
     this.#sqlite.close();
   }
 }
 
+/** The value in a form SQLite accepts. */
 function toSql(value: Param): SQLInputValue {
   if (value === undefined) return null;
   return typeof value === "boolean" ? Number(value) : value;

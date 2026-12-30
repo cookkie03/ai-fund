@@ -20,8 +20,10 @@ test("statements from the recorded facts; unfiled lines are null", async () => {
 });
 
 test("the fourth quarter is the year minus nine months; the share count is the one of the year", () => {
+  /** A fake SEC figure for one period. */
   const fact = (start: string, end: string, val: number, form: string) =>
     ({ start, end, val, form, filed: end });
+  /** The SEC facts for one unit. */
   const units = (unit: string) => ({
     units: {
       [unit]: [

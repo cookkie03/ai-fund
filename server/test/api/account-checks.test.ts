@@ -5,6 +5,7 @@ import { setSecret, upsertLlmEndpoint } from "../../src/storage/control-secrets.
 import { openControlStore } from "../../src/storage/control.ts";
 import { addAccount, engine, tempDir } from "./fixtures.ts";
 
+/** A new control database with one account. */
 function store() {
   const control = openControlStore(tempDir());
   return { control, id: addAccount(control).id };
@@ -13,6 +14,7 @@ function store() {
 test("the broker test uses the saved keys and address", async () => {
   const { control, id } = store();
   let used: unknown;
+  /** A fake broker that remembers the credentials it got. */
   const createBroker = (credentials: unknown) => {
     used = credentials;
     return { getAccount: async () => ({ equity: 1, cash: 1, buying_power: 1 }) };
@@ -22,6 +24,7 @@ test("the broker test uses the saved keys and address", async () => {
     detail: "Broker account reached",
   });
   assert.deepEqual(used, { apiKey: "AK1-broker-key", secretKey: "SK1-broker-secret", tradingUrl: "https://broker.example" });
+  /** A fake broker that refuses the key. */
   const failing = () => ({ getAccount: () => Promise.reject(new Error("HTTP 401")) });
   const failed = await testConnection(control, id, "broker", { createBroker: failing });
   assert.deepEqual(failed, { ok: false, detail: "Broker unreachable: HTTP 401" });
@@ -30,6 +33,7 @@ test("the broker test uses the saved keys and address", async () => {
 test("the LLM test asks /models, follows no redirect and never repeats the key", async () => {
   const { control, id } = store();
   const seen: [string, RequestInit][] = [];
+  /** A fake `fetch` that answers with this status and records the request. */
   const answer = (status: number) => (async (url: any, init: any) => {
     seen.push([String(url), init]);
     return new Response(null, { status });

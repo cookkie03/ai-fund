@@ -85,6 +85,7 @@ function atDay(day: Day, time: Date): Date {
   return new Date(`${day}T${time.toISOString().slice(11)}`);
 }
 
+/** True when the market trades on that day. */
 function isTradingDay(calendar: TradingCalendar, day: Day): boolean {
   return typeof calendar === "function" ? calendar(day) : calendar.isTradingDay(day);
 }
@@ -178,6 +179,7 @@ function compareText(a: string, b: string): number {
   return a < b ? -1 : a > b ? 1 : 0;
 }
 
+/** True when the text is a known task source. */
 function isTaskSourceName(name: string): name is TaskSource {
   return (TASK_SOURCES as readonly string[]).includes(name);
 }
@@ -233,6 +235,7 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
+/** The data as sorted "- key: value" lines for a prompt. */
 function formatData(data: Record<string, unknown>): string {
   const entries = Object.entries(data).sort(([a], [b]) => compareText(a, b));
   if (entries.length === 0) return "No additional data";
@@ -273,6 +276,7 @@ export function premarketAt(day: Day, premarketOpen: string): Date {
   return new Date(Date.UTC(...splitDay(day), hour, minute));
 }
 
+/** Splits YYYY-MM-DD into year, month (0 to 11) and day. */
 function splitDay(day: Day): [number, number, number] {
   const [year, month, date] = day.split("-").map(Number);
   return [year!, month! - 1, date!];

@@ -15,10 +15,12 @@ function sumOf(values: Series): Decimal {
   return values.reduce((total, value) => total.plus(value), ZERO);
 }
 
+/** Throws unless the window is a positive number. */
 function requireWindow(window: number): void {
   if (window <= 0) throw new Error("window must be positive");
 }
 
+/** Throws unless all the series have the same length. */
 function requireSameLength(...series: Series[]): void {
   if (series.some((values) => values.length !== series[0]?.length)) {
     throw new Error("highs, lows, and closes must have equal length");
@@ -64,6 +66,7 @@ export function relativeStrengthIndex(values: Series, window: number): Decimal[]
   let averageGain = sumOf(gains.slice(0, window)).div(window);
   let averageLoss = sumOf(losses.slice(0, window)).div(window);
 
+  /** The RSI from the current average gain and loss; 100 with no losses, 50 when the price never moved. */
   const rsi = (): Decimal => {
     if (averageLoss.isZero()) return averageGain.isZero() ? FIFTY : ONE_HUNDRED;
     const relativeStrength = averageGain.div(averageLoss);

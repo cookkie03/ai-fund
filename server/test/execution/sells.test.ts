@@ -11,6 +11,7 @@ import { breakMethod, BUY, createDesk, draftOf } from "./desk.ts";
 
 type Desk = ReturnType<typeof createDesk>;
 
+/** Simulates a sell fill arriving from the broker stream. */
 function streamFill(desk: Desk, id: string, price: number, orderType: string, order: object = {}) {
   return applyUpdate(desk.flow, {
     event: "fill", price: dec(price), qty: dec(10), timestamp: "2026-06-02T10:00:00Z",
@@ -18,11 +19,14 @@ function streamFill(desk: Desk, id: string, price: number, orderType: string, or
   });
 }
 
+/** The target price saved before a sell moved it. */
 const originalTarget = (desk: Desk, orderId: number) =>
   JSON.parse(desk.orderEvents(orderId).find((e) => e.event === "tp_modified_for_sell")!.detail_json).original_target;
 
+/** Changes the target of the AAPL trade. */
 const moveTargetByHand = (desk: Desk) => setExitLevels(desk.flow.trades, "AAPL", { target: dec(175) });
 
+/** Adds a manual close order. */
 function insertManualClose(desk: Desk, brokerOrderId: string | null): number {
   return insertOrder(desk.db, {
     ticker: "AAPL", side: "sell", draft: { symbol: "AAPL", side: "sell", kind: "manual_close" }, draftHash: "manual",

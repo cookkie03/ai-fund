@@ -33,6 +33,7 @@ function addTrade(
   return trade;
 }
 
+/** A test setup with some closed trades. */
 function history() {
   const world = setup();
   addTrade(world, "AAPL", 1, 110, "tp", "good", "Lesson one");
@@ -42,6 +43,7 @@ function history() {
   addTrade(world, "AAPL", 5, null, "reconciled_unknown", "not_assessable");
   addTrade(world, "MSFT", 6, 95, "sl");
   addTrade(world, "MSFT", null, null, null);
+  /** Searches the past trades. */
   const search = (args: object) => call(world.context, "portfolio_manager", "search_trades", args);
   return { ...world, search };
 }

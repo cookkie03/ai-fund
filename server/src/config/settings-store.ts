@@ -33,6 +33,7 @@ export class SettingsValidationError extends Error {
   }
 }
 
+/** True for a plain object, not null and not a list. */
 const isObject = (value: unknown): value is Values =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -46,6 +47,7 @@ export function getNested(object: unknown, path: string): unknown {
   return current;
 }
 
+/** Writes a value at a dotted path, creating the missing objects on the way. */
 function setNested(object: Values, path: string, value: unknown): void {
   const parts = path.split(".");
   let current = object;
@@ -56,6 +58,7 @@ function setNested(object: Values, path: string, value: unknown): void {
   current[parts.at(-1)!] = value;
 }
 
+/** A copy of the settings with the saved overrides applied. */
 function withOverrides(base: OfficeSettings, overrides: Values): Values {
   const values: Values = structuredClone(base);
   for (const [key, value] of Object.entries(overrides)) {
@@ -83,9 +86,12 @@ export function activeSettings(db: OfficeDb, base?: OfficeSettings): OfficeSetti
   return officeSettingsSchema.parse(activeSettingsDict(db, base));
 }
 
+/** The value as text for an error message. */
 const shown = (value: unknown) => (typeof value === "string" ? `'${value}'` : JSON.stringify(value));
+/** True for null or an empty string. */
 const blank = (value: unknown) => value === null || (typeof value === "string" && !value.trim());
 
+/** The value as a number allowed by the setting; throws when unreadable or out of range. */
 function checkNumber(spec: SettingSpec, raw: unknown): number {
   const whole = spec.type === "int";
   const readable = typeof raw === "number" || typeof raw === "boolean" ||
@@ -97,6 +103,7 @@ function checkNumber(spec: SettingSpec, raw: unknown): number {
   return value;
 }
 
+/** The ticker in upper case; throws when it is not a non-empty text. */
 const tickerName = (raw: unknown): string => {
   if (typeof raw !== "string" || !raw.trim()) throw new Error(`not a ticker (${shown(raw)})`);
   return raw.trim().toUpperCase();
@@ -131,6 +138,7 @@ function checkValue(spec: SettingSpec, raw: unknown): unknown {
   return value;
 }
 
+/** The key under which a setting is stored: the cockpit says `daily_budget_usd`, storage says `daily_budget`. */
 const storedKey = (key: string) => key.replace(/^(agents\..+\.daily_budget)_usd$/, "$1");
 
 /**
@@ -186,6 +194,7 @@ export function previewSettings(db: OfficeDb, partial: Values, base?: OfficeSett
   return { changes, warnings };
 }
 
+/** Throws when the reason for the change is empty. */
 function requireReason(reason: string): void {
   if (!reason.trim()) throw new SettingsValidationError(["The reason is required"]);
 }

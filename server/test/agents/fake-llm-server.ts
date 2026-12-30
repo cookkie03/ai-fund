@@ -13,6 +13,7 @@ type Reply = {
 /** A number is an HTTP error, "hang" never answers, an object is a reply of the model. */
 export type Step = number | "hang" | Reply;
 
+/** Starts a local fake model server that answers with the scripted steps and records the requests. */
 export async function fakeLlmServer(script: Step[], efforts?: string[]) {
   const steps = [...script];
   // biome-ignore lint: the request bodies are read freely by the tests
@@ -63,6 +64,7 @@ export async function fakeLlmServer(script: Step[], efforts?: string[]) {
     requests,
     headers,
     state,
+    /** Closes the fake server and its connections. */
     async [Symbol.asyncDispose]() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));

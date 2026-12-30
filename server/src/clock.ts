@@ -2,6 +2,7 @@
 
 export type Clock = () => Date;
 
+/** The clock of the computer. */
 export const systemClock: Clock = () => new Date();
 
 /** UTC text as stored in the database, for example `2026-12-30T14:05:09.120000Z`. */

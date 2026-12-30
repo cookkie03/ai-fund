@@ -22,7 +22,7 @@ Luca is learning to program and reads this code file by file. Everything outside
 - Before writing, take the first option that works: do not build it, reuse what is in the repository, use the standard library, use an installed dependency, write the minimum new code.
 - Prefer plain functions, clear names and early returns. Avoid metaprogramming, dense one-liners, deep inheritance and layers with a single user.
 - Do not add options, wrappers or "for later" code nobody asked for. Deleting code is better than adding it.
-- Give every public function a one-line docstring that says what it is for; add a short example when the input is not obvious. Comment the why, not the what.
+- Give every function, private ones included, a one-line comment above it that says what it does (`/** ... */` in TypeScript); add a short example when the input is not obvious. Only unnamed callbacks passed inline go without. Inside a function, comment the why, not the what.
 - Never cut to save lines: validation of external input, error handling on trading and data paths, security, and one test for each new piece of logic.
 
 ## Code standards

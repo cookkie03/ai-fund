@@ -8,6 +8,7 @@ export type Request = { method: string; path: string; query: Record<string, stri
 /** Status and JSON body; a string body is sent as it is; undefined never answers. */
 export type Answer = [number, unknown?] | undefined;
 
+/** Starts a local fake Alpaca server and a broker client that talks to it. */
 export async function fakeAlpaca(t: TestContext, answer: (request: Request) => Answer, timeoutMs = 2_000) {
   const requests: Request[] = [];
   const server = createServer((incoming, outgoing) => {

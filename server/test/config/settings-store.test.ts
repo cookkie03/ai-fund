@@ -13,7 +13,9 @@ import { insertSettingsVersion, listSettingsVersions } from "../../src/storage/o
 const defaults = officeSettingsSchema.parse({});
 const schema = settingsSchema(defaults);
 const save: Save = { reason: "test", actor: "luca" };
+/** A new empty database in memory. */
 const open = () => openOfficeDb(":memory:");
+/** Asserts that the work throws a settings error with this message. */
 const rejects = (work: () => unknown, message: RegExp) =>
   assert.throws(work, (error) => error instanceof SettingsValidationError && message.test(error.message));
 

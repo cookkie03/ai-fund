@@ -2,6 +2,7 @@
 
 type Level = "debug" | "info" | "warning" | "error";
 
+/** Writes one line; a "debug" one only with AI_FUND_DEBUG set. */
 function write(level: Level, area: string, text: string, error?: unknown): void {
   if (level === "debug" && !process.env.AI_FUND_DEBUG) return;
   const detail = error === undefined ? "" : `\n${error instanceof Error ? error.stack : String(error)}`;

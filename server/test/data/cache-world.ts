@@ -3,6 +3,7 @@ import { officeSettingsSchema } from "../../src/config/office-settings.ts";
 import { createDataCache, type Feeds } from "../../src/data/cache.ts";
 import { openOfficeDb } from "../../src/storage/office-db.ts";
 
+/** A vendor function that fails the test if it is called. */
 const unexpected = (name: string) => async () => {
   throw new Error(`Unexpected vendor request: ${name}`);
 };
@@ -29,9 +30,11 @@ export function world(start = "2026-12-09T17:00:00Z", answers: Partial<Feeds> = 
     settings: () => officeSettingsSchema.parse({}),
     feeds,
   });
+  /** Sets the fake current time. */
   const at = (iso: string) => {
     state.now = new Date(iso);
   };
+  /** The number of rows in a table. */
   const count = (table: string) => db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
   return { db, cache, state, at, count };
 }

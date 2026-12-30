@@ -26,16 +26,19 @@ const ASK_ADD = {
 
 const QUESTION = [{ role: "user" as const, content: "2+3?", name: "luca" }];
 
+/** A harness with a test key and short timeouts. */
 function harness(options: Partial<RuntimeOptions> = {}) {
   const limits = { replyTimeoutMs: 20_000, requestTimeoutMs: 20_000, maxRetries: 2 };
   return createPiHarness({ env: { LLM_API_KEY: KEY }, ...limits, ...options });
 }
 
+/** A test agent that talks to the given address. */
 function spec(url: string) {
   const fields = { name: "risk_analyst", role: "risk_analyst", model: "fake", endpoint: url };
   return agentSpec({ ...fields, effort: "low", systemPrompt: "You add numbers." });
 }
 
+/** Runs the test agent with the `add` tool. */
 function run(url: string, options: Partial<RunOptions> = {}, pi = harness(), messages = QUESTION) {
   const runTool = options.runTool ?? ((call) => executeTool([ADD], call));
   return pi.run(spec(url), messages, [ADD], { maxReplies: 5, ...options, runTool });
@@ -193,6 +196,7 @@ test("a slow provider hits the time limit of one reply", async () => {
 
 test("a slow tool does not count towards the time limit of a reply", async () => {
   await using server = await fakeLlmServer([ASK_ADD, { content: "5" }]);
+  /** A tool that takes too long. */
   const runTool = async () => (await sleep(2_000), "5");
   assert.equal((await run(server.url, { runTool }, harness({ replyTimeoutMs: 1_500 }))).content, "5");
 });
@@ -218,6 +222,7 @@ test("cancelled during a tool: its result is kept, the next tool did not run", a
   const two = { tool_calls: [ASK_ADD.tool_calls[0]!, { id: "c2", name: "add", args: { a: 1, b: 1 } }] };
   await using server = await fakeLlmServer([two]);
   const controller = new AbortController();
+  /** A tool during which the run gets cancelled. */
   const runTool = async () => (controller.abort(), await sleep(20), "done");
   await assert.rejects(run(server.url, { signal: controller.signal, runTool }), (error: RunCancelled) => {
     assert.deepEqual(
@@ -232,6 +237,7 @@ test("cancelled during a tool: its result is kept, the next tool did not run", a
 test("a failed run is resumed from its messages without running a finished tool again", async () => {
   await using server = await fakeLlmServer([ASK_ADD, 401, { content: "It is 5" }]);
   let executed = 0;
+  /** A tool runner that counts how many times it is called. */
   const runTool: RunOptions["runTool"] = (call) => (executed++, executeTool([ADD], call));
   const failed = await run(server.url, { runTool }).catch((error: unknown) => error);
   assert.ok(failed instanceof HarnessError);
@@ -244,6 +250,7 @@ test("a failed run is resumed from its messages without running a finished tool 
 for (const callback of ["runTool", "onReply", "keepGoing"] as const) {
   test(`an error thrown by ${callback} stops the run and reaches the caller as it is`, async () => {
     await using server = await fakeLlmServer([ASK_ADD, ASK_ADD]);
+    /** A tool runner that crashes. */
     const broken = () => {
       throw new TypeError("database is gone");
     };
@@ -255,6 +262,7 @@ for (const callback of ["runTool", "onReply", "keepGoing"] as const) {
 test("two accounts at once do not mix", async () => {
   await using first = await fakeLlmServer([{ content: "one" }]);
   await using second = await fakeLlmServer([{ content: "two" }]);
+  /** Runs the agent with its own API key, putting the key also in the message. */
   const ask = (url: string, key: string) =>
     run(url, {}, harness({ env: { LLM_API_KEY: key } }), [{ role: "user", content: `I am ${key}`, name: "luca" }]);
   const [one, two] = await Promise.all([ask(first.url, "key-1"), ask(second.url, "key-2")]);

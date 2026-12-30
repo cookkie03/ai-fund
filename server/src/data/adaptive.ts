@@ -46,6 +46,7 @@ export type Schedule = { hours?: Hours; barInterval?: number };
 /** True on weekdays inside the configured session (default 9:30-16:00 New York; holidays ignored). */
 export function isMarketOpen(now: Date, hours: Hours = officeSettingsSchema.parse({}).schedule): boolean {
   const local = wallClock(now, hours.timezone);
+  /** Turns "HH:MM" into minutes since midnight. */
   const minutes = (text: string) => Number(text.split(":")[0]) * 60 + Number(text.split(":")[1]);
   const clock = local.hour * 60 + local.minute;
   const weekend = [0, 6].includes(dayStart(local.day).getUTCDay());

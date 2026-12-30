@@ -15,6 +15,7 @@ export function orderFor(account: DataAccount, kind: DataKind): VendorName[] {
   return vendorOrder(kind, account.settings[`data.vendor.${kind}`]);
 }
 
+/** The contact text the SEC asks for in its requests, taken from the account settings; "" when not set. */
 export function secUserAgent(account: DataAccount): string {
   return account.settings["data.sec_user_agent"] ?? "";
 }
@@ -34,4 +35,5 @@ export function bySymbol<T>(
 /** `" aapl "` as `"AAPL"`. */
 export const canonical = (symbol: string) => symbol.trim().toUpperCase();
 
+/** Today's date in UTC, as YYYY-MM-DD. */
 export const today = () => new Date().toISOString().slice(0, 10);

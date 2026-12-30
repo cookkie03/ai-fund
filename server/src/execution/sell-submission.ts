@@ -25,6 +25,7 @@ export async function submitSell(
 ): Promise<Outcome> {
   const { db, broker } = flow;
   const { id: orderId, ticker, client_order_id: clientOrderId } = order;
+  /** Marks the sell order as deferred and returns that result. */
   const deferred = (reason: string): Outcome => {
     db.transaction(() => {
       updateOrderStatus(db, { orderId, status: "deferred" });
@@ -107,6 +108,7 @@ function supersede(flow: OrderFlow, earlierSells: OrderRow[], clientOrderId: str
   }
 }
 
+/** The trade's events plus one saying the target price changed. */
 function eventsWithTarget(flow: OrderFlow, trade: TradeRow, target: number, actor: string): object[] {
   const events = trade.events_json ? JSON.parse(trade.events_json) : [];
   events.push({ ts: nowText(flow), event: "exit_levels_updated", actor, new_stop: null, new_target: target });

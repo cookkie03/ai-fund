@@ -28,9 +28,11 @@ export function stopCheckIsDue(flow: OrderFlow): boolean {
   return Math.abs(flow.clock().getTime() - flow.stopsCheckedAt) >= STOP_CHECK_SECONDS * 1000;
 }
 
+/** How many shares of the trade are still open. */
 const sharesLeft = (trade: { qty: number; closed_qty: number | null }): Decimal =>
   dec(trade.qty).minus(dec(trade.closed_qty || 0));
 
+/** The list of events saved on a trade. */
 const eventsOf = (trade: { events_json: string | null }): any[] =>
   trade.events_json ? JSON.parse(trade.events_json) : [];
 
@@ -146,6 +148,7 @@ async function correctBoughtQuantities(flow: OrderFlow): Promise<void> {
   }
 }
 
+/** True when a sell for this ticker is still working at the broker. */
 function hasCloseAtBroker(flow: OrderFlow, ticker: string): boolean {
   return flow.db.get(
     "SELECT 1 FROM orders WHERE ticker = ? AND side = 'sell' AND status = 'submitted' " +

@@ -125,6 +125,7 @@ function connect(credentials: AlpacaCredentials, timeoutMs: number, retryDelayMs
   if (!base) throw new Error("Alpaca trading URL is required");
   if (!/^https?:\/\/[^/]/.test(base) || !URL.canParse(base)) throw new Error("Invalid Alpaca trading URL");
 
+  /** Sends one request to the broker and returns the JSON; throws BrokerUnavailable or the broker's refusal. */
   async function once(method: string, path: string, { query, body }: Call): Promise<unknown> {
     const search = query ? `?${new URLSearchParams(query)}` : "";
     let response: Response;
@@ -158,6 +159,7 @@ function connect(credentials: AlpacaCredentials, timeoutMs: number, retryDelayMs
   }
 
   return {
+    /** Reads from the broker, retrying once after a temporary failure. */
     async get(path: string, query?: Record<string, string>): Promise<unknown> {
       try {
         return await once("GET", path, { query });
@@ -237,6 +239,7 @@ export function alpacaBroker(
   // Latest leg of each moved bracket, by bracket id and kind: saves one request for each past move.
   const movedLegs = new Map<string, string>();
 
+  /** The broker orders that match the query. */
   async function orderList(query: Record<string, string>): Promise<Order[]> {
     return read(z.array(orderSchema), await api.get("/v2/orders", query));
   }
@@ -251,8 +254,10 @@ export function alpacaBroker(
     }
   }
 
+  /** The broker order with this id and its legs, or null. */
   const getOrder = (id: string) => findOrder(orderPath(id), { nested: "true" });
 
+  /** The broker order with this id; throws when it cannot be read. */
   async function orderById(id: string): Promise<Order> {
     return read(orderSchema, await api.get(orderPath(id)));
   }
@@ -275,6 +280,7 @@ export function alpacaBroker(
     return leg ? latest(leg) : null;
   }
 
+  /** The id of the stop or target order attached to a parent order; throws when there is none. */
   async function legId(parentId: string, kind: "stop" | "tp"): Promise<string> {
     const leg = await findLeg(parentId, kind);
     if (!leg) throw new Error(`leg ${kind} not found for order ${parentId}`);
@@ -289,6 +295,7 @@ export function alpacaBroker(
     return movedId;
   }
 
+  /** Cancels the order with this id. */
   const cancel = async (id: string) => {
     await api.delete(orderPath(id));
   };
@@ -313,9 +320,11 @@ export function alpacaBroker(
     return true;
   }
 
+  /** Sends a new order to the broker and returns its id. */
   const submit = async (order: object) => read(submittedSchema, await api.post("/v2/orders", order)).id;
 
   return {
+    /** The account's equity, cash and buying power. */
     async getAccount(): Promise<Account> {
       const account = read(accountSchema, await api.get("/v2/account"));
       return {
@@ -325,10 +334,12 @@ export function alpacaBroker(
       };
     },
 
+    /** The positions open at the broker. */
     async getPositions() {
       return read(z.array(positionSchema), await api.get("/v2/positions")).map(position);
     },
 
+    /** The latest broker orders with this status; throws on a bad status or limit. */
     async getOrders({ status = "open", limit = 100 } = {}) {
       if (!["open", "closed", "all"].includes(status)) throw new Error("status must be open, closed or all");
       if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
@@ -359,6 +370,7 @@ export function alpacaBroker(
         client_order_id: request.client_order_id,
       }),
 
+    /** Sells a position: cancels its stop and target, sells, then protects the shares that are left. */
     async closePosition(request) {
       const { client_order_id, symbol, qty, residual_qty, residual_stop, residual_target } = request;
       if (request.bracket_order_id) {
@@ -426,6 +438,7 @@ export function alpacaBroker(
       };
     },
 
+    /** Moves the stop of a bracket order to a new price. */
     async moveStop(id, stop) {
       await moveLeg(id, "stop", { stop_price: stop.toString() });
     },
@@ -434,6 +447,7 @@ export function alpacaBroker(
 
     cancel,
 
+    /** How many shares the stop still protects; 0 when it is gone or filled. */
     async liveStopQuantity(id) {
       const stop = await findLeg(id, "stop");
       // A filled stop did its job: the trade is about to close, it is not a missing stop.
@@ -442,10 +456,12 @@ export function alpacaBroker(
       return stop.quantity;
     },
 
+    /** The stop and target orders still open, grouped by ticker. */
     async liveExits() {
       return exitsByTicker(await orderList({ status: "open", nested: "true", limit: "500" }));
     },
 
+    /** The sales of a symbol that were executed. */
     async finishedSells(symbol) {
       // Not nested: each leg of a bracket is listed on its own.
       const orders = await orderList({ status: "closed", symbols: symbol, side: "sell", limit: "500" });
@@ -454,6 +470,7 @@ export function alpacaBroker(
         .map(sale);
     },
 
+    /** True when the market is open now. */
     async isMarketOpen() {
       return read(clockSchema, await api.get("/v2/clock")).is_open;
     },

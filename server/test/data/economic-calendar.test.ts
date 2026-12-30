@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { EconomicEvent } from "../../src/data/contracts.ts";
 import { mergeEvents, releaseDay } from "../../src/data/economic-calendar.ts";
 
+/** A test economic event. */
 const event = (ts: string, title: string, source: string): EconomicEvent =>
   ({ ts, title, source, country: "United States", importance: null, actual: null, forecast: null, previous: null });
 

@@ -74,6 +74,7 @@ export function gateOrder(order: GateOrder): GateOrder {
   return order;
 }
 
+/** True for a finite number above zero. */
 const positive = (value: Decimal) => value.isFinite() && value.gt(0);
 
 // A NaN makes every comparison false, which would let an order through: refuse to judge instead.
@@ -104,12 +105,14 @@ export function tradingDaysBetween(start: Day, end: Day): number {
   return count;
 }
 
+/** A fraction written as a percentage, such as 0.05 as "5". */
 const percent = (fraction: Decimal) => fraction.times(100).toString();
 
 type Facts = { order: GateOrder; portfolio: GatePortfolio; limits: GateLimits; conditions: GateConditions };
 /** A rule returns why the order is refused, or null. */
 type Rule = (facts: Facts) => string | null;
 
+/** Refuses to sell more than the shares held, so no short sale. */
 function noShort({ order, portfolio }: Facts): string | null {
   if (order.side !== "sell") return null;
   const held = portfolio.positionQuantities.get(order.symbol) ?? dec(0);
@@ -120,6 +123,7 @@ function noShort({ order, portfolio }: Facts): string | null {
   return null;
 }
 
+/** Refuses a buy too close to the company's earnings date. */
 function earningsEmbargo({ order, limits, conditions }: Facts): string | null {
   const limit = limits.earningsBlackoutTradingDays;
   if (limit <= 0 || order.side !== "buy") return null;
@@ -139,6 +143,7 @@ function maxOpenPositions({ order, portfolio, limits }: Facts): string | null {
   return `Max open positions reached (${portfolio.openPositionsCount} >= ${limits.maxOpenPositions})`;
 }
 
+/** Refuses a buy that could lose too much of the equity if the stop is hit. */
 function riskPerTrade({ order, portfolio, limits }: Facts): string | null {
   if (order.side !== "buy") return null;
   const allowed = portfolio.equity.times(limits.maxRiskPerTrade);
@@ -147,6 +152,7 @@ function riskPerTrade({ order, portfolio, limits }: Facts): string | null {
   return `Risk per trade ${risk} exceeds maximum allowed ${allowed} (${percent(limits.maxRiskPerTrade)}% equity)`;
 }
 
+/** Refuses a buy that makes the position too large. */
 function positionSize({ order, portfolio, limits }: Facts): string | null {
   if (order.side !== "buy") return null;
   const total = (portfolio.positions.get(order.symbol) ?? dec(0)).plus(order.quantity.times(order.entry));
@@ -156,6 +162,7 @@ function positionSize({ order, portfolio, limits }: Facts): string | null {
     `(${percent(limits.maxPositionSize)}% equity)`;
 }
 
+/** Refuses a buy that puts too much money in one sector. */
 function sectorExposure({ order, portfolio, limits }: Facts): string | null {
   if (order.side !== "buy" || !order.sector) return null;
   let total = order.quantity.times(order.entry);
@@ -168,6 +175,7 @@ function sectorExposure({ order, portfolio, limits }: Facts): string | null {
     `(${percent(limits.maxSectorExposure)}% equity)`;
 }
 
+/** Refuses a buy that would leave too little cash. */
 function cashReserve({ order, portfolio, limits }: Facts): string | null {
   if (order.side !== "buy") return null;
   const reserve = portfolio.equity.times(limits.minCashReserve);
@@ -177,6 +185,7 @@ function cashReserve({ order, portfolio, limits }: Facts): string | null {
     `(${percent(limits.minCashReserve)}% equity)`;
 }
 
+/** Refuses a buy without a valid stop and target, or with too little reward for the risk. */
 function riskReward({ order, limits }: Facts): string | null {
   if (order.side !== "buy") return null;
   const risk = order.entry.minus(order.stop);
@@ -205,6 +214,7 @@ const RULES: [RuleKey, Rule][] = [
   ["rule.risk_reward.enabled", riskReward],
 ];
 
+/** The risk check result: allowed only when there are no reasons against. */
 const result = (reasons: string[]): RiskGateResult => ({ allowed: reasons.length === 0, reasons });
 
 /** Judges an order and lists every rule it breaks; throws when an input is unusable (treat it as a refusal). */

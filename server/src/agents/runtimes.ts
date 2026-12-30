@@ -11,6 +11,7 @@ export const RUNTIMES: Record<string, (options: RuntimeOptions) => AgentHarness>
 export function createAgentRuntimes(options: RuntimeOptions): AgentHarness {
   const harnesses = new Map(Object.entries(RUNTIMES).map(([name, create]) => [name, create(options)]));
   return {
+    /** Runs the agent on the harness its `runtime` names; throws HarnessError when that name is unknown. */
     async run(agent, messages, tools, runOptions) {
       const harness = harnesses.get(agent.runtime);
       if (!harness) {

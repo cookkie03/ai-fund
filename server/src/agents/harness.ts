@@ -36,6 +36,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
   const closed = new AbortController();
   const efforts = new Map<string, string[]>(); // "endpoint model" -> declared levels
 
+  /** Lets the model use its tools until it stops, filling `progress`; throws on cancel, timeout or model errors. */
   async function converse(
     agent: AgentSpec,
     messages: ChatMessage[],
@@ -48,11 +49,13 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
     const apiKey = env[agent.apiKeyEnv] || "not-set"; // local endpoints accept any key
     const signal = options.signal ? AbortSignal.any([closed.signal, options.signal]) : closed.signal;
 
+    /** Logs that the run failed and builds the error to throw, with the API key hidden and the transcript attached. */
     function failure(Kind: typeof HarnessError, text: string): HarnessError {
       const safe = text.replaceAll(apiKey, "***");
       log.warning(`Run ${runId} of ${agent.name} failed: ${safe}`);
       return new Kind(safe, transcript(progress));
     }
+    /** The error for a run that was cancelled. */
     const cancelled = () => failure(RunCancelled, "Run cancelled");
 
     if (signal.aborted) throw cancelled();
@@ -76,6 +79,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
     // An error of the caller's callbacks: it stops the run and is thrown as it is.
     let crash: { error: unknown } | undefined;
 
+    /** Sends one request to the model, without our token limit, and starts the reply timer. */
     const callModel: StreamFn = (model, context, streamOptions) => {
       httpStatus = null;
       reportedCost = null;
@@ -106,6 +110,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
       });
     };
 
+    /** Remembers the first unexpected error and stops the agent, so it can be thrown afterwards. */
     function crashWith(error: unknown): void {
       crash ??= { error };
       pi.abort();
@@ -183,6 +188,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
       }
     });
 
+    /** Stops the agent. */
     const abort = () => pi.abort();
     try {
       const running = pi.continue(); // the abort signal of the run exists from this call on
@@ -205,6 +211,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
     }
   }
 
+  /** Hands the summary of a finished run to `onRun`; a failure there is only logged. */
   function record(run: RunSummary): void {
     try {
       onRun?.(run);
@@ -215,6 +222,7 @@ export function createPiHarness(settings: RuntimeOptions): AgentHarness {
   }
 
   return {
+    /** Runs one agent and returns its final answer; the run summary is recorded even when it throws. */
     async run(agent, messages, tools, options): Promise<RunResult> {
       const runId = randomUUID().replaceAll("-", "");
       const progress: Progress = { replies: [], results: [] };
@@ -272,6 +280,7 @@ function ownHeaders(apiKey: string): typeof fetch {
     });
 }
 
+/** The description of the model that the Pi library needs. */
 function piModel(id: string, baseUrl: string, effort: string): Model<"openai-completions"> {
   return {
     id,
@@ -289,6 +298,7 @@ function piModel(id: string, baseUrl: string, effort: string): Model<"openai-com
   };
 }
 
+/** The text parts of a model message joined into one string. */
 function textOf(content: { type: string; text?: string }[]): string {
   return content.map((part) => (part.type === "text" ? part.text : "")).join("");
 }

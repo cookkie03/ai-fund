@@ -47,6 +47,7 @@ export async function news(account: DataAccount, symbols: string[], start: Date,
   });
 }
 
+/** Ratios or ratings of a symbol, from the first vendor that answers. */
 async function figures(
   account: DataAccount,
   kind: "ratios" | "ratings",
@@ -59,6 +60,7 @@ async function figures(
   }));
 }
 
+/** The financial ratios of a symbol. */
 export function ratios(account: DataAccount, symbol: string): Promise<Figures> {
   return figures(account, "ratios", symbol, yahooMetrics);
 }
@@ -80,6 +82,7 @@ export async function security(account: DataAccount, symbol: string): Promise<Se
   });
 }
 
+/** The trades of company insiders on a symbol. */
 export async function insiderTrades(account: DataAccount, symbol: string): Promise<InsiderTrade[]> {
   const ticker = canonical(symbol);
   return askInOrder(orderFor(account, "insider"), async (vendor) => {
@@ -106,6 +109,7 @@ export async function sectorPerformance(account: DataAccount): Promise<SectorPer
     try {
       const closes = (await priceBars(account, symbol, start, dayStart(ts))).map((bar) => bar.c);
       if (closes.length < 2) continue;
+      /** The percent change from `back` trading days ago to the last close, or null. */
       const change = (back: number) => {
         const last = closes.at(-1) as number;
         const before = closes.at(-1 - back);

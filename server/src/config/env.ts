@@ -16,6 +16,7 @@ export const BACKUP_DIR = "AI_FUND_BACKUP_DIR";
 /** The variable `name` from `env` (the process variables if omitted), or `fallback` when it is not set. */
 export function envValue(name: string, env?: Env): string | undefined;
 export function envValue(name: string, env: Env | undefined, fallback: string): string;
+/** The value of an environment variable, or the fallback when it is not set. */
 export function envValue(name: string, env: Env = process.env, fallback?: string): string | undefined {
   return env[name] ?? fallback;
 }

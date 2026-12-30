@@ -10,6 +10,7 @@ import { recordEntryFill } from "../../src/execution/trade-manager.ts";
 import { insertOrder, updateTradeLevels } from "../../src/storage/office/orders.ts";
 import { context, createDesk, draftOf, position } from "./desk.ts";
 
+/** A portfolio that already holds AAPL. */
 const portfolio = () => context({ positions: new Map([["AAPL", dec(10500)]]) });
 
 /** 100 AAPL bought at 100, stop 95, target 120; the price is now 105. */
@@ -30,12 +31,17 @@ async function seeded() {
   desk.broker.market_prices.set("AAPL", dec(105));
   desk.broker.positions = [position("AAPL", 100)];
 
+  /** The latest trade of the desk. */
   const trade = () => desk.lastTrade();
+  /** The input of a position close. */
   const input = (more: Partial<CloseInput> = {}): CloseInput =>
     ({ qty: null, orderType: "market", limitPrice: null, price: dec(105), context: portfolio(), ...more });
+  /** Closes part or all of the trade. */
   const close = (more: Partial<CloseInput> = {}) => closeTradePosition(desk.flow, trade(), input(more), "luca");
+  /** The input of a change of stop and target. */
   const levels = (stop: string | null, target: string | null = null, ctx: RiskContext = portfolio()): LevelsInput =>
     ({ stop: stop === null ? null : dec(stop), target: target === null ? null : dec(target), price: dec(105), context: ctx });
+  /** Changes the stop and target of the trade. */
   const modify = (stop: string | null, target: string | null = null, ctx?: RiskContext) =>
     changeExitLevels(desk.flow, trade(), levels(stop, target, ctx), "luca");
   return { desk, orderId, brokerId, trade, input, close, levels, modify };

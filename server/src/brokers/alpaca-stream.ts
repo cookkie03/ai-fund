@@ -91,6 +91,7 @@ export function alpacaTradeUpdateStream(options: StreamOptions): TradeUpdateStre
     });
   }
 
+  /** Closes the current socket, if any, and stops the watchdog. */
   function close(): void {
     clearInterval(watchdog);
     const old = socket;
@@ -108,6 +109,7 @@ export function alpacaTradeUpdateStream(options: StreamOptions): TradeUpdateStre
     backoff = Math.min(backoff * 2, maximum);
   }
 
+  /** Handles one message from the broker; reconnects when it cannot be read. */
   function receive(data: unknown): void {
     const text = typeof data === "string" ? data : new TextDecoder().decode(data as ArrayBuffer);
     let message: z.output<typeof messageSchema>;
@@ -139,6 +141,7 @@ export function alpacaTradeUpdateStream(options: StreamOptions): TradeUpdateStre
     }
   }
 
+  /** Opens a new socket and starts the authentication. */
   function open(): void {
     let current: StreamSocket;
     try {
@@ -179,18 +182,22 @@ export function alpacaTradeUpdateStream(options: StreamOptions): TradeUpdateStre
   }
 
   return {
+    /** True once the broker accepted our keys on the current socket. */
     get connected() {
       return connected;
     },
+    /** The latest connection problem, or null. */
     get lastError() {
       return lastError;
     },
+    /** Connects to the broker stream; does nothing if already started. */
     start() {
       if (running) return;
       running = true;
       backoff = initial;
       open();
     },
+    /** Closes the stream and waits for the callbacks still running. */
     async stop() {
       running = false;
       clearTimeout(retryTimer);

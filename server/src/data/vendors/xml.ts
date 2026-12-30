@@ -4,6 +4,7 @@ export type XmlNode = { name: string; attrs: Record<string, string>; children: X
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: "\u00a0" };
 
+/** Replaces XML codes such as `&amp;` with the characters they stand for. */
 function decode(text: string): string {
   return text.replace(/&(#x?[0-9a-fA-F]+|\w+);/g, (whole, name: string) => {
     if (name[0] !== "#") return ENTITIES[name] ?? whole;

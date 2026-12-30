@@ -5,7 +5,9 @@ import { test } from "node:test";
 import { createSession, getUserId, hasPassword, LOGIN_FAILURE_LIMIT, SESSION_COOKIE_NAME } from "../../src/storage/auth.ts";
 import { engine, PASSWORD, tempDir } from "./fixtures.ts";
 
+/** The JSON body of a response. */
 const json = async (response: Response) => (await response.json()) as any;
+/** The session cookie set by a response. */
 const cookieOf = (response: Response) => response.headers.get("set-cookie")!.split(";")[0]!;
 
 /** Does the first setup and returns the session cookie. */
@@ -51,6 +53,7 @@ test("login, logout and a stolen or expired cookie", async () => {
   const e = await engine();
   await setUp(e);
   assert.equal((await e.anonymous("/v1/read/settings")).status, 401);
+  /** Tries to log in with this password. */
   const login = (password: string) => e.anonymous("/v1/auth/login", { method: "POST", body: { password } });
   assert.equal((await login("wrong password")).status, 401);
   const headers = { cookie: cookieOf(await login(PASSWORD)) };

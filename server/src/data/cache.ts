@@ -141,6 +141,7 @@ export function createDataCache(options: CacheOptions) {
   const settings = options.settings ?? (() => officeSettingsSchema.parse({}));
   const feeds: Feeds = { ...defaultFeeds, ...options.feeds };
   const spellings = symbolResolver(db, clock);
+  /** The account to read data for, together with the learned symbol spellings. */
   const account = (): DataAccount => ({ ...options.account(), spellings });
   const inFlight = new Map<string, Promise<CachedData>>();
   const refusals = new Map<CacheKind, { error: VendorRefused; account: string; until: number }>();
@@ -176,6 +177,7 @@ export function createDataCache(options: CacheOptions) {
     const canonical = [...new Set(symbols.map((symbol) => symbol.trim().toUpperCase()).filter(Boolean))];
     const alias = new Map<string, string>();
     for (const symbol of canonical) {
+      /** The SEC list of listed companies. */
       const companies = () => feeds.companies(secUserAgent(account()));
       for (const sibling of await issuerSiblings(db, symbol, companies, clock)) {
         if (!alias.has(sibling)) alias.set(sibling, symbol);
@@ -189,6 +191,7 @@ export function createDataCache(options: CacheOptions) {
     });
   }
 
+  /** The cached rows of one kind and key, with their JSON columns decoded. */
   function read(kind: CacheKind, key: string | null, interval?: string): DataRow[] {
     const [filter, params] = where(kind, key, interval);
     return db.all(`SELECT * FROM ${kind} ${filter} ${ORDER_BY[kind]}`, ...params).map((row) => {
@@ -204,6 +207,7 @@ export function createDataCache(options: CacheOptions) {
     });
   }
 
+  /** True when the cached rows are missing or too old and must be fetched again. */
   function isExpired(kind: CacheKind, key: string | null, rows: DataRow[], interval?: string): boolean {
     // Text order is time order: every `fetched_at` is written by `toIso`.
     const newest = rows.map((row) => String(row.fetched_at ?? "")).sort().at(-1);
@@ -221,6 +225,7 @@ export function createDataCache(options: CacheOptions) {
     return age >= (series ? series * DAY : DEFAULT_TTLS[kind]);
   }
 
+  /** Builds the answer of a cache read: the rows marked fresh or stale, with their source and fetch time. */
   function result(rows: DataRow[], stale: boolean, error: unknown = null): CachedData {
     const marked = rows.map((row) => ({ ...row, stale }));
     // Rows of one kind can come from different fetches: report the latest one.
@@ -239,6 +244,7 @@ export function createDataCache(options: CacheOptions) {
   async function refreshPrices(symbol: string, stored: DataRow[], interval: string): Promise<void> {
     const now = clock();
     const known = stored as unknown as PriceBar[];
+    /** The price bars from a date on; throws when the vendor returns none for a ticker we already have. */
     const barsFrom = async (start: Date) => {
       const bars = await ask("prices_ohlcv", (from) => feeds.prices(from, symbol, start, now, interval));
       // With nothing stored it is an answer: the vendor has no such ticker.
@@ -254,6 +260,7 @@ export function createDataCache(options: CacheOptions) {
     if (bars.length) storePrices(db, bars, restated, toIso(clock()));
   }
 
+  /** Asks the vendors for one kind of data, with the arguments that kind needs. */
   function request(kind: Exclude<CacheKind, "prices_ohlcv" | "news">, key: string | null): Promise<unknown> {
     return ask(kind, (from) => {
       if (kind === "econ_calendar" || kind === "sector_performance") return feeds[kind](from);
@@ -263,6 +270,7 @@ export function createDataCache(options: CacheOptions) {
     });
   }
 
+  /** Fetches one entry again and saves it; on failure gives back the old rows marked stale. */
   async function refreshOne(
     kind: CacheKind, key: string | null, cached: DataRow[], interval?: string,
   ): Promise<CachedData> {

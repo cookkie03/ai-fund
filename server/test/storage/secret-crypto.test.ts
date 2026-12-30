@@ -12,6 +12,7 @@ const PYTHON_KEY = "OYwv6Ov8rHia2mj16cZFcYvBZHapgamdzic-F7h7L7M=";
 const PYTHON_TOKEN =
   "gAAAAABrNPZLf8YnAQvpu-IvQ7Un80PALVDohJrkKCZiF4gOzzqMN12oSoFYntgxnQwlmSdabRv2u5McvfU0C3a6JQV83StYx8NHjfKQLZYMRHcjwsoc0jw=";
 
+/** A new temporary folder. */
 const folder = () => mkdtempSync(join(tmpdir(), "ai-fund-"));
 
 test("a token and key made by Python are read", () => {

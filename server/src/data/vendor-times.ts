@@ -33,6 +33,7 @@ export function addDays(day: string, days: number): string {
 /** A clock time of a zone in UTC, for example `zonedTime("2026-07-01", 9, 30, NEW_YORK)` is 13:30 UTC. */
 export function zonedTime(day: string, hour: number, minute: number, zone: string): Date {
   const asUtc = dayStart(day).getTime() + (hour * 60 + minute) * 60_000;
+  /** The difference in milliseconds between the zone's wall clock and UTC at that instant. */
   const offset = (instant: number) => {
     const clock = wallClock(new Date(instant), zone);
     return dayStart(clock.day).getTime() + (clock.hour * 60 + clock.minute) * 60_000 - instant;

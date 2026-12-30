@@ -20,11 +20,14 @@ function order(change: OrderText = {}): GateOrder {
   };
 }
 
+/** A map of names to exact amounts. */
 const money = (values: Record<string, string>) => new Map(Object.entries(values).map(([k, v]) => [k, dec(v)]));
+/** A test portfolio. */
 const portfolio = (change: Partial<GatePortfolio> = {}): GatePortfolio => ({
   equity: dec(100000), cash: dec(50000), positions: new Map(), positionQuantities: new Map(), sectorMap: new Map(),
   openPositionsCount: 0, ...change,
 });
+/** Test risk limits. */
 const limits = (change: Partial<GateLimits> = {}): GateLimits => ({
   maxRiskPerTrade: dec("0.01"), maxPositionSize: dec("0.10"), maxSectorExposure: dec("0.30"), maxOpenPositions: 30,
   minCashReserve: dec("0.05"), minRiskReward: dec("1.5"), earningsBlackoutTradingDays: 0, enabled: {}, ...change,
@@ -40,6 +43,7 @@ type Case = {
   limits?: Partial<GateLimits>;
   conditions?: Partial<GateConditions>;
 };
+/** The reasons the risk check gives for this case. */
 const reasons = (c: Case) =>
   evaluateRiskGate(order(c.order), portfolio(c.portfolio), limits(c.limits), conditions(c.conditions)).reasons;
 
@@ -173,6 +177,7 @@ test("the portfolio is read from broker and DB, and any failure throws", async (
   assert.equal(read.sectorMap.get("MSFT"), "Technology");
   assert.equal(read.openPositionsCount, 1);
 
+  /** A broker call that fails. */
   const down = async () => { throw new Error("broker down"); };
   await assert.rejects(readGatePortfolio(db, { ...broker, getAccount: down }), /broker down/);
   await assert.rejects(readGatePortfolio(db, { ...broker, getPositions: down }), /broker down/);

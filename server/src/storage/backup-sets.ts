@@ -120,25 +120,30 @@ export function backUpAndThin(dataDir: string, folder: string, now: Date): { pat
   return { path, deleted };
 }
 
+/** The time written in a backup folder name; throws BackupError when unreadable. */
 function timeOf(name: string): Date {
   const time = new Date(name.replace(/^auto_(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/, "$1-$2-$3T$4:$5:$6Z"));
   if (Number.isNaN(time.getTime())) throw new BackupError(`Unreadable backup folder name: ${name}`);
   return time;
 }
 
+/** True when the path exists and is a folder. */
 function isDirectory(path: string): boolean {
   return statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }
 
+/** The free bytes on the disk that holds the folder. */
 function freeSpace(folder: string): number {
   const stats = statfsSync(folder);
   return stats.bavail * stats.bsize;
 }
 
+/** Deletes a file or folder; does nothing when it is missing. */
 function remove(path: string): void {
   rmSync(path, { recursive: true, force: true });
 }
 
+/** Opens a database, runs the work on it and always closes it. */
 function withDatabase<T>(path: string, work: (db: Database) => T): T {
   const db = new Database(path);
   try {

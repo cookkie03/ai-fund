@@ -15,9 +15,11 @@ class FakeSocket implements StreamSocket {
   onmessage: ((event: { data: unknown }) => void) | null = null;
   onerror: (() => void) | null = null;
   onclose: (() => void) | null = null;
+  /** Records the message sent to the fake socket. */
   send(text: string) {
     this.sent.push(JSON.parse(text));
   }
+  /** Marks the fake socket as closed. */
   close() {
     this.closed = true;
   }
@@ -25,12 +27,14 @@ class FakeSocket implements StreamSocket {
   receive(message: object) {
     this.onmessage?.({ data: new TextEncoder().encode(JSON.stringify(message)).buffer });
   }
+  /** Simulates the broker accepting the keys. */
   authorize() {
     this.onopen?.();
     this.receive({ stream: "authorization", data: { status: "authorized", action: "authenticate" } });
   }
 }
 
+/** Starts a trade update stream on fake sockets. */
 function start(t: TestContext, options: Partial<StreamOptions> = {}) {
   const sockets: FakeSocket[] = [];
   const urls: string[] = [];

@@ -8,6 +8,7 @@ import { readDraftMarket, tryRecomputeDraft } from "./drafting.ts";
 import { defineTool } from "./tool.ts";
 
 const ticker = z.string().describe("Ticker symbol");
+/** A tool parameter that is a number or null, with its description. */
 const coefficient = (text: string) => z.number().nullable().default(null).describe(text);
 
 /** Which coefficients each role may set, and the text of the refusal. */

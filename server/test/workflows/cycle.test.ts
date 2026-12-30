@@ -9,11 +9,13 @@ import { deliver } from "../../src/workflows/office.ts";
 import { openingPrompt } from "../../src/workflows/pm-context.ts";
 import { ACCEPT, calls, createTestOffice, DEFER, desk, NEXT_CHECK, propose, taskFor, write } from "./office-desk.ts";
 
+/** A test office where AAPL has a risk fraction set. */
 const bought = (script: Record<string, any[]>, options = {}) => {
   const t = createTestOffice({ script, ...options });
   setTickerState(t.db, { ticker: "AAPL", state: { coefficients: { risk_fraction: 0.003 } } });
   return t;
 };
+/** The latest proposal. */
 const proposal = (t: ReturnType<typeof createTestOffice>) =>
   t.db.get<Record<string, any>>("SELECT * FROM proposals ORDER BY id DESC LIMIT 1")!;
 
@@ -123,6 +125,7 @@ test("an exhausted cycle budget ends in auto-deferral with an inbox warning", as
 });
 
 test("a failing specialist is reported and the cycle goes on", async () => {
+  /** A failed connection to the model. */
   const down = () => new Error("API connection failure");
   const t = createTestOffice({
     script: {

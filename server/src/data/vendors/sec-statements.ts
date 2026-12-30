@@ -77,11 +77,14 @@ type Fact = z.output<typeof fact>;
 const REPORTS = /^(10-K|10-Q|20-F|40-F|6-K)(\/A)?$/;
 const ANNUAL_REPORTS = /^(10-K|20-F|40-F)(\/A)?$/;
 
+/** The number of days between two dates. */
 function days(from: string, to: string): number {
   return (Date.parse(to) - Date.parse(from)) / 86_400_000;
 }
 
+/** True when the reported figure covers about one quarter. */
 const isQuarter = (row: Fact) => row.start !== undefined && days(row.start, row.end) >= 80 && days(row.start, row.end) <= 100;
+/** True when the reported figure covers about one year. */
 const isYear = (row: Fact) => row.start !== undefined && days(row.start, row.end) >= 340 && days(row.start, row.end) <= 380;
 
 /** The facts of a tag in one unit, one per period: the latest filing wins. */
@@ -120,6 +123,7 @@ function quarterValue(rows: Fact[], end: string, unit: Unit): number | undefined
   return undefined;
 }
 
+/** The value of one statement line for the period ending on `end`, or null. */
 function lineValue(facts: Facts, line: Line, currency: string, end: string, annual: boolean): number | null {
   const unit = line.unit === "shares" ? "shares" : line.unit === "per_share" ? `${currency}/shares` : currency;
   for (const tag of line.tags) {
@@ -139,6 +143,7 @@ function periodEnds(facts: Facts, currency: string): { annual: string[]; quarter
   const rows = LINES.income_statement.net_income!.tags.flatMap((tag) => factsOf(facts, tag, currency));
   const years = rows.filter((row) => isYear(row) && ANNUAL_REPORTS.test(row.form)).map((row) => row.end);
   const quarters = rows.filter(isQuarter).map((row) => row.end);
+  /** The latest `count` distinct period end dates, newest first. */
   const newest = (ends: string[], count: number) => [...new Set(ends)].sort().reverse().slice(0, count);
   return { annual: newest(years, 5), quarterly: newest([...quarters, ...years], 8) };
 }
@@ -149,6 +154,7 @@ export type Statements = Record<"annual" | "quarterly", Record<Statement, Statem
 export function statementsFromFacts(facts: Facts): Statements {
   const currency = reportingCurrency(facts);
   const ends = periodEnds(facts, currency);
+  /** One statement as a list of periods; periods with no value are left out. */
   const records = (statement: Statement, annual: boolean) =>
     ends[annual ? "annual" : "quarterly"].flatMap((end) => {
       const values = Object.fromEntries(
@@ -157,6 +163,7 @@ export function statementsFromFacts(facts: Facts): Statements {
       if (Object.values(values).every((value) => value === null)) return [];
       return [{ period_ending: end, reported_currency: currency, ...values }];
     });
+  /** The three statements, for annual or quarterly periods. */
   const all = (annual: boolean) => ({
     income_statement: records("income_statement", annual),
     balance_sheet: records("balance_sheet", annual),

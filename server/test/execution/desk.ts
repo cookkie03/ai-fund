@@ -12,6 +12,7 @@ import { openOfficeDb, type OfficeDb } from "../../src/storage/office-db.ts";
 import { getOrder, type TradeRow } from "../../src/storage/office/orders.ts";
 import { FakeBroker } from "../brokers/fake-broker.ts";
 
+/** A test order draft. */
 export function draftOf(fields: Partial<DraftText> = {}): OrderDraft {
   const sell = fields.side === "sell";
   return orderDraft({
@@ -22,6 +23,7 @@ export function draftOf(fields: Partial<DraftText> = {}): OrderDraft {
 }
 export const BUY = draftOf();
 
+/** A test portfolio and market situation for the risk checks. */
 export function context(over: Partial<RiskContext["portfolio"]> = {}): RiskContext {
   return {
     portfolio: {
@@ -38,6 +40,7 @@ export function context(over: Partial<RiskContext["portfolio"]> = {}): RiskConte
   };
 }
 
+/** A test broker position. */
 export function position(symbol: string, qty: number) {
   return {
     symbol, qty, market_value: qty * 150, cost_basis: qty * 150, avg_entry_price: 150, current_price: 150,
@@ -45,6 +48,7 @@ export function position(symbol: string, qty: number) {
   };
 }
 
+/** Builds a test trading setup with a memory database and a fake broker. */
 export function createDesk(options: { db?: OfficeDb; clock?: Clock; broker?: FakeBroker } = {}) {
   const db = options.db ?? openOfficeDb(":memory:");
   const events = createEventLog(db);
@@ -56,12 +60,14 @@ export function createDesk(options: { db?: OfficeDb; clock?: Clock; broker?: Fak
 
   const desk = {
     db, broker, flow, events,
+    /** Submits an order through the real flow. */
     send(draft: OrderDraft = BUY, clientOrderId?: string, ticker = draft.symbol): Promise<Outcome> {
       return submitAcceptedOrder(flow, {
         ticker, action: draft.side.toUpperCase(), draft, context: context(), clientOrderId,
       });
     },
     sell: (price: string) => desk.send(draftOf({ side: "sell", entry: price })),
+    /** Buys AAPL, fills the order and syncs, so a trade is open. */
     async buy(entry = "150") {
       const bought = await desk.send(draftOf({ entry }));
       broker.fillOrder(bought.broker_order_id!);

@@ -45,6 +45,7 @@ export function encryptToken(keyText: string, value: string): Buffer {
 export function decryptToken(keyText: string, token: Uint8Array): string {
   const { signing, encryption } = splitKey(keyText);
   const data = Buffer.from(Buffer.from(token).toString("ascii"), "base64url");
+  /** The error for a secret that cannot be decrypted. */
   const bad = () => new Error("The secret cannot be decrypted with this key");
   if (data.length < HEADER + 16 + MAC || data[0] !== VERSION) throw bad();
   const signed = data.subarray(0, -MAC);
@@ -71,6 +72,7 @@ export function last4(value: string | null | undefined): string | null {
   return characters.length >= 4 ? characters.slice(-4).join("") : "****";
 }
 
+/** Splits the master key into the signing and encryption halves; throws when it is not 32 bytes. */
 function splitKey(keyText: string): { signing: Buffer; encryption: Buffer } {
   const key = Buffer.from(keyText.trim(), "base64url");
   if (key.length !== 32) throw new Error("The master key is not 32 url-safe base64 bytes");

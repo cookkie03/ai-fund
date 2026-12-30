@@ -80,6 +80,7 @@ export function nextAccountId(store: ControlStore): string {
   return `${ACCOUNT_ID_PREFIX}${number}`;
 }
 
+/** True when the account id is used, or data of an account with that id is still left. */
 function isIdTaken(store: ControlStore, id: string): boolean {
   if (existsSync(join(store.dataDir, "accounts", id))) return true;
   const left = "SELECT 1 FROM account_secrets WHERE account_id = ? UNION SELECT 1 FROM llm_endpoints WHERE account_id = ?";

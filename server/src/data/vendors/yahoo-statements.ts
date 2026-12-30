@@ -39,6 +39,7 @@ function snakeCase(name: string): string {
   return name.replace(/([a-z0-9])([A-Z])/g, "$1_$2").replace(/([A-Z]+)([A-Z][a-z])/g, "$1_$2").toLowerCase();
 }
 
+/** The Yahoo statement rows with our field names, newest first. */
 async function records(symbol: string, type: "annual" | "quarterly", module: keyof typeof RENAMES & string) {
   const rows = await yahooTimeSeries(symbol, type, module);
   const renames = RENAMES[module] as Record<string, string>;
@@ -55,6 +56,7 @@ async function records(symbol: string, type: "annual" | "quarterly", module: key
 
 /** The statements Yahoo has (about 4 years and 5 quarters), newest first; empty for a fund. */
 export async function yahooStatements(symbol: string): Promise<Statements> {
+  /** The three statements of a symbol, for annual or quarterly periods. */
   const all = async (type: "annual" | "quarterly") => ({
     income_statement: await records(symbol, type, "financials"),
     balance_sheet: await records(symbol, type, "balance-sheet"),

@@ -48,12 +48,14 @@ export function runRetentionJob(db: OfficeDb, job: { today: Date; policy?: Reten
   return stats;
 }
 
+/** Removes the full text of news published up to the cutoff day; returns how many. */
 function compactNews(db: OfficeDb, cutoff: string): number {
   return db.run(
     "UPDATE news SET full_text = NULL WHERE SUBSTR(published_at, 1, 10) <= ? AND full_text IS NOT NULL", cutoff,
   ).changes;
 }
 
+/** Removes the prompts and answers of old model calls; returns how many. */
 function compactLlmCalls(db: OfficeDb, cutoff: string): number {
   return db.run(
     "UPDATE llm_calls SET prompt_blob = NULL, response_blob = NULL " +
@@ -62,6 +64,7 @@ function compactLlmCalls(db: OfficeDb, cutoff: string): number {
   ).changes;
 }
 
+/** Empties the parameters and results of old tool calls; returns how many. */
 function compactToolCalls(db: OfficeDb, cutoff: string): number {
   return db.run(
     "UPDATE tool_calls SET params_json = '{}', result_json = '{}', compacted = 1 " +
@@ -95,6 +98,7 @@ function downsampleDaily(db: OfficeDb, today: string, policy: RetentionPolicy): 
   const monthlyCutoff = yearsBefore(today, policy.weeklyYears);
   return db.transaction(() => {
     const rows = oldBars(db, "interval = '1d'", sunday);
+    /** The date that groups a daily bar: its month when very old, its week otherwise. */
     const bucket = (day: string) => (day <= monthlyCutoff ? `${day.slice(0, 7)}-01` : mondayOf(day));
     for (const bar of mergeBars(rows, bucket)) {
       // "1mo", never "1m": that is one minute.
@@ -138,6 +142,7 @@ function mergeBars(rows: BarRow[], bucketOf: (day: string) => string): MergedBar
   return [...bars.values()];
 }
 
+/** Deletes these price bars. */
 function deleteBars(db: OfficeDb, rows: BarRow[]): void {
   for (const row of rows) db.run("DELETE FROM prices_ohlcv WHERE id = ?", row.id);
 }
@@ -158,6 +163,7 @@ function reclaimSpace(db: OfficeDb): void {
   }
 }
 
+/** The day that is this many days before `day`, as YYYY-MM-DD. */
 function daysBefore(day: string, days: number): string {
   return new Date(Date.parse(day) - days * 86_400_000).toISOString().slice(0, 10);
 }
@@ -170,6 +176,7 @@ function yearsBefore(day: string, years: number): string {
   return `${year}-${rest}`;
 }
 
+/** The Monday of that day's week. */
 function mondayOf(day: string): string {
   return daysBefore(day, (new Date(day).getUTCDay() + 6) % 7);
 }

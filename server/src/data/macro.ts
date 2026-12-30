@@ -44,6 +44,7 @@ function vendorsFor(account: DataAccount, series: Series): VendorName[] {
   return [...new Set([...chosen, ...serves.filter((vendor) => vendor !== "fred")])];
 }
 
+/** The history of one macro series from one vendor. */
 async function values(
   account: DataAccount,
   series: Series,
@@ -110,6 +111,7 @@ async function exchangeRates(account: DataAccount): Promise<MacroPoint[]> {
 /** The whole basket with the 10-year minus 2-year spread and the exchange rates, or one series. */
 export async function macroSeries(account: DataAccount, seriesId?: string): Promise<MacroPoint[]> {
   let asked: Promise<TreasuryRates[]> | null = null; // one request serves the four maturities
+  /** The treasury rates, fetched only the first time they are asked for. */
   const treasury = () => (asked ??= treasuryRates(addDays(today(), -HISTORY_DAYS), today()));
   if (seriesId) return oneSeries(account, seriesId, treasury);
   const rows: MacroPoint[] = [];
@@ -121,6 +123,7 @@ export async function macroSeries(account: DataAccount, seriesId?: string): Prom
       failures.push(`${id}: ${errorText(error)}`);
     }
   }
+  /** The last stored value of a macro series, or undefined. */
   const latest = (id: string) => rows.filter((row) => row.series_id === id).at(-1)?.value;
   const long = latest("DGS10");
   const short = latest("DGS2");

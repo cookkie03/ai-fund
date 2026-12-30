@@ -20,6 +20,7 @@ const FRED_RELEASES: Record<number, string> = {
   9: "Retail Sales",
 };
 
+/** The release dates from FRED; throws only when every release fails. */
 async function fredEvents(start: string, end: string): Promise<EconomicEvent[]> {
   const events: EconomicEvent[] = [];
   const failures: string[] = [];
@@ -35,6 +36,7 @@ async function fredEvents(start: string, end: string): Promise<EconomicEvent[]> 
   return events;
 }
 
+/** The economic events of one vendor; official sources are read at least a minimum number of days ahead. */
 function vendorEvents(vendor: VendorName, start: string, end: string): Promise<EconomicEvent[]> {
   if (vendor === "nasdaq") return nasdaqEconomicEvents(start, end);
   const minimum = addDays(start, OFFICIAL_DAYS_AHEAD);

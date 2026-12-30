@@ -15,6 +15,7 @@ const MAX_SIBLINGS = 5;
 export type Company = { ticker: string; cik: number | string };
 type Known = { map: Record<string, string[]>; loader_failure_until: string | null };
 
+/** The share class separator used in the symbol, or undefined. */
 const separatorOf = (symbol: string) => CLASS_SEPARATORS.find((separator) => symbol.includes(separator));
 
 /** The part of a symbol before its class separator. */
@@ -40,6 +41,7 @@ function inStyleOf(symbol: string, sibling: string): string {
   return base && suffix && root(symbol) && root(sibling) ? base + own + suffix : sibling;
 }
 
+/** The other share classes of the same company, such as GOOG for GOOGL. */
 function computeSiblings(symbol: string, companies: Company[]): string[] {
   const variants = new Set(symbolVariants(symbol));
   const listed = companies.map((company) => ({ ticker: company.ticker.trim().toUpperCase(), cik: String(company.cik) }));
@@ -64,7 +66,9 @@ export async function issuerSiblings(
 ): Promise<string[]> {
   const canonical = symbol.trim().toUpperCase();
   if (!canonical) return [];
+  /** The saved company siblings, or an empty start. */
   const load = (): Known => ({ map: {}, loader_failure_until: null, ...readState<Known>(db, STATE_KEY) });
+  /** Saves the company siblings. */
   const save = (known: Known) => writeState(db, STATE_KEY, known, toIso(clock()));
 
   const before = load();

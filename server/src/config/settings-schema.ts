@@ -25,6 +25,7 @@ export type SettingSpec = {
 type Extra = Omit<SettingSpec, "type" | "apply" | "section" | "label" | "description">;
 type Section = SettingSpec["section"];
 
+/** Makes a helper that describes settings of one type, such as "int" or "string". */
 const spec = (type: SettingType) =>
   (section: Section, apply: SettingSpec["apply"], label: string, description: string, extra: Extra = {}): SettingSpec =>
     ({ type, section, apply, label, description, ...extra });
@@ -37,10 +38,12 @@ const time = spec("time");
 /** A switch is stored as 1 or 0. */
 const onOff = (section: Section, label: string, description: string) =>
   int(section, "live", label, description, { min: 0, max: 1 });
+/** A setting that counts days, from 1 to `max`. */
 const days = (label: string, description: string, max: number) =>
   int("data", "live", label, description, { min: 1, max });
 /** Comma-separated vendor names, asked in order; a name that cannot serve the data is skipped. */
 const vendor = (label: string, description: string) => text("data", "restart", label, description);
+/** A decimal setting of the alerts section, with a range and a unit. */
 const multiplier = (label: string, description: string, unit: string, min = 0.1, max = 10) =>
   float("alerts", "live", label, description, { min, max, unit });
 
@@ -140,6 +143,7 @@ const SHARED_SETTINGS: Record<string, SettingSpec> = {
     { min: 0.001, max: 1, unit: "fraction" }),
 };
 
+/** The settings that every agent has: runtime, model, endpoint, effort and daily budget. */
 function agentSettings(agent: string): Record<string, SettingSpec> {
   return {
     [`agents.${agent}.runtime`]: choice("agents", "restart", "Runtime", "Program that runs this agent.",

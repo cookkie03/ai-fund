@@ -65,6 +65,7 @@ export function migrateLegacyStore(store: ControlStore, processEnv: Env = proces
   if (!isFile(legacyDb) || listAccounts(store).length > 0) return null;
 
   const env = runtimeEnv(processEnv);
+  /** An environment variable without outer spaces, "" when not set. */
   const value = (name: string) => (env[name] ?? "").trim();
 
   // All or nothing: a half-imported account would never be completed.

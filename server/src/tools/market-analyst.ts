@@ -11,6 +11,7 @@ import type { Caller, ToolContext } from "./context.ts";
 import { readNews } from "./shared-reads.ts";
 import { defineTool } from "./tool.ts";
 
+/** A tool parameter for how many results to give, from 1 to 100. */
 const limit = (fallback: number, text: string) => z.int().min(1).max(100).default(fallback).describe(text);
 
 /** The Market Analyst's own tools. */

@@ -84,6 +84,7 @@ export async function decideProposal(
       const chatId = getOrCreateChat(db, row.agent, ticker);
       appendMessage(db, { chatId, author: actor, text: reason, cycleId: row.cycle_id, ts: now });
     }
+    /** Saves one section of the ticker's dossier. */
     const write = (section: string, value: unknown) =>
       writeDossierSection(db, { ticker, section, value, author: actor, ts: now });
     write("status", DOSSIER_STATUS[action]);

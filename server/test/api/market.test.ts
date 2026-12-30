@@ -5,6 +5,7 @@ import { testRuntime } from "../runtime/reads/fixtures.ts";
 
 const app = marketRoutes(() => testRuntime()); // 35 daily bars from 2026-01-01
 
+/** Calls the API and returns the status and the body. */
 async function get(path: string): Promise<[number, any]> {
   const response = await app.request(path);
   return [response.status, await response.json()];

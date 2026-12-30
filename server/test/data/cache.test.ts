@@ -63,6 +63,7 @@ test("a macro series lasts as long as its frequency", async () => {
 });
 
 test("a failed refresh serves the old rows marked stale, and recovers", async () => {
+  /** A fake ratios answer. */
   const answer = async () => ({ source: "openbb:yfinance", data: { pe: 10 } });
   const { cache, at, state, db } = world("2026-12-01T12:00:00Z", { ratios: answer });
   await cache.get("ratios", "AAPL");
@@ -227,9 +228,11 @@ test("unchanged statements stay one row, also when written by Python", async () 
 });
 
 test("a moved earnings date replaces the upcoming one; an empty answer erases nothing", async () => {
+  /** A fake earnings event. */
   const report = (date: string) => ({ kind: "earnings", title: "AAPL earnings", ticker: "AAPL", date, ts: date, source: "nasdaq" });
   let answer = [report("2026-09-10"), report("2026-12-15")];
   const { cache, db } = world("2026-12-09T17:00:00Z", { earnings: async () => answer });
+  /** The stored earnings dates, newest first. */
   const stored = () => db.all("SELECT date FROM earnings ORDER BY date DESC").map((row) => row.date);
   await cache.get("earnings", "AAPL");
   answer = [report("2026-12-17")];
@@ -245,6 +248,7 @@ test("an official release date is replaced when the release moves or another sou
   const date = { kind: "macro", title: "Consumer Price Index", country: "US", source: "bea", ts: "2026-12-15T13:30:00Z" };
   let answer: object[] = [date];
   const { cache, db } = world("2026-12-09T17:00:00Z", { econ_calendar: async () => answer });
+  /** The calendar events as "source time" texts. */
   const events = () => db.all("SELECT source, ts FROM calendar_events ORDER BY ts").map((row) => `${row.source} ${row.ts}`);
   await cache.get("econ_calendar");
   answer = [{ ...date, ts: "2026-12-16T13:30:00Z" }];

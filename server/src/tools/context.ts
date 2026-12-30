@@ -33,6 +33,7 @@ export type Caller = { agentName: string; role: string; chatId: number | null; c
 /** The shared document of a ticker; its keys are the stored ones. */
 export type TickerState = Record<string, any>;
 
+/** True from Monday to Friday. */
 function isWeekday(day: string): boolean {
   return new Date(`${day}T00:00:00Z`).getUTCDay() % 6 !== 0;
 }
@@ -62,6 +63,7 @@ export function tickerState(db: OfficeDb, ticker: string): TickerState {
   return parseStateJson(getTickerState(db, ticker)) ?? empty;
 }
 
+/** The role that an agent name stands for, or null. */
 function roleIn(name: string): string | null {
   if (name === "pm" || name === "portfolio_manager") return "pm";
   const role = ["market", "sentiment", "technical", "fundamental", "risk"].find((word) => name.includes(word));

@@ -143,6 +143,7 @@ function resolveProposedBy(state: any): string | null {
   return decision.proposed_by || (Object.keys(decision).length ? "portfolio_manager" : null);
 }
 
+/** The agent that proposed the trade on this ticker, or null when unknown. */
 function proposedBy(manager: TradeManager, ticker: string): string | null {
   const row = getTickerState(manager.db, ticker);
   if (!row?.state_json) return null;

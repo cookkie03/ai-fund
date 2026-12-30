@@ -20,14 +20,17 @@ type Answer = ScriptStep | Error;
 /** Replies per agent name, in order (then plain "OK"), or one function answering every call. */
 export type Script = Record<string, Answer[]> | ((call: ScriptedCall) => Answer);
 
+/** A scripted model reply that calls these tools. */
 export function calls(...pairs: [name: string, args: Record<string, unknown>][]): ScriptStep {
   return { tool_calls: pairs.map(([name, args], i): ToolCall => ({ id: `${name}-${i}`, name, args })) };
 }
 
+/** A scripted `send_message` call. */
 export function write(to: string, ticker = "AAPL", text = "Levels?"): [string, Record<string, unknown>] {
   return ["send_message", { to_agent: to, ticker_or_theme: ticker, text }];
 }
 
+/** A scripted reply that submits a proposal. */
 export function propose(direction: string, ticker = "AAPL", reason = "Opportunity"): ScriptStep {
   return calls(["submit_proposal", { ticker, direction, conviction: 0.8, reason }]);
 }
@@ -50,6 +53,7 @@ export function desk(direction = "buy"): Record<string, Answer[]> {
   };
 }
 
+/** Builds a test office with a scripted model, a fake broker and a memory database. */
 export function createTestOffice(options: {
   script?: Script; settings?: OfficeSettings; approvalMode?: ApprovalMode; marketData?: MarketData;
   db?: OfficeDb; now?: Date;
@@ -59,6 +63,7 @@ export function createTestOffice(options: {
   db.eventLog = events;
   const broker = new FakeBroker();
   const time = { now: options.now ?? NOW };
+  /** The test clock. */
   const clock = () => time.now;
   const flow = createOrderFlow({
     db, broker, trades: createTradeManager(db, broker, clock), clock, approvalMode: options.approvalMode,
@@ -82,6 +87,7 @@ export function createTestOffice(options: {
   };
 }
 
+/** A test scheduled task. */
 export function taskFor(fields: Partial<ScheduledTask> = {}): ScheduledTask {
   return {
     agent: "portfolio_manager", chat: "AAPL", when: NOW, source: "agent", reason: "Analyze", data: {},

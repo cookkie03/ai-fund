@@ -8,6 +8,7 @@ import { dec } from "../src/decimal.ts";
 import { Mutex } from "../src/mutex.ts";
 import { Database, lockDatabase } from "../src/storage/database.ts";
 
+/** The path of a database in a new temporary folder. */
 const file = () => join(mkdtempSync(join(tmpdir(), "ai-fund-")), "office.db");
 
 test("a failed transaction saves nothing and drops its callbacks", () => {

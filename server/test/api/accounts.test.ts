@@ -5,10 +5,13 @@ import { getDefaultLlmEndpoint, getSecret, listSecretLast4, listLlmEndpoints, se
 import { getAccount, listAccounts } from "../../src/storage/control.ts";
 import { BROKER_URL, engine } from "./fixtures.ts";
 
+/** The JSON body of a response. */
 const json = async (response: Response) => (await response.json()) as any;
 type Engine = Awaited<ReturnType<typeof engine>>;
+/** Creates an account through the API. */
 const create = (e: Engine, name: string, fields: object = {}) =>
   e.call("/v1/accounts", { method: "POST", body: { name, broker_url: BROKER_URL, ...fields } });
+/** The first account listed by the API. */
 const first = async (e: Engine) => (await json(await e.call("/v1/accounts")))[0];
 
 test("the list shows the contract fields and keys only by their last four characters", async () => {
@@ -42,6 +45,7 @@ test("creating: 201, duplicate name 409, bad name 422, blank keys are not saved"
 
 test("patching changes the address, clears it, and refuses another account's name", async () => {
   const e = await engine({ accounts: ["Main", "Second"] });
+  /** Sends a change to the test account. */
   const patch = (body: object) => e.call("/v1/accounts/acc_1", { method: "PATCH", body });
   assert.equal((await json(await patch({ broker_url: "https://api.alpaca.markets" }))).broker.url, "https://api.alpaca.markets");
   const cleared = await json(await patch({ broker_url: "" }));
@@ -58,6 +62,7 @@ test("URLs are validated before anything is saved", async () => {
     "nonsense", "ftp://broker.example", "https://", "https:/broker.example", "https://user:password@broker.example",
     "https://:password@broker.example", "http://[bad", "http://host:99999", "http://host\\@evil.example", "file:///etc/passwd",
   ];
+  /** Saves an LLM endpoint with this address. */
   const put = (url: string) => e.call("/v1/accounts/acc_1/llm_endpoints/x", { method: "PUT", body: { base_url: url } });
   for (const url of bad) assert.equal((await create(e, "Main", { broker_url: url })).status, 422, url);
   assert.equal(listAccounts(e.store).length, 0);
@@ -151,6 +156,7 @@ test("deleting needs confirm, stops the runtime, keeps the database and never re
 
 test("vendor and custom keys: stored, shown by last four, removed; names are checked", async () => {
   const e = await engine({ running: false });
+  /** Saves a secret value for the test account. */
   const put = (path: string, value: string) => e.call(`/v1/accounts/acc_1/${path}`, { method: "PUT", body: { value } });
   const stored = await json(await put("custom_keys/my_key1", "SUPER-CUSTOM-KEY-1234"));
   assert.deepEqual(stored.custom_keys, [{ name: "my_key1", last4: "1234" }]);

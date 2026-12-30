@@ -11,10 +11,12 @@ import { insertRiskLimitsVersion, listInbox, listRiskLimitsVersions } from "../.
 
 const defaults = officeSettingsSchema.parse({}).limits;
 
+/** A test database with recorded events. */
 function open() {
   const db = openOfficeDb(":memory:");
   const events: NewEvent[] = [];
   db.eventLog = { append: (event) => events.push(event) };
+  /** Saves new risk limits. */
   const save = (partial: Record<string, unknown>, reason = "test") =>
     updateRiskLimits(db, defaults, partial, reason, "luca");
   return { db, events, save };

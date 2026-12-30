@@ -49,6 +49,7 @@ export function closestEffort(wanted: string, supported: string[]): string {
   const known = LEVELS.filter((level) => level !== "none" && supported.includes(level));
   const target = LEVELS.indexOf(wanted);
   if (known.length === 0 || target < 0) return wanted;
+  /** How far a reasoning level is from the wanted one, counted in steps. */
   const distance = (level: string) => Math.abs(LEVELS.indexOf(level) - target);
   return known.reduce((best, level) => (distance(level) < distance(best) ? level : best));
 }

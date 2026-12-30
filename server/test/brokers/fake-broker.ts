@@ -19,6 +19,7 @@ function refuseFractionsOfACent(...prices: (Decimal | null)[]): void {
   }
 }
 
+/** A test order with default values. */
 function order(fields: Partial<FakeOrder> & Pick<FakeOrder, "id" | "client_order_id" | "symbol" | "side">): FakeOrder {
   return {
     asset_class: "us_equity", order_type: "limit", order_class: null, status: "submitted", quantity: null,
@@ -46,43 +47,52 @@ export class FakeBroker implements Broker {
   refuse_closes = ""; // the reason: closes are refused and the shares protected again
   #counter = 0;
 
+  /** A new fake order id. */
   #nextId(prefix = "b_ord"): string {
     this.#counter += 1;
     return `${prefix}_${String(this.#counter).padStart(4, "0")}`;
   }
 
+  /** The fake order with this id; throws when unknown. */
   #existing(id: string): FakeOrder {
     const found = this.orders.get(id);
     if (!found) throw new Error(`Broker order ${id} not found`);
     return found;
   }
 
+  /** The fake account. */
   async getAccount(): Promise<Account> {
     return this.account;
   }
 
+  /** The fake positions. */
   async getPositions(): Promise<Position[]> {
     return this.positions;
   }
 
+  /** The fake order history. */
   async getOrders(_query?: { status?: OrderStatusFilter; limit?: number }): Promise<Order[]> {
     return this.history;
   }
 
+  /** The fake orders still working, optionally for one symbol. */
   async getOpenOrders(symbol?: string): Promise<FakeOrder[]> {
     return [...this.orders.values()].filter(
       (o) => WORKING.includes(o.status) && (symbol === undefined || o.symbol === symbol),
     );
   }
 
+  /** The fake order with this id, or null. */
   async getOrder(id: string): Promise<FakeOrder | null> {
     return this.orders.get(id) ?? null;
   }
 
+  /** The fake order with this client id, or null. */
   async findByClientId(clientOrderId: string): Promise<FakeOrder | null> {
     return this.orders.get(this.client_map.get(clientOrderId) ?? "") ?? null;
   }
 
+  /** Creates a fake bracket buy; the same client id gives the same order. */
   async submitBracket(request: BracketRequest): Promise<string> {
     const known = this.client_map.get(request.client_order_id);
     if (known) return known;
@@ -97,6 +107,7 @@ export class FakeBroker implements Broker {
     return id;
   }
 
+  /** Moves the stop of a fake order. */
   async moveStop(id: string, stop: Decimal): Promise<void> {
     const bracket = this.#existing(id);
     refuseFractionsOfACent(stop);
@@ -121,6 +132,7 @@ export class FakeBroker implements Broker {
     return legId;
   }
 
+  /** Cancels a fake order and remembers it. */
   async cancel(id: string): Promise<void> {
     this.#existing(id).status = "cancelled";
     this.cancelled_orders.push(id);
@@ -187,10 +199,12 @@ export class FakeBroker implements Broker {
     return new Map(this.hand_placed);
   }
 
+  /** The sales made "by hand" for a symbol. */
   async finishedSells(symbol: string): Promise<Sale[]> {
     return this.hand_sold.get(symbol) ?? [];
   }
 
+  /** Whether the fake market is open. */
   async isMarketOpen(): Promise<boolean> {
     return this.market_open;
   }

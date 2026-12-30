@@ -13,7 +13,9 @@ import { Database } from "../../src/storage/database.ts";
 
 const NOW = new Date("2026-12-22T12:00:00Z");
 const DAY = 86_400_000;
+/** The date this many days ago. */
 const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
+/** The folders of the listed backups. */
 const paths = (folder: string) => listSets(folder).map((set) => set.path);
 
 /** Two accounts: one with a database and a saved key, one never started. */
@@ -77,6 +79,7 @@ test("a year of copies gets thinner with age", () => {
     copies = copies.filter((copy) => !doomed.has(copy));
   }
   const ages = copies.map((copy) => (now.getTime() - copy.getTime()) / DAY);
+  /** How many backups have an age in this range. */
   const count = (newer: number, older: number) => ages.filter((age) => age > newer && age <= older).length;
   assert.equal(ages.at(-1), 0);
   assert.equal(ages.filter((age) => age < 2).length, 8);

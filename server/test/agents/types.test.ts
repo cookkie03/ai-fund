@@ -27,6 +27,7 @@ const SEARCH: ToolSpec = {
   },
 };
 
+/** Runs the search tool with these arguments. */
 const call = (args: Record<string, unknown>, name = "search") => executeTool([SEARCH], { id: "1", name, args });
 
 test("a tool gets checked arguments; its errors become text for the model", async () => {

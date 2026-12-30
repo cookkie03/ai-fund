@@ -28,6 +28,7 @@ export type InboxRow = { id: number; ts: string; kind: string; text: string; rea
 
 type Change = { actor: string; reason: string; before: object; after: object; ts?: string };
 
+/** Saves a new numbered version of a change and returns its number. */
 function insertVersion(db: OfficeDb, table: "risk_limits_versions" | "settings_versions", change: Change): number {
   return db.transaction(() => {
     const { version } = db.get<{ version: number }>(`SELECT COALESCE(MAX(version), 0) + 1 AS version FROM ${table}`)!;

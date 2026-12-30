@@ -26,6 +26,7 @@ export type TreasuryRates = { date: string } & Record<keyof typeof MATURITIES, n
 
 /** Constant maturity Treasury yields in percent between two days, oldest first. */
 export async function treasuryRates(start: string, end: string): Promise<TreasuryRates[]> {
+  /** Turns YYYY-MM-DD into the American MM/DD/YYYY. */
   const usDate = (day: string) => `${day.slice(5, 7)}/${day.slice(8)}/${day.slice(0, 4)}`;
   const query = new URLSearchParams({
     rel: "H15",
@@ -46,6 +47,7 @@ export async function treasuryRates(start: string, end: string): Promise<Treasur
   }
   return lines.slice(header + 1).flatMap((cells) => {
     if (!/^\d{4}-\d\d-\d\d$/.test(cells[0] ?? "")) return [];
+    /** The rate of one maturity in the current row, or null. */
     const rate = (name: keyof typeof MATURITIES) => toNumber(cells[columns.indexOf(MATURITIES[name])]); // "ND" is null
     const row: TreasuryRates = {
       date: cells[0] as string,

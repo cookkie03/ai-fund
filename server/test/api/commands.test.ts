@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getAccount } from "../../src/storage/control.ts";
 import { engine } from "./fixtures.ts";
 
+/** The JSON body of a response. */
 const json = async (response: Response) => (await response.json()) as any;
 
 test("a command reaches the runtime with its actor and key; refresh_data answers 202", async () => {

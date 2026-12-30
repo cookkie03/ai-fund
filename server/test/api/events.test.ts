@@ -7,6 +7,7 @@ import { QUEUE_LIMIT } from "../../src/api/events.ts";
 import { createSession, createPassword, deleteSession, getUserId, SESSION_COOKIE_NAME } from "../../src/storage/auth.ts";
 import { engine, PASSWORD, type FakeRuntime } from "./fixtures.ts";
 
+/** Publishes a test event. */
 const emit = (runtime: FakeRuntime, type = "test.event") =>
   runtime.events.append({ type, subject: "test", payload: { n: 1 }, actor: "test" });
 
@@ -17,6 +18,7 @@ async function reader(response: Response) {
   const decoder = new TextDecoder();
   let text = "";
   return {
+    /** Reads the stream until `done` is true or the stream ends. */
     async until(done: (text: string) => boolean) {
       while (!done(text)) {
         const chunk = await chunks.read();
@@ -28,6 +30,7 @@ async function reader(response: Response) {
     cancel: () => chunks.cancel(),
   };
 }
+/** The event ids found in the stream text. */
 const ids = (text: string) => [...text.matchAll(/^id: (\d+)$/gm)].map((match) => Number(match[1]));
 
 test("replay then live: every event once, in order, also one written by a listener", async () => {

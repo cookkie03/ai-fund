@@ -44,6 +44,7 @@ test("a buy is cut to the room left under the position limit", async () => {
 });
 
 test("an unreadable price, account, position or limit is an error, never a draft", async () => {
+  /** A data source that fails. */
   const broken = async () => {
     throw new Error("source unreachable");
   };

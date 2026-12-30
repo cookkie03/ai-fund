@@ -29,7 +29,9 @@ export type CloseInput = {
 export type LevelsInput = { stop: Decimal | null; target: Decimal | null; price: Decimal; context: RiskContext };
 export type ExitResult = { ok: boolean; data: Record<string, unknown>; reasons: string[] };
 
+/** How many shares of the trade are still open. */
 export const sharesLeft = (trade: TradeRow): Decimal => dec(trade.qty).minus(dec(trade.closed_qty || 0));
+/** The price as an exact decimal, or null when there is none. */
 const priceOrNull = (value: number | null): Decimal | null => (value ? dec(value) : null);
 
 /** Runs a gate check; one that cannot be judged blocks. */
@@ -110,6 +112,7 @@ export async function closePosition(
   const hash = createHash("sha256").update(JSON.stringify(draft)).digest("hex");
   const suffix = randomUUID().replaceAll("-", "").slice(0, 6);
   const clientOrderId = `close-${ticker.toLowerCase()}-${hash.slice(0, 8)}-${suffix}`;
+  /** Writes an event about an order to the event log. */
   const emit = (type: string, orderId: number, payload: object) =>
     db.eventLog?.append({ type, subject: `order:${orderId}`, payload, actor });
 
@@ -229,6 +232,7 @@ export function previewLevels(flow: OrderFlow, trade: TradeRow, input: LevelsInp
     };
     reasons.push(...judge(() => checkRiskPerTrade(order, context.portfolio, context.limits)).reasons);
   }
+  /** The money lost if the price falls to this stop level, or null without a level. */
   const openRisk = (level: Decimal | null) =>
     level ? Decimal.max(price.minus(level), 0).times(remaining).toNumber() : null;
   const risk = openRisk(newStop);

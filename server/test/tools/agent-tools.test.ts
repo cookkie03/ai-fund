@@ -10,6 +10,7 @@ import { toolsFor } from "../../src/tools/environment.ts";
 import { call, setup } from "./fakes.ts";
 import { executeTool } from "../../src/agents/types.ts";
 
+/** Records the events written from now on. */
 function events(db: ReturnType<typeof setup>["db"]): NewEvent[] {
   const seen: NewEvent[] = [];
   db.eventLog = { append: (event) => seen.push(event) };
@@ -36,6 +37,7 @@ test("a question to the Market Analyst about a ticker goes to its sector, and co
 
 test("send_message reads pm as portfolio_manager and refuses an unknown recipient", async () => {
   const { db, context } = setup();
+  /** Sends a message from the technical analyst to an agent. */
   const send = (to_agent: string) =>
     call(context, "technical_analyst", "send_message", { to_agent, ticker_or_theme: "AAPL", text: "x" });
   assert.equal(getChat(db, (await send("pm")).chat_id)!.agent, "portfolio_manager");
@@ -44,6 +46,7 @@ test("send_message reads pm as portfolio_manager and refuses an unknown recipien
 
 test("write_analysis versions the dossier and saves state and dossier together", async () => {
   const { db, context } = setup();
+  /** Writes a technical analysis. */
   const write = (section_text: string) => call(context, "technical_analyst", "write_analysis", { ticker: "AAPL", section_text });
   db.eventLog = {
     append: (event) => {
@@ -65,6 +68,7 @@ test("write_analysis versions the dossier and saves state and dossier together",
 
 test("suggest refuses an unknown direction and a conviction out of range", async () => {
   const { context } = setup();
+  /** Sends a buy or sell suggestion. */
   const suggest = (direction: string, conviction: number) =>
     call(context, "technical_analyst", "suggest", { ticker: "AAPL", direction, conviction });
   await assert.rejects(suggest("fly", 0.5));
@@ -126,10 +130,12 @@ test("the Market Analyst schedules a task and sets a sector view", async () => {
 
 test("portfolio_risk measures exposure and lists the stops it cannot read", async () => {
   const { db, context } = setup();
+  /** Adds a test order. */
   const order = (draft: object | string, clientOrderId: string) => insertOrder(db, {
     ticker: "AAPL", side: "buy", draft, draftHash: "h", approvalStatus: "auto", clientOrderId, status: "submitted",
   });
   order({ stop: "130" }, "c-1");
+  /** Calls the risk analyst's portfolio risk tool. */
   const risk = () => call(context, "risk_analyst", "portfolio_risk");
   const first = await risk();
   assert.deepEqual([first.equity, first.cash, first.open_positions_count], [100_000, 50_000, 1]);
@@ -140,7 +146,9 @@ test("portfolio_risk measures exposure and lists the stops it cannot read", asyn
 
 test("the watchlist needs a reason, and 'set' keeps held tickers", async () => {
   const { db, context } = setup();
+  /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object = {}) => call(context, "pm", name, args);
+  /** The tickers on the watchlist. */
   const tickers = async () => (await pm("watchlist_get")).map((row: { ticker: string }) => row.ticker);
   await pm("watchlist_add", { ticker: "nvda", reason: "AI leader" });
   assert.deepEqual(await tickers(), ["NVDA"]);

@@ -16,6 +16,7 @@ const BARS: Bar[] = Array.from({ length: 35 }, (_, i) => ({
 }));
 const PRICES: Record<string, number> = { AAPL: 150, MSFT: 300 };
 
+/** Market data that always answers with fixed values. */
 export function fakeMarketData(): MarketData {
   return {
     quote: async (symbol) => ({ symbol, price: PRICES[symbol] ?? 100 }),
@@ -34,6 +35,7 @@ export function fakeMarketData(): MarketData {
 
 export type FakeBroker = ToolContext["broker"] & { account: Account; positions: Position[] };
 
+/** A fake broker with one AAPL position. */
 export function fakeBroker(): FakeBroker {
   const broker: FakeBroker = {
     account: { equity: 100_000, cash: 50_000, buying_power: 100_000 },

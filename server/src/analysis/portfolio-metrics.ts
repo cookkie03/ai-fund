@@ -131,6 +131,7 @@ function returnsOf(values: readonly number[]): number[] {
   return result;
 }
 
+/** The average of the numbers. */
 function mean(values: readonly number[]): number {
   return pySum(values) / values.length;
 }
@@ -141,6 +142,7 @@ function stdev(values: readonly number[]): number {
   return Math.sqrt(pySum(values.map((x) => (x - average) * (x - average))) / (values.length - 1));
 }
 
+/** Return, beta and correlation of a benchmark against the equity; null with fewer than 2 common days. */
 function benchmarkStats(
   ticker: string,
   benchPoints: readonly Point[],

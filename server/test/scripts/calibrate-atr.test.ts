@@ -20,7 +20,9 @@ after(() => rmSync(folder, { recursive: true }));
 
 type Prices = [number, number, number, number];
 
+/** The time this many hours after the start. */
 const at = (hours: number) => new Date(START + hours * HOUR).toISOString();
+/** A test price bar. */
 const bar = (index: number, ...prices: Prices): Bar => toBar(at(index), prices);
 /** Bars at 100 with a range of 2, so ATR is 2. */
 const flat = (count: number): Bar[] => Array.from({ length: count }, (_, index) => bar(index, 100, 101, 99, 100));
@@ -77,6 +79,7 @@ function resultsWith(summary: Summary): Map<string, Result> {
 
 test("the choice is a stable area, not the best single point", () => {
   const results = resultsWith({ trades: 100, average: 0.1, drawdown: 1, stopShare: 0.5 });
+  /** Adds a calibration result for one set of distances. */
   const set = (k: Distances, average: number) =>
     results.set(gridKey(k), { k, summary: { trades: 100, average, drawdown: 1, stopShare: 0.5 } });
   const lonely = { stop: "2.0", target: "5.0", trailStart: "2.0", trailDistance: "2.0" };
@@ -112,6 +115,7 @@ test("alerts count moves from the previous session's close", () => {
   assert.equal(weekly.get("1.5"), 2 / weeks);
 });
 
+/** Writes data to a JSON file in the test folder. */
 function write(name: string, data: unknown): string {
   const path = join(folder, name);
   writeFileSync(path, JSON.stringify(data));

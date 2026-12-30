@@ -9,6 +9,7 @@ import { VendorUnavailable } from "./vendors/http.ts";
 const BACKOFF_START_S = 60;
 const BACKOFF_MAX_S = 3600;
 const RATE_LIMIT = /\b(429|403)\b|rate.?limit|too many requests/i;
+/** The key under which the backoff state of one kind of data is saved. */
 const stateKey = (kind: string) => `extractor.backoff.${kind}`;
 
 type Pause = { until: string; delay_s: number; error: string };

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Spellings, withSpellings } from "../../src/data/spellings.ts";
 
+/** A fake spelling resolver that logs what it is told. */
 function resolver(log: string[]): Spellings {
   return {
     resolve: () => ["BRK.B", "BRK-B"],

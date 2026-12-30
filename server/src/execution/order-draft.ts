@@ -80,6 +80,7 @@ export function roundToCents(value: Decimal.Value): Decimal {
 
 /** Rebuild a draft from its stored text, for example from `draft_json`. */
 export function orderDraft(text: DraftText): OrderDraft {
+  /** The value as an exact decimal, or null when missing. */
   const optional = (value: string | null | undefined) => (value == null ? null : dec(value));
   return {
     symbol: text.symbol,

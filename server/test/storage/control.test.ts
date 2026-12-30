@@ -6,7 +6,9 @@ import { test } from "node:test";
 import * as control from "../../src/storage/control.ts";
 import * as secrets from "../../src/storage/control-secrets.ts";
 
+/** A new control database in a temporary folder. */
 const open = () => control.openControlStore(mkdtempSync(join(tmpdir(), "ai-fund-")));
+/** Creates a test account. */
 const add = (store: control.ControlStore, name: string) =>
   control.createAccount(store, name, "alpaca", "https://paper-api.alpaca.markets", control.accountDbPath("acc_1", store.dataDir));
 

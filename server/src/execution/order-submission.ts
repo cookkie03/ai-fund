@@ -127,6 +127,7 @@ async function replaceActiveOrder(
 ): Promise<Outcome | null> {
   const { db, broker } = flow;
   let brokerId = active.broker_order_id;
+  /** The result for a request that is not sent, with the reason. */
   const refused = (reason: string) => outcome({ status: "deferred", order_id: active.id, reasons: [reason], action });
 
   if (!brokerId && active.status === "submitting") {
@@ -183,8 +184,10 @@ export async function submitOrder(flow: OrderFlow, orderId: number, draft: Order
   const { db, broker } = flow;
   const order = getOrder(db, orderId)!;
   const clientOrderId = order.client_order_id;
+  /** The result of the order being submitted, with the given status. */
   const result = (status: string, fields: Partial<Outcome> = {}) =>
     outcome({ status, order_id: orderId, client_order_id: clientOrderId, action, ...fields });
+  /** Marks the order as deferred because the system is halted. */
   const blocked = () => {
     db.transaction(() => {
       updateOrderStatus(db, { orderId, status: "deferred" });

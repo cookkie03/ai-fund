@@ -23,7 +23,9 @@ export function statementTable(records: StatementRecord[], periods: number): Sta
   return table;
 }
 
+/** The income statement, balance sheet and cash flow tables for annual or quarterly periods. */
 function statementSet(statements: Statements | null, period: "annual" | "quarterly"): StatementSet {
+  /** One statement as a table for the chosen period. */
   const table = (name: keyof StatementSet) => statementTable(statements?.[period][name] ?? [], PERIODS[period]);
   return {
     income_statement: table("income_statement"),
@@ -32,10 +34,12 @@ function statementSet(statements: Statements | null, period: "annual" | "quarter
   };
 }
 
+/** True when the statements contain at least one record. */
 const hasRecords = (statements: Statements | null) =>
   statements !== null &&
   [statements.annual, statements.quarterly].some((set) => Object.values(set).some((list) => list.length));
 
+/** The statements of a symbol from the SEC or Yahoo, trying its other spellings. */
 function fetchStatements(account: DataAccount, vendor: VendorName, symbol: string): Promise<Statements | null> {
   return bySymbol(account, vendor, symbol, null as Statements | null,
     (spelling) => vendor === "sec"

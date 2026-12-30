@@ -15,8 +15,10 @@ import {
   translateTask,
 } from "../../src/scheduling/tasks.ts";
 
+/** True from Monday to Friday. */
 const weekdays = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay() % 6 !== 0;
 
+/** A test scheduled task. */
 function task(overrides: Partial<ScheduledTask> & { taskId: string; chat: string }): ScheduledTask {
   return {
     agent: "portfolio_manager",

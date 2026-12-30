@@ -63,6 +63,7 @@ export function createBridgeConversation(db: OfficeDb, conversation: {
   });
 }
 
+/** Writes the current state of a bridge conversation to the event log. */
 function publishConversation(db: OfficeDb, conversationId: number): void {
   const conversation = getBridgeConversation(db, conversationId);
   if (!conversation) return;

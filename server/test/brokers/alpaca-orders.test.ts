@@ -8,6 +8,7 @@ import { dec } from "../../src/decimal.ts";
 import { alpacaOrder, fakeAlpaca } from "./fake-alpaca.ts";
 import type { Answer, Request } from "./fake-alpaca.ts";
 
+/** The target and stop orders of a test bracket. */
 const bracketLegs = () => [
   alpacaOrder({ id: "tp-leg", limit_price: "170" }),
   alpacaOrder({ id: "sl-leg", type: "stop", order_type: "stop", status: "held", stop_price: "140" }),
@@ -35,10 +36,12 @@ async function book(t: TestContext, orders: Record<string, any>, refuse?: (r: Re
   });
 }
 
+/** A broker answer holding a parent order with its two legs. */
 const bracket = (changes = {}) => ({
   parent: alpacaOrder({ id: "parent", side: "buy", order_class: "bracket", legs: bracketLegs(), ...changes }),
 });
 
+/** The requests that changed an order. */
 const patched = (requests: Request[]) => requests.filter((r) => r.method === "PATCH");
 
 test("the entry bracket stays valid until cancelled and sends exact prices", async (t) => {
@@ -113,6 +116,7 @@ test("a bracket without a stop protects nothing and cannot be moved", async (t) 
   await assert.rejects(broker.moveStop("parent", dec(1)), /leg stop not found/);
 });
 
+/** A test request to close a position. */
 const close = (changes: Partial<CloseRequest> = {}): CloseRequest => ({
   client_order_id: "c-exit", symbol: "AAPL", qty: dec(4), order_type: "market", limit_price: null,
   bracket_order_id: "parent", residual_qty: dec(6), residual_stop: dec("140"), residual_target: dec("170"),
@@ -190,6 +194,7 @@ for (const [status, type] of [[403, BrokerRejected], [503, BrokerUnavailable]] a
 }
 
 test("live exits add up the working sells once, with the lowest stop and target", async (t) => {
+  /** A test stop order. */
   const stop = (id: string, price: string, changes = {}) =>
     alpacaOrder({ id, type: "stop", stop_price: price, ...changes });
   const nested = stop("s-1", "140", { filled_qty: "4" });

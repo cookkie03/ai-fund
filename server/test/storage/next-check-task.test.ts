@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { type NewEvent, openOfficeDb } from "../../src/storage/office-db.ts";
 import { ensureNextCheckTask, getScheduledTask, markScheduledTask } from "../../src/storage/office/cycles.ts";
 
+/** A test database with recorded events. */
 function open() {
   const db = openOfficeDb(":memory:");
   const events: NewEvent[] = [];

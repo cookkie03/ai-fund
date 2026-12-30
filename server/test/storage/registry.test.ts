@@ -3,7 +3,9 @@ import { test } from "node:test";
 import { openOfficeDb } from "../../src/storage/office-db.ts";
 import { RegistryWriter } from "../../src/storage/registry.ts";
 
+/** A test record of a model call. */
 const call = (agent: string) => ({ agent, model: "m", tokensIn: 1, tokensOut: 1, cost: 0, durationMs: 1 });
+/** The agents of the saved model calls, in order. */
 const agents = (db: ReturnType<typeof openOfficeDb>) =>
   db.all<{ agent: string }>("SELECT agent FROM llm_calls ORDER BY id").map((row) => row.agent);
 

@@ -7,6 +7,7 @@ import { accountEnv, migrateLegacyStore } from "../../src/storage/account-env.ts
 import { getDefaultLlmEndpoint, getSecret, setSecret, upsertLlmEndpoint } from "../../src/storage/control-secrets.ts";
 import { createAccount, listAccounts, openControlStore } from "../../src/storage/control.ts";
 
+/** A new control database in a temporary folder. */
 const open = () => openControlStore(mkdtempSync(join(tmpdir(), "ai-fund-")));
 
 test("an account sees its own keys and never a process leftover", () => {

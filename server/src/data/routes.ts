@@ -13,6 +13,7 @@ export type DataKind =
 
 export type Route = { label: string; defaults: readonly VendorName[]; vendors: readonly VendorName[] };
 
+/** A route with a single vendor, so there is no choice to make. */
 const only = (label: string, vendor: VendorName): Route => ({ label, defaults: [vendor], vendors: [vendor] });
 const CALENDAR: readonly VendorName[] = ["nasdaq", "fred", "bea", "federal_reserve"];
 
@@ -34,6 +35,7 @@ export const ROUTES: Record<DataKind, Route> = {
 /** A vendor as the cockpit shows it; `credentials` are the names stored in control.db. */
 export type Vendor = { label: string; needs_key: boolean; credentials: readonly string[] };
 
+/** A vendor that needs no key. */
 const keyless = (label: string): Vendor => ({ label, needs_key: false, credentials: [] });
 
 export const VENDORS: Record<VendorName, Vendor> = {

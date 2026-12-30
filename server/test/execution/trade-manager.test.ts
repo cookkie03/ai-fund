@@ -15,8 +15,11 @@ async function openTrade(draft: Partial<DraftText> = {}, fill = "50") {
   const sent = await desk.send(draftOf({ symbol: "MSFT", entry: "50", stop: "44", take_profit: "65", atr: "3", ...draft }));
   desk.broker.fillOrder(sent.broker_order_id!, fill);
   const tradeId = recordEntryFill(desk.flow.trades, { orderId: sent.order_id!, fillPrice: fill, qty: 10 });
+  /** The latest trade of the desk. */
   const trade = () => desk.lastTrade();
+  /** Tries to move the trailing stop to this price. */
   const price = (value: number | string) => trailStop(desk.flow, "MSFT", value);
+  /** The stop prices sent to the broker. */
   const stops = () => desk.broker.modified_stops.map(([, stop]) => stop.toNumber());
   return { desk, sent, tradeId, trade, price, stops, manager: desk.flow.trades };
 }
@@ -122,7 +125,9 @@ test("a failed stop move changes nothing and is retried", async () => {
 
 test("a stop that keeps failing is reported once until it works again", async () => {
   const { desk, price, trade } = await openTrade();
+  /** The number of failed stop changes. */
   const failures = () => desk.eventNames(trade().entry_order_id).filter((name) => name === "modify_stop_failed").length;
+  /** The inbox messages about a stop that did not move. */
   const messages = () => desk.inbox("stop_not_moved");
   let restore = breakMethod(desk.broker, "moveStop");
 

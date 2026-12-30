@@ -29,6 +29,7 @@ test("a proposal places no order; the Portfolio Manager defers it once", async (
 test("a defer needs a future date with a time zone", async () => {
   const { context } = setup();
   const { id } = await call(context, "ticker:AAPL", "submit_proposal", PROPOSAL);
+  /** Defers the proposal until this time. */
   const defer = (when: string | null) =>
     call(context, "portfolio_manager", "decide_proposal", { proposal_id: id, action: "defer", reason: "Wait", when });
   await assert.rejects(defer(null), /requires a future check date/);
@@ -57,6 +58,7 @@ test("accept needs the proposal's own cycle, and a buy or sell", async () => {
 test("in a cycle a trade proposal waits for the technical and risk analysts", async () => {
   const { db, context } = setup();
   const cycleId = openCycle(db, { ticker: "AAPL" });
+  /** Submits a proposal from the ticker agent. */
   const submit = (direction: string) =>
     call(context, "ticker:AAPL", "submit_proposal", { ...PROPOSAL, direction }, { cycleId });
   await assert.rejects(submit("buy"), /from risk_analyst, technical_analyst/);
@@ -78,6 +80,7 @@ test("the Portfolio Manager can ask the ticker agent", async () => {
 
 test("accept_order and defer require a scheduled check", async () => {
   const { db, context } = setup();
+  /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object) => call(context, "pm", name, args);
   const order = { ticker: "AAPL", action: "buy", reason: "Valuation attractive" };
   await assert.rejects(pm("accept_order", order), /requires a future scheduled task/);
@@ -92,6 +95,7 @@ test("accept_order and defer require a scheduled check", async () => {
 
 test("a sell is accepted only on an open position, and an unreadable broker is not 'no position'", async () => {
   const { broker, context } = setup();
+  /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object) => call(context, "pm", name, args);
   await pm("schedule_next_check", { ticker: "MSFT", when: "2026-06-04T10:00:00Z" });
   const sell = { ticker: "MSFT", action: "sell", reason: "Take profits" };
@@ -104,6 +108,7 @@ test("a sell is accepted only on an open position, and an unreadable broker is n
 
 test("a sell can be of part of the position, by proposal or by decision", async () => {
   const { db, broker, context } = setup();
+  /** Calls a tool as the Portfolio Manager. */
   const pm = (name: string, args: object, caller = {}) => call(context, "pm", name, args, caller);
   broker.positions = [{
     symbol: "AAPL", qty: 10, market_value: 1500, cost_basis: 1500, avg_entry_price: 150, current_price: 150, unrealized_pl: 0,

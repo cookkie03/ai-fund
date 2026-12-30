@@ -12,6 +12,7 @@ const numberLike = (value: unknown): unknown => {
   if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) return Number(value);
   return value;
 };
+/** Turns words like "yes" or "0" into true or false; anything else is left as it is. */
 const booleanLike = (value: unknown): unknown => {
   if (typeof value !== "number" && typeof value !== "string") return value;
   const word = String(value).toLowerCase();
@@ -22,9 +23,13 @@ const booleanLike = (value: unknown): unknown => {
 
 const wholeNumber = z.preprocess(numberLike, z.number().int());
 const decimalNumber = z.preprocess(numberLike, z.number());
+/** A whole number setting with a default. */
 const int = (value: number) => wholeNumber.default(value);
+/** A decimal number setting with a default. */
 const float = (value: number) => decimalNumber.default(value);
+/** A yes/no setting with a default. */
 const bool = (value: boolean) => z.preprocess(booleanLike, z.boolean()).default(value);
+/** A text setting with a default. */
 const text = (value: string) => z.string().default(value);
 
 const agentConfigSchema = z.object({
@@ -178,6 +183,7 @@ export function getAgent(settings: OfficeSettings, name: string): AgentConfig {
   return config;
 }
 
+/** True when the value means "use the default": empty or "default". */
 const isDefault = (value: string) => value === "" || value.toLowerCase() === "default";
 
 /**
@@ -198,6 +204,7 @@ export function resolveAgentLlm(settings: OfficeSettings, agentName: string, env
 /** Missing keys and invalid values, as sentences for the `config check` command. */
 export function checkConfig(settings: OfficeSettings, env: Env = process.env): string[] {
   const problems: string[] = [];
+  /** Adds the problem to the list when the condition is false. */
   const need = (ok: boolean, problem: string) => {
     if (!ok) problems.push(problem);
   };
@@ -215,6 +222,7 @@ export function checkConfig(settings: OfficeSettings, env: Env = process.env): s
   }
 
   const limits = settings.limits;
+  /** True for a number above 0 and at most 1. */
   const fraction = (value: number) => value > 0 && value <= 1;
   need(fraction(limits.max_risk_per_trade_fraction), "limits.max_risk_per_trade_fraction must be in (0, 1]");
   need(fraction(limits.max_position_fraction), "limits.max_position_fraction must be in (0, 1]");

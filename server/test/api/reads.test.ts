@@ -7,6 +7,7 @@ const runtime = testRuntime();
 snapshot(runtime.db);
 const app = readRoutes(() => runtime);
 
+/** Calls the API and returns the status and the body. */
 async function get(path: string): Promise<[number, any]> {
   const response = await app.request(path);
   return [response.status, await response.json()];

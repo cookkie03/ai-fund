@@ -11,7 +11,9 @@ const PYTHON_HASH =
   "822d1aaed00fd952d45c1caf7a7f8f6b7e2e970cf704eefadc5c056368d8ebfbef88ad4dbaabec7af7ea92c6e1b6da9b53e7b6b7cda90c5f475c3258e5f33f11";
 const PYTHON_SALT = "5d71a271ac7a28af0227084dc8f0b00a";
 
+/** A new temporary folder. */
 const folder = () => mkdtempSync(join(tmpdir(), "ai-fund-"));
+/** A clock stopped at this time. */
 const at = (iso: string) => () => new Date(iso);
 
 test("a password hash made by Python is verified", () => {

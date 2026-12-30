@@ -15,10 +15,12 @@ const ticker = z.string().describe("Ticker symbol");
 
 /** The last value of each requested indicator that has enough bars. */
 function indicatorValues(bars: Bar[], requested: string[]): Record<string, unknown> {
+  /** One price of every bar (high, low or close) as exact decimals. */
   const column = (key: "h" | "l" | "c") => bars.map((bar) => dec(bar[key]));
   const highs = column("h");
   const lows = column("l");
   const closes = column("c");
+  /** The last value of a series as a number, or null. */
   const last = (values: Decimal[]) => values.at(-1)?.toNumber() ?? null;
   const results: Record<string, unknown> = {};
 

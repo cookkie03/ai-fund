@@ -27,6 +27,7 @@ const indicatorsQuery = z.object({ ...range, names: z.string().default("ema20,rs
 
 type Range = z.infer<typeof barsQuery> & { timeframe: string };
 
+/** Throws 422 when the ticker, timeframe, limit or dates of a bars request are not valid. */
 function checkRange(query: Range): void {
   const { ticker, timeframe, limit, start, end } = query;
   if (!ticker.trim() || !timeframe.trim() || limit < 1 || limit > MAX_BARS) {
@@ -59,6 +60,7 @@ const WINDOWED = {
 /** One list per indicator line, as long as the bars: null where there is not enough history. */
 function indicatorLines(names: string, highs: Decimal[], lows: Decimal[], closes: Decimal[]) {
   const lines: Record<string, (number | null)[]> = {};
+  /** The indicator values as numbers, with nulls in front so there is one per closing price. */
   const padded = (values: Decimal[]) =>
     [...Array<null>(closes.length - values.length).fill(null), ...values.map((value) => Number(value.toString()))];
   for (const raw of names.split(",")) {

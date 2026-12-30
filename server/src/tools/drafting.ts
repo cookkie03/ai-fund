@@ -24,6 +24,7 @@ export type DraftMarket = {
   positions: Read<Position[]>;
 };
 
+/** Runs the work now and returns a function that later gives its value or throws its error. */
 async function read<Value>(work: () => Promise<Value>): Promise<Read<Value>> {
   try {
     const value = await work();
@@ -56,6 +57,7 @@ type Intent = { side: Side; conviction: Decimal; quantity: number | null };
 /** The intent of the draft: the decision, else the last proposal, else a suggestion. */
 function intent(context: ToolContext, symbol: string, state: TickerState): Intent | null {
   let conviction = dec("0.5");
+  /** Reads the conviction number; an unreadable one is only logged. */
   const readConviction = (value: unknown) => {
     try {
       conviction = dec(value as number);
@@ -63,6 +65,7 @@ function intent(context: ToolContext, symbol: string, state: TickerState): Inten
       log.warning(`Conviction on ${symbol} unreadable`, error);
     }
   };
+  /** True for "buy" or "sell". */
   const isSide = (value: unknown): value is Side => value === "buy" || value === "sell";
 
   const decided = state.decision?.action;
@@ -86,6 +89,7 @@ function intent(context: ToolContext, symbol: string, state: TickerState): Inten
 /** The ATR of the daily bars, or `null` with fewer than 15 of them. */
 function dailyAtr(bars: Bar[]): Decimal | null {
   if (bars.length < 15) return null;
+  /** One price of every bar (high, low or close) as exact decimals. */
   const column = (key: "h" | "l" | "c") => bars.map((bar) => dec(bar[key]));
   return averageTrueRange(column("h"), column("l"), column("c"), 14).at(-1) ?? null;
 }
@@ -146,6 +150,7 @@ export function recomputeDraft(context: ToolContext, ticker: string, state: Tick
   };
   try {
     const draft = buildOrderDraft(inputs);
+    /** The value as a normal number, or null. */
     const number = (value: Decimal | null) => value?.toNumber() ?? null;
     state.draft = {
       symbol: draft.symbol,

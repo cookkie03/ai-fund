@@ -10,7 +10,9 @@ import {
   simpleMovingAverage,
 } from "../../src/analysis/indicators.ts";
 
+/** The texts turned into exact decimals. */
 const decimals = (values: string[]) => values.map((value) => dec(value));
+/** The values turned back into texts. */
 const texts = (values: readonly { toString(): string }[]) => values.map((value) => value.toString());
 
 test("simple moving average returns the mean of each complete window", () => {

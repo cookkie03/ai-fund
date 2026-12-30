@@ -12,6 +12,7 @@ test("variants of a symbol", () => {
 test("the spelling that worked comes first; after a failed scan only the symbol, for a day", () => {
   const { db } = world();
   let now = new Date("2026-12-09T17:00:00Z");
+  /** A symbol resolver with the test clock. */
   const resolver = () => symbolResolver(db, () => now);
   resolver().remember("yfinance", "BRK.B", "BRK-B");
   assert.equal(resolver().resolve("YFinance", "brk.b")[0], "BRK-B");
@@ -24,6 +25,7 @@ test("the spelling that worked comes first; after a failed scan only the symbol,
 test("sibling share classes: same issuer and same root, learned once", async () => {
   const { db } = world();
   let loads = 0;
+  /** A fake company list that counts how often it is loaded. */
   const companies = async () => {
     loads += 1;
     return [
@@ -31,6 +33,7 @@ test("sibling share classes: same issuer and same root, learned once", async () 
       { ticker: "QQQX", cik: 2 }, { ticker: "QQQY", cik: 2 },
     ];
   };
+  /** A fixed test time. */
   const clock = () => new Date("2026-12-09T17:00:00Z");
   assert.deepEqual(await issuerSiblings(db, "XYZ.B", companies, clock), ["XYZ.A"]);
   assert.deepEqual(await issuerSiblings(db, "XYZ.B", companies, clock), ["XYZ.A"]);
@@ -43,6 +46,7 @@ test("a failed SEC list is tried again after six hours", async () => {
   const { db } = world();
   let now = new Date("2026-12-09T17:00:00Z");
   let loads = 0;
+  /** A company list that always fails. */
   const companies = async () => {
     loads += 1;
     throw new Error("down");

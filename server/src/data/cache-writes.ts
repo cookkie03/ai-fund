@@ -19,6 +19,7 @@ export type Item = Record<string, any>;
 export function ensureSchema(db: Database): string[] {
   db.exec("CREATE TABLE IF NOT EXISTS system_state (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_ts TEXT NOT NULL)");
   const added: string[] = [];
+  /** Adds a column to a table when it is missing, and notes that it did. */
   const add = (table: string, column: string, type: string) => {
     if (db.all(`PRAGMA table_info(${table})`).some((info) => info.name === column)) return;
     db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
@@ -93,6 +94,7 @@ export function storePrices(db: Database, bars: Item[], replace: boolean, nowIso
   });
 }
 
+/** The day (YYYY-MM-DD) of an item. */
 const dayOfItem = (item: Item) => String(item.date || item.ts).slice(0, 10);
 
 /** Copies a vendor event to `calendar_events`, read by the cockpit calendar and the agents' calendar tools. */
@@ -134,6 +136,7 @@ function dropMovedEarnings(db: Database, symbol: string, days: string[], today: 
  * day, or another vendor now describes it in full.
  */
 function dropReplacedReleases(db: Database, items: Item[], nowIso: string): void {
+  /** A key for one release (title, country, day of `ts`); null when the title is not a known release. */
   const release = (title: string, country: string | null, ts: string) => releaseDay(title, country, ts.slice(0, 10));
   const titles = new Set(items.map((item) => `${item.source}|${item.title}`));
   const described = new Set(items
@@ -185,6 +188,7 @@ function sameJson(stored: string, fresh: string): boolean {
   }
 }
 
+/** Saves a company's earnings dates and drops the ones that moved. */
 function upsertEarnings(db: OfficeDb, symbol: string, items: Item[], nowIso: string): void {
   for (const item of items) {
     db.run(
@@ -238,6 +242,7 @@ function upsertNews(db: OfficeDb, symbol: string, items: Item[], nowIso: string)
   }
 }
 
+/** Saves macro values; after a full basket, marks the series that did not answer as old. */
 function upsertMacro(db: Database, key: string | null, items: Item[], nowIso: string): void {
   if (key === null) {
     // The basket goes on when one vendor is down (e.g. FX): the series that did not answer are old.
@@ -257,6 +262,7 @@ function upsertMacro(db: Database, key: string | null, items: Item[], nowIso: st
   }
 }
 
+/** Saves economic calendar events and drops releases that were moved. */
 function upsertEconCalendar(db: OfficeDb, items: Item[], nowIso: string): void {
   dropReplacedReleases(db, items, nowIso); // what is still valid is stored again below
   for (const item of items) {
@@ -273,6 +279,7 @@ function upsertEconCalendar(db: OfficeDb, items: Item[], nowIso: string): void {
   }
 }
 
+/** Saves the performance of each sector. */
 function upsertSectors(db: Database, items: Item[], nowIso: string): void {
   for (const item of items) {
     db.run(
@@ -285,6 +292,7 @@ function upsertSectors(db: Database, items: Item[], nowIso: string): void {
   }
 }
 
+/** Saves the name, sector and industry of a symbol. */
 function upsertSecurity(db: Database, symbol: string, item: Item, nowIso: string): void {
   db.run(
     "INSERT INTO securities (symbol, name, sector, industry, source, fetched_at, stale) VALUES (?, ?, ?, ?, ?, ?, 0) " +

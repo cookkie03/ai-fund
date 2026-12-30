@@ -57,24 +57,30 @@ function trade() {
   return db;
 }
 
+/** A test office whose model answers with a verdict and a lesson. */
 function reviewer(db = trade(), replies: (ScriptStep | Error)[] = [verdict, lesson], now = NOW) {
   return createTestOffice({ db, now, script: { "ticker:AAPL": replies } });
 }
 
+/** Closes the trade with this exit price and reason. */
 function close(t: ReturnType<typeof reviewer>, price: string | null = "163.21", reason: ExitReason = "tp") {
   recordExitFill(t.office.flow.trades, {
     tradeId: 1, exitPrice: price === null ? null : dec(price), exitReason: reason, ts: "2026-06-08T14:00:00Z",
   });
 }
 
+/** Runs the scheduler once and waits for the work to finish. */
 async function pass(t: ReturnType<typeof reviewer>, now = t.time.now) {
   t.time.now = now;
   await runOnce(t.office, now);
   await settled(t.office);
 }
+/** The saved trade reviews. */
 const reviews = (t: ReturnType<typeof reviewer>) => t.db.all<Record<string, any>>("SELECT * FROM trade_reviews");
+/** The statuses of the trade review tasks. */
 const taskStatuses = (t: ReturnType<typeof reviewer>) =>
   t.column("SELECT status FROM scheduled_tasks WHERE source = 'trade_review' ORDER BY id");
+/** All the text the model was shown on one call. */
 const seen = (t: ReturnType<typeof reviewer>, i: number) =>
   t.harness.calls[i]!.messages.map((message) => message.content).join("");
 

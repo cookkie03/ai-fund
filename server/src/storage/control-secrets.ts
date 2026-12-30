@@ -123,6 +123,7 @@ export function getDefaultLlmEndpoint(store: ControlStore, accountId: string): L
   return store.db.get<LlmEndpoint>(sql, accountId) ?? null;
 }
 
+/** Makes one of the account's LLM endpoints the default when none is. */
 function ensureDefaultEndpoint(store: ControlStore, accountId: string): void {
   if (getDefaultLlmEndpoint(store, accountId)) return;
   const other = store.db.get("SELECT name FROM llm_endpoints WHERE account_id = ? LIMIT 1", accountId);

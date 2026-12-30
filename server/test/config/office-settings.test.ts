@@ -5,6 +5,7 @@ import {
   checkConfig, getAgent, officeSettingsSchema, resolveAgentLlm, resolveLlm,
 } from "../../src/config/office-settings.ts";
 
+/** Reads the settings from test input. */
 const parse = (input: unknown = {}) => officeSettingsSchema.parse(input);
 const VALID_ENV = { LLM_BASE_URL: "https://openrouter.ai/api/v1", LLM_API_KEY: "sk-test" };
 

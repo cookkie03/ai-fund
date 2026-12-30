@@ -18,8 +18,10 @@ const SCHEMA = "SELECT type,name,sql FROM sqlite_master ORDER BY name";
 // Schema and migration list of a database created by the previous (Python) server.
 const stored = JSON.parse(readFileSync(new URL("./fixtures/office-schema.json", import.meta.url), "utf8"));
 
+/** The schema version of the database. */
 const version = (db: Database) => db.get<{ v: number }>("SELECT MAX(version) AS v FROM schema_version")!.v;
 
+/** Creates a database at an old schema version with data in it. */
 function oldDatabase(path: string, upTo: number, fill: (db: Database) => void): void {
   const db = new Database(path);
   migrate(db, MIGRATIONS.slice(0, upTo));
@@ -27,6 +29,7 @@ function oldDatabase(path: string, upTo: number, fill: (db: Database) => void): 
   db.close();
 }
 
+/** Asserts that the database is not damaged. */
 function assertHealthy(db: Database): void {
   assert.deepEqual(db.all("PRAGMA integrity_check"), [{ integrity_check: "ok" }]);
   assert.deepEqual(db.all("PRAGMA foreign_key_check"), []);
@@ -59,6 +62,7 @@ test("an existing database is opened without applying or recording anything", ()
 
 test("an upgrade from every old version keeps the data and matches a new database", () => {
   const fresh = openOfficeDb(newPath());
+  /** The tables of the database with their columns. */
   const columns = (db: OfficeDb) =>
     db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").map(({ name }) => [
       name,

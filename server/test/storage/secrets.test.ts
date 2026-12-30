@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { defaultSecretsPath, runtimeEnv } from "../../src/storage/secrets.ts";
 
+/** A new temporary folder. */
 const folder = () => mkdtempSync(join(tmpdir(), "ai-fund-"));
 
 test("the old file sits next to the database unless overridden", () => {

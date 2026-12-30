@@ -23,5 +23,6 @@ export function addFilledTrade(db: Database): number {
   return orderId;
 }
 
+/** The events of an order. */
 export const listOrderEvents = (db: Database, orderId: number) =>
   db.all("SELECT * FROM order_events WHERE order_id = ?", orderId);

@@ -14,9 +14,12 @@ export type CheckOptions = {
 };
 export type CheckResult = { ok: boolean; detail: string };
 
+/** A successful check result with its explanation. */
 const passed = (detail: string): CheckResult => ({ ok: true, detail });
+/** A failed check result with its explanation. */
 const failed = (detail: string): CheckResult => ({ ok: false, detail });
 
+/** Checks that the saved broker keys can read the broker account. */
 async function testBroker(store: ControlStore, accountId: string, options: CheckOptions): Promise<CheckResult> {
   const apiKey = getSecret(store, accountId, "broker", "api_key");
   const secretKey = getSecret(store, accountId, "broker", "secret_key");
@@ -31,6 +34,7 @@ async function testBroker(store: ControlStore, accountId: string, options: Check
   }
 }
 
+/** Checks that a saved LLM endpoint answers with its key. */
 async function testLlm(store: ControlStore, accountId: string, name: string, options: CheckOptions) {
   const endpoint = listLlmEndpoints(store, accountId).find((one) => one.name === name);
   if (!endpoint) return failed(`LLM endpoint '${name}' not found`);

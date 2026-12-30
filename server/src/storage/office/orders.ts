@@ -82,6 +82,7 @@ export function insertOrder(db: OfficeDb, order: {
   ).id;
 }
 
+/** Throws when the approval status is not a known one. */
 function checkApprovalStatus(status: ApprovalStatus): void {
   if (!["auto", "pending", "approved", "rejected", "expired"].includes(status)) {
     throw new Error(`Invalid approval status: ${status}`);
@@ -169,6 +170,7 @@ export function updateTradeLevels(db: OfficeDb, change: {
   );
 }
 
+/** The events as JSON text for the database, or null. */
 function eventsText(events: unknown[] | string | null | undefined): Param {
   return events == null ? null : jsonText(events);
 }

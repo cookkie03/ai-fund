@@ -19,6 +19,7 @@ test("the cockpit is served with index.html for its pages and never shadows the 
   writeFileSync(join(dist, "assets", "app.js"), "console.log(1)");
   symlinkSync(join(outside, "secret"), join(dist, "link"));
   const e = await engine({ frontendDir: dist });
+  /** The text of a page asked without logging in. */
   const text = async (path: string) => (await e.anonymous(path)).text();
 
   const index = await e.anonymous("/");
@@ -38,6 +39,7 @@ test("the cockpit is served with index.html for its pages and never shadows the 
 
 test("account routes answer under /v1 and /acct/{id}/v1, with 503 when the account is not running", async () => {
   const e = await engine({ accounts: ["Main", "Second"] });
+  /** The account label that a path answers with. */
   const label = async (path: string) => ((await (await e.call(path)).json()) as any).account_label;
   assert.equal(await label("/v1/health"), "Main");
   assert.equal(await label("/acct/acc_2/v1/health"), "Second");
