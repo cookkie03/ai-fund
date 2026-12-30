@@ -44,16 +44,13 @@ def add_portfolio_manager_tools(
                            input_model=schemas.DecideProposalInput, handler=handle_decide_proposal,
                            agent_name=agent_name, chat_id=chat_id))
 
-    def handle_read_draft(ticker: str) -> dict[str, Any]:
-        sym = ticker.upper().strip()
-        state = env._get_or_create_ticker_state(sym)
-        env._recompute_draft_if_possible(sym, state)
-        return {"ticker": sym, "draft": state.get("draft")}
+    def handle_read_draft(ticker: str, action: str | None = None) -> dict[str, Any]:
+        return env.current_draft(ticker.upper().strip(), action)
 
     tools.append(
         make_tool(
             name="read_draft",
-            description="Read the current computed order draft for a ticker.",
+            description="Read the current computed order draft for a ticker; pass action to see a buy or a sell.",
             input_model=schemas.ReadDraftInput,
             handler=handle_read_draft,
             agent_name=agent_name,
@@ -111,7 +108,7 @@ def add_portfolio_manager_tools(
         )
     )
 
-    def handle_accept_order(ticker: str, action: str, reason: str) -> dict[str, Any]:
+    def handle_accept_order(ticker: str, action: str, quantity: float, reason: str) -> dict[str, Any]:
         sym = ticker.upper().strip()
         act = action.lower().strip()
         if act not in ("buy", "sell"):
@@ -140,7 +137,19 @@ def add_portfolio_manager_tools(
                     f"Cannot accept sell order: no open position found for {sym}"
                 )
 
+        # The PM accepts the order it has seen, never one computed after the decision (#179).
+        draft = env.current_draft(sym, act)["draft"]
+        if draft is None:
+            raise ValueError(f"No {act} draft can be computed for {sym}: nothing to accept. Use defer.")
+        if draft["quantity"] != quantity:
+            raise ValueError(
+                f"The {act} draft of {sym} is not for {quantity:g} shares but for {draft['quantity']:g}: "
+                f"entry {draft['entry']}, stop {draft['stop']}, take profit {draft['take_profit']}, "
+                f"notional {draft['notional']}. Judge this order, then accept it with its quantity or defer."
+            )
+
         state = env._get_or_create_ticker_state(sym)
+        state["draft"] = draft
         state["decision"] = {
             "action": act,
             "reason": reason.strip(),
@@ -165,7 +174,7 @@ def add_portfolio_manager_tools(
         make_tool(
             name="accept_order",
             description=(
-                "Accept an order draft for execution (records decision and intent; "
+                "Accept the order draft shown by read_draft, naming its quantity (records decision and intent; "
                 "requires a future scheduled check task; does not submit orders to broker)."
             ),
             input_model=schemas.AcceptOrderInput,

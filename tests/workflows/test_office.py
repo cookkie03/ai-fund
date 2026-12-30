@@ -545,7 +545,7 @@ def test_accepted_proposal_goes_through_risk_gate(db, broker, env, order_flow, f
 
 
 @pytest.mark.parametrize(("tool", "args", "linked"), [
-    ("accept_order", {"ticker": "AAPL", "action": "buy", "reason": "Risk is small"}, True),
+    ("accept_order", {"ticker": "AAPL", "action": "buy", "quantity": 42, "reason": "Risk is small"}, True),
     ("defer", {"ticker": "AAPL", "reason": "Risk is small"}, False),
 ])
 def test_direct_pm_decision_is_linked_to_the_proposal_of_the_cycle(
@@ -631,7 +631,7 @@ def test_risk_gate_rejection_leads_to_auto_deferral_with_reasons_and_future_task
                 ToolCall(
                     id="tc_acc",
                     name="accept_order",
-                    args={"ticker": "AAPL", "action": "buy", "reason": "Try buying"},
+                    args={"ticker": "AAPL", "action": "buy", "quantity": 142, "reason": "Try buying"},
                 ),
             ],
             done=True,
@@ -1546,7 +1546,7 @@ def test_accept_without_persisted_draft_reaches_risk_gate(db, broker, env, order
         ("portfolio_manager", 0): StepResult(
             tool_calls=[
                 ToolCall(id="s", name="schedule_next_check", args={"ticker": "AAPL", "when": "2026-06-03T10:00:00Z"}),
-                ToolCall(id="a", name="accept_order", args={"ticker": "AAPL", "action": "buy", "reason": "Strong thesis"}),
+                ToolCall(id="a", name="accept_order", args={"ticker": "AAPL", "action": "buy", "quantity": 142, "reason": "Strong thesis"}),
             ],
             done=True,
         )
