@@ -62,7 +62,7 @@ export async function sharesWithoutStop(flow: OrderFlow): Promise<Map<number, De
   for (const trade of rows) {
     const { ticker } = trade;
     // A close removed the stop to sell the shares; if it ends unfilled, the next check says so.
-    if (hasManualCloseAtBroker(flow, ticker)) continue;
+    if (hasCloseAtBroker(flow, ticker)) continue;
     let covered: Decimal;
     try {
       covered = await broker.liveStopQuantity(trade.broker_order_id);
@@ -146,10 +146,12 @@ async function correctBoughtQuantities(flow: OrderFlow): Promise<void> {
   }
 }
 
-function hasManualCloseAtBroker(flow: OrderFlow, ticker: string): boolean {
+function hasCloseAtBroker(flow: OrderFlow, ticker: string): boolean {
   return flow.db.get(
     "SELECT 1 FROM orders WHERE ticker = ? AND side = 'sell' AND status = 'submitted' " +
-      "AND broker_order_id IS NOT NULL AND json_extract(draft_json, '$.kind') = 'manual_close'",
+      "AND broker_order_id IS NOT NULL " +
+      // A sell that moved the take profit left the stop where it was.
+      "AND id NOT IN (SELECT order_id FROM order_events WHERE event = 'tp_modified_for_sell')",
     ticker,
   ) !== undefined;
 }

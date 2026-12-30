@@ -225,12 +225,15 @@ function sale(order: Order & { filled_at: string }): Sale {
   return { quantity: order.filled_quantity, price: order.average_fill_price, filled_at: order.filled_at, kind };
 }
 
+const ENDED = ["canceled", "expired", "rejected", "replaced"];
+
 /** The broker of one Alpaca account; the endpoint and the keys say which account, paper or live. */
 export function alpacaBroker(
   credentials: AlpacaCredentials,
-  options: { timeoutMs?: number; retryDelayMs?: number } = {},
+  options: { timeoutMs?: number; retryDelayMs?: number; cancelPollMs?: number } = {},
 ): Broker {
   const api = connect(credentials, options.timeoutMs ?? 30_000, options.retryDelayMs ?? 1_000);
+  const { cancelPollMs = 200 } = options;
   // Latest leg of each moved bracket, by bracket id and kind: saves one request for each past move.
   const movedLegs = new Map<string, string>();
 
@@ -290,6 +293,26 @@ export function alpacaBroker(
     await api.delete(orderPath(id));
   };
 
+  /**
+   * Waits until a cancelled order is over: before that Alpaca refuses to sell the same shares again. False when
+   * it was executed instead, so its shares are already sold.
+   */
+  async function endsUnfilled(id: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      try {
+        const { status } = await orderById(id);
+        if (status === "filled") return false;
+        if (ENDED.includes(status)) return true;
+      } catch (error) {
+        log.warning(`Cancelled order ${id} unreadable, going on with the close`, error);
+        return true;
+      }
+      await sleep(cancelPollMs);
+    }
+    log.warning(`Order ${id} still not cancelled, going on with the close`);
+    return true;
+  }
+
   const submit = async (order: object) => read(submittedSchema, await api.post("/v2/orders", order)).id;
 
   return {
@@ -340,29 +363,29 @@ export function alpacaBroker(
       const { client_order_id, symbol, qty, residual_qty, residual_stop, residual_target } = request;
       if (request.bracket_order_id) {
         for (const kind of ["stop", "tp"] as const) {
+          let id: string | null = null;
           try {
-            await cancel(await legId(request.bracket_order_id, kind));
+            id = await legId(request.bracket_order_id, kind);
+            await cancel(id);
           } catch (error) {
             // 404/422: the leg is gone or no longer cancelable (closed by its OCO sibling).
             if (!(error instanceof BrokerRejected && (error.status === 404 || error.status === 422))) throw error;
           }
+          if (id && !(await endsUnfilled(id))) {
+            return {
+              broker_order_id: null, status: "rejected", fill_price: null, filled_qty: null, residual_order_id: null,
+              reason: `The ${kind === "stop" ? "stop" : "target"} of the position was executed first`,
+            };
+          }
         }
       }
       const sell = { symbol, side: "sell" };
-      const sellId = await submit({
-        ...sell,
-        qty: qty.toString(),
-        time_in_force: "day",
-        ...(request.order_type === "limit"
-          ? { type: "limit", limit_price: String(request.limit_price) }
-          : { type: "market" }),
-        client_order_id,
-      });
-      let residualId: string | null = null;
-      if (residual_qty.gt(0) && residual_stop && residual_target) {
-        residualId = await submit({
+      /** Protects shares with a new stop and target; null when there is nothing to protect them with. */
+      const protect = async (shares: Decimal): Promise<string | null> => {
+        if (!shares.gt(0) || !residual_stop || !residual_target) return null;
+        return submit({
           ...sell,
-          qty: residual_qty.toString(),
+          qty: shares.toString(),
           type: "limit",
           time_in_force: "gtc",
           order_class: "oco",
@@ -371,7 +394,29 @@ export function alpacaBroker(
           stop_loss: { stop_price: residual_stop.toString() },
           client_order_id: `${client_order_id}-res`,
         });
+      };
+      let sellId: string;
+      try {
+        sellId = await submit({
+          ...sell,
+          qty: qty.toString(),
+          time_in_force: "day",
+          ...(request.order_type === "limit"
+            ? { type: "limit", limit_price: String(request.limit_price) }
+            : { type: "market" }),
+          client_order_id,
+        });
+      } catch (error) {
+        // Refused: nothing was sold, but the stop is already gone. Any other failure may have sold.
+        if (!(error instanceof BrokerRejected)) throw error;
+        const restored = await protect(qty.plus(residual_qty));
+        if (!restored) throw error;
+        return {
+          broker_order_id: null, status: "rejected", fill_price: null, filled_qty: null,
+          residual_order_id: restored, reason: error.message,
+        };
       }
+      const residualId = await protect(residual_qty);
       return {
         broker_order_id: sellId,
         status: "submitted",

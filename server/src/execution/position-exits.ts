@@ -1,6 +1,7 @@
 /**
- * Exits decided by the user: full or partial close, and change of stop or target. The close goes through the
- * halt, a `sell` order tracked in `orders` and the Risk Gate, which can only block.
+ * Exits: full or partial close and change of stop or target, as the user decides them. The close goes through the
+ * halt, a `sell` order tracked in `orders` and the Risk Gate, which can only block. A partial sell of the
+ * Portfolio Manager is sent from here too.
  */
 import { createHash, randomUUID } from "node:crypto";
 
@@ -10,7 +11,7 @@ import { errorText, logger } from "../log.ts";
 import {
   getOrder, getTrade, insertOrder, insertOrderEvent, updateOrderStatus, type TradeRow,
 } from "../storage/office/orders.ts";
-import { roundToCents } from "./order-draft.ts";
+import { parseDraftJson, roundToCents } from "./order-draft.ts";
 import { moveOrder, nowText, type OrderFlow, type RiskContext } from "./order-types.ts";
 import { checkRiskPerTrade, evaluateRiskGate, HALT_REASON, type RiskGateResult } from "./risk-gate.ts";
 import { isHalted } from "./system-halt.ts";
@@ -28,7 +29,7 @@ export type CloseInput = {
 export type LevelsInput = { stop: Decimal | null; target: Decimal | null; price: Decimal; context: RiskContext };
 export type ExitResult = { ok: boolean; data: Record<string, unknown>; reasons: string[] };
 
-const sharesLeft = (trade: TradeRow): Decimal => dec(trade.qty).minus(dec(trade.closed_qty || 0));
+export const sharesLeft = (trade: TradeRow): Decimal => dec(trade.qty).minus(dec(trade.closed_qty || 0));
 const priceOrNull = (value: number | null): Decimal | null => (value ? dec(value) : null);
 
 /** Runs a gate check; one that cannot be judged blocks. */
@@ -87,7 +88,7 @@ export function previewClose(flow: OrderFlow, trade: TradeRow, input: CloseInput
 export async function closePosition(
   flow: OrderFlow, stale: TradeRow, input: CloseInput, actor: string,
 ): Promise<ExitResult> {
-  const { db, broker } = flow;
+  const { db } = flow;
   if (isHalted(db)) return { ok: false, data: {}, reasons: [HALT_REASON] };
   const trade = getTrade(db, stale.id); // it may have closed while waiting for the lock
   if (!trade || trade.closed_ts !== null) {
@@ -124,55 +125,83 @@ export async function closePosition(
     return id;
   });
 
+  const sent = await sendClose(flow, trade, orderId, { qty, orderType, limitPrice, target: priceOrNull(trade.target_price) });
+  if (!sent.ok) return { ok: false, data: { ...preview, order_id: orderId }, reasons: [`Broker error: ${sent.error}`] };
+
+  const order = {
+    order_id: orderId, client_order_id: clientOrderId, broker_order_id: sent.brokerOrderId,
+    status: sent.status, side: "sell", order_type: orderType, qty: qty.toNumber(),
+  };
+  return { ok: true, data: { ...preview, order }, reasons: [] };
+}
+
+export type SentClose =
+  | { ok: true; status: string; brokerOrderId: string | null }
+  | { ok: false; status: "submitting" | "rejected"; error: string };
+
+/**
+ * Sells shares of a trade for an order stored as "submitting", and protects the rest with the stop of the trade
+ * and `target`. The outcome of a failure is unknown: the order stays "submitting" for the sync to reconcile.
+ */
+export async function sendClose(
+  flow: OrderFlow, trade: TradeRow, orderId: number,
+  sale: { qty: Decimal; orderType: "market" | "limit"; limitPrice: Decimal | null; target: Decimal | null },
+): Promise<SentClose> {
+  const { db, broker } = flow;
+  const { ticker } = trade;
+  const { qty } = sale;
   const remaining = sharesLeft(trade);
+  const row = getOrder(db, orderId)!;
   let result: CloseResult;
   try {
     result = await broker.closePosition({
-      client_order_id: clientOrderId,
+      client_order_id: row.client_order_id,
       symbol: ticker,
       qty,
-      order_type: orderType,
-      limit_price: limitPrice,
+      order_type: sale.orderType,
+      limit_price: sale.limitPrice,
       bracket_order_id: getOrder(db, trade.entry_order_id)?.broker_order_id ?? null,
       residual_qty: remaining.minus(qty),
       residual_stop: trade.stop_price ? roundToCents(trade.stop_price) : null,
-      residual_target: trade.target_price ? roundToCents(trade.target_price) : null,
+      residual_target: sale.target ? roundToCents(sale.target) : null,
     });
   } catch (error) {
     log.error(`Broker close_position failed for ${ticker}`, error);
     insertOrderEvent(db, { orderId, event: "broker_error", detail: { error: errorText(error) } });
-    return { ok: false, data: { ...preview, order_id: orderId }, reasons: [`Broker error: ${errorText(error)}`] };
+    return { ok: false, status: "submitting", error: errorText(error) };
   }
 
+  const { status, broker_order_id: brokerOrderId } = result;
+  const refused = status === "rejected" ? result.reason || "refused by the broker" : null;
   db.transaction(() => {
-    const brokerOrderId = result.broker_order_id;
-    moveOrder(db, orderId, "submitting", result.status, brokerOrderId);
-    insertOrderEvent(db, { orderId, event: "submitted", detail: { broker_order_id: brokerOrderId } });
-    emit("order.status_changed", orderId, {
-      order_id: orderId, status: result.status, broker_order_id: brokerOrderId, event: "submitted",
+    moveOrder(db, orderId, "submitting", status, brokerOrderId);
+    insertOrderEvent(db, refused === null
+      ? { orderId, event: "submitted", detail: { broker_order_id: brokerOrderId } }
+      : { orderId, event: "broker_error", detail: { error: refused, rejected: true } });
+    db.eventLog?.append({
+      type: "order.status_changed",
+      subject: `order:${orderId}`,
+      payload: { order_id: orderId, status, broker_order_id: brokerOrderId, event: refused === null ? "submitted" : "rejected" },
+      actor: parseDraftJson(row.draft_json).actor ?? "order_flow",
     });
     if (result.residual_order_id) {
       updateOrderStatus(db, {
         orderId: trade.entry_order_id, status: "filled", brokerOrderId: result.residual_order_id,
       });
     }
-    if (result.status !== "filled" || result.fill_price === null) return;
+    if (status !== "filled" || result.fill_price === null) return;
     const filledQty = result.filled_qty && !result.filled_qty.isZero() ? result.filled_qty : qty;
     insertOrderEvent(db, {
       orderId, event: "exit_recorded", detail: { price: result.fill_price.toString(), qty: filledQty.toString() },
     });
-    if (preview.closes_position && filledQty.gte(remaining)) {
+    if (filledQty.gte(remaining)) {
       recordExitFill(flow.trades, { tradeId: trade.id, exitPrice: result.fill_price, exitReason: "pm_sell" });
     } else {
       recordPartialExit(flow.trades, trade.id, filledQty, result.fill_price);
     }
   });
-
-  const order = {
-    order_id: orderId, client_order_id: clientOrderId, broker_order_id: result.broker_order_id,
-    status: result.status, side: "sell", order_type: orderType, qty: qty.toNumber(),
-  };
-  return { ok: true, data: { ...preview, order }, reasons: [] };
+  if (refused !== null) return { ok: false, status: "rejected", error: refused };
+  return { ok: true, status, brokerOrderId };
 }
 
 /** What a change of stop or target would do, and whether it is allowed; changes nothing. */

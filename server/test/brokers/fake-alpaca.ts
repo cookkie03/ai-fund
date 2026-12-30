@@ -37,7 +37,7 @@ export async function fakeAlpaca(t: TestContext, answer: (request: Request) => A
   });
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const credentials = { apiKey: "test-key", secretKey: "test-secret", tradingUrl: `${url}/v2/` };
-  return { url, requests, broker: alpacaBroker(credentials, { timeoutMs, retryDelayMs: 1 }) };
+  return { url, requests, broker: alpacaBroker(credentials, { timeoutMs, retryDelayMs: 1, cancelPollMs: 1 }) };
 }
 
 /** An order as Alpaca writes it. */

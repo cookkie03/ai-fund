@@ -1,21 +1,25 @@
 /**
- * Portfolio Manager sells: the take profit of the open bracket moves to the selling price. The stop stays
- * where it is, and the sell is stored with the id of the take-profit order, so the broker sync follows it.
+ * Portfolio Manager sells. The whole position: the take profit of the open bracket moves to the selling price, the
+ * stop stays where it is, and the sell is stored with the id of the take-profit order, so the broker sync follows
+ * it. A part of it: that part is sold now at the market price and the rest keeps its stop and target.
  */
+import { dec } from "../decimal.ts";
 import { errorText, logger } from "../log.ts";
 import {
   getOrder, insertOrderEvent, updateOrderStatus, updateTradeLevels, type OrderRow, type TradeRow,
 } from "../storage/office/orders.ts";
-import { parseDraftJson, type OrderDraft } from "./order-draft.ts";
+import type { OrderDraft } from "./order-draft.ts";
 import { BROKER_STATUS_MAP, moveOrder, nowText, outcome, type Outcome, type OrderFlow } from "./order-types.ts";
+import { sendClose, sharesLeft } from "./position-exits.ts";
 import { isHalted } from "./system-halt.ts";
+import { getOpenTrade } from "./trade-manager.ts";
 
 const log = logger("execution.sell-submission");
 
 /** What a PM sell recorded when it moved the take profit. */
 export type TakeProfitMove = { target_broker_order_id: string; limit_price: string; original_target: number | null };
 
-/** Submits a stored sell order by moving the take profit. The caller holds the lock. */
+/** Submits a stored sell order. The caller holds the lock. */
 export async function submitSell(
   flow: OrderFlow, order: OrderRow, draft: OrderDraft, action: string,
 ): Promise<Outcome> {
@@ -35,7 +39,7 @@ export async function submitSell(
   let bracketId: string | null;
   try {
     for (const sell of earlierSells) {
-      if (await isLiveManualClose(flow, sell)) return deferred("A manual close of this position is already in progress");
+      if (await isLiveClose(flow, sell)) return deferred("A close of this position is already in progress");
     }
     bracketId = await findOpenBracketOrderId(flow, ticker);
   } catch (error) {
@@ -44,6 +48,28 @@ export async function submitSell(
   }
   if (!bracketId) return deferred("No open bracket order found to modify take profit for sell");
   if (isHalted(db)) return deferred("System is halted"); // it may have halted while the broker answered
+
+  const trade = getOpenTrade(db, ticker);
+  if (trade && draft.quantity.lt(sharesLeft(trade))) {
+    const target = targetBeforeSells(flow, trade.target_price, earlierSells);
+    if (!trade.stop_price || !target) return deferred("The rest of the position has no stop or target to keep");
+    if (!moveOrder(db, orderId, order.status, "submitting")) {
+      return deferred(`Order ${orderId} changed while it was being sent`);
+    }
+    const sent = await sendClose(flow, trade, orderId, {
+      qty: draft.quantity, orderType: "market", limitPrice: null, target: dec(target),
+    });
+    if (sent.ok || sent.status === "rejected") {
+      db.transaction(() => { // the bracket they had moved is gone, sold or not
+        supersede(flow, earlierSells, clientOrderId);
+        if (target !== trade.target_price) updateTradeLevels(db, { tradeId: trade.id, targetPrice: target, events: eventsWithTarget(flow, trade, target, "portfolio_manager") });
+      });
+    }
+    return outcome({
+      status: sent.status, order_id: orderId, client_order_id: clientOrderId, action,
+      ...(sent.ok ? { broker_order_id: sent.brokerOrderId } : { reasons: [`Broker error: ${sent.error}`] }),
+    });
+  }
 
   let takeProfitId: string;
   try {
@@ -54,12 +80,7 @@ export async function submitSell(
   }
 
   db.transaction(() => {
-    for (const sell of earlierSells) {
-      if (!moveOrder(db, sell.id, sell.status, "superseded")) continue;
-      insertOrderEvent(db, {
-        orderId: sell.id, event: "superseded", detail: { replaced_by_client_order_id: clientOrderId },
-      });
-    }
+    supersede(flow, earlierSells, clientOrderId);
     moveOrder(db, orderId, getOrder(db, orderId)!.status, "submitted", takeProfitId);
     insertOrderEvent(db, {
       orderId,
@@ -76,6 +97,35 @@ export async function submitSell(
   });
 }
 
+/** Marks as replaced the sells that had moved the take profit before this one. */
+function supersede(flow: OrderFlow, earlierSells: OrderRow[], clientOrderId: string): void {
+  for (const sell of earlierSells) {
+    if (!moveOrder(flow.db, sell.id, sell.status, "superseded")) continue;
+    insertOrderEvent(flow.db, {
+      orderId: sell.id, event: "superseded", detail: { replaced_by_client_order_id: clientOrderId },
+    });
+  }
+}
+
+function eventsWithTarget(flow: OrderFlow, trade: TradeRow, target: number, actor: string): object[] {
+  const events = trade.events_json ? JSON.parse(trade.events_json) : [];
+  events.push({ ts: nowText(flow), event: "exit_levels_updated", actor, new_stop: null, new_target: target });
+  return events;
+}
+
+/** The target a trade had before any of these sells moved it. */
+function targetBeforeSells(flow: OrderFlow, target: number | null, earlierSells: OrderRow[]): number | null {
+  let original = target;
+  for (const sell of earlierSells) {
+    const moved = takeProfitMove(flow, sell);
+    // A target that differs from the sell's price was moved by the user: that one is the original.
+    if (moved && "original_target" in moved && original === Number(moved.limit_price)) {
+      original = moved.original_target;
+    }
+  }
+  return original;
+}
+
 /** Stores the new target in the open trade; returns the target it had before any sell moved it. */
 export function recordTarget(
   flow: OrderFlow, bracketId: string, target: number, earlierSells: OrderRow[], actor = "portfolio_manager",
@@ -87,19 +137,8 @@ export function recordTarget(
     bracketId,
   );
   if (!trade) return null;
-  const events = trade.events_json ? JSON.parse(trade.events_json) : [];
-  events.push({ ts: nowText(flow), event: "exit_levels_updated", actor, new_stop: null, new_target: target });
-  updateTradeLevels(db, { tradeId: trade.id, targetPrice: target, events });
-
-  let original = trade.target_price;
-  for (const sell of earlierSells) {
-    const moved = takeProfitMove(flow, sell);
-    // A target that differs from the sell's price was moved by the user: that one is the original.
-    if (moved && "original_target" in moved && original === Number(moved.limit_price)) {
-      original = moved.original_target;
-    }
-  }
-  return original;
+  updateTradeLevels(db, { tradeId: trade.id, targetPrice: target, events: eventsWithTarget(flow, trade, target, actor) });
+  return targetBeforeSells(flow, trade.target_price, earlierSells);
 }
 
 /** What a PM sell recorded when it moved the take profit; `null` for any other order. */
@@ -130,9 +169,9 @@ function liveSells(flow: OrderFlow, ticker: string, exceptId: number): OrderRow[
   );
 }
 
-/** Whether a sell is a close asked by the user that the broker has; an unreadable broker throws. */
-async function isLiveManualClose(flow: OrderFlow, sell: OrderRow): Promise<boolean> {
-  if (parseDraftJson(sell.draft_json).kind !== "manual_close") return false;
+/** Whether a sell is a close the broker has, not a moved take profit; an unreadable broker throws. */
+async function isLiveClose(flow: OrderFlow, sell: OrderRow): Promise<boolean> {
+  if (takeProfitMove(flow, sell)) return false;
   return Boolean(sell.broker_order_id) || (await flow.broker.findByClientId(sell.client_order_id)) !== null;
 }
 

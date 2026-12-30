@@ -88,11 +88,14 @@ export type CloseRequest = {
 };
 
 export type CloseResult = {
-  broker_order_id: string;
-  status: "submitted" | "filled"; // "filled" if executed at once, otherwise the fill comes from the stream
+  broker_order_id: string | null; // null when refused
+  /** "filled" if executed at once, "submitted" when the fill comes later, "rejected" when nothing was sold. */
+  status: "submitted" | "filled" | "rejected";
   fill_price: Decimal | null;
   filled_qty: Decimal | null;
-  residual_order_id: string | null; // new protective order for the remaining shares
+  /** New protective order for the shares that remain: all of them after a refusal. */
+  residual_order_id: string | null;
+  reason?: string; // why it was refused
 };
 
 /** A broker call that failed; `status` is the HTTP status when the broker answered. */

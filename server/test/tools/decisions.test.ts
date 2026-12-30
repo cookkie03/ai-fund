@@ -1,6 +1,7 @@
 /** Proposals, the Portfolio Manager's decisions and the future check they require. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { decideProposal } from "../../src/tools/portfolio-manager.ts";
 import { listMessages, appendMessage, getOrCreateChat } from "../../src/storage/office/agents.ts";
 import { dueScheduledTasks, getScheduledTask, openCycle } from "../../src/storage/office/cycles.ts";
 import { getTickerState } from "../../src/storage/office/tickers.ts";
@@ -99,4 +100,23 @@ test("a sell is accepted only on an open position, and an unreadable broker is n
     throw new Error("broker unreachable");
   };
   await assert.rejects(pm("accept_order", sell), /broker unreachable/);
+});
+
+test("a sell can be of part of the position, by proposal or by decision", async () => {
+  const { db, broker, context } = setup();
+  const pm = (name: string, args: object, caller = {}) => call(context, "pm", name, args, caller);
+  broker.positions = [{
+    symbol: "AAPL", qty: 10, market_value: 1500, cost_basis: 1500, avg_entry_price: 150, current_price: 150, unrealized_pl: 0,
+  }];
+  await pm("schedule_next_check", { ticker: "AAPL", when: "2026-06-04T10:00:00Z" });
+  const sell = { ticker: "AAPL", action: "sell", reason: "Reduce" };
+  assert.equal((await pm("accept_order", { ...sell, quantity: 4 })).draft.quantity, 4);
+  assert.equal((await pm("accept_order", sell)).draft.quantity, 10);
+  assert.equal((await pm("accept_order", { ...sell, quantity: 40 })).draft.quantity, 10);
+  await assert.rejects(pm("accept_order", { ...sell, action: "buy", quantity: 4 }), /only for a sell/);
+
+  db.run("DELETE FROM ticker_state");
+  const { id } = await call(context, "ticker:AAPL", "submit_proposal", { ...PROPOSAL, direction: "sell" });
+  await decideProposal(context, { proposal_id: id, action: "accept", reason: "Reduce", sell_quantity: 3 }, "me");
+  assert.equal((await pm("read_draft", { ticker: "AAPL" })).draft.quantity, 3);
 });

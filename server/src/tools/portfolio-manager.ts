@@ -7,8 +7,10 @@ import { appendMessage, getOrCreateChat } from "../storage/office/agents.ts";
 import { enqueueScheduledTask } from "../storage/office/cycles.ts";
 import { setTickerState, writeDossierSection } from "../storage/office/tickers.ts";
 import { nowIso, parseWhen, tickerState } from "./context.ts";
-import type { Caller, ToolContext } from "./context.ts";
-import { currentDraft, deferredBuyEntry } from "./drafting.ts";
+import type { Caller, TickerState, ToolContext } from "./context.ts";
+import {
+  currentDraft, deferredBuyEntry, readDraftMarket, tryRecomputeDraft, type DraftMarket,
+} from "./drafting.ts";
 import { defineTool } from "./tool.ts";
 
 const decisionInput = z.object({
@@ -16,6 +18,8 @@ const decisionInput = z.object({
   action: z.enum(["accept", "defer", "reject", "ask"]),
   reason: z.string().min(1).max(10000),
   when: z.string().nullable().default(null),
+  sell_quantity: z.int().positive().nullable().default(null)
+    .describe("Accepting a sell: shares to sell now at market; empty sells the whole position at the draft price"),
 });
 
 const STATUS = { accept: "accepted", defer: "deferred", reject: "rejected", ask: "asked" } as const;
@@ -32,10 +36,10 @@ function checkDate(context: ToolContext, requested: Date): string {
 
 /** Decides a pending proposal; used by the Portfolio Manager and by the cockpit. */
 export async function decideProposal(
-  context: ToolContext, decision: z.infer<typeof decisionInput>, actor: string,
+  context: ToolContext, decision: z.input<typeof decisionInput>, actor: string,
 ): Promise<{ id: number; status: string; draft_error?: string }> {
   const { db } = context;
-  const { proposal_id: id, action, when } = decision;
+  const { proposal_id: id, action, when, sell_quantity: sellQuantity = null } = decision;
   const reason = decision.reason.trim();
   if (!(action in STATUS)) throw new Error("Unknown proposal action");
   if (!reason) throw new Error("Decision reason is required");
@@ -58,6 +62,12 @@ export async function decideProposal(
     if (!row || row.status !== "pending") throw new Error("Proposal is not pending");
     if (action === "accept" && row.direction !== "buy" && row.direction !== "sell") {
       throw new Error("Only buy or sell proposals can be accepted");
+    }
+    if (sellQuantity !== null) {
+      if (action !== "accept" || row.direction !== "sell") throw new Error("sell_quantity is only for accepting a sell");
+      const state = tickerState(db, row.ticker);
+      state.partial_sell = { proposal_id: id, quantity: sellQuantity };
+      setTickerState(db, { ticker: row.ticker, state, updatedTs: now });
     }
     db.run(
       "UPDATE proposals SET status=?, decided_ts=?, decided_by=?, decision_reason=?, proposed_entry=? " +
@@ -110,9 +120,12 @@ export function portfolioManagerTools(context: ToolContext, { agentName, cycleId
   const { db, broker } = context;
 
   /** Writes the decision of a ticker in its state and returns the state. */
-  function decide(symbol: string, action: string, reason: string, status: string) {
+  function decide(
+    symbol: string, action: string, reason: string, status: string, change: (state: TickerState) => void = () => {},
+  ) {
     const state = tickerState(db, symbol);
     state.decision = { action, reason, decided_ts: nowIso(context), status };
+    change(state);
     setTickerState(db, { ticker: symbol, state, updatedTs: nowIso(context) });
     return state;
   }
@@ -181,18 +194,28 @@ export function portfolioManagerTools(context: ToolContext, { agentName, cycleId
         ticker: z.string().describe("Ticker symbol"),
         action: z.enum(["buy", "sell"]).describe("Order action: buy, or sell on an open position"),
         reason: z.string().describe("Detailed rationale for the decision"),
+        quantity: z.int().positive().nullable().default(null)
+          .describe("Sells only: shares to sell now at market; empty sells the whole position at the draft price"),
       }),
-      execute: async ({ ticker, action, reason }) => {
+      execute: async ({ ticker, action, reason, quantity }) => {
         const symbol = ticker.toUpperCase().trim();
         requireFutureCheck(context, symbol);
+        if (action === "buy" && quantity !== null) throw new Error("quantity is only for a sell");
+        let market: DraftMarket | null = null;
         if (action === "sell") {
           const positions = await broker.getPositions();
           if (!positions.some((position) => position.symbol.toUpperCase() === symbol)) {
             throw new Error(`Cannot accept sell order: no open position found for ${symbol}`);
           }
+          market = await readDraftMarket(context, symbol);
           requireFutureCheck(context, symbol); // the broker answered later: look again
         }
-        const state = decide(symbol, action, reason.trim(), "accepted");
+        const state = decide(symbol, action, reason.trim(), "accepted", (changed) => {
+          if (!market) return;
+          changed.decision.quantity = quantity;
+          delete changed.draft; // it may be for another quantity
+          tryRecomputeDraft(context, symbol, changed, market);
+        });
         return { status: "accepted", ticker: symbol, action, reason: reason.trim(), draft: state.draft ?? null };
       },
     }),

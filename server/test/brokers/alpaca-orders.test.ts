@@ -21,7 +21,10 @@ async function book(t: TestContext, orders: Record<string, any>, refuse?: (r: Re
     if (refused) return refused;
     const id = request.path.split("/")[3] ?? "";
     if (request.method === "POST") return [200, { id: request.body.order_class === "oco" ? "oco-1" : "new-1" }];
-    if (request.method === "DELETE") return [204];
+    if (request.method === "DELETE") {
+      if (orders[id]) orders[id].status = "canceled";
+      return [204];
+    }
     const found = orders[id];
     if (!found) return [404, { message: "order not found" }];
     if (request.method === "GET") return [200, found];
@@ -145,6 +148,30 @@ test("a full limit close sends one DAY limit order and no OCO", async (t) => {
   assert.equal(requests.length, 1);
   assert.equal(requests[0]?.body.limit_price, "155.5");
   assert.equal(requests[0]?.body.time_in_force, "day");
+});
+
+test("a refused sale gives all the shares their stop and target back", async (t) => {
+  const { broker, requests } = await book(t, bracket(), (r) =>
+    r.method === "POST" && !r.body.order_class ? [403, { message: "insufficient qty available" }] : undefined);
+  const result = await broker.closePosition(close());
+  assert.deepEqual([result.status, result.broker_order_id, result.residual_order_id], ["rejected", null, "oco-1"]);
+  assert.match(result.reason!, /insufficient qty/);
+  const oco = requests.at(-1)!.body;
+  assert.deepEqual([oco.qty, oco.stop_loss.stop_price, oco.limit_price], ["10", "140", "170"]);
+});
+
+test("a sale with an unknown outcome is not followed by a new protection", async (t) => {
+  const { broker, requests } = await book(t, bracket(), (r) => (r.method === "POST" ? [503] : undefined));
+  await assert.rejects(broker.closePosition(close()), BrokerUnavailable);
+  assert.ok(requests.every((r) => !r.body?.order_class));
+});
+
+test("nothing is sold when the stop was executed first", async (t) => {
+  const legs = bracketLegs();
+  Object.assign(legs[1]!, { status: "filled" });
+  const { broker, requests } = await book(t, bracket({ legs }), (r) => (r.method === "DELETE" ? [422] : undefined));
+  assert.equal((await broker.closePosition(close())).status, "rejected");
+  assert.equal(requests.filter((r) => r.method === "POST").length, 0);
 });
 
 for (const status of [404, 422]) {

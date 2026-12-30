@@ -50,8 +50,11 @@ export async function readDraftMarket(context: ToolContext, ticker: string): Pro
   return { quote, bars, account, positions };
 }
 
-/** The direction and conviction of the draft: the decision, else the last proposal, else a suggestion. */
-function intent(context: ToolContext, symbol: string, state: TickerState): { side: Side; conviction: Decimal } | null {
+/** What the draft is for; `quantity` is the part of the position to sell, null for all of it. */
+type Intent = { side: Side; conviction: Decimal; quantity: number | null };
+
+/** The intent of the draft: the decision, else the last proposal, else a suggestion. */
+function intent(context: ToolContext, symbol: string, state: TickerState): Intent | null {
   let conviction = dec("0.5");
   const readConviction = (value: unknown) => {
     try {
@@ -63,18 +66,19 @@ function intent(context: ToolContext, symbol: string, state: TickerState): { sid
   const isSide = (value: unknown): value is Side => value === "buy" || value === "sell";
 
   const decided = state.decision?.action;
-  if (isSide(decided)) return { side: decided, conviction };
-  const proposal = context.db.get<{ direction: string; conviction: number }>(
-    "SELECT direction, conviction FROM proposals WHERE ticker = ? ORDER BY id DESC LIMIT 1", symbol,
+  if (isSide(decided)) return { side: decided, conviction, quantity: state.decision.quantity ?? null };
+  const proposal = context.db.get<{ id: number; direction: string; conviction: number }>(
+    "SELECT id, direction, conviction FROM proposals WHERE ticker = ? ORDER BY id DESC LIMIT 1", symbol,
   );
   if (proposal && isSide(proposal.direction)) {
     readConviction(proposal.conviction);
-    return { side: proposal.direction, conviction };
+    const part = state.partial_sell;
+    return { side: proposal.direction, conviction, quantity: part?.proposal_id === proposal.id ? part.quantity : null };
   }
   for (const suggestion of Object.values<any>(state.suggestions ?? {})) {
     if (!isSide(suggestion?.direction)) continue;
     if (suggestion.conviction !== undefined) readConviction(suggestion.conviction);
-    return { side: suggestion.direction, conviction };
+    return { side: suggestion.direction, conviction, quantity: null };
   }
   return null;
 }
@@ -110,7 +114,7 @@ export function recomputeDraft(context: ToolContext, ticker: string, state: Tick
   const symbol = ticker.toUpperCase().trim();
   const wanted = intent(context, symbol, state);
   if (!wanted) return;
-  const { side, conviction } = wanted;
+  const { side, conviction, quantity } = wanted;
 
   const price = dec(market.quote().price);
   if (price.lte(0)) return;
@@ -123,7 +127,7 @@ export function recomputeDraft(context: ToolContext, ticker: string, state: Tick
   if (side === "sell") {
     const held = market.positions().find((position) => position.symbol.toUpperCase() === symbol);
     if (!held || held.qty <= 0) return;
-    positionQuantity = floatText(held.qty);
+    positionQuantity = floatText(quantity === null ? held.qty : Math.min(quantity, held.qty));
   }
 
   const chosen = state.coefficients ?? {};

@@ -142,26 +142,7 @@ function relayToBridge(db: OfficeDb, chat: ChatRow, reply: { author: string; tex
   if (conversationIds.length === 0) return;
   const context = { page: "office", ticker: chat.topic, ref: { type: "agent", id: author } };
   for (const conversationId of conversationIds) {
-    const id = appendBridgeMessage(db, { conversationId, author, kind: "agent_relay", text, ts, context });
-    db.eventLog?.append({
-      type: "bridge.message",
-      subject: `bridge_conv:${conversationId}`,
-      payload: {
-        conversation_id: conversationId,
-        message: {
-          id,
-          conversation_id: conversationId,
-          author,
-          kind: "agent_relay",
-          text,
-          ts,
-          context,
-          refs: [],
-          action: null,
-        },
-      },
-      actor: author,
-    });
+    appendBridgeMessage(db, { conversationId, author, kind: "agent_relay", text, ts, context });
     const notify = db.onBridgeRelay;
     if (notify) db.afterCommit(() => notify(conversationId));
   }

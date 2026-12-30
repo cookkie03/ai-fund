@@ -248,8 +248,7 @@ export async function readGatePortfolio(
     equity: dec(account.equity),
     cash: dec(account.cash),
     positions: new Map(positions.map((p) => [p.symbol.toUpperCase(), dec(p.market_value)])),
-    // Left empty: the order paths have never given held quantities to the gate (see the porting report).
-    positionQuantities: new Map(),
+    positionQuantities: new Map(positions.map((p) => [p.symbol.toUpperCase(), dec(p.qty)])),
     sectorMap: new Map(sectors.flatMap((row) => (row.sector ? [[row.symbol.toUpperCase(), row.sector]] : []))),
     openPositionsCount: positions.length,
   };

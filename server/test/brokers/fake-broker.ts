@@ -43,6 +43,7 @@ export class FakeBroker implements Broker {
   take_profit_legs = new Map<string, string>(); // bracket id -> live take-profit order id
   hand_placed = new Map<string, LiveExits>();
   hand_sold = new Map<string, Sale[]>();
+  refuse_closes = ""; // the reason: closes are refused and the shares protected again
   #counter = 0;
 
   #nextId(prefix = "b_ord"): string {
@@ -142,6 +143,18 @@ export class FakeBroker implements Broker {
     }
     // After the cancel: the bracket is already gone when a price is refused.
     refuseFractionsOfACent(request.limit_price, request.residual_stop, request.residual_target);
+    if (this.refuse_closes) {
+      const id = this.#nextId();
+      const all = qty.plus(residual_qty);
+      this.orders.set(id, order({
+        id, client_order_id: `${client_order_id}-res`, symbol, side: "sell", status: "filled", quantity: all,
+        filled_quantity: all, take_profit: request.residual_target, stop_loss: request.residual_stop,
+      }));
+      return {
+        broker_order_id: null, status: "rejected", fill_price: null, filled_qty: null, residual_order_id: id,
+        reason: this.refuse_closes,
+      };
+    }
     const sellId = this.#nextId();
     const filled = { status: "filled", limit_price: price, average_fill_price: price };
     this.orders.set(sellId, order({

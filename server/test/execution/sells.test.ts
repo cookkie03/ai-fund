@@ -172,7 +172,7 @@ test("a manual close in progress is never cancelled or replaced", async () => {
   const sold = await desk.sell("155");
 
   assert.equal(sold.status, "deferred");
-  assert.match(sold.reasons[0]!, /manual close/);
+  assert.match(sold.reasons[0]!, /close of this position is already in progress/);
   assert.deepEqual([desk.broker.cancelled_orders.length, desk.broker.modified_take_profits.length], [0, 0]);
   assert.equal(desk.order(closeId).status, "submitted");
 });
@@ -284,4 +284,97 @@ test("a target moved by hand becomes the original of the next sell", async () =>
   await moveTargetByHand(desk);
   const sold = await desk.sell("155");
   assert.equal(originalTarget(desk, sold.order_id!), 175);
+});
+
+/** A PM sell of part of the 10 AAPL held; market price 155. */
+const sellPart = (desk: Desk, quantity: string) => {
+  desk.broker.market_prices.set("AAPL", dec(155));
+  return desk.send(draftOf({ side: "sell", entry: "160", quantity }));
+};
+
+test("a sell of part of the position sells that part now and protects the rest as before", async () => {
+  const desk = createDesk();
+  const bought = await desk.buy();
+
+  const sold = await sellPart(desk, "4");
+
+  assert.deepEqual([sold.status, desk.status(sold)], ["filled", "filled"]);
+  assert.deepEqual(desk.broker.closed_positions.map((c) => [String(c.qty), String(c.price)]), [["4", "155"]]);
+  const trade = getOpenTrade(desk.db, "AAPL")!;
+  assert.deepEqual([trade.closed_qty, trade.realized_pnl, trade.target_price], [4, 20, 170]);
+  const rest = desk.broker.orders.get(desk.order(bought).broker_order_id!)!;
+  assert.deepEqual([rest.quantity, rest.stop_loss, rest.take_profit].map(String), ["6", "140", "170"]);
+  assert.equal(desk.broker.modified_take_profits.length, 0);
+  assert.equal(desk.db.all("SELECT id FROM orders WHERE side = 'sell'").length, 1);
+});
+
+test("a partial sell after a full one gives the rest its original target back", async () => {
+  const desk = createDesk();
+  const bought = await desk.buy();
+  const full = await desk.sell("160");
+
+  await sellPart(desk, "4");
+
+  assert.equal(desk.status(full), "superseded");
+  assert.equal(String(desk.broker.orders.get(desk.order(bought).broker_order_id!)!.take_profit), "170");
+  assert.equal(getOpenTrade(desk.db, "AAPL")!.target_price, 170);
+});
+
+test("a partial sell waits for approval when the user asked to approve orders", async () => {
+  const desk = createDesk();
+  await desk.buy();
+  desk.flow.approvalMode = "manual";
+  const sold = await sellPart(desk, "4");
+  assert.deepEqual([sold.status, desk.broker.closed_positions.length], ["pending", 0]);
+  assert.equal((await approveOrder(desk.flow, sold.order_id!)).status, "filled");
+  assert.equal(desk.lastTrade().closed_qty, 4);
+});
+
+test("a partial sell still at the broker is not repeated, and its fill is counted once", async () => {
+  const desk = createDesk();
+  await desk.buy();
+  const fake = desk.broker.closePosition.bind(desk.broker);
+  desk.broker.closePosition = async (request) => {
+    const result = await fake(request);
+    desk.broker.orders.get(result.broker_order_id!)!.status = "accepted"; // market closed: it waits
+    return { ...result, status: "submitted", fill_price: null, filled_qty: null };
+  };
+  const sold = await sellPart(desk, "4");
+  assert.equal(desk.status(sold), "submitted");
+  const again = await sellPart(desk, "4");
+  assert.match(again.reasons.join(), /already in progress/);
+  await desk.check();
+  assert.deepEqual(desk.inbox("position_without_stop"), []);
+
+  desk.broker.fillOrder(sold.broker_order_id!);
+  await syncWithBroker(desk.flow);
+  await syncWithBroker(desk.flow);
+  assert.deepEqual([desk.status(sold), desk.lastTrade().closed_qty, desk.lastTrade().closed_ts], ["filled", 4, null]);
+});
+
+test("a partial sell the broker refuses leaves the whole position protected", async () => {
+  const desk = createDesk();
+  const bought = await desk.buy();
+  desk.broker.refuse_closes = "insufficient qty";
+  const sold = await sellPart(desk, "4");
+  assert.deepEqual([sold.status, desk.status(sold)], ["rejected", "rejected"]);
+  assert.match(sold.reasons.join(), /insufficient qty/);
+  const rest = desk.broker.orders.get(desk.order(bought).broker_order_id!)!;
+  assert.deepEqual([rest.quantity, rest.stop_loss].map(String), ["10", "140"]);
+  assert.equal(desk.lastTrade().closed_qty ?? 0, 0);
+});
+
+test("a partial sell is not sent when the rest could not be protected", async () => {
+  const desk = createDesk();
+  await desk.buy();
+  desk.db.run("UPDATE trades SET stop_price = NULL");
+  const sold = await sellPart(desk, "4");
+  assert.equal(sold.status, "deferred");
+  assert.equal(desk.broker.closed_positions.length, 0);
+});
+
+test("a sell of more than the position holds is refused", async () => {
+  const desk = createDesk();
+  await desk.buy();
+  assert.match((await sellPart(desk, "11")).reasons.join(), /exceeds held position/);
 });

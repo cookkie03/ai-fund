@@ -169,6 +169,7 @@ test("the portfolio is read from broker and DB, and any failure throws", async (
   const read = await readGatePortfolio(db, broker);
   assert.equal(read.equity.toString(), "100000");
   assert.equal(read.positions.get("MSFT")?.toString(), "2000");
+  assert.equal(read.positionQuantities.get("MSFT")?.toString(), "5");
   assert.equal(read.sectorMap.get("MSFT"), "Technology");
   assert.equal(read.openPositionsCount, 1);
 
