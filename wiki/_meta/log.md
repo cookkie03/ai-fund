@@ -7,6 +7,14 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] SVILUPPO — Un solo programma e vendite del Portfolio Manager (#177)
+
+- Un processo fa girare conti, agenti, lavori programmati e cockpit; le pagine prendono i tipi dalle funzioni del motore.
+- Vendite del Portfolio Manager sbloccate, anche parziali: superano la voce «Aperto» del log qui sotto.
+- Chiavi salvate: scritte con il programma Python su dati inventati, il nuovo le legge tutte identiche (due conti, più un'installazione vecchia con chiavi nel `.env`). Non provato sul volume di Debian, da qui non leggibile.
+- La SEC non chiede una chiave: vuole solo sapere chi scarica (un nome e un contatto), da scrivere in Impostazioni › Dati.
+- Immagine Docker, `compose.yaml` e controlli automatici passano a Node. Immagine non ancora costruita: Docker non è accessibile da questa sessione.
+
 ## [2026-12-30] SVILUPPO — Ordini e trade in TypeScript, tre difetti corretti (#177)
 
 - Un ordine dall'esito ignoto viene cercato presso il broker prima di sostituirlo: prima poteva essere duplicato.
