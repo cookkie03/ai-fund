@@ -32,6 +32,7 @@ export function normalizeAgentName(agentName: string): string {
   return ROLE_ALIASES.get(normalized) ?? normalized;
 }
 
+/** The SHA-256 fingerprint of a text. */
 function sha256(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex");
 }
