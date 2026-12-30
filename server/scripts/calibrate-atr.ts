@@ -279,6 +279,7 @@ export function choose(results: Map<string, Result>): Distances | null {
 export function alertsPerWeek(bars: Bar[], cooldownHours: number): Map<string, number> {
   const thresholds = ALERT_KS.map((k) => ({ k, factor: dec(k), count: 0, last: null as number | null }));
   const atrs = atrByBar(bars);
+  /** The local date of a bar. */
   const day = (bar: Bar) => new Date(bar.time + bar.offset * 60_000).toISOString().slice(0, 10);
   let reference: Decimal | null = null;
   for (let index = 1; index < bars.length; index++) {
@@ -326,6 +327,7 @@ type Job = {
   cost: string;
 };
 
+/** Simulates one ticker inside a worker; decimals travel as text. */
 function runJob(job: Job) {
   const bars = job.bars.map(([time, offset, ...prices]) => ({ ...toBar(time, prices), offset }));
   return simulate(job.ticker, bars, job.grid, dec(job.kEntry), dec(job.cost)).map((trades) =>
@@ -333,6 +335,7 @@ function runJob(job: Job) {
   );
 }
 
+/** Runs a job in a new worker thread. */
 function inWorker(job: Job): Promise<ReturnType<typeof runJob>> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: job });
@@ -358,6 +361,7 @@ export async function simulateAll(
   }));
   const perTicker: ReturnType<typeof runJob>[] = [];
   let next = 0;
+  /** Takes the next job until none is left: one of these runs for each processor. */
   const takeJobs = async () => {
     while (next < jobs.length) {
       const position = next++;
@@ -413,8 +417,10 @@ export async function main(args: string[], grid: Distances[] = GRID): Promise<vo
   const last = withBars.map((bars) => bars.at(-1)!).reduce((a, b) => (b.time > a.time ? b : a));
   // Rounded to the microsecond, so a bar exactly on the boundary falls on the checking side.
   const split = Math.round(first.time * 1000 + (last.time - first.time) * 1000 * CHOICE_SHARE) / 1000;
+  /** The bars of every ticker that pass the filter. */
   const part = (keep: (bar: Bar) => boolean) =>
     new Map([...barsByTicker].map(([ticker, bars]) => [ticker, bars.filter(keep)]));
+  /** The local date of a moment. */
   const day = (time: number, offset: number) => new Date(time + offset * 60_000).toISOString().slice(0, 10);
   const splitDay = day(split, first.offset);
 
