@@ -1,7 +1,10 @@
 /** Scheduled tasks and the analysis cycles they open. */
 import { systemClock, toIso } from "../../clock.ts";
+import { logger } from "../../log.ts";
 import type { OfficeDb } from "../office-db.ts";
 import { jsonText } from "./json-text.ts";
+
+const log = logger("storage.cycles");
 
 export type TaskStatus = "pending" | "delivered" | "merged" | "failed" | "cancelled";
 
@@ -44,6 +47,63 @@ export function enqueueScheduledTask(db: OfficeDb, task: {
       "VALUES (?, ?, ?, ?, ?, ?, ?, 0)",
     task.agent, task.chat, task.whenTs, task.source, task.reason, jsonText(task.data ?? "{}"), task.status ?? "pending",
   ).id;
+}
+
+/** A date or ISO text as an instant; text without a time zone is UTC. Null when it is not a real date. */
+function instantOf(value: string | Date): Date | null {
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+  const match = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z|[+-]\d{2}:?\d{2})?)?$/.exec(value);
+  if (!match) return null;
+  const [, day, time = "00:00", zone = "Z"] = match;
+  // JavaScript reads 30 February as 2 March: a day that does not come back unchanged does not exist.
+  const midnight = new Date(`${day}T00:00:00Z`);
+  if (Number.isNaN(midnight.getTime()) || !midnight.toISOString().startsWith(day!)) return null;
+  const instant = new Date(`${day}T${time}${zone}`);
+  return Number.isNaN(instant.getTime()) ? null : instant;
+}
+
+/**
+ * Makes sure the ticker has a task for its next check date and returns its id; a task already pending on that
+ * day is reused. Null when there is no date or it cannot be read.
+ */
+export function ensureNextCheckTask(
+  db: OfficeDb,
+  ticker: string,
+  nextCheckDate: string | Date | null,
+  note?: string | null,
+): number | null {
+  if (nextCheckDate === null) return null;
+  const when = instantOf(nextCheckDate);
+  if (!when) {
+    log.warning(`Next check date unparseable: ${String(nextCheckDate)}`);
+    return null;
+  }
+  const symbol = ticker.toUpperCase().trim();
+  const whenTs = toIso(when);
+  const day = whenTs.slice(0, 10);
+  return db.transaction(() => {
+    const existing = db.get<{ id: number }>(
+      "SELECT id FROM scheduled_tasks WHERE UPPER(chat) = UPPER(?) AND source = 'agent' " +
+        "AND SUBSTR(when_ts, 1, 10) = ? AND status = 'pending' LIMIT 1",
+      symbol, day,
+    );
+    if (existing) return existing.id;
+    const taskId = enqueueScheduledTask(db, {
+      agent: "portfolio_manager",
+      chat: symbol,
+      whenTs,
+      source: "agent",
+      reason: (note ?? "").trim() || `Next check on ${symbol}`,
+      data: { ticker: symbol, next_check_date: day },
+    });
+    db.eventLog?.append({
+      type: "task.enqueued",
+      subject: `task:${taskId}`,
+      payload: { task_id: taskId, ticker: symbol, source: "agent", reason: `Next check on ${symbol}` },
+      actor: "office",
+    });
+    return taskId;
+  });
 }
 
 /** The earliest time at which a pending task is due, or `null` when the queue is empty. */

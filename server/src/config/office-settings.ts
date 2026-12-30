@@ -32,8 +32,6 @@ const agentConfigSchema = z.object({
   endpoint: text(""),
   model: text("default"),
   effort: z.enum(["low", "medium", "high"]).default("high"),
-  api_key_env: z.string().nullable().default("LLM_API_KEY"),
-  system_prompt_path: z.string().nullable().default(null),
   daily_budget: z.preprocess(numberLike, z.number().nullable()).default(null),
 });
 export type AgentConfig = z.infer<typeof agentConfigSchema>;
@@ -206,12 +204,7 @@ export function checkConfig(settings: OfficeSettings, env: Env = process.env): s
 
   const baseUrl = (env.LLM_BASE_URL ?? "").trim();
   for (const [name, agent] of Object.entries(settings.agents)) {
-    if (agent.api_key_env) {
-      need(
-        Boolean(env[agent.api_key_env]?.trim()),
-        `Missing environment variable '${agent.api_key_env}' for agent '${name}'`,
-      );
-    }
+    need(Boolean(env.LLM_API_KEY?.trim()), `Missing environment variable 'LLM_API_KEY' for agent '${name}'`);
     const own = agent.endpoint.trim();
     const endpoint = isDefault(own) ? baseUrl : own;
     need(
