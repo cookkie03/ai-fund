@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { fundamentals, MISSING, statementTable } from "../../src/data/fundamentals.ts";
 import { fixture, serve, YAHOO_SESSION } from "./vendors/fake.ts";
 
-const account = { settings: {}, credentials: {} };
+const account = { settings: { "data.sec_user_agent": "Example Name example@example.com" }, credentials: {} };
 const TICKERS: [string, string] = ["company_tickers", fixture("sec-tickers.json")];
 const type = (quoteType: string) => JSON.stringify(
   { quoteSummary: { result: [{ quoteType: { quoteType, symbol: "SPY" } }], error: null } });
