@@ -19,36 +19,16 @@ import {
 } from "../runtime/reads/portfolio.ts";
 import { agentConfigs, prompt, promptHistory, settings } from "../runtime/reads/settings.ts";
 import {
-  annotations, dossier, dossierHistory, dossiers, dossierVersion, proposals, tickerState, watchlist,
-  watchlistActivity,
+  annotations, dossier, dossierHistory, dossiers, dossierVersion, proposals, type TickerState, tickerState,
+  watchlist, watchlistActivity,
 } from "../runtime/reads/tickers.ts";
 import { timeline } from "../runtime/reads/timeline.ts";
 import { closedTrades, tradeReviews } from "../runtime/reads/trade-reviews.ts";
 import type { AccountRuntime } from "../runtime/types.ts";
-
-/** A request that cannot be answered; `detail` is what the body says. */
-export class ReadError extends Error {
-  status: 404 | 422;
-  detail: unknown;
-
-  constructor(status: 404 | 422, detail: unknown) {
-    super(typeof detail === "string" ? detail : JSON.stringify(detail));
-    this.status = status;
-    this.detail = detail;
-  }
-}
-
-/** The query checked against its schema; a wrong or missing parameter is a 422 that names it. */
-export function readQuery<T extends z.ZodType>(context: Context, schema: T): z.infer<T> {
-  const result = schema.safeParse(context.req.query());
-  if (result.success) return result.data;
-  throw new ReadError(422, result.error.issues.map((issue) => ({
-    loc: ["query", ...issue.path.map(String)], msg: issue.message,
-  })));
-}
+import { barsQuery, chartBars, indicators, indicatorsQuery } from "./market.ts";
+import { dateTime, hasZone, integer, ReadError, readQuery } from "./query.ts";
 
 // The query is text: these turn it into the value a read takes.
-const integer = z.string().regex(/^\s*[+-]?\d+\s*$/, "Input should be a valid integer").transform(Number);
 /** A query parameter that is a whole number between `min` and `max`, with a default. */
 const bounded = (min: number, max: number, fallback: number) =>
   integer.pipe(z.number().min(min).max(max)).default(fallback);
@@ -56,11 +36,6 @@ const optionalId = z.union([z.literal("").transform(() => null), integer]).optio
 const text = z.string().optional();
 const date = z.string().regex(/^\d{4}-\d\d-\d\d$/, "Input should be a date (YYYY-MM-DD)").optional();
 const flag = z.string().transform((value) => value.toLowerCase()).pipe(z.stringbool()).default(false);
-const DATE_TIME = /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)?$/;
-/** An ISO date and time; `zoned` says in the message of the caller whether the zone was given. */
-export const dateTime = z.string().regex(DATE_TIME, "Input should be a valid datetime").optional();
-/** True when the time of a `dateTime` parameter says its zone. */
-export const hasZone = (value: string) => /(Z|[+-]\d\d:?\d\d)$/.test(value);
 
 type Query = Record<string, any>;
 type Read = { schema: z.ZodType; run: (runtime: AccountRuntime, query: any) => unknown };
@@ -115,6 +90,8 @@ function requiredTicker(value: string): string {
 
 /** Every read by API name. The cockpit takes the types of its filters and answers from here. */
 export const READS = {
+  bars: read(barsQuery, (rt, q) => chartBars(rt, q)),
+  indicators: read(indicatorsQuery, (rt, q) => indicators(rt, q)),
   equity_history: read(z.object({ from: text, to: text }), (rt, q) => equityHistory(rt, q)),
   portfolio_summary: plain(portfolioSummary),
   positions: plain(positions),
@@ -190,14 +167,17 @@ export const READS = {
   ),
   proposals: read(z.object({ status: text, ticker: text, limit: integer.default(50) }), (rt, q) => proposals(rt, q)),
   dossiers: read(limited(50), (rt, q) => dossiers(rt, q)),
-  dossier: read(z.object({ ticker: z.string().default(""), version: optionalId }), (rt, q) => {
-    const ticker = requiredTicker(q.ticker);
-    const document = q.version == null ? dossier(rt, { ticker }) : dossierVersion(rt, { ticker, version: q.version });
-    return found(document, "Dossier not found");
-  }),
+  dossier: read(z.object({ ticker: z.string().default("") }), (rt, q) =>
+    found(dossier(rt, { ticker: requiredTicker(q.ticker) }), "Dossier not found")),
+  /** An old version, as it was written at the time. */
+  dossier_version: read(z.object({ ticker: z.string().default(""), version: integer }), (rt, q) =>
+    found(dossierVersion(rt, { ticker: requiredTicker(q.ticker), version: q.version }), "Dossier version not found")),
   dossier_history: read(z.object({ ticker: z.string().default(""), limit: integer.default(50) }), (rt, q) =>
     dossierHistory(rt, { ticker: requiredTicker(q.ticker), limit: q.limit })),
-  ticker_state: read(z.object({ ticker: z.string().default("") }), (rt, q) => tickerState(rt, q) || {}),
+  ticker_state: read(
+    z.object({ ticker: z.string().default("") }),
+    (rt, q): Partial<TickerState> => tickerState(rt, q) || {},
+  ),
   watchlist: plain(watchlist),
   watchlist_activity: read(limited(50), (rt, q) => watchlistActivity(rt, q)),
   inbox: read(z.object({ unread_only: text, limit: integer.default(50) }), (rt, q) => {
@@ -242,7 +222,7 @@ export type Reads = typeof READS;
 export const READ_NAMES = Object.keys(READS);
 
 /** Answers a `ReadError` as `{"detail": ...}`; every other error goes on to the app. */
-export async function answer(context: Context, work: () => unknown): Promise<Response> {
+async function answer(context: Context, work: () => unknown): Promise<Response> {
   try {
     return context.json((await work()) as object);
   } catch (error) {

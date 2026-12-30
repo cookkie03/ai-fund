@@ -1,17 +1,40 @@
 /** Agents with their usage and tool calls, cycles, chats, scheduled tasks and the inbox. */
-import type { Row, Param } from "../../storage/database.ts";
+import type { Param } from "../../storage/database.ts";
+import type { AgentRow, AgentStatus, MessageRow } from "../../storage/office/agents.ts";
+import type { CycleRow, ScheduledTaskRow } from "../../storage/office/cycles.ts";
+import type { InboxRow } from "../../storage/office/versions.ts";
 import type { ReadContext } from "../types.ts";
 import { runningSettings } from "./settings.ts";
+
+/** What an agent works on: a cycle on a ticker, or the theme of a market analysis. */
+export type CurrentTask = { cycle_id?: number; ticker?: string; chat_id?: number; theme?: string };
+export type Message = Pick<MessageRow, "id" | "chat_id" | "author" | "ts" | "text" | "kind" | "cycle_id">;
+export type ToolCallRow = {
+  id: number;
+  ts: string;
+  agent: string;
+  chat_id: number | null;
+  tool: string;
+  params_json: string;
+  result_json: string;
+  error: string | null;
+  duration_ms: number | null;
+  cycle_id: number | null;
+  compacted: number;
+  topic: string | null;
+};
+export type UsageRow = { agent: string; tokens_in: number; tokens_out: number; cost: number; calls: number };
 
 /** The configured agents and one per ticker desk, with their state and use of today. */
 export function agents(context: ReadContext) {
   const { db } = context;
-  const usage = new Map(db.all(
+  type Used = Omit<UsageRow, "calls">;
+  const usage = new Map(db.all<Used>(
     "SELECT agent, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, SUM(cost) AS cost " +
       "FROM llm_calls WHERE date(ts) = ? GROUP BY agent",
     context.clock().toISOString().slice(0, 10),
   ).map((row) => [row.agent, row]));
-  const states = new Map(db.all("SELECT * FROM agents").map((row) => [row.name, row]));
+  const states = new Map(db.all<AgentRow>("SELECT * FROM agents").map((row) => [row.name, row]));
   const configs = runningSettings(context).agents;
   const desk = configs.ticker_agent;
   const names = [
@@ -28,11 +51,11 @@ export function agents(context: ReadContext) {
       name,
       role: name,
       model: config.model,
-      kind: isDesk ? "ticker" : "core",
+      kind: (isDesk ? "ticker" : "core") as "ticker" | "core",
       ticker: isDesk ? name.slice("ticker:".length) : null,
       supervisor: isDesk ? "portfolio_manager" : null,
-      status: state ? state.status : "idle",
-      current_task: state?.current_task_json ? JSON.parse(state.current_task_json) : null,
+      status: (state ? state.status : "idle") as AgentStatus,
+      current_task: (state?.current_task_json ? JSON.parse(state.current_task_json) : null) as CurrentTask | null,
       last_activity_ts: state?.last_activity_ts ?? null,
       today_tokens_in: tokensIn,
       today_tokens_out: tokensOut,
@@ -60,19 +83,21 @@ export function toolCalls(
   const latest = args.after == null;
   sql += ` ORDER BY t.id ${latest ? "DESC" : "ASC"} LIMIT ?`;
   params.push(args.limit ?? 100);
-  const rows = context.db.all(sql, ...params);
+  const rows = context.db.all<ToolCallRow>(sql, ...params);
   if (latest) rows.reverse();
-  return rows.map(({ params_json, result_json, ...row }): Row => ({
+  return rows.map(({ params_json, result_json, ...row }) => ({
     ...row,
-    params: JSON.parse(params_json),
-    result: JSON.parse(result_json),
+    params: JSON.parse(params_json) as unknown,
+    result: JSON.parse(result_json) as unknown,
     success: row.error === null,
     compacted: Boolean(row.compacted),
   }));
 }
 
 /** Tokens and cost per agent; `from` is included and `to` is not, both ISO times with a zone. */
-export function usage(context: ReadContext, args: { agent?: string | null; from?: string | null; to?: string | null } = {}) {
+export function usage(
+  context: ReadContext, args: { agent?: string | null; from?: string | null; to?: string | null } = {},
+) {
   let sql = "SELECT agent, SUM(tokens_in) AS tokens_in, SUM(tokens_out) AS tokens_out, SUM(cost) AS cost, " +
     "COUNT(*) AS calls FROM llm_calls WHERE 1=1";
   const params: Param[] = [];
@@ -88,12 +113,25 @@ export function usage(context: ReadContext, args: { agent?: string | null; from?
     sql += " AND julianday(ts) < julianday(?)";
     params.push(args.to);
   }
-  return context.db.all(`${sql} GROUP BY agent ORDER BY agent`, ...params);
+  return context.db.all<UsageRow>(`${sql} GROUP BY agent ORDER BY agent`, ...params);
 }
 
 /** The chats of an agent, the most recently used first, with their last message. */
 export function chatTopics(context: ReadContext, args: { agent: string }) {
-  return context.db.all(
+  type Found = {
+    id: number;
+    topic: string;
+    created_at: string;
+    message_count: number;
+    // The last message and its cycle: all null in an empty chat.
+    message_id: number | null;
+    text: string | null;
+    author: string | null;
+    ts: string | null;
+    cycle_id: number | null;
+    ticker: string | null;
+  };
+  return context.db.all<Found>(
     "SELECT c.id, c.topic, c.created_at, " +
       "(SELECT COUNT(*) FROM messages WHERE chat_id = c.id) AS message_count, " +
       "m.id AS message_id, m.text, m.author, m.ts, m.cycle_id, cy.ticker " +
@@ -110,12 +148,14 @@ export function chatTopics(context: ReadContext, args: { agent: string }) {
     cycle_id: row.cycle_id,
     message_count: row.message_count,
     last_activity_ts: row.ts || row.created_at,
-    last_message: row.message_id ? { id: row.message_id, text: row.text, author: row.author, ts: row.ts } : null,
+    last_message: row.message_id
+      ? { id: row.message_id, text: row.text!, author: row.author!, ts: row.ts! }
+      : null,
   }));
 }
 
 /** The fields of a chat message that the cockpit shows. */
-const message = (row: Row) => ({
+const message = (row: MessageRow): Message => ({
   id: row.id,
   chat_id: row.chat_id,
   author: row.author,
@@ -127,25 +167,29 @@ const message = (row: Row) => ({
 
 /** The latest `limit` messages of one chat, oldest first. */
 export function chat(context: ReadContext, args: { agent: string; topic: string; limit?: number }) {
-  const found = context.db.get("SELECT id FROM chats WHERE agent = ? AND topic = ?", args.agent, args.topic);
+  const found = context.db.get<{ id: number }>(
+    "SELECT id FROM chats WHERE agent = ? AND topic = ?", args.agent, args.topic,
+  );
   if (!found) return [];
-  return context.db.all(
+  return context.db.all<MessageRow>(
     "SELECT * FROM (SELECT * FROM messages WHERE chat_id = ? ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
     found.id, args.limit ?? 50,
   ).map(message);
 }
 
 /** The fields of a cycle that the cockpit shows, with its messages. */
-const cycleView = (row: Row, messages: object[] = []) => ({
+const cycleView = (row: CycleRow, messages: Message[] = []) => ({
   id: row.id,
   ticker: row.ticker,
-  status: row.status,
+  status: row.status as "open" | "closed",
   opened_ts: row.opened_ts,
   closed_ts: row.closed_ts,
-  outcome: row.outcome,
-  budget_used: row.budget_used_json ? JSON.parse(row.budget_used_json) : {},
+  outcome: row.outcome as "accepted" | "deferred" | "auto_deferred" | "interrupted" | null,
+  budget_used: (row.budget_used_json ? JSON.parse(row.budget_used_json) : {}) as Record<string, number>,
   messages,
 });
+
+export type Cycle = ReturnType<typeof cycleView>;
 
 /** Analysis cycles, newest first. */
 export function cycles(
@@ -163,21 +207,21 @@ export function cycles(
     params.push(args.status);
   }
   params.push(args.limit ?? 50);
-  return context.db.all(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map((row) => cycleView(row));
+  return context.db.all<CycleRow>(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map((row) => cycleView(row));
 }
 
 /** One cycle with its messages, or null when it does not exist. */
 export function cycle(context: ReadContext, args: { id: number }) {
-  const row = context.db.get("SELECT * FROM cycles WHERE id = ?", args.id);
+  const row = context.db.get<CycleRow>("SELECT * FROM cycles WHERE id = ?", args.id);
   if (!row) return null;
-  const messages = context.db.all("SELECT * FROM messages WHERE cycle_id = ? ORDER BY id ASC", args.id);
+  const messages = context.db.all<MessageRow>("SELECT * FROM messages WHERE cycle_id = ? ORDER BY id ASC", args.id);
   return cycleView(row, messages.map(message));
 }
 
 /** Scheduled tasks, newest first. */
 export function scheduledTasks(context: ReadContext, args: { status?: string | null; limit?: number } = {}) {
   const status = args.status || null;
-  return context.db.all(
+  return context.db.all<ScheduledTaskRow>(
     "SELECT * FROM scheduled_tasks WHERE (? IS NULL OR status = ?) ORDER BY id DESC LIMIT ?",
     status, status, args.limit ?? 50,
   ).map((row) => ({
@@ -187,7 +231,7 @@ export function scheduledTasks(context: ReadContext, args: { status?: string | n
     when_ts: row.when_ts,
     source: row.source,
     reason: row.reason,
-    data: row.data_json ? JSON.parse(row.data_json) : {},
+    data: (row.data_json ? JSON.parse(row.data_json) : {}) as Record<string, unknown>,
     status: row.status,
     attempts: row.attempts,
     next_attempt_ts: row.next_attempt_ts,
@@ -198,6 +242,6 @@ export function scheduledTasks(context: ReadContext, args: { status?: string | n
 /** Inbox entries, newest first. */
 export function inbox(context: ReadContext, args: { unread_only?: boolean; limit?: number } = {}) {
   const unread = args.unread_only ? "WHERE read = 0 " : "";
-  return context.db.all(`SELECT * FROM inbox ${unread}ORDER BY id DESC LIMIT ?`, args.limit ?? 50)
+  return context.db.all<InboxRow>(`SELECT * FROM inbox ${unread}ORDER BY id DESC LIMIT ?`, args.limit ?? 50)
     .map((row) => ({ id: row.id, ts: row.ts, kind: row.kind, text: row.text, read: Boolean(row.read) }));
 }

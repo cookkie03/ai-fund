@@ -22,7 +22,7 @@ function proposed() {
 
 test("accepting sends the order through the Risk Gate and keeps a check to come", async () => {
   const desk = proposed();
-  const result = await desk.decide("accept", { sizing_fraction: 0.02 });
+  const result = await desk.decide("accept");
   assert.equal(result.ok, true, result.reasons.join());
   assert.equal(result.data.status, "accepted");
   assert.equal(desk.status(), "accepted");
@@ -56,4 +56,12 @@ test("reject, defer and a second decision", async () => {
   assert.equal((await desk.decide("accept")).ok, false);
   assert.equal(desk.status(), "rejected");
   assert.equal(desk.broker.orders.size, 0);
+});
+
+test("defer with a date keeps the proposal and schedules the check", async () => {
+  const desk = proposed();
+  const result = await desk.decide("defer", { when: "2026-06-10T12:00:00Z" });
+  assert.equal(result.ok, true, result.reasons.join());
+  assert.equal(desk.status(), "deferred");
+  assert.equal(desk.count("scheduled_tasks"), 1);
 });

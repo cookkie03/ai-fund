@@ -74,7 +74,7 @@ function eventStream(runtime: AccountRuntime, after: number | null, alive: () =>
           const events = runtime.events.since(sent, QUEUE_LIMIT);
           if (events.length > 0) {
             const text = events
-              .map((e) => `id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify(e.payload)}\n\n`)
+              .map((e) => `id: ${e.id}\ndata: ${JSON.stringify({ type: e.type, data: e.payload })}\n\n`)
               .join("");
             sent = events.at(-1)!.id;
             for (const event of events) unread.delete(event.id);

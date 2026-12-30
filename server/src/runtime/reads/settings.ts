@@ -1,6 +1,6 @@
 /** Settings, agent configs and prompts as the cockpit reads them. */
 import { resolveAgentLlm, type OfficeSettings, officeSettingsSchema } from "../../config/office-settings.ts";
-import { settingsSchema } from "../../config/settings-schema.ts";
+import { type SettingType, settingsSchema } from "../../config/settings-schema.ts";
 import { activeSettings, activeSettingsDict, getNested } from "../../config/settings-store.ts";
 import { loadPrompt, normalizeAgentName } from "../../prompts/loader.ts";
 import {
@@ -25,11 +25,33 @@ export function runningSettings(context: ReadContext): OfficeSettings {
   return officeSettingsSchema.parse(running);
 }
 
+/** A stored setting: a number, a text, a switch, a list of tickers or a map of thresholds. */
+export type SettingValue = string | number | boolean | null | string[] | Record<string, number>;
+export type SettingItem = {
+  key: string;
+  label: string;
+  description: string;
+  type: SettingType;
+  value: SettingValue;
+  running: SettingValue;
+  default: SettingValue;
+  min: number | null;
+  max: number | null;
+  options: readonly string[] | null;
+  unit: string | null;
+  apply: "live" | "restart";
+  capital: boolean;
+  overridden: boolean;
+  /** Only for agent settings: the model and endpoint in use, null for the other keys of an agent. */
+  resolved?: string | null;
+};
+export type SettingsSection = { id: string; title: string; items: SettingItem[] };
+
 /** How the cockpit shows a stored value: an empty model or endpoint is "default", no budget is "". */
-function shownValue(key: string, value: unknown): unknown {
-  if (/^agents\..+\.(model|endpoint)$/.test(key)) return value || "default";
-  if (/^agents\..+\.daily_budget_usd$/.test(key)) return value ?? "";
-  return value;
+function shownValue(key: string, value: unknown): SettingValue {
+  if (/^agents\..+\.(model|endpoint)$/.test(key)) return (value || "default") as string;
+  if (/^agents\..+\.daily_budget_usd$/.test(key)) return (value ?? "") as number | "";
+  return value as SettingValue;
 }
 
 const SECTION_TITLES: Record<string, string> = {
@@ -50,7 +72,9 @@ export function settings(context: ReadContext) {
   const row = latestSettingsVersion(context.db);
   const overridden = new Set(Object.keys(row ? JSON.parse(row.after_json) : {}));
   const sections = new Map(
-    ["market", "agents", "data"].map((id) => [id, { id, title: SECTION_TITLES[id]!, items: [] as object[] }]),
+    ["market", "agents", "data"].map((id): [string, SettingsSection] => [
+      id, { id, title: SECTION_TITLES[id]!, items: [] },
+    ]),
   );
   const pending: string[] = [];
 

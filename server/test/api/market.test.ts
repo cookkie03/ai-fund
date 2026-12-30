@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { marketRoutes } from "../../src/api/market.ts";
+import { readRoutes } from "../../src/api/reads.ts";
 import { testRuntime } from "../runtime/reads/fixtures.ts";
 
-const app = marketRoutes(() => testRuntime()); // 35 daily bars from 2026-01-01
+const app = readRoutes(() => testRuntime()); // 35 daily bars from 2026-01-01
 
 /** Calls the API and returns the status and the body. */
 async function get(path: string): Promise<[number, any]> {

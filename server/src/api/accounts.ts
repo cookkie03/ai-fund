@@ -7,7 +7,7 @@ import { missingForAccount, type Supervisor } from "../runtime/supervisor.ts";
 import { deleteLlmEndpoint, deleteSecret, setSecret, upsertLlmEndpoint } from "../storage/control-secrets.ts";
 import {
   accountDbPath, accountSnapshot, createAccount, deleteAccount, getAccount, getAccountByName, listAccounts,
-  nextAccountId, updateAccount, type ControlStore,
+  nextAccountId, updateAccount, type AccountRow, type ControlStore,
 } from "../storage/control.ts";
 import { listKeyVendors, testConnection, type CheckOptions } from "./account-checks.ts";
 import { fail, readInput, type AuthEnv } from "./auth.ts";
@@ -53,6 +53,27 @@ function customKeyName(raw: string): string {
   return key;
 }
 
+/** The account as the cockpit shows it: saved configuration plus running status. */
+function accountStatus(store: ControlStore, supervisor: Supervisor, account: AccountRow) {
+  const state = supervisor.get(account.id)!;
+  // What is missing now, not what was missing at the last start.
+  const missing = missingForAccount(store, account);
+  return {
+    ...accountSnapshot(store, account.id)!,
+    missing,
+    status: state.status,
+    status_detail: state.status_detail,
+    pending_restart: supervisor.pendingRestart(account.id) || (state.status !== "running" && missing.length === 0),
+    runtime_base: `/acct/${account.id}`,
+  };
+}
+
+/** What the account routes answer and take: the cockpit uses these types. */
+export type Account = ReturnType<typeof accountStatus>;
+export type NewAccount = z.input<typeof createBody>;
+export type AccountChanges = z.input<typeof patchBody>;
+export type EndpointInput = z.input<typeof llmBody>;
+
 /** The account management routes; every answer shows keys only by their last four characters. */
 export function accountRoutes({ controlStore: store, supervisor, checks }: AccountsDeps): Hono<AuthEnv> {
   const app = new Hono<AuthEnv>();
@@ -64,21 +85,8 @@ export function accountRoutes({ controlStore: store, supervisor, checks }: Accou
     return account;
   }
 
-  /** The account as the cockpit shows it: saved configuration plus running status. */
-  function status(accountId: string) {
-    const account = knownAccount(accountId);
-    const state = supervisor.get(accountId)!;
-    // What is missing now, not what was missing at the last start.
-    const missing = missingForAccount(store, account);
-    return {
-      ...accountSnapshot(store, accountId)!,
-      missing,
-      status: state.status,
-      status_detail: state.status_detail,
-      pending_restart: supervisor.pendingRestart(accountId) || (state.status !== "running" && missing.length === 0),
-      runtime_base: `/acct/${accountId}`,
-    };
-  }
+  /** The account as the cockpit shows it; throws 404 when there is none. */
+  const status = (accountId: string) => accountStatus(store, supervisor, knownAccount(accountId));
 
   /** A key is saved trimmed; an empty one removes the saved one. */
   function saveBrokerKey(accountId: string, field: "api_key" | "secret_key", value: string | null | undefined) {

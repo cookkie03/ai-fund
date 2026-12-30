@@ -5,10 +5,10 @@ import {
   previewSettings, restoreSettings, SettingsValidationError, updateSettings,
 } from "../../config/settings-store.ts";
 import { logger } from "../../log.ts";
-import { computePromptDiff, loadPrompt, normalizeAgentName } from "../../prompts/loader.ts";
+import { normalizeAgentName } from "../../prompts/loader.ts";
 import { createDbBackup } from "../../storage/backup.ts";
 import {
-  insertBackupRecord, insertPromptVersion, latestPromptVersion, listPromptVersions,
+  insertBackupRecord, insertPromptVersion, listPromptVersions,
 } from "../../storage/office/versions.ts";
 import {
   done, external, local, refused, text, type CommandContext, type CommandTable,
@@ -63,16 +63,6 @@ const restore = local(
       restoreSettings(context.db, input.version, { reason: input.reason, actor, confirm: input.confirm })),
 );
 
-/** The prompt an agent works with now, or an empty text when it has none. */
-function currentPrompt(context: CommandContext, agent: string): string {
-  try {
-    return loadPrompt(agent, { latestVersion: (name) => latestPromptVersion(context.db, name) }).text;
-  } catch (error) {
-    log.warning(`Previous prompt of ${agent} unreadable, compared with an empty text`, error);
-    return "";
-  }
-}
-
 /** Stores a new version of a prompt and tells the cockpit. */
 function savePrompt(
   context: CommandContext,
@@ -95,12 +85,9 @@ function savePrompt(
 
 const updatePrompt = local(
   "UpdatePrompt",
-  z.strictObject({ agent: text(1), text: text(1, 100000), reason, dry_run: dryRun }),
+  z.strictObject({ agent: text(1), text: text(1, 100000), reason }),
   (context, input, { actor }) => {
     const agent = normalizeAgentName(input.agent);
-    if (input.dry_run) {
-      return done({ agent, diff: computePromptDiff(currentPrompt(context, agent), input.text), chars: [...input.text].length });
-    }
     const why = input.reason.trim();
     if (!why) return refused("The reason is required");
     return savePrompt(context, { agent, actor, reason: why, storedReason: why, text: input.text });

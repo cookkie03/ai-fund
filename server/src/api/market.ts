@@ -1,5 +1,4 @@
-/** GET /read/bars and /read/indicators: price bars and indicators computed on the fly for the chart. */
-import { Hono, type Context } from "hono";
+/** The reads `bars` and `indicators`: price bars and indicators computed on the fly for the chart. */
 import { z } from "zod";
 import {
   averageTrueRange, exponentialMovingAverage, movingAverageConvergenceDivergence, pivotPoints,
@@ -9,7 +8,7 @@ import { dec, type Decimal } from "../decimal.ts";
 import { parseTs } from "../runtime/portfolio.ts";
 import { runningSettings } from "../runtime/reads/settings.ts";
 import type { AccountRuntime } from "../runtime/types.ts";
-import { answer, dateTime, hasZone, ReadError, readQuery } from "./reads.ts";
+import { dateTime, hasZone, integer, ReadError } from "./query.ts";
 
 const MAX_BARS = 10_000;
 // More bars than any table holds: the chart needs the whole stored history to filter it.
@@ -20,27 +19,41 @@ const range = {
   timeframe: z.string().optional(),
   start: dateTime,
   end: dateTime,
-  limit: z.string().regex(/^\s*[+-]?\d+\s*$/, "Input should be a valid integer").transform(Number).default(100),
+  limit: integer.default(100),
 };
-const barsQuery = z.object(range);
-const indicatorsQuery = z.object({ ...range, names: z.string().default("ema20,rsi14,atr14") });
+export const barsQuery = z.object(range);
+export const indicatorsQuery = z.object({ ...range, names: z.string().default("ema20,rsi14,atr14") });
 
-type Range = z.infer<typeof barsQuery> & { timeframe: string };
+type Range = z.output<typeof barsQuery>;
+
+/** One price bar of the chart; `time` is in Unix seconds. */
+export type ChartBar = { time: number; open: number; high: number; low: number; close: number; volume: number };
+/** Indicator lines by name, one value per time in `series`; null where history is too short. */
+export type Indicators = {
+  ticker: string;
+  timeframe: string;
+  series: number[];
+  indicators: Record<string, (number | null)[]>;
+};
 
 /** Throws 422 when the ticker, timeframe, limit or dates of a bars request are not valid. */
 function checkRange(query: Range): void {
   const { ticker, timeframe, limit, start, end } = query;
-  if (!ticker.trim() || !timeframe.trim() || limit < 1 || limit > MAX_BARS) {
+  if (!ticker.trim() || timeframe?.trim() === "" || limit < 1 || limit > MAX_BARS) {
     throw new ReadError(422, "Invalid ticker, timeframe or limit");
   }
   if ((start && !hasZone(start)) || (end && !hasZone(end))) throw new ReadError(422, "Dates must include a timezone");
   if (start && end && Date.parse(start) > Date.parse(end)) throw new ReadError(422, "start must precede end");
 }
 
+/** The timeframe asked for, or the one of the account's bars. */
+const timeframeOf = (runtime: AccountRuntime, query: Range) =>
+  query.timeframe ?? runningSettings(runtime).market.bar_timeframe;
+
 /** The last `limit` bars between `start` and `end`, oldest first, with `time` in Unix seconds. */
-async function chartBars(runtime: AccountRuntime, query: Range) {
+export async function chartBars(runtime: AccountRuntime, query: Range): Promise<ChartBar[]> {
   checkRange(query);
-  const rows = await runtime.marketData.ohlcv(query.ticker.trim().toUpperCase(), query.timeframe, ALL_BARS);
+  const rows = await runtime.marketData.ohlcv(query.ticker.trim().toUpperCase(), timeframeOf(runtime, query), ALL_BARS);
   const start = query.start ? Date.parse(query.start) : -Infinity;
   const end = query.end ? Date.parse(query.end) : Infinity;
   return rows.flatMap((row) => {
@@ -95,7 +108,9 @@ function indicatorLines(names: string, highs: Decimal[], lows: Decimal[], closes
 }
 
 /** The indicators of the selected bars, computed on up to 10000 bars of history before them. */
-async function indicators(runtime: AccountRuntime, query: Range & { names: string }) {
+export async function indicators(
+  runtime: AccountRuntime, query: Range & { names: string },
+): Promise<Indicators> {
   const selected = await chartBars(runtime, query);
   const full = await chartBars(runtime, { ...query, start: undefined, limit: MAX_BARS });
   const lines = indicatorLines(
@@ -108,29 +123,10 @@ async function indicators(runtime: AccountRuntime, query: Range & { names: strin
   const indexes = full.flatMap((bar, index) => (times.has(bar.time) ? [index] : []));
   return {
     ticker: query.ticker.trim().toUpperCase(),
-    timeframe: query.timeframe,
+    timeframe: timeframeOf(runtime, query),
     series: indexes.map((index) => full[index]!.time),
     indicators: Object.fromEntries(
       Object.entries(lines).map(([name, values]) => [name, indexes.map((index) => values[index]!)]),
     ),
   };
-}
-
-/** The query with the account's bar timeframe when none is asked. */
-function withTimeframe<T extends { timeframe?: string }>(runtime: AccountRuntime, query: T) {
-  return { ...query, timeframe: query.timeframe ?? runningSettings(runtime).market.bar_timeframe };
-}
-
-/** `GET /read/bars` and `GET /read/indicators` for the account `resolve` picks. */
-export function marketRoutes(resolve: (context: Context) => AccountRuntime): Hono {
-  const app = new Hono();
-  app.get("/read/bars", (context) => answer(context, () => {
-    const runtime = resolve(context);
-    return chartBars(runtime, withTimeframe(runtime, readQuery(context, barsQuery)));
-  }));
-  app.get("/read/indicators", (context) => answer(context, () => {
-    const runtime = resolve(context);
-    return indicators(runtime, withTimeframe(runtime, readQuery(context, indicatorsQuery)));
-  }));
-  return app;
 }

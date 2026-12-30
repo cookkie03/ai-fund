@@ -4,7 +4,6 @@ import { test } from "node:test";
 import {
   PROMPTS_DIR,
   ROLE_ALIASES,
-  computePromptDiff,
   loadPrompt,
   normalizeAgentName,
 } from "../../src/prompts/loader.ts";
@@ -19,12 +18,11 @@ const AGENTS = [
   "subagent",
 ];
 
-test("every office agent has a prompt file, and it is a draft", () => {
+test("every office agent has a prompt file", () => {
   for (const agent of AGENTS) {
     const { text, hash } = loadPrompt(agent);
     assert.ok(text.length > 100, agent);
     assert.equal(hash.length, 64);
-    assert.ok(text.trimStart().startsWith("<!-- DRAFT"), agent);
   }
 });
 
@@ -71,25 +69,4 @@ test("the stored database version wins over the file", () => {
 
 test("the prompt directory is the one with the markdown files", () => {
   assert.equal(loadPrompt("subagent", { promptsDir: PROMPTS_DIR }).text, loadPrompt("subagent").text);
-});
-
-test("prompt diff: nothing when the texts are equal", () => {
-  assert.equal(computePromptDiff("same\n", "same\n"), "");
-});
-
-test("prompt diff: one changed line, as Python difflib writes it", () => {
-  assert.equal(
-    computePromptDiff("You are the Portfolio Manager v1.", "You are the Portfolio Manager v2."),
-    // Python writes the last line without a line end, so the two lines join: kept as it is.
-    "--- current\n+++ proposed\n@@ -1 +1 @@\n-You are the Portfolio Manager v1.+You are the Portfolio Manager v2.",
-  );
-});
-
-test("prompt diff: two separate changes and their context", () => {
-  const old = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\n";
-  const updated = "a\nB\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nm\nn\n";
-  assert.equal(
-    computePromptDiff(old, updated),
-    "--- current\n+++ proposed\n@@ -1,5 +1,5 @@\n a\n-b\n+B\n c\n d\n e\n@@ -11,3 +11,4 @@\n k\n l\n m\n+n\n",
-  );
 });

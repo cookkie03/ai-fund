@@ -1,17 +1,46 @@
 /** Orders and trades from the database, and the order history the broker keeps. */
-import type { Order } from "../../brokers/types.ts";
-import { parseDraftJson } from "../../execution/order-draft.ts";
+import type { Order as AtBroker, Side } from "../../brokers/types.ts";
+import { type DraftText, parseDraftJson } from "../../execution/order-draft.ts";
 import { logger } from "../../log.ts";
 import { tradePnl, tradeRMultiple } from "../../analysis/trade-results.ts";
-import type { Param, Row } from "../../storage/database.ts";
+import type { Param } from "../../storage/database.ts";
+import type { OrderEventRow, OrderRow, TradeRow } from "../../storage/office/orders.ts";
 import type { OfficeDb } from "../../storage/office-db.ts";
 import { parseTs, tradeLevels } from "../portfolio.ts";
 import type { ReadContext } from "../types.ts";
 
 const log = logger("runtime.reads.orders");
 
+/** A stored draft; the other names are those older rows used. */
+export type StoredDraft = Partial<DraftText> & {
+  qty?: number | string;
+  order_type?: string;
+  limit_price?: number | string | null;
+  stop_loss?: number | string | null;
+};
+export type OrderEvent = Omit<OrderEventRow, "detail_json"> & { detail: Record<string, unknown> };
+export type Order = ReturnType<typeof orderView>;
+export type Trade = ReturnType<typeof tradeView>;
+export type BrokerOrder = {
+  id: string;
+  parent_id: string | null;
+  client_order_id: string;
+  symbol: string | null;
+  side: string | null;
+  order_type: string | null;
+  status: string;
+  qty: number | null;
+  filled_qty: number | null;
+  limit_price: number | null;
+  stop_price: number | null;
+  avg_fill_price: number | null;
+  submitted_at: string | null;
+  filled_at: string | null;
+  ours: boolean;
+};
+
 /** The first value among `keys` that reads as a number. */
-function draftNumber(draft: Row, ...keys: string[]): number | null {
+function draftNumber(draft: StoredDraft, ...keys: (keyof StoredDraft)[]): number | null {
   for (const key of keys) {
     const value = draft[key];
     if (value === null || value === undefined || value === "") continue;
@@ -22,17 +51,17 @@ function draftNumber(draft: Row, ...keys: string[]): number | null {
 }
 
 /** An order row with the figures of its stored draft. */
-function orderView(row: Row, events: object[] = []) {
-  let draft: Row = {};
+function orderView(row: OrderRow, events: OrderEvent[] = []) {
+  let draft: StoredDraft = {};
   try {
-    draft = parseDraftJson(row.draft_json);
+    draft = parseDraftJson(row.draft_json) as StoredDraft;
   } catch (error) {
     log.warning(`Order ${row.id}: draft unreadable`, error);
   }
   return {
     id: row.id,
     ticker: row.ticker,
-    side: row.side,
+    side: row.side as Side,
     qty: Number(draft.qty || draft.quantity || 0),
     order_type: String(draft.order_type || "bracket"),
     limit_price: draftNumber(draft, "limit_price", "entry"),
@@ -45,9 +74,7 @@ function orderView(row: Row, events: object[] = []) {
     approval_status: row.approval_status,
     draft_hash: row.draft_hash,
     draft_json: draft,
-    rejection_reason: null,
     created_ts: row.created_ts,
-    updated_ts: null,
     events,
   };
 }
@@ -68,15 +95,15 @@ export function orders(
     params.push(args.ticker.toUpperCase().trim());
   }
   params.push(args.limit ?? 50);
-  return context.db.all(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map((row) => orderView(row));
+  return context.db.all<OrderRow>(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map((row) => orderView(row));
 }
 
 /** One order with its events, or null when it does not exist. */
 export function order(context: ReadContext, args: { id: number }) {
-  const row = context.db.get("SELECT * FROM orders WHERE id = ?", args.id);
+  const row = context.db.get<OrderRow>("SELECT * FROM orders WHERE id = ?", args.id);
   if (!row) return null;
-  const events = context.db.all("SELECT * FROM order_events WHERE order_id = ? ORDER BY id ASC", args.id)
-    .map((event) => ({
+  const events = context.db.all<OrderEventRow>("SELECT * FROM order_events WHERE order_id = ? ORDER BY id ASC", args.id)
+    .map((event): OrderEvent => ({
       id: event.id,
       order_id: event.order_id,
       ts: event.ts,
@@ -87,7 +114,7 @@ export function order(context: ReadContext, args: { id: number }) {
 }
 
 /** A trade row with the figures worked out from it. */
-function tradeView(db: OfficeDb, row: Row) {
+function tradeView(db: OfficeDb, row: TradeRow) {
   const closed = row.closed_ts !== null;
   const pnl = closed ? tradePnl(row) : null;
   const opened = parseTs(row.opened_ts);
@@ -97,7 +124,6 @@ function tradeView(db: OfficeDb, row: Row) {
     id: row.id,
     ticker: row.ticker,
     entry_order_id: row.entry_order_id,
-    exit_order_id: row.exit_order_id ?? null,
     entry_price: row.entry_price,
     exit_price: row.exit_price,
     qty: row.qty,
@@ -128,7 +154,8 @@ export function trades(
   if (args.status === "open") sql += " AND closed_ts IS NULL";
   else if (args.status === "closed") sql += " AND closed_ts IS NOT NULL";
   params.push(args.limit ?? 50);
-  return context.db.all(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map((row) => tradeView(context.db, row));
+  return context.db.all<TradeRow>(`${sql} ORDER BY id DESC LIMIT ?`, ...params)
+    .map((row) => tradeView(context.db, row));
 }
 
 /**
@@ -136,14 +163,15 @@ export function trades(
  * this office placed. A broker that does not answer is an error; an account without keys has no history.
  */
 export async function brokerOrders(context: ReadContext, args: { limit?: number; status?: "all" | "open" } = {}) {
-  if (!context.broker) return [];
+  if (!context.broker) return [] as BrokerOrder[];
   const limit = Math.max(1, Math.min(args.limit ?? 50, 500));
   const found = await context.broker.getOrders({ status: args.status ?? "all", limit });
-  const ours = new Set(context.db.all("SELECT client_order_id FROM orders").map((row) => row.client_order_id));
+  const placed = context.db.all<{ client_order_id: string }>("SELECT client_order_id FROM orders");
+  const ours = new Set(placed.map((row) => row.client_order_id));
   /** The value as a normal number, or null. */
   const number = (value: { toString(): string } | null) => (value === null ? null : Number(value.toString()));
   /** An order and its legs as one flat list, each leg pointing to its parent. */
-  const flatten = (item: Order, parent: string | null): object[] => [
+  const flatten = (item: AtBroker, parent: string | null): BrokerOrder[] => [
     {
       id: item.id,
       parent_id: parent,

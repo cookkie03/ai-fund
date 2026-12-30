@@ -1,13 +1,39 @@
 /** Portfolio, allocation, performance and risk limits as the cockpit reads them. */
 import {
-  activeLimits, type LimitName, RULE_METADATA, riskLimitsHistory as limitsHistory, THRESHOLDS,
+  activeLimits, type LimitName, type RiskLimits, RULE_METADATA, riskLimitsHistory as limitsHistory, THRESHOLDS,
 } from "../../execution/risk-limits.ts";
+import type { Position } from "../../brokers/types.ts";
 import type { Param } from "../../storage/database.ts";
+import type { PortfolioSnapshotRow } from "../../storage/office/versions.ts";
 import { allocation as allocationOf, limitsUsage, openPositions, portfolioSummary as summaryOf } from "../portfolio.ts";
 import {
   attribution as attributionOf, equityHistoryWithDrawdown, performance as performanceOf,
 } from "../performance.ts";
 import type { ReadContext } from "../types.ts";
+
+/** A position as stored in a snapshot; the other names are those older rows used. */
+export type SnapshotPosition = Partial<Position> & {
+  ticker?: string;
+  quantity?: number;
+  average_entry_price?: number;
+};
+/** How much of one risk limit is used. */
+export type LimitUsage = {
+  limit: LimitName;
+  current: number;
+  threshold: number;
+  status: "ok" | "near" | "breach";
+  detail: string;
+};
+/** One change of the risk limits: only the changed keys. */
+export type RiskLimitsChange = {
+  version: number;
+  ts: string;
+  actor: string;
+  reason: string;
+  before: Partial<RiskLimits>;
+  after: Partial<RiskLimits>;
+};
 
 /** The risk limits in force now. */
 const limitsOf = (context: ReadContext) => activeLimits(context.db, context.settingsAtStart.limits);
@@ -17,14 +43,16 @@ export function riskLimits(context: ReadContext) {
   const active = limitsOf(context);
   return {
     ...active,
-    bounds: Object.fromEntries(Object.entries(THRESHOLDS).map(([name, { min, max }]) => [name, { min, max }])),
-    usage: limitsUsage(context.db, context.clock(), active.limits),
+    bounds: Object.fromEntries(
+      Object.entries(THRESHOLDS).map(([name, { min, max }]) => [name, { min, max }]),
+    ) as Record<LimitName, { min: number; max: number }>,
+    usage: limitsUsage(context.db, context.clock(), active.limits) as LimitUsage[],
   };
 }
 
 /** The changes of the risk limits, newest first. */
 export function riskLimitsHistory(context: ReadContext, args: { limit?: number } = {}) {
-  return limitsHistory(context.db, args.limit ?? 50);
+  return limitsHistory(context.db, args.limit ?? 50) as RiskLimitsChange[];
 }
 
 /** Every Risk Gate rule with its switch, its thresholds and whether it can be turned off. */
@@ -39,7 +67,8 @@ export function riskGateRules(context: ReadContext) {
     locked: meta.locked,
     thresholds: meta.thresholds.map((name: LimitName) => {
       const { min, max, step, unit } = THRESHOLDS[name];
-      return { key: name, value: active.limits[name], min, max, step, unit };
+      const shown = unit as "fraction" | "days" | "count" | "ratio";
+      return { key: name, value: active.limits[name], min, max, step, unit: shown };
     }),
   }));
   return { rules, version: active.version };
@@ -73,7 +102,7 @@ export function attribution(context: ReadContext, args: { period?: string } = {}
 
 /** The latest portfolio snapshot as the broker reported it, or null when there is none. */
 export function portfolio(context: ReadContext) {
-  const row = context.db.get(
+  const row = context.db.get<PortfolioSnapshotRow>(
     "SELECT ts, equity, cash, positions_json FROM portfolio_snapshots ORDER BY ts DESC LIMIT 1",
   );
   if (!row) return null;
@@ -81,7 +110,7 @@ export function portfolio(context: ReadContext) {
     ts: String(row.ts),
     equity: Number(row.equity),
     cash: Number(row.cash),
-    positions: JSON.parse(row.positions_json) as Record<string, any>[],
+    positions: JSON.parse(row.positions_json) as SnapshotPosition[],
   };
 }
 

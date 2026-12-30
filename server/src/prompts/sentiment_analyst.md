@@ -1,4 +1,3 @@
-<!-- DRAFT for Luca's review -->
 # Role: Sentiment Analyst
 
 You are the **Sentiment Analyst**, one of the five specialist Analysts of the Trading Office.

@@ -1,6 +1,9 @@
 /** News items, news sources and calendar events. */
 import { toIso } from "../../clock.ts";
-import type { Param, Row } from "../../storage/database.ts";
+import type { Param } from "../../storage/database.ts";
+import type {
+  CalendarEventRow, NewsRow, NewsSourceRow, NewsUsageKind,
+} from "../../storage/office/news.ts";
 import { listWatchlist } from "../../storage/office/tickers.ts";
 import type { ReadContext } from "../types.ts";
 import { portfolio } from "./portfolio.ts";
@@ -17,11 +20,29 @@ function myTickers(context: ReadContext) {
   };
 }
 
+/** One use of a news item by an agent. */
+export type NewsUsageEntry = {
+  agent: string | null;
+  kind: NewsUsageKind;
+  ts: string;
+  cycle_id: number | null;
+  chat_id: number | null;
+  topic: string | null;
+  note: string | null;
+};
+export type NewsSource = Omit<NewsSourceRow, "status"> & {
+  status: "ok" | "error" | "unavailable";
+  items_24h: number;
+};
+export type NewsItem = ReturnType<typeof newsView>;
+
 /** A news row as the cockpit shows it, with how the agents used it. */
-function newsView(context: ReadContext, row: Row, mine: ReturnType<typeof myTickers>) {
+function newsView(context: ReadContext, row: NewsRow, mine: ReturnType<typeof myTickers>) {
   const tickers: string[] = JSON.parse(row.tickers_json || "[]");
   const uses = new Map(
-    context.db.all("SELECT kind, COUNT(*) AS cnt FROM news_usage WHERE news_id = ? GROUP BY kind", row.id)
+    context.db.all<{ kind: NewsUsageKind; cnt: number }>(
+      "SELECT kind, COUNT(*) AS cnt FROM news_usage WHERE news_id = ? GROUP BY kind", row.id,
+    )
       .map((use) => [use.kind, use.cnt]),
   );
   return {
@@ -84,7 +105,7 @@ export function newsItems(
   }
   const limit = args.limit ?? 50;
   params.push(limit + 1);
-  const found = context.db.all(`${sql} ORDER BY published_ts DESC, id DESC LIMIT ?`, ...params);
+  const found = context.db.all<NewsRow>(`${sql} ORDER BY published_ts DESC, id DESC LIMIT ?`, ...params);
   const rows = found.length > limit ? found.slice(0, limit) : found;
   const mine = myTickers(context);
   const theme = args.theme?.toLowerCase();
@@ -97,12 +118,12 @@ export function newsItems(
 
 /** One news item with its full text and every use of it, or null. */
 export function newsItem(context: ReadContext, args: { id: number }) {
-  const row = context.db.get("SELECT * FROM news WHERE id = ?", args.id);
+  const row = context.db.get<NewsRow>("SELECT * FROM news WHERE id = ?", args.id);
   if (!row) return null;
   return {
     ...newsView(context, row, myTickers(context)),
     full_text: row.full_text,
-    usage_detail: context.db.all(
+    usage_detail: context.db.all<NewsUsageEntry>(
       "SELECT agent, kind, ts, cycle_id, chat_id, topic, note FROM news_usage WHERE news_id = ? " +
         "ORDER BY ts DESC, id DESC",
       args.id,
@@ -112,7 +133,7 @@ export function newsItem(context: ReadContext, args: { id: number }) {
 
 /** Every news source with the number of its items of the last 24 hours. */
 export function newsSources(context: ReadContext) {
-  return context.db.all(
+  return context.db.all<NewsSource>(
     "SELECT s.*, (SELECT COUNT(*) FROM news n WHERE n.source_id = s.id " +
       "AND julianday(n.published_ts) >= julianday(?, '-1 day')) AS items_24h FROM news_sources s ORDER BY s.id",
     toIso(context.clock()),
@@ -139,7 +160,7 @@ export function calendarEvents(
     params.push(args.to);
   }
   const mine = myTickers(context);
-  return context.db.all(`${sql} ORDER BY ts ASC, id ASC`, ...params).map((row) => ({
+  return context.db.all<CalendarEventRow>(`${sql} ORDER BY ts ASC, id ASC`, ...params).map((row) => ({
     id: row.id,
     kind: row.kind,
     ts: row.ts,

@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { serve } from "@hono/node-server";
 import { QUEUE_LIMIT } from "../../src/api/events.ts";
@@ -44,7 +42,7 @@ test("replay then live: every event once, in order, also one written by a listen
   assert.equal(response.headers.get("content-type"), "text/event-stream");
   const stream = await reader(response);
   const replay = await stream.until((text) => ids(text).length === 2);
-  assert.match(replay.text, /id: 1\nevent: test.event\ndata: \{"n":1\}\n\n/);
+  assert.match(replay.text, /id: 1\ndata: \{"type":"test.event","data":\{"n":1\}\}\n\n/);
   emit(runtime, "test.cause");
   emit(runtime);
   const { text } = await stream.until((text) => ids(text).length === 5);
@@ -133,18 +131,4 @@ test("a client that leaves is forgotten, also over a real connection; the read-o
   } finally {
     server.close();
   }
-});
-
-test("the browser listens to every event type the server writes", () => {
-  const root = join(import.meta.dirname, "../../src");
-  const sources = readdirSync(root, { recursive: true, encoding: "utf8" })
-    .filter((file) => file.endsWith(".ts"))
-    .map((file) => readFileSync(join(root, file), "utf8"));
-  const emitted = new Set(
-    sources.flatMap((source) => [...source.matchAll(/\b(?:type:|emit\(|append\()\s*"([a-z_]+\.[a-z_]+)"/g)].map((m) => m[1]!)),
-  );
-  const sse = readFileSync(join(root, "../../frontend/src/lib/runtime/sse.ts"), "utf8").split("const EVENT_TYPES")[1]!;
-  const listened = new Set([...sse.matchAll(/"([a-z_]+\.[a-z_]+)"/g)].map((match) => match[1]));
-  assert.ok(emitted.has("order.created") && emitted.has("settings.updated"), "the scan works");
-  assert.deepEqual([...emitted].filter((type) => !listened.has(type)).sort(), []);
 });

@@ -1,6 +1,7 @@
 /** Operational timeline: what happened, what has a time in the future, and what fires only on a condition. */
 import { toIso } from "../../clock.ts";
 import type { OfficeDb } from "../../storage/office-db.ts";
+import type { OrderRow } from "../../storage/office/orders.ts";
 import type { ReadContext } from "../types.ts";
 import { calendarEvents } from "./news.ts";
 import { runningSettings } from "./settings.ts";
@@ -14,8 +15,36 @@ const PAST_TYPES = [
 ];
 const CALENDAR_DAYS = 14;
 
+/** A stored event; `halted` is 1 or 0, as SQLite reads a JSON boolean. */
+export type PastEvent = {
+  id: number;
+  ts: string;
+  type: string;
+  actor: string;
+  ticker: string | null;
+  agent: string;
+  source: string | null;
+  reason: string | null;
+  status: string | null;
+  halted: number | null;
+  order_id: number | null;
+  side: string | null;
+  cycle_id: number | null;
+};
+/** Something with a time in the future. */
+export type PlannedItem = {
+  id: string;
+  ts: string;
+  type: "task" | "macro" | "earnings" | "order_expiry";
+  ticker: string | null;
+  agent: string | null;
+  source: string | null;
+  reason: string;
+  attempts: number;
+};
+
 /** Published macro and earnings dates of the next two weeks. */
-function calendarAhead(context: ReadContext, now: Date, ticker: string | null) {
+function calendarAhead(context: ReadContext, now: Date, ticker: string | null): PlannedItem[] {
   const until = new Date(now.getTime() + CALENDAR_DAYS * 86_400_000);
   return calendarEvents(context, { from: toIso(now), to: toIso(until) })
     .filter((event) => ticker === null || event.ticker === ticker)
@@ -32,16 +61,16 @@ function calendarAhead(context: ReadContext, now: Date, ticker: string | null) {
 }
 
 /** The orders that wait for an approval, at the time they expire: all together, when the job runs. */
-function ordersToApprove(context: ReadContext, ticker: string | null) {
+function ordersToApprove(context: ReadContext, ticker: string | null): PlannedItem[] {
   const expiry = context.status().nextRuns.expire_pending;
   if (!expiry) return [];
-  return context.db.all(
+  return context.db.all<Pick<OrderRow, "id" | "ticker" | "side">>(
     "SELECT id, ticker, side FROM orders WHERE approval_status = 'pending' AND (? IS NULL OR ticker = ?)",
     ticker, ticker,
   ).map((row) => ({
     id: `order:${row.id}`,
     ts: expiry.replace("+00:00", "Z"),
-    type: "order_expiry",
+    type: "order_expiry" as const,
     ticker: row.ticker,
     agent: null,
     source: null,
@@ -54,22 +83,22 @@ function ordersToApprove(context: ReadContext, ticker: string | null) {
 function armedRules(context: ReadContext, ticker: string | null) {
   const { alerts } = runningSettings(context);
   /** The symbols returned by a query. */
-  const symbols = (sql: string) => context.db.all(sql).map((row) => String(row.symbol));
+  const symbols = (sql: string) => context.db.all<{ symbol: string }>(sql).map((row) => row.symbol);
   const held = symbols("SELECT DISTINCT UPPER(ticker) AS symbol FROM trades WHERE closed_ts IS NULL");
   const watched = symbols("SELECT UPPER(ticker) AS symbol FROM watchlist");
   const rules = [
-    { kind: "price", tickers: [...new Set([...held, ...watched])].sort(), settings: alerts.price },
-    { kind: "earnings", tickers: [...held].sort(), settings: alerts.earnings },
-    { kind: "calendar", tickers: [] as string[], settings: alerts.calendar },
+    { kind: "price" as const, tickers: [...new Set([...held, ...watched])].sort(), settings: alerts.price },
+    { kind: "earnings" as const, tickers: [...held].sort(), settings: alerts.earnings },
+    { kind: "calendar" as const, tickers: [] as string[], settings: alerts.calendar },
     // It watches the whole market, not an instrument.
-    { kind: "market", tickers: [] as string[], settings: alerts.market_shock },
+    { kind: "market" as const, tickers: [] as string[], settings: alerts.market_shock },
   ];
   return ticker === null ? rules : rules.filter((rule) => rule.tickers.includes(ticker));
 }
 
 /** Stored events, with the ticker, source and reason taken from the task or order they are about. */
 function pastEvents(db: OfficeDb, ticker: string | null, agent: string | null, limit: number) {
-  return db.all(
+  return db.all<PastEvent>(
     `SELECT * FROM (
          SELECT e.id, e.ts, e.type, e.actor,
                 -- a trade review's chat is "review:<trade id>": its ticker is in the task's data
@@ -101,7 +130,7 @@ function pastEvents(db: OfficeDb, ticker: string | null, agent: string | null, l
 
 /** Pending scheduled tasks, at the time of their next attempt. */
 function plannedTasks(db: OfficeDb, ticker: string | null, agent: string | null, limit: number) {
-  return db.all(
+  return db.all<PlannedItem>(
     `SELECT * FROM (
          SELECT 'task:' || id AS id, COALESCE(next_attempt_ts, when_ts) AS ts, 'task' AS type,
                 UPPER(COALESCE(json_extract(data_json, '$.ticker'), chat)) AS ticker,
@@ -126,7 +155,7 @@ export function timeline(
   const agent = args.agent ?? null;
   const limit = Math.max(1, Math.min(args.limit ?? 100, 500));
   const now = context.clock();
-  const planned: { ts: string; [key: string]: unknown }[] = plannedTasks(context.db, ticker, agent, limit) as any;
+  const planned = plannedTasks(context.db, ticker, agent, limit);
   if (agent === null) planned.push(...calendarAhead(context, now, ticker), ...ordersToApprove(context, ticker));
   return {
     now: toIso(now),

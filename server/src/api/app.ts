@@ -50,7 +50,6 @@ export type AppOptions = {
   /** The token that can do everything; the one of the data directory when omitted. */
   token?: string | null;
   readRoutes?: (resolve: Resolve) => Hono;
-  marketRoutes?: (resolve: Resolve) => Hono;
   checks?: CheckOptions;
   streamTimes?: StreamTimes;
 };
@@ -107,11 +106,9 @@ export function createApp(options: AppOptions): Hono {
     await supervisor.restartIfRunning(accountId);
   };
 
-  /** Builds the routes that work on one account: market data, reads, commands and events. */
+  /** Builds the routes that work on one account: reads, commands and events. */
   const accountApi = () => {
     const api = new Hono();
-    // Before the reads: their generic `/read/:name` would take `/read/bars`.
-    if (options.marketRoutes) api.route("/", options.marketRoutes(resolve));
     if (options.readRoutes) api.route("/", options.readRoutes(resolve));
     api.route("/", commandRoutes(resolve, restartForNewModel));
     api.route("/", eventRoutes(resolve, (c: Context) => authenticate(c, keys) !== null, options.streamTimes));

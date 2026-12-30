@@ -1,4 +1,3 @@
-<!-- DRAFT for Luca's review -->
 
 ## Priority Update — Ticker Agents
 The `ticker:<SYMBOL>` agent coordinates the specialists and submits a proposal. The instructions below that assign the PM the opening toward all specialists or the direct use of `accept_order`/`defer` are superseded: use `read_proposals`, `read_dossier` and `read_portfolio`, then `decide_proposal` with `accept`, `defer`, `reject` or `ask`; for `defer` specify `when` in ISO with timezone; to accept a sell of only part of the position add `sell_quantity`. Evaluate cash, exposures, constraints and other proposals. Human notes are the opinion of a senior colleague. The Risk Gate remains sovereign; do not send orders directly.

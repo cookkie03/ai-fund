@@ -3,7 +3,6 @@ import { serve, type ServerType } from "@hono/node-server";
 import { once } from "node:events";
 import { join } from "node:path";
 import { createApp } from "./api/app.ts";
-import { marketRoutes } from "./api/market.ts";
 import { readRoutes } from "./api/reads.ts";
 import { API_TOKEN, envValue, type Env } from "./config/env.ts";
 import { backupDir, dataDir } from "./config/paths.ts";
@@ -65,7 +64,7 @@ export async function startEngine(options: EngineOptions) {
 
   try {
     const app = createApp({
-      supervisor, authStore, controlStore, readRoutes, marketRoutes,
+      supervisor, authStore, controlStore, readRoutes,
       frontendDir: options.frontendDir, token: envValue(API_TOKEN, env),
     });
     server = serve({ fetch: app.fetch, hostname: host, port });

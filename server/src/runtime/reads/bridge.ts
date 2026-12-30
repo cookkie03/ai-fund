@@ -1,17 +1,35 @@
 /** Bridge conversations and the actions it proposed. */
-import type { Param, Row } from "../../storage/database.ts";
+import type { Param } from "../../storage/database.ts";
+import type {
+  BridgeAction as StoredAction, BridgeConversationRow, BridgeMessageRow,
+} from "../../storage/office/bridge.ts";
 import type { ReadContext } from "../types.ts";
 
+/** What a capital action would do, as far as it could be said when it was proposed. */
+export type ActionPreview = { ok: boolean; reasons: string[]; detail: unknown };
+/** The page the user was on when writing. */
+export type MessageContext = { page: string; ticker: string | null; ref: { type: string; id: string } | null };
+/** Something a message mentions; `id` is a number for orders, trades and proposals. */
+export type MessageRef = {
+  type: "ticker" | "order" | "trade" | "proposal" | "agent";
+  id: string | number;
+  label: string;
+};
+type ActionRow = Omit<StoredAction, "capital" | "payload" | "preview" | "result_reasons"> & { capital: number };
+
 /** A stored action with its JSON columns decoded. */
-function actionView({ payload_json, preview_json, result_reasons_json, ...row }: Row) {
+function actionView({ payload_json, preview_json, result_reasons_json, ...row }: ActionRow) {
   return {
     ...row,
     capital: Boolean(row.capital),
-    payload: payload_json ? JSON.parse(payload_json) : {},
-    preview: preview_json ? JSON.parse(preview_json) : null,
-    result_reasons: result_reasons_json ? JSON.parse(result_reasons_json) : [],
+    payload: (payload_json ? JSON.parse(payload_json) : {}) as Record<string, unknown>,
+    preview: (preview_json ? JSON.parse(preview_json) : null) as ActionPreview | null,
+    result_reasons: (result_reasons_json ? JSON.parse(result_reasons_json) : []) as string[],
   };
 }
+
+export type BridgeAction = ReturnType<typeof actionView>;
+export type LastBridgeMessage = Pick<BridgeMessageRow, "author" | "text" | "ts">;
 
 /** Conversations, the latest first. `archived`: true or false filters, null shows both. */
 export function bridgeConversations(
@@ -35,10 +53,11 @@ export function bridgeConversations(
     params.push(`%${text}%`, `%${text}%`);
   }
   params.push(args.limit ?? 50);
-  return context.db.all(`${sql} ORDER BY c.updated_ts DESC, c.id DESC LIMIT ?`, ...params).map((row): Row => ({
+  type Found = BridgeConversationRow & { message_count: number; pending_actions: number };
+  return context.db.all<Found>(`${sql} ORDER BY c.updated_ts DESC, c.id DESC LIMIT ?`, ...params).map((row) => ({
     ...row,
     archived: Boolean(row.archived),
-    last_message: context.db.get(
+    last_message: context.db.get<LastBridgeMessage>(
       "SELECT author, text, ts FROM bridge_messages WHERE conversation_id = ? ORDER BY id DESC LIMIT 1", row.id,
     ) ?? null,
   }));
@@ -47,19 +66,21 @@ export function bridgeConversations(
 /** One conversation with its latest messages (those before the id `before`), or null. */
 export function bridgeConversation(context: ReadContext, args: { id: number; limit?: number; before?: number | null }) {
   const { db } = context;
-  const row = db.get("SELECT * FROM bridge_conversations WHERE id = ?", args.id);
+  const row = db.get<BridgeConversationRow>("SELECT * FROM bridge_conversations WHERE id = ?", args.id);
   if (!row) return null;
   const before = args.before ?? null;
-  const messages = db.all(
+  const messages = db.all<BridgeMessageRow>(
     "SELECT * FROM (SELECT * FROM bridge_messages WHERE conversation_id = ? AND (? IS NULL OR id < ?) " +
       "ORDER BY id DESC LIMIT ?) ORDER BY id ASC",
     args.id, before, before, args.limit ?? 100,
   ).map(({ context_json, refs_json, action_id, ...message }) => {
-    const action = action_id ? db.get("SELECT * FROM bridge_actions WHERE id = ?", action_id) : undefined;
+    const action = action_id
+      ? db.get<ActionRow>("SELECT * FROM bridge_actions WHERE id = ?", action_id)
+      : undefined;
     return {
       ...message,
-      context: context_json ? JSON.parse(context_json) : null,
-      refs: refs_json ? JSON.parse(refs_json) : [],
+      context: (context_json ? JSON.parse(context_json) : null) as MessageContext | null,
+      refs: (refs_json ? JSON.parse(refs_json) : []) as MessageRef[],
       action: action ? actionView(action) : null,
     };
   });
@@ -83,5 +104,5 @@ export function bridgeActions(
     params.push(args.conversation_id);
   }
   params.push(args.limit ?? 50);
-  return context.db.all(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map(actionView);
+  return context.db.all<ActionRow>(`${sql} ORDER BY id DESC LIMIT ?`, ...params).map(actionView);
 }

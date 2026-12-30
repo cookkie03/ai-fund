@@ -27,13 +27,9 @@ test("a capital setting needs confirm; a save applies and can be restored", asyn
   assert.equal(desk.calls.filter((call) => call === "applySettings").length, 2);
 });
 
-test("a prompt is previewed, saved as a version and restored", async () => {
+test("a prompt is saved as a version and restored", async () => {
   const desk = commandDesk();
   const edit = { agent: "pm", text: "Be careful", reason: "test" };
-  const preview = await desk.run("update_prompt", { ...edit, dry_run: true });
-  assert.match(preview.data.diff as string, /Be careful/);
-  assert.equal(desk.count("prompt_versions"), 0);
-
   assert.deepEqual((await desk.run("update_prompt", edit)).data, { agent: "portfolio_manager", version: 1, chars: 10 });
   const restored = await desk.run("restore_prompt", { agent: "pm", version: 1, reason: "again" });
   assert.equal(restored.data.version, 2);

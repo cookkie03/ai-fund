@@ -21,11 +21,11 @@ export function health(context: ReadContext & { accountLabel: string }) {
     halted: isHalted(db),
     broker_stream_connected: status.streamConnected,
     broker_configured: status.brokerConfigured,
-    next_scheduler_due_ts: db.get(
+    next_scheduler_due_ts: db.get<{ due: string | null }>(
       "SELECT MIN(COALESCE(next_attempt_ts, when_ts)) AS due FROM scheduled_tasks WHERE status = 'pending'",
     )?.due ?? null,
     db_size_bytes: db.sizeBytes(),
-    last_event_id: db.get("SELECT COALESCE(MAX(id), 0) AS id FROM events")?.id as number,
+    last_event_id: db.get<{ id: number }>("SELECT COALESCE(MAX(id), 0) AS id FROM events")!.id,
   };
 }
 
@@ -48,11 +48,11 @@ function fileSize(path: string): number {
 function jobStates(context: ReadContext) {
   const { db } = context;
   /** For each subject, one column of its latest event of this type. */
-  const latest = (type: string, column: string) => new Map(db.all(
+  const latest = (type: string, column: string) => new Map(db.all<{ subject: string; value: string | null }>(
     `SELECT subject, ${column} AS value FROM events ` +
       "WHERE id IN (SELECT MAX(id) FROM events WHERE type = ? GROUP BY subject)",
     type,
-  ).map((row) => [row.subject as string, row.value as string | null]));
+  ).map((row) => [row.subject, row.value]));
   const runs = latest("job.ran", "COALESCE(json_extract(payload, '$.ts'), ts)");
   const ends = latest("job.finished", "json_extract(payload, '$.error')");
   const halted = isHalted(db);
@@ -62,7 +62,7 @@ function jobStates(context: ReadContext) {
     return {
       name,
       last_run_ts: runs.get(subject) ?? null,
-      last_status: ends.has(subject) ? (error ? "error" : "ok") : null,
+      last_status: ends.has(subject) ? ((error ? "error" : "ok") as "ok" | "error") : null,
       last_error: error,
       // During a halt no job runs, so the time computed before it is not true any more.
       next_run_ts: halted ? null : nextRun,
@@ -85,7 +85,7 @@ async function brokerState(context: ReadContext) {
 /** Outcome of the last agent run: the model is not called just to fill this page. */
 function modelState(context: ReadContext) {
   // A cancelled run says nothing about the model.
-  const run = context.db.get(
+  const run = context.db.get<{ ts: string; status: string; error: string | null }>(
     "SELECT ts, json_extract(payload, '$.status') AS status, json_extract(payload, '$.error') AS error " +
       "FROM events WHERE type = 'agent.run_finished' AND json_extract(payload, '$.status') != 'RunCancelled' " +
       "ORDER BY id DESC LIMIT 1",
@@ -99,8 +99,8 @@ function modelState(context: ReadContext) {
 export async function runtimeHealth(context: ReadContext) {
   const { db } = context;
   const started: string | null =
-    db.get("SELECT ts FROM events WHERE type = 'runtime.started' ORDER BY id DESC LIMIT 1")?.ts ?? null;
-  const errors = db.all(
+    db.get<{ ts: string }>("SELECT ts FROM events WHERE type = 'runtime.started' ORDER BY id DESC LIMIT 1")?.ts ?? null;
+  const errors = db.all<{ ts: string; kind: string; text: string }>(
     "SELECT ts, kind, text FROM inbox WHERE kind LIKE '%error%' OR text LIKE '%error%' ORDER BY id DESC LIMIT 5",
   ).map((row) => ({ ts: row.ts, source: row.kind, message: row.text }));
   return {

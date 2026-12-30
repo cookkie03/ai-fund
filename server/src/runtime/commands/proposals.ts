@@ -13,10 +13,8 @@ const input = z.strictObject({
   proposal_id: id,
   action: z.enum(["accept", "defer", "reject", "ask"]),
   reason: text(1, 10000),
-  when: z.string().nullish(),
+  when: z.string().nullish(), // date and time of the next check, required by "defer"
   confirm: z.boolean().default(false),
-  sizing_fraction: z.number().nullish(), // sent by the cockpit, not used
-  next_check_date: z.string().nullish(), // sent by the cockpit, not used
 });
 
 type Proposal = { id: number; ticker: string; direction: string; cycle_id: number | null };
