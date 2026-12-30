@@ -136,7 +136,7 @@ export const officeSettingsSchema = z.object({
       bar_timeframe: z.enum(Object.keys(BAR_TIMEFRAMES) as [BarTimeframe, ...BarTimeframe[]]).default("1h"),
     })
     .prefault({}),
-  data: z.object({ vendor: vendorSchema.prefault({}), sec_user_agent: text("ai-fund/1.0") }).prefault({}),
+  data: z.object({ vendor: vendorSchema.prefault({}), sec_user_agent: text("") }).prefault({}),
   llm: z
     .object({
       reply_timeout_s: z.preprocess(numberLike, z.number().positive()).default(300), // one reply, retries included

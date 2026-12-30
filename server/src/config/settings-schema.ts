@@ -99,7 +99,8 @@ const SHARED_SETTINGS: Record<string, SettingSpec> = {
   "data.vendor.securities": vendor("Securities vendor", "Vendor of company profiles: yfinance."),
   "data.vendor.sector_performance": vendor("Sector performance vendor", "Vendor of sector performance: yfinance."),
   "data.sec_user_agent": text("data", "restart", "SEC user agent",
-    "Name and contact sent to SEC EDGAR with each request, as the SEC asks."),
+    "Name and contact sent to SEC EDGAR with each request, as the SEC requires. Without it there are no financial " +
+      "statements and no insider trades from the SEC.", { optional: true }),
   "news.interval_minutes": int("data", "live", "News ingestion interval",
     "Minutes between news ingestion runs. Default 15.", { min: 5, max: 240, unit: "minutes" }),
   "alerts.price.enabled": onOff("alerts", "Price alerts enabled",

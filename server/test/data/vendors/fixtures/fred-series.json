@@ -1,0 +1,13 @@
+{
+ "realtime_start": "2026-12-30",
+ "realtime_end": "2026-12-30",
+ "observation_start": "2026-09-01",
+ "units": "lin",
+ "file_type": "json",
+ "count": 3,
+ "observations": [
+  {"realtime_start": "2026-12-30", "realtime_end": "2026-12-30", "date": "2026-09-01", "value": "4.2"},
+  {"realtime_start": "2026-12-30", "realtime_end": "2026-12-30", "date": "2026-10-01", "value": "."},
+  {"realtime_start": "2026-12-30", "realtime_end": "2026-12-30", "date": "2026-11-01", "value": "4.0"}
+ ]
+}

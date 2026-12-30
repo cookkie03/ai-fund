@@ -1,0 +1,17 @@
+{
+ "timeseries": {
+  "result": [
+   {
+    "meta": {
+     "symbol": [
+      "AAPL"
+     ],
+     "type": [
+      "trailingPegRatio"
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

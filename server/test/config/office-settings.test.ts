@@ -43,7 +43,7 @@ test("settings saved before the new keys load with their defaults", () => {
   assert.equal("agent_harness" in settings, false);
   assert.equal(settings.alerts.price.atr_k, 3);
   assert.deepEqual(settings.alerts.market_shock, { enabled: true, thresholds: { SPY: 0.02, TLT: 0.015 } });
-  assert.equal(settings.data.sec_user_agent, "ai-fund/1.0");
+  assert.equal(settings.data.sec_user_agent, "");
   assert.equal(settings.data.vendor.fx, "x");
   assert.deepEqual(settings.llm, { reply_timeout_s: 300, request_timeout_s: 60, max_retries: 2 });
   assert.deepEqual(settings.starter_watchlist, ["NVDA", "MSFT", "AAPL", "GOOGL", "AMZN", "META", "AVGO", "TSLA", "BRK.B", "JPM"]);

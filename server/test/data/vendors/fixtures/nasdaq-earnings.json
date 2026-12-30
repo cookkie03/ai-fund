@@ -1,0 +1,57 @@
+{
+ "data": {
+  "asOf": "Tue, Jan 12, 2027",
+  "headers": {
+   "time": "Time",
+   "symbol": "Symbol",
+   "name": "Company Name",
+   "marketCap": "Market Cap",
+   "fiscalQuarterEnding": "Fiscal Quarter Ending",
+   "epsForecast": "Consensus EPS* Forecast",
+   "noOfEsts": "# of Ests",
+   "lastYearRptDt": "Last Year's Report Date",
+   "lastYearEPS": "Last year's EPS*"
+  },
+  "rows": [
+   {
+    "lastYearRptDt": "1/13/2026",
+    "lastYearEPS": "$2.08",
+    "time": "time-not-supplied",
+    "symbol": "BNY",
+    "name": "The Bank Of New York Mellon Corporation ",
+    "marketCap": "$95,585,231,000",
+    "fiscalQuarterEnding": "Dec/2026",
+    "epsForecast": "$2.36",
+    "noOfEsts": "7"
+   },
+   {
+    "lastYearRptDt": "1/13/2026",
+    "lastYearEPS": "$1.55",
+    "time": "time-pre-market",
+    "symbol": "DAL",
+    "name": "Delta Air Lines, Inc.",
+    "marketCap": "$54,988,317,000",
+    "fiscalQuarterEnding": "Dec/2026",
+    "epsForecast": "$1.36",
+    "noOfEsts": "8"
+   },
+   {
+    "lastYearRptDt": "1/13/2026",
+    "lastYearEPS": "$0.13",
+    "time": "time-not-supplied",
+    "symbol": "BMNR",
+    "name": "BitMine Immersion Technologies, Inc.",
+    "marketCap": "$8,189,110,300",
+    "fiscalQuarterEnding": "Nov/2026",
+    "epsForecast": "($3.92)",
+    "noOfEsts": "1"
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

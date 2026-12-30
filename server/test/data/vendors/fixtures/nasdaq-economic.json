@@ -1,0 +1,67 @@
+{
+ "data": {
+  "asOf": "Wed, Dec 30, 2026",
+  "headers": {
+   "gmt": "Time",
+   "country": "Country",
+   "eventName": "Event",
+   "actual": "Actual",
+   "consensus": "Consensus",
+   "previous": "Previous",
+   "description": "Description"
+  },
+  "rows": [
+   {
+    "gmt": "24H",
+    "country": "United Kingdom",
+    "eventName": "Car Registration",
+    "actual": "4.6%",
+    "consensus": " ",
+    "previous": "-56.4%",
+    "description": "The car registrations published by the European Automobile Manufacturers\u2019 Association (ACEA) describe the number of new passenger car registrations in the United Kingdom. If the number increases, this is a sign of increasing consumption. At the same time, British carmakers are earning more money, leading to rising profits. This generally boosts the economy - and vice versa. If car registrations are higher than expected, this usually leads to a rising pound (GBP) exchange rate on the currency markets. Conversely, the pound exchange rate (GBP) falls if new registrations are lower than expected or if expectations are missed."
+   },
+   {
+    "gmt": "24H",
+    "country": "United Kingdom",
+    "eventName": "Car Registration",
+    "actual": "5.6%",
+    "consensus": " ",
+    "previous": "5.4%",
+    "description": "The car registrations published by the European Automobile Manufacturers\u2019 Association (ACEA) describe the number of new passenger car registrations in the United Kingdom. If the number increases, this is a sign of increasing consumption. At the same time, British carmakers are earning more money, leading to rising profits. This generally boosts the economy - and vice versa. If car registrations are higher than expected, this usually leads to a rising pound (GBP) exchange rate on the currency markets. Conversely, the pound exchange rate (GBP) falls if new registrations are lower than expected or if expectations are missed."
+   },
+   {
+    "gmt": "08:15",
+    "country": "United States",
+    "eventName": "ADP Employment Change Weekly",
+    "actual": "4.75K",
+    "consensus": " ",
+    "previous": "2.75K",
+    "description": "The ADP weekly report provides the change in private sector employment, offering the most current view of the labor market based on ADP&#039;s fine-grained, high-frequency data. Traders often consider employment figures from ADP, America&#039;s largest payrolls provider, as the harbringer of the Bureau of Labor Statistics release of Nonfarm Payrolls.\r\nThis data is released by Automatic Data Processing Inc, provides a four-week moving average of the latest total private-employment change in the US. Generally, a rise in the indicator has positive implications for consumer spending and is simulative of economic growth. Therefore, a high reading is traditionally seen as bullish for the US Dollar (USD), while a low reading is seen as bearish."
+   },
+   {
+    "gmt": "08:55",
+    "country": "United States",
+    "eventName": "Redbook",
+    "actual": "11.6%",
+    "consensus": " ",
+    "previous": "9.8%",
+    "description": "The Redbook Index is a sales-weighted of year-over-year same-store sales growth in a sample of large US general merchandise retailers representing about 9,000 stores.\u00a0A higher than expected number should be taken as positive to the USD, while a lower than expected number as negative."
+   },
+   {
+    "gmt": "10:00",
+    "country": "United States",
+    "eventName": "CB Consumer Confidence",
+    "actual": "92.2",
+    "consensus": "101.6",
+    "previous": "102.4",
+    "description": "Conference Board (CB) Consumer Confidence measures the level of consumer confidence in economic activity.\r\nIt is a leading indicator as it can predict consumer spending, which plays a major role in overall economic activity. Higher readings point to higher consumer optimism.\r\n&lt;BR/&gt;&lt;BR/&gt;A higher than expected reading should be taken as positive/bullish for the USD, while a lower than expected reading should be taken as negative/bearish for the USD."
+   }
+  ]
+ },
+ "message": null,
+ "status": {
+  "rCode": 200,
+  "bCodeMessage": null,
+  "developerMessage": null
+ }
+}

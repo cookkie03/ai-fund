@@ -1,0 +1,26 @@
+{
+ "filings": {
+  "recent": {
+   "form": [
+    "4",
+    "4",
+    "144"
+   ],
+   "filingDate": [
+    "2026-12-23",
+    "2026-12-17",
+    "2026-12-22"
+   ],
+   "accessionNumber": [
+    "0001140361-26-049485",
+    "0001140361-26-048649",
+    "0001950047-26-012600"
+   ],
+   "primaryDocument": [
+    "xslF345X06/form4.xml",
+    "xslF345X06/form4.xml",
+    "xsl144X01/primary_doc.xml"
+   ]
+  }
+ }
+}
