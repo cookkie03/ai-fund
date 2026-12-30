@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-30 | **Il PM accetta una quantità precisa (issue #179)** | `accept_order` chiede il numero di azioni della bozza letta. Se è diverso, o se la bozza non si può calcolare, l'accettazione è rifiutata e la risposta mostra l'ordine attuale: nessun ordine nasce da una bozza mai vista |
 | 2026-12-24 | **Avviso per gli acquisti rimandati: costruito (issue #21)** | Quando il Portfolio Manager rimanda un acquisto si salva il prezzo d'ingresso di quel momento; quando il prezzo ci torna vicino lo si sveglia, con distanza e pausa degli altri avvisi. Si spegne con una proposta più nuova o con un acquisto. Vale anche se a rimandare è Luca dal cockpit |
 | 2026-12-24 | **Attività in coda: si annullano, si avviano subito o si spostano dal cockpit (issue #121)** | Vale solo per quelle non ancora partite; ogni modifica lascia un evento nella timeline. La valutazione di un trade chiuso non si annulla, perché al riavvio tornerebbe in coda. La prossima esecuzione dei lavori ricorrenti resta in Runtime health: nella timeline nasconderebbe il resto. Scelte tecniche del coordinatore, modificabili |
 | 2026-12-23 | **Gli orari delle fonti diventano UTC in un punto solo, `data/vendor_times.py` (issue #168)** | Richiesta di Luca: gestire bene i fusi. Ogni fonte che non scrive il fuso è in una tabella; se non c'è, l'orario viene rifiutato e non indovinato. «Oggi» per gli utili è il giorno di New York. Altri mercati: #84 |

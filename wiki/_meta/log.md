@@ -7,6 +7,11 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] CORREZIONE — Il Portfolio Manager accetta solo l'ordine che ha visto (#179)
+
+- Emerso dalle prove su paper: con tutti gli analisti su «hold» la bozza era vuota, il PM accettava lo stesso e la quantità veniva calcolata dopo. Ragionava su 10 azioni, l'ordine ne aveva 13.
+- `read_draft` accetta il lato (`action`); `accept_order` chiede la quantità della bozza e, se non coincide, rifiuta mostrando l'ordine vero. Bozza letta e bozza accettata usano ora la stessa convinzione.
+
 ## [2026-12-24] CORREZIONE — L'Assistant vede gli ordini attivi sul broker
 
 - Diceva «nessun ordine aperto» con stop e target attivi: leggeva solo gli ordini creati da AI Fund. Ora ha lo strumento `read_broker_orders`, in sola lettura.

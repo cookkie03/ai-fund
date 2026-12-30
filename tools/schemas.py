@@ -272,6 +272,9 @@ class ReadDraftInput(BaseModel):
     """Input for reading the current order draft for a ticker."""
 
     ticker: str = Field(description="Ticker symbol")
+    action: Literal["buy", "sell"] | None = Field(
+        default=None, description="Side of the draft; needed when no proposal or analyst says buy or sell"
+    )
 
 
 class AcceptOrderInput(BaseModel):
@@ -281,6 +284,7 @@ class AcceptOrderInput(BaseModel):
     action: Literal["buy", "sell"] = Field(
         description="Order action: buy, or sell on an open position"
     )
+    quantity: float = Field(gt=0, description="Shares in the draft shown by read_draft for this action")
     reason: str = Field(description="Detailed rationale for the decision")
 
 

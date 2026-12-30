@@ -698,13 +698,15 @@ def test_pm_decision_requires_scheduled_check(test_setup):
     db: OfficeDB = test_setup["db"]
     tools = _get_tool_map(env.tools_for("pm", chat_id=1))
 
+    quantity = env.current_draft("AAPL", "buy")["draft"]["quantity"]
+
     # Accept without future scheduled task must fail
     with pytest.raises(ValueError, match="requires a future scheduled task"):
         tools["accept_order"].execute(
             ToolCall(
                 id="1",
                 name="accept_order",
-                args={"ticker": "AAPL", "action": "buy", "reason": "Valuation attractive"},
+                args={"ticker": "AAPL", "action": "buy", "quantity": quantity, "reason": "Valuation attractive"},
             )
         )
 
@@ -733,7 +735,7 @@ def test_pm_decision_requires_scheduled_check(test_setup):
         ToolCall(
             id="4",
             name="accept_order",
-            args={"ticker": "AAPL", "action": "buy", "reason": "Valuation attractive"},
+            args={"ticker": "AAPL", "action": "buy", "quantity": quantity, "reason": "Valuation attractive"},
         )
     )
     assert res["status"] == "accepted"
@@ -743,6 +745,36 @@ def test_pm_decision_requires_scheduled_check(test_setup):
     state = json.loads(db.get_ticker_state("AAPL")["state_json"])
     assert state["decision"]["action"] == "buy"
     assert state["decision"]["reason"] == "Valuation attractive"
+
+
+def test_pm_accepts_only_the_order_it_has_seen(test_setup):
+    """When every analyst says hold the draft is empty: the PM asks for the side, and names its quantity (#179)."""
+    env: AgentEnvironment = test_setup["env"]
+    tools = _get_tool_map(env.tools_for("pm", chat_id=1))
+
+    def call(name, **args):
+        return tools[name].execute(ToolCall(id="c", name=name, args={"ticker": "AAPL", **args}))
+
+    call("schedule_next_check", when=(test_setup["now"] + timedelta(days=5)).isoformat())
+    assert call("read_draft")["draft"] is None
+    seen = call("read_draft", action="buy")["draft"]
+
+    with pytest.raises(ValueError, match=f"but for {seen['quantity']:g}: entry {seen['entry']}"):
+        call("accept_order", action="buy", quantity=seen["quantity"] + 3, reason="Good")
+    assert test_setup["accepted_intents"] == []
+
+    accepted = call("accept_order", action="buy", quantity=seen["quantity"], reason="Good")
+    assert accepted["draft"] == seen
+
+
+def test_accepted_draft_keeps_the_conviction_of_the_proposal(test_setup):
+    """The draft read before the decision and the one accepted have the same entry and size."""
+    env: AgentEnvironment = test_setup["env"]
+    test_setup["db"].connection.execute(
+        "INSERT INTO proposals (ticker, agent, status, direction, conviction, submitted_ts, reason) "
+        "VALUES ('AAPL', 'ticker:AAPL', 'pending', 'buy', 0.95, '2026-01-01T00:00:00Z', 'Good')"
+    )
+    assert env.current_draft("AAPL", "buy") == env.current_draft("AAPL")
 
 
 def test_pm_sell_requires_open_position(test_setup):
@@ -764,7 +796,7 @@ def test_pm_sell_requires_open_position(test_setup):
             ToolCall(
                 id="2",
                 name="accept_order",
-                args={"ticker": "MSFT", "action": "sell", "reason": "Take profits"},
+                args={"ticker": "MSFT", "action": "sell", "quantity": 1, "reason": "Take profits"},
             )
         )
 

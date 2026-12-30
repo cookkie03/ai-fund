@@ -116,45 +116,24 @@ class DraftingMixin:
         draft = state.get("draft") or {}
         return draft.get("entry") if draft.get("side") == "buy" else None
 
-    def current_draft(self, ticker: str) -> dict[str, Any]:
+    def current_draft(self, ticker: str, action: str | None = None) -> dict[str, Any]:
+        """The order draft of now. `action` asks for a buy or a sell when no proposal gives a direction."""
         state = self._get_or_create_ticker_state(ticker)
-        self._recompute_draft_if_possible(ticker, state)
+        if action:
+            state.pop("draft", None)  # an old draft may be of the other side
+        self._recompute_draft_if_possible(ticker, state, action)
         return {"ticker": ticker, "draft": state.get("draft")}
 
-    def _recompute_draft_if_possible(self, ticker: str, state: dict[str, Any]) -> None:
+    def _recompute_draft_if_possible(self, ticker: str, state: dict[str, Any], action: str | None = None) -> None:
         """Deterministically recompute the order draft if minimal inputs exist."""
         ticker = ticker.upper().strip()
         # 1. Determine direction & conviction
-        direction = None
-        conviction = Decimal("0.5")
-
         decision = state.get("decision")
-        if decision and isinstance(decision, dict) and decision.get("action") in ("buy", "sell"):
-            direction = decision["action"]
-
-        if not direction:
-            p_row = self.db.connection.execute(
-                "SELECT direction, conviction FROM proposals WHERE ticker = ? ORDER BY id DESC LIMIT 1",
-                (ticker,),
-            ).fetchone()
-            if p_row and p_row["direction"] in ("buy", "sell"):
-                direction = p_row["direction"]
-                try:
-                    conviction = Decimal(str(p_row["conviction"]))
-                except (ArithmeticError, ValueError, TypeError) as err:
-                    logger.warning("Proposal conviction unreadable: %s", err)
-        if not direction:
-            suggestions = state.get("suggestions", {})
-            for sug in suggestions.values():
-                if isinstance(sug, dict) and sug.get("direction") in ("buy", "sell"):
-                    direction = sug["direction"]
-                    if "conviction" in sug:
-                        try:
-                            conviction = Decimal(str(sug["conviction"]))
-                        except (ArithmeticError, ValueError, TypeError) as err:
-                            logger.warning("Suggested conviction unreadable: %s", err)
-                    break
-
+        if not action and isinstance(decision, dict) and decision.get("action") in ("buy", "sell"):
+            action = decision["action"]
+        direction, conviction = self._proposed_side(ticker, state)
+        if action and action != direction:
+            direction, conviction = action, Decimal("0.5")
         if not direction:
             return
 
@@ -301,6 +280,24 @@ class DraftingMixin:
             }
         except (DraftNotViable, ValueError):
             pass
+
+    def _proposed_side(self, ticker: str, state: dict[str, Any]) -> tuple[str | None, Decimal]:
+        """Side and conviction of the latest proposal, else of the first analyst who says buy or sell."""
+        candidates = list(state.get("suggestions", {}).values())
+        proposal = self.db.connection.execute(
+            "SELECT direction, conviction FROM proposals WHERE ticker = ? ORDER BY id DESC LIMIT 1", (ticker,)
+        ).fetchone()
+        if proposal:
+            candidates.insert(0, dict(proposal))
+        for candidate in candidates:
+            if not isinstance(candidate, dict) or candidate.get("direction") not in ("buy", "sell"):
+                continue
+            try:
+                return candidate["direction"], Decimal(str(candidate.get("conviction", "0.5")))
+            except (ArithmeticError, ValueError, TypeError) as err:
+                logger.warning("Conviction unreadable: %s", err)
+                return candidate["direction"], Decimal("0.5")
+        return None, Decimal("0.5")
 
     def _max_buy_notional(self, ticker: str, equity: Decimal) -> Decimal | None:
         """Room left under the Risk Gate's max position for ticker.
