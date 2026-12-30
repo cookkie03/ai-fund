@@ -8,6 +8,7 @@
   },
   "scripts": {
     "start": "node src/main.ts run",
+    "calibrate-atr": "node scripts/calibrate-atr.ts",
     "typecheck": "tsc",
     "test": "node --test 'test/**/*.test.ts'"
   },
