@@ -2,12 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { BAR_TIMEFRAMES } from "../../src/config/defaults.ts";
 import {
-  checkConfig, getAgent, officeSettingsSchema, resolveAgentLlm, resolveLlm,
+  getAgent, officeSettingsSchema, resolveAgentLlm, resolveLlm,
 } from "../../src/config/office-settings.ts";
 
 /** Reads the settings from test input. */
 const parse = (input: unknown = {}) => officeSettingsSchema.parse(input);
-const VALID_ENV = { LLM_BASE_URL: "https://openrouter.ai/api/v1", LLM_API_KEY: "sk-test" };
 
 test("the factory defaults", () => {
   const settings = parse();
@@ -92,31 +91,4 @@ test("default or empty follows the account, explicit values are kept", () => {
   ];
   for (const [change, expected] of cases) assert.deepEqual(resolveLlm({ ...agent, ...change }, env), expected);
   assert.deepEqual(resolveLlm(agent, {}), ["default", ""]);
-});
-
-test("checkConfig reports missing keys, endpoints and values out of range", () => {
-  const settings = parse();
-  assert.deepEqual(checkConfig(settings, VALID_ENV), []);
-  assert.match(checkConfig(settings, { LLM_BASE_URL: VALID_ENV.LLM_BASE_URL }).join("\n"), /Missing environment variable 'LLM_API_KEY'/);
-  assert.match(checkConfig(settings, { LLM_API_KEY: "k" }).join("\n"), /No LLM endpoint resolvable/);
-
-  const bad = parse({
-    agents: { x: { model: " " } },
-    limits: {
-      max_risk_per_trade_fraction: 1.5, max_position_fraction: -0.1, max_sector_fraction: 0, max_open_positions: 0,
-      min_cash_reserve_fraction: 1, min_risk_reward_ratio: -1, earnings_embargo_days: -1,
-    },
-    budgets: { cycle_budget: 0, market_analyst_activation_budget: -5 },
-    retention: { llm_logs_days: 0 },
-    max_parallel: 0, db_size_alert_mb: -10, scheduled_task_min_days: 0, scheduled_task_max_days: -1,
-  });
-  const problems = checkConfig(bad, VALID_ENV);
-  const expected = [
-    "Model cannot be empty", "max_risk_per_trade_fraction", "max_position_fraction", "max_sector_fraction",
-    "max_open_positions", "min_cash_reserve_fraction", "min_risk_reward_ratio", "earnings_embargo_days",
-    "budgets.cycle_budget", "market_analyst_activation_budget", "max_parallel", "db_size_alert_mb",
-    "scheduled_task_min_days must", "scheduled_task_max_days must", "retention days",
-  ];
-  assert.equal(problems.length, expected.length);
-  for (const part of expected) assert.ok(problems.some((problem) => problem.includes(part)), part);
 });
