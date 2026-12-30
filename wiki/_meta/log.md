@@ -7,6 +7,14 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-30] SVILUPPO — Ordini e trade in TypeScript, tre difetti corretti (#177)
+
+- Un ordine dall'esito ignoto viene cercato presso il broker prima di sostituirlo: prima poteva essere duplicato.
+- L'eseguito e il suo trade si salvano insieme: prima un crash poteva lasciare un acquisto senza trade.
+- Si può rifiutare solo un ordine in attesa di approvazione, non uno già inviato.
+- **Aperto**: il Risk Gate blocca tutte le vendite del Portfolio Manager. Sbloccarle non basta: oggi una vendita parziale sposterebbe il target dell'intera posizione.
+- L'identità da comunicare alla SEC è un'impostazione vuota all'inizio; senza, bilanci e insider trade della SEC non arrivano.
+
 ## [2026-12-30] DECISIONE — Motore degli orari in una issue separata (#178)
 
 - Luca: i fusi orari vanno gestiti con un meccanismo unico, valido per mercati diversi, per la posizione dell'istanza e per gli orari delle notizie, e comodo per gli agenti.

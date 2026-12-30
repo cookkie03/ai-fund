@@ -12,6 +12,7 @@ tags:
 ## Sessione 2026-12-30 — Conversione a TypeScript in corso
 
 - **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è ancora in Python.
+- **Fatto nel ramo**: archivio, broker, limiti, ordini, strumenti degli agenti, fonti dati. **Aperto**: vendite del Portfolio Manager bloccate dal Risk Gate (vedi log).
 - **Orari** (#178): motore unico da fare dopo la conversione, che mantiene gli orari di oggi, difetti compresi. #84 resta per i calendari dei mercati.
 
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian
