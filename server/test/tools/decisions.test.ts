@@ -1,0 +1,102 @@
+/** Proposals, the Portfolio Manager's decisions and the future check they require. */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { listMessages, appendMessage, getOrCreateChat } from "../../src/storage/office/agents.ts";
+import { dueScheduledTasks, getScheduledTask, openCycle } from "../../src/storage/office/cycles.ts";
+import { getTickerState } from "../../src/storage/office/tickers.ts";
+import { currentDraft } from "../../src/tools/drafting.ts";
+import { call, setup } from "./fakes.ts";
+
+const PROPOSAL = { ticker: "AAPL", direction: "buy", conviction: 0.8, reason: "Trend" };
+
+test("a proposal places no order; the Portfolio Manager defers it once", async () => {
+  const { db, context } = setup();
+  const { id } = await call(context, "ticker:AAPL", "submit_proposal", PROPOSAL);
+  assert.equal(db.all("SELECT * FROM orders").length, 0);
+  const decision = { proposal_id: id, action: "defer", reason: "Wait", when: "2026-06-10T10:00:00Z" };
+  assert.deepEqual(await call(context, "portfolio_manager", "decide_proposal", decision), { id, status: "deferred" });
+
+  const [decided] = await call(context, "portfolio_manager", "read_proposals", { status: null });
+  assert.deepEqual([decided.status, decided.reason, decided.decision_reason], ["deferred", "Trend", "Wait"]);
+  const entry = (await currentDraft(context, "AAPL")).draft.entry;
+  assert.ok(entry > 0);
+  assert.equal(decided.proposed_entry, entry);
+  assert.equal(dueScheduledTasks(db, "2026-06-11T00:00:00Z").length, 1);
+  await assert.rejects(call(context, "portfolio_manager", "decide_proposal", decision), /not pending/);
+});
+
+test("a defer needs a future date with a time zone", async () => {
+  const { context } = setup();
+  const { id } = await call(context, "ticker:AAPL", "submit_proposal", PROPOSAL);
+  const defer = (when: string | null) =>
+    call(context, "portfolio_manager", "decide_proposal", { proposal_id: id, action: "defer", reason: "Wait", when });
+  await assert.rejects(defer(null), /requires a future check date/);
+  await assert.rejects(defer("2026-06-10T10:00:00"), /timezone/);
+  await assert.rejects(defer("2026-05-01T10:00:00Z"), /in the future/);
+  await assert.rejects(defer("next week"), /Invalid ISO/);
+});
+
+test("accept needs the proposal's own cycle, and a buy or sell", async () => {
+  const { db, context } = setup();
+  const cycleId = openCycle(db, { ticker: "AAPL" });
+  for (const agent of ["technical_analyst", "risk_analyst"]) {
+    const chatId = getOrCreateChat(db, "ticker:AAPL", "AAPL");
+    appendMessage(db, { chatId, author: agent, text: "My view", cycleId });
+  }
+  const { id } = await call(context, "ticker:AAPL", "submit_proposal", PROPOSAL, { cycleId });
+  const accept = { proposal_id: id, action: "accept", reason: "Good" };
+  await assert.rejects(call(context, "portfolio_manager", "decide_proposal", accept), /supervised cycle/);
+  await assert.rejects(
+    call(context, "portfolio_manager", "decide_proposal", accept, { cycleId: cycleId + 1 }), /supervised cycle/,
+  );
+  const done = await call(context, "portfolio_manager", "decide_proposal", accept, { cycleId });
+  assert.equal(done.status, "accepted");
+});
+
+test("in a cycle a trade proposal waits for the technical and risk analysts", async () => {
+  const { db, context } = setup();
+  const cycleId = openCycle(db, { ticker: "AAPL" });
+  const submit = (direction: string) =>
+    call(context, "ticker:AAPL", "submit_proposal", { ...PROPOSAL, direction }, { cycleId });
+  await assert.rejects(submit("buy"), /from risk_analyst, technical_analyst/);
+  await call(context, "ticker:AAPL", "send_message",
+    { to_agent: "risk_analyst", ticker_or_theme: "AAPL", text: "Bear case?" }, { cycleId });
+  await assert.rejects(submit("hold"), /Await specialist reply: risk_analyst/);
+  appendMessage(db, { chatId: getOrCreateChat(db, "risk_analyst", "AAPL"), author: "risk_analyst", text: "Ok", cycleId });
+  await submit("hold");
+  await assert.rejects(submit("hold"), /already has an open proposal/);
+});
+
+test("the Portfolio Manager can ask the ticker agent", async () => {
+  const { db, context } = setup();
+  const { id } = await call(context, "ticker:AAPL", "submit_proposal", PROPOSAL);
+  await call(context, "portfolio_manager", "decide_proposal", { proposal_id: id, action: "ask", reason: "Clarify margins" });
+  const messages = listMessages(db, getOrCreateChat(db, "ticker:AAPL", "AAPL"));
+  assert.ok(messages.some((m) => m.text === "Clarify margins" && m.author === "portfolio_manager"));
+});
+
+test("accept_order and defer require a scheduled check", async () => {
+  const { db, context } = setup();
+  const pm = (name: string, args: object) => call(context, "pm", name, args);
+  const order = { ticker: "AAPL", action: "buy", reason: "Valuation attractive" };
+  await assert.rejects(pm("accept_order", order), /requires a future scheduled task/);
+  await assert.rejects(pm("defer", { ticker: "AAPL", reason: "More data" }), /requires a future scheduled task/);
+
+  const check = await pm("schedule_next_check", { ticker: "aapl", when: "2026-06-06T10:00:00Z", note: "Earnings" });
+  assert.equal(getScheduledTask(db, check.task_id)!.chat, "AAPL");
+  assert.equal((await pm("accept_order", order)).status, "accepted");
+  const state = JSON.parse(getTickerState(db, "AAPL")!.state_json);
+  assert.deepEqual([state.decision.action, state.decision.reason], ["buy", "Valuation attractive"]);
+});
+
+test("a sell is accepted only on an open position, and an unreadable broker is not 'no position'", async () => {
+  const { broker, context } = setup();
+  const pm = (name: string, args: object) => call(context, "pm", name, args);
+  await pm("schedule_next_check", { ticker: "MSFT", when: "2026-06-04T10:00:00Z" });
+  const sell = { ticker: "MSFT", action: "sell", reason: "Take profits" };
+  await assert.rejects(pm("accept_order", sell), /no open position found/);
+  broker.getPositions = async () => {
+    throw new Error("broker unreachable");
+  };
+  await assert.rejects(pm("accept_order", sell), /broker unreachable/);
+});
