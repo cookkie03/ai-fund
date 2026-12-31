@@ -23,6 +23,9 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-31 | **Catalogo TradingAgents e OpenBot tutto deciso** | Luca accetta i consigli non commentati. Ogni specialista conferma almeno le proprie informazioni a ogni ciclo (#189); le domande degli agenti vanno in una coda persistente gestita dal Bridge (#190) |
+| 2026-12-31 | **Accesso con il piano ChatGPT da subito** | Eccezione a «solo chiavi API». Pi lo supporta; da verificare con quale identità si registra AI Fund → #191 |
+| 2026-12-31 | **Redesign: prima i disegni, poi il codice** | In una nuova chat; il codice dopo la PR #181 → [[artifacts/handoff-redesign]] · #75 |
 | 2026-12-31 | **Voci di OpenBot decise (O1–O60)** | Luca accetta i consigli del catalogo con due correzioni: le skill conservano testo e script; creare agenti parlando e conversazioni laterali non servono, nemmeno dopo → [[artifacts/catalogo-tradingagents-openbot]] |
 | 2026-12-31 | **Contesto nuovo a ogni ciclo; il dossier è la memoria e contiene l'Investment State** | Conferma di Luca. Un documento solo per ticker: «Oggi» (Investment State) e «Memoria». Confermati anche i thread di ogni agente; per PM e Risk uno di portafoglio più quelli per ticker o proposta → #189 |
 | 2026-12-31 | **Gli agenti chiedono un dato, non una fonte; una pagina mostra i dati e assegna le fonti** | Decisione di Luca. La pagina dei broker mostra cosa offre ciascuno → #185 |

@@ -47,8 +47,8 @@ AI Fund non ha ancora una licenza.
 | T1 | Agente = file Markdown | Nome, descrizione, strumenti, skill, passi massimi, modello «quick» o «deep»; il testo è il prompt | Prompt in Markdown, il resto nel codice | ✅ | prendi |
 | T2 | Agenti creati dall'utente | Una cartella dell'utente, letta all'avvio | manca | ✅ | adatta: si creano dal cockpit e stanno nel DB |
 | T3 | Quattro specialisti: equity, macro, quant, risk | Lavorano in parallelo, ognuno nel proprio contesto | sei ruoli fissi | ✅ Quant al posto di Technical | adatta: il Quant eredita stop e target (`k_stop`, `k_tp`) |
-| T4 | Specialista chiamato solo se serve | L'agente principale decide chi coinvolgere | parziale (agente del ticker, sub-agent) | ⬜ | prendi |
-| T5 | Modello veloce e modello profondo | Il lavoro semplice va al modello economico | modello per agente | ⬜ | prendi |
+| T4 | Specialista chiamato solo se serve | L'agente principale decide chi coinvolgere | parziale (agente del ticker, sub-agent) | ✅ | adatta: ogni specialista a ogni ciclo conferma almeno le informazioni che lo riguardano; analisi completa solo se qualcosa è cambiato (#189) |
+| T5 | Modello veloce e modello profondo | Il lavoro semplice va al modello economico | modello per agente | ✅ | prendi |
 
 ## 1.2 Metodi di ricerca (16 skill, tutte ✅)
 
@@ -96,14 +96,14 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 | T29 | Testo dei documenti SEC | Elenco, documento intero, singole sezioni (rischi, commento della direzione) | solo numeri e insider | ✅ | prendi. SEC EDGAR è pubblica e gratuita |
 | T30 | Ogni valore di bilancio legato al suo documento | Si risale al 10-K o 10-Q di origine | parziale | ✅ (con T40) | prendi |
 | T31 | Rotazione dei settori e classifiche | Settori, titoli in rialzo, in ribasso, più scambiati | solo rendimento dei settori | ✅ | prendi |
-| T32 | Quadro dei tassi | Curva dei rendimenti, inflazione attesa, spread di credito, banche centrali | parziale (FRED) | ⬜ | prendi |
-| T33 | Materie prime, valute, cripto, fra mercati | Panoramiche pronte | parziale | ⬜ | dopo |
+| T32 | Quadro dei tassi | Curva dei rendimenti, inflazione attesa, spread di credito, banche centrali | parziale (FRED) | ✅ | prendi |
+| T33 | Materie prime, valute, cripto, fra mercati | Panoramiche pronte | parziale | ✅ dopo | dopo |
 | T34 | Mercati predittivi (Polymarket) | API pubblica senza chiave, senza storico | manca | ✅ | prendi |
 | T35 | Tauric API | Copre quasi tutto con una chiave sola | manca | ✅ | adatta: una fonte fra le altre, mai obbligatoria |
-| T36 | Stime degli analisti e aziende comparabili | Servono alle skill di valutazione | consenso sì, comparabili no | ⬜ | prendi: senza, T11 non funziona |
-| T37 | Investitori istituzionali | Oltre agli insider | solo insider | ⬜ | dopo |
-| T38 | Ricerca titoli per criteri (screener) | Filtri su valori e settori | manca | ⬜ | prendi: aiuta la watchlist |
-| T39 | StockTwits e Reddit *(v0.7.1)* | Umore degli investitori; filtro sulla pertinenza dei post | manca | ⬜ | adatta: solo per Sentiment, come segnale debole. Il filtro può usare Rizzo Flow in locale |
+| T36 | Stime degli analisti e aziende comparabili | Servono alle skill di valutazione | consenso sì, comparabili no | ✅ | prendi: senza, T11 non funziona |
+| T37 | Investitori istituzionali | Oltre agli insider | solo insider | ✅ dopo | dopo |
+| T38 | Ricerca titoli per criteri (screener) | Filtri su valori e settori | manca | ✅ | prendi: aiuta la watchlist |
+| T39 | StockTwits e Reddit *(v0.7.1)* | Umore degli investitori; filtro sulla pertinenza dei post | manca | ✅ | adatta: solo per Sentiment, come segnale debole. Il filtro può usare Rizzo Flow in locale |
 
 ## 1.5 Affidabilità
 
@@ -111,11 +111,11 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 |---|---|---|---|---|---|
 | T40 | Registro delle prove | Ogni risultato di uno strumento prende un numero; il testo lo cita con fonte e data | manca | ✅ | prendi per primo: serve a quasi tutto il resto |
 | T41 | Dato mancante dichiarato | Mai riempito a memoria | c'è | — | tenere |
-| T42 | I dati non sono istruzioni | Il testo di notizie e siti non può dare ordini all'agente | nessuna regola trovata nei prompt | ⬜ | prendi: indispensabile con MCP e testi esterni |
+| T42 | I dati non sono istruzioni | Il testo di notizie e siti non può dare ordini all'agente | nessuna regola trovata nei prompt | ✅ | prendi: indispensabile con MCP e testi esterni |
 | T43 | Limiti con risposta finale | A fine passi, tempo o token l'agente chiude con ciò che sa | parziale (tetti, senza chiusura) | ✅ | prendi |
 | T44 | Piano prima della ricerca | Scrive i passi e li segue | manca | ✅ senza approvazione | prendi: piano visibile, mai bloccante |
-| T45 | Stessa richiesta fatta una volta sola | Nello stesso turno riusa il risultato | cache dei dati | ⬜ | prendi |
-| T46 | Domanda all'utente | L'agente può chiedere un chiarimento | manca | ⬜ | adatta: solo in chat, mai nei cicli automatici |
+| T45 | Stessa richiesta fatta una volta sola | Nello stesso turno riusa il risultato | cache dei dati | ✅ | prendi |
+| T46 | Domanda all'utente | L'agente può chiedere un chiarimento | manca | ✅ | adatta: mai in attesa nei cicli; le domande vanno al Bridge in una coda persistente (#190) |
 
 ## 1.6 Decisione e apprendimento
 
@@ -124,20 +124,20 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 | T47 | Decisione registrata | Cinque livelli, orizzonte, motivazione | cinque livelli decisi il 2026-12-21 | — | aggiungere l'orizzonte |
 | T48 | Verifica contro l'indice | Dopo 5 sedute confronta con SPY e scrive una lezione | valutazione dei trade chiusi | ✅ con tempi a scelta | adatta: l'utente sceglie una o più scadenze e l'indice |
 | T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | il Risk Analyst sostiene la tesi contraria, ma guarda il portafoglio | ✅ in ogni ciclo, ruoli dedicati | prendi: issue #183 |
-| T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ⬜ | no: triplica i costi e il Risk Gate decide comunque |
-| T51 | Prova sul passato *(v0.7.1)* | Valuta le decisioni su titoli e date passate | manca | ⬜ | dopo: il modello può già conoscere quel passato, quindi il risultato inganna |
+| T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ❌ no | no: triplica i costi e il Risk Gate decide comunque |
+| T51 | Prova sul passato *(v0.7.1)* | Valuta le decisioni su titoli e date passate | manca | ✅ dopo | dopo: il modello può già conoscere quel passato, quindi il risultato inganna |
 
 ## 1.7 Prodotto
 
 | N. | Cosa | Scelta | Consiglio |
 |---|---|---|---|
 | T52 | `install.sh` con controllo SHA256 e prova di avvio | ✅ una riga | prendi, unito a O50 |
-| T53 | Aggiornamento atomico | ⬜ | prendi |
-| T54 | Report in PDF e Markdown | ⬜ | prendi: la scheda del ticker e il report del ciclo |
-| T55 | Accesso con l'abbonamento ChatGPT | ⬜ | dopo: utile per i costi, dipende da Pi |
-| T56 | Novità della versione mostrate dopo l'aggiornamento | ⬜ | prendi |
-| T57 | Comando senza interfaccia, con uscita JSON | ⬜ | dopo |
-| T58 | Interfaccia da terminale | ⬜ | no: c'è il cockpit |
+| T53 | Aggiornamento atomico | ✅ | prendi |
+| T54 | Report in PDF e Markdown | ✅ | prendi: la scheda del ticker e il report del ciclo |
+| T55 | Accesso con l'abbonamento ChatGPT | ✅ | prendi da subito: Pi lo supporta già (#191) |
+| T56 | Novità della versione mostrate dopo l'aggiornamento | ✅ | prendi |
+| T57 | Comando senza interfaccia, con uscita JSON | ✅ dopo | dopo |
+| T58 | Interfaccia da terminale | ❌ no | no: c'è il cockpit |
 
 ---
 
@@ -155,7 +155,7 @@ I «connettori» di OpenBot servono solo come esempio di esperienza d'uso. AI Fu
 | Broker | Alpaca oggi; altri in seguito, sostituibili | Ogni conto sceglie una connessione |
 | Skill | Da GitHub, scritte dall'utente, create dal sistema | Assegnate agli agenti |
 
-**Accesso**: principalmente chiavi API, nessun login. I server MCP restano nella issue #30 e non hanno una pagina in questa fase.
+**Accesso**: principalmente chiavi API, nessun login. Unica eccezione: il piano ChatGPT (#191). I server MCP restano nella issue #30 e non hanno una pagina in questa fase.
 
 **Struttura comune delle pagine**, dai comportamenti visti in OpenBot:
 
