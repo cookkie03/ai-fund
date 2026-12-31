@@ -32,7 +32,7 @@ Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). 
 
 Un livello alla volta, ciascuno confermato da Luca: utilizzi → oggetti → funzioni assegnate agli utilizzi → pagine e menu → percorsi → aspetto. Il menu e le pagine della prima bozza restano un'ipotesi fino al quarto livello.
 
-### Livello 1 — Utilizzi (seconda versione, da confermare)
+### Livello 1 — Utilizzi (confermato da Luca, 2026-12-31)
 
 Riscritti sui racconti di Luca del 2026-12-31. Sono situazioni che immagina, non ancora abitudini osservate.
 
@@ -45,13 +45,38 @@ Riscritti sui racconti di Luca del 2026-12-31. Sono situazioni che immagina, non
 | Migliorare l'ufficio | Come può lavorare meglio? | skill nuove o unite a una simile tramite il Bridge, provider nuovi, vedere come il sistema impara |
 | Intervenire | Devo fermare qualcosa? | non citato da Luca; resta per sicurezza (Halt, limiti superati) |
 
-Conseguenze proposte:
+Conseguenze:
 
 - Al centro va una sola risposta, «tutto bene?», con due metà: ufficio e denaro.
 - Il prodotto si percorre seguendo i collegamenti fra le cose, non saltando da una pagina all'altra.
 - L'Assistant è raggiungibile ovunque e sa cosa si sta guardando.
 
 Da valutare al livello 3, perché toccano decisioni prese o funzioni mancanti: unire due skill tramite il Bridge (idea nuova, vicina a #80, #81 e #184); vedere come il sistema impara (#184 è dopo l'MVP, che registra solo segnali e risultati); quanto prelevare (nel codice non risultano versamenti e prelievi).
+
+### Livello 2 — Oggetti e collegamenti (da confermare)
+
+Mappa cliccabile, pagina privata: <https://claude.ai/artifact/GjkM662Lh3TBa3ubbwsCrq>.
+
+Richiesta di Luca: il prodotto deve mostrare ordine e coerenza, anche nell'ordine delle funzioni; vanno seguiti anche gli aggiornamenti dei system prompt, non solo le skill.
+
+- **Cinque famiglie, sempre in quest'ordine**: Denaro (Portfolio, Position, Order, Limit), Mercato (Ticker, News, Event, Data), Ragionamento (Dossier, Analysis, Decision, Lesson), Ufficio (Agent, Thread, Task, Alert, Question), Strumenti (Skill, Instructions, Model, Source, Broker, Change).
+- **Una sola struttura per ogni oggetto**, sei domande nello stesso punto: cos'è, come sta, perché, a cosa è collegato, cosa è successo, cosa posso fare. Cambia il disegno, non la struttura.
+- **Change** è un oggetto: una modifica a istruzioni, skill, modelli, fonti, avvisi o limiti, con autore, motivo ed effetto.
+
+Collegamenti letti nello schema del ramo TypeScript (PR #181), non provati con dati reali:
+
+| Filo | Nei dati |
+|---|---|
+| Notizia → analisi → decisione → ordine → posizione → lezione | c'è tutto (`news_usage`, `proposals.cycle_id`, `orders.proposal_id`, `trades.entry_order_id`, `trade_reviews`) |
+| Analisi → versione del dossier | solo per titolo e orario |
+| Avviso → attività → analisi | solo per titolo e orario |
+| Costo → analisi | manca: `llm_calls` non ha il ciclo (#185) |
+| Versione delle istruzioni → analisi → decisioni | manca: le versioni esistono (`prompt_versions`), ma l'analisi non registra quale ha usato |
+| Skill → agente → modifica | manca (#80, #81) |
+
+Dietro «tutto bene?»: per l'ufficio, collaborazione, avvisi, freschezza dei dati, spesa, modifiche e loro effetto, tenuta del sistema; per il denaro, rendimento, protezione con stop attivi, limiti, allineamento con il broker, qualità delle decisioni, denaro prelevabile. L'effetto di una modifica va mostrato con prudenza: pochi trade non provano nulla.
+
+Da sistemare con #189: `GLOSSARY.md` dice di evitare la parola «thread», che ora è quella scelta.
 
 ## Proposto, da confermare
 
@@ -92,7 +117,7 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 
 ## Domande aperte per Luca
 
-1. La seconda versione degli utilizzi lo rappresenta?
+1. Oggetti, famiglie e loro ordine lo convincono? Manca un filo?
 2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.
