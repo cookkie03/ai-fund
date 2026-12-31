@@ -199,12 +199,12 @@ Nessun componente può scavalcare bozza, Risk Gate e Order Flow.
 | O10 | Skill per agente | Installa, disattiva, rimuovi per ogni agente | manca (#81) | ✅ | prendi |
 | O11 | Importazione da GitHub | Si incolla un link, si vede l'anteprima, si installa la versione di un commit preciso | manca | ✅ | prendi |
 | O12 | Cartella di `npx skills` | Legge le skill installate con quel comando | manca | ✅ | adatta: importazione dal cockpit, stesso formato |
-| O13 | File di blocco con impronte | Si accorge se una skill installata è stata modificata | manca | ⬜ | prendi: serve agli aggiornamenti |
+| O13 | File di blocco con impronte | Si accorge se una skill installata è stata modificata | manca | ✅ | prendi: «Update» da GitHub sostituisce i file, quindi prima avvisa se ci sono modifiche fatte da utente o sistema |
 | O14 | Aggiornamento da GitHub | Per le skill da GitHub non ho trovato un controllo automatico. `npx skills` ha `check` (novità e modifiche locali) e `update` (nuovo commit nel file di blocco) | manca | ✅ solo a mano | pulsante «Update» per skill e per tutte. Mai da solo. Se la skill è stata modificata, avvisa prima di sostituirla |
-| O15 | Versioni conservate | Ogni revisione resta, si può tornare indietro | manca | ⬜ | prendi |
-| O16 | «Aggiungi anche ai nuovi agenti» | Elenco di skill iniziali | manca | ⬜ | prendi |
-| O17 | Segnalazione dei problemi | Skill non valida, troppo grande, in conflitto | manca | ⬜ | prendi |
-| O18 | Script nelle skill | Possono contenere programmi eseguibili | manca | ⬜ | no: solo testo, finché non c'è un ambiente isolato |
+| O15 | Versioni conservate | Ogni revisione resta, si può tornare indietro | manca | ✅ | prendi |
+| O16 | «Aggiungi anche ai nuovi agenti» | Elenco di skill iniziali | manca | ✅ | prendi |
+| O17 | Segnalazione dei problemi | Skill non valida, troppo grande, in conflitto | manca | ✅ | prendi |
+| O18 | Script nelle skill | Cartella con `SKILL.md`, sottocartelle, testi e script | manca | ✅ si tengono testo e script | la cartella si installa intera. L'esecuzione degli script richiede un ambiente isolato: oggi gli agenti non hanno un terminale |
 
 ## 2.3 Miglioramento automatico e memoria (✅ interesse di Luca)
 
@@ -234,54 +234,54 @@ Differenza da tenere presente: in OpenBot il segnale è la correzione dell'utent
 | N. | Cosa | Come funziona da loro | AI Fund | Scelta | Consiglio |
 |---|---|---|---|---|---|
 | O25 | Routine | Orario, modello dedicato, scadenza | cicli e task | ✅ in parte (T48) | prendi: l'utente crea ricorrenze sue |
-| O26 | Controllo prima di svegliare l'agente | Uno script decide se c'è qualcosa di nuovo; se no, costo zero | avvisi sui prezzi | ⬜ | prendi: controlli nostri, non script liberi |
-| O27 | Routine silenziosa | Se non c'è nulla da dire non scrive | manca | ⬜ | prendi |
-| O28 | Serie di errori | Dopo 3 errori rallenta, poi si ferma, con tempi diversi per causa | ritentativi | ⬜ | prendi |
-| O29 | Avvio da eventi esterni | Webhook firmati con filtri | avvisi interni | ⬜ | dopo |
-| O30 | Flussi disegnati | Grafico di passi con agenti, condizioni, approvazioni, versioni | processo nel codice | ⬜ | adatta: una **vista** del processo (#69), non un editor |
-| O31 | Proposte spontanee | Scadenze, risposte, idee, con orari scelti | briefing | ⬜ | dopo |
+| O26 | Controllo prima di svegliare l'agente | Uno script decide se c'è qualcosa di nuovo; se no, costo zero | avvisi sui prezzi | ✅ | prendi: controlli nostri, non script liberi |
+| O27 | Routine silenziosa | Se non c'è nulla da dire non scrive | manca | ✅ | prendi |
+| O28 | Serie di errori | Dopo 3 errori rallenta, poi si ferma, con tempi diversi per causa | ritentativi | ✅ | prendi |
+| O29 | Avvio da eventi esterni | Webhook firmati con filtri | avvisi interni | ✅ dopo | dopo |
+| O30 | Flussi disegnati | Grafico di passi con agenti, condizioni, approvazioni, versioni | processo nel codice | ✅ | adatta: una **vista** del processo (#69), non un editor |
+| O31 | Proposte spontanee | Scadenze, risposte, idee, con orari scelti | briefing | ✅ dopo | dopo |
 
 ## 2.5 Agenti e collaborazione
 
 | N. | Cosa | AI Fund | Scelta | Consiglio |
 |---|---|---|---|---|
 | O32 | Agente con identità, istruzioni, memoria e modello propri, modificabili | parziale | ✅ (T2) | prendi |
-| O33 | Creare o modificare un agente parlando | manca | ⬜ | dopo, con conferma |
-| O34 | Modelli di agente, duplica, importa | manca | ⬜ | prendi «duplica», il resto dopo |
+| O33 | Creare o modificare un agente parlando | manca | ❌ no | non necessario (Luca) |
+| O34 | Modelli di agente, duplica, importa | manca | ✅ | prendi «duplica», il resto dopo |
 | O35 | Messaggi fra agenti e deleghe | c'è | — | tenere |
-| O36 | Regole di comunicazione: niente conferme inutili, solo risultati e blocchi | da verificare nei prompt | ⬜ | prendi: riduce i token |
-| O37 | Canale: discussione con un responsabile e un compito | agente del ticker | ⬜ | adatta: una stanza per ticker (#35) |
-| O38 | Conversazioni laterali | manca | ⬜ | dopo |
-| O39 | Domanda veloce mentre l'agente lavora | manca | ⬜ | prendi: «a che punto sei?» senza interrompere |
-| O40 | Permessi: accesso pieno, solo area di lavoro, chiedi prima | approvazione degli ordini | ⬜ | adatta: per connettore, lettura o scrittura |
+| O36 | Regole di comunicazione: niente conferme inutili, solo risultati e blocchi | da verificare nei prompt | ✅ | prendi: riduce i token |
+| O37 | Canale: discussione con un responsabile e un compito | agente del ticker | ❌ no | no: bastano thread e dossier |
+| O38 | Conversazioni laterali | manca | ❌ no | non necessario (Luca) |
+| O39 | Domanda veloce mentre l'agente lavora | manca | ✅ | prendi: «a che punto sei?» senza interrompere |
+| O40 | Permessi: accesso pieno, solo area di lavoro, chiedi prima | approvazione degli ordini | ✅ | adatta: per connettore, lettura o scrittura |
 
 ## 2.6 Modelli e costi
 
 | N. | Cosa | AI Fund | Scelta | Consiglio |
 |---|---|---|---|---|
-| O41 | Modelli di riserva in ordine, con ritorno automatico a quello scelto | manca (#103) | ⬜ | prendi |
-| O42 | Cambio prima di finire la quota | manca | ⬜ | dopo |
-| O43 | Consumi per agente, comprese le chiamate di servizio | tetto in dollari del Bridge | ⬜ | prendi: costo per ciclo, per agente, per decisione |
-| O44 | Quanto è pieno il contesto | compattazione | ⬜ | prendi |
-| O45 | Harness esterni (Claude Code, Codex) | c'erano in Python, assenti nel ramo TS | ⬜ | dopo (#68) |
+| O41 | Modelli di riserva in ordine, con ritorno automatico a quello scelto | manca (#103) | ✅ | prendi |
+| O42 | Cambio prima di finire la quota | manca | ✅ dopo | dopo |
+| O43 | Consumi per agente, comprese le chiamate di servizio | tetto in dollari del Bridge | ✅ | prendi: costo per ciclo, per agente, per decisione |
+| O44 | Quanto è pieno il contesto | compattazione | ✅ | prendi |
+| O45 | Harness esterni (Claude Code, Codex) | c'erano in Python, assenti nel ramo TS | ✅ dopo | dopo (#68) |
 
 ## 2.7 Cockpit
 
 | N. | Cosa | AI Fund | Scelta | Consiglio |
 |---|---|---|---|---|
-| O46 | Pagine scritte dagli agenti, aggiornate da una routine | manca | ⬜ | prendi: report di mercato e schede |
-| O47 | Dashboard a schede spostabili | pagine fisse | ⬜ | dopo |
-| O48 | Pannello laterale a schede | parziale | ⬜ | prendi, nel redesign |
-| O49 | Registro delle modifiche: chi ha cambiato cosa e quando | eventi e storico dei limiti | ⬜ | prendi: anche per skill, connettori e prompt |
+| O46 | Pagine scritte dagli agenti, aggiornate da una routine | manca | ✅ | prendi: report di mercato e schede |
+| O47 | Dashboard a schede spostabili | pagine fisse | ✅ dopo | dopo |
+| O48 | Pannello laterale a schede | parziale | ✅ | prendi, nel redesign |
+| O49 | Registro delle modifiche: chi ha cambiato cosa e quando | eventi e storico dei limiti | ✅ | prendi: anche per skill, connettori e prompt |
 
 ## 2.8 Installazione e aggiornamenti
 
 | N. | Cosa | Come funziona da loro | AI Fund | Scelta | Consiglio |
 |---|---|---|---|---|---|
 | O50 | Una riga `curl … \| bash` | Scarica la versione, la verifica, installa il servizio | Docker Compose | ✅ | adatta: lo script prepara Docker Compose e avvia, sempre sulla porta **4318** |
-| O51 | Comandi `status`, `logs`, `restart`, `update` | Un solo programma | manca | ⬜ | prendi |
-| O52 | Aggiornamento preparato e applicato a riposo | Scarica, controlla, aspetta che nessuno lavori | manca | ⬜ | adatta: mai a mercato aperto o con ordini in corso, con copia del DB prima |
-| O53 | Copia, verifica e ripristino | Comandi pronti | copie automatiche | ⬜ | prendi il ripristino guidato |
+| O51 | Comandi `status`, `logs`, `restart`, `update` | Un solo programma | manca | ✅ | prendi |
+| O52 | Aggiornamento preparato e applicato a riposo | Scarica, controlla, aspetta che nessuno lavori | manca | ✅ | adatta: mai a mercato aperto o con ordini in corso, con copia del DB prima |
+| O53 | Copia, verifica e ripristino | Comandi pronti | copie automatiche | ✅ | prendi il ripristino guidato |
 
 La porta 4318 è quella che risponde oggi dietro il servizio Tailscale `fund`. Il valore predefinito del repository è 3000. La richiesta di `install.sh` supera la decisione «solo Docker Compose, nessun installer» del 2026-12-22.
 
