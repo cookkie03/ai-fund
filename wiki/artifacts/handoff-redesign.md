@@ -39,6 +39,21 @@ Riprendere l'esperienza di OpenBot: ogni cosa ha un posto e un disegno che ne ri
 | Domande degli agenti | coda persistente, risposta quando si vuole | #190 |
 | Costi | per ciclo, agente e decisione | #185 |
 | Registro delle modifiche | chi ha cambiato cosa e quando | catalogo, O49 |
+| Quantità dell'operazione | quantità ottimale di partenza, quantità finale, motivo della differenza, esito del Risk Gate | #183 |
+| Conferme degli specialisti | per ogni ciclo: confermato, aggiornato, non verificabile | #189 |
+| Vista del processo | il ciclo come grafico, solo da guardare | #69, O30 |
+| Lavoro in corso | «a che punto sei?» senza interrompere; contesto occupato | O39, O44 |
+| Ricorrenze | controlli creati dall'utente; pausa dopo errori ripetuti | O25–O28 |
+| Agenti | identità, istruzioni, modello e riserve, skill, permessi, duplica | O32, O34, O40, O41 |
+| Report | report di mercato scritti dagli agenti; esportazione in PDF e Markdown | O46, T54 |
+| Ricerca titoli | filtri per criteri, da cui aggiungere alla watchlist | T38 |
+| Fonti di ogni numero | da dove viene un dato e di quando è | T40 |
+| Aggiornamenti e copie | novità della versione, aggiornamento, ripristino guidato | O51–O53, T56 |
+| Pannello laterale a schede | dettagli accanto alla pagina senza perderla | O48 |
+
+## Dopo l'MVP: lasciare spazio, non disegnare ora
+
+Più utenti e più broker in un portafoglio (#186), commissioni (#187), altri strumenti (#62), più mercati e fusi orari (#84), settori (#188), skill che migliorano da sole (#184), altri runtime (#68).
 
 ## Primi passi
 
