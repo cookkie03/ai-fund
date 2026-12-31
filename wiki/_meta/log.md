@@ -9,7 +9,7 @@ tags:
 
 ## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
 
-- Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84.
+- Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84. Poi precisati thread per ticker, pagina dei dati e miglioramento delle skill dopo l'MVP.
 
 ## [2026-12-31] DECISIONE — Pagine dei componenti e aggiornamento delle skill
 

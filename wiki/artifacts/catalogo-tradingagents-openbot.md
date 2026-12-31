@@ -184,7 +184,9 @@ I «connettori» di OpenBot servono solo come esempio di esperienza d'uso. AI Fu
 | Skill | gli agenti | molte a molti |
 | Connessione broker | un conto | una a una nell'MVP |
 
-Gli agenti chiedono un dato, non una fonte: l'ordine delle fonti si decide una volta per tipo di dato.
+Deciso da Luca: gli agenti chiedono un dato («i bilanci»), non una fonte («SEC»).
+
+**Pagina dei dati (Luca, 2026-12-31)**: mostra tutti i dati raccolti, con un aspetto che fa capire il tipo di dato, e lì si assegnano le fonti. Proposta: due viste, «Dati» (anteprima, freschezza, copertura, ordine delle fonti) e «Fonti» (chiave, prova, stato). La **pagina dei broker** mostra cosa offre ciascun broker. Oggi 8 tipi di dato su 12 hanno una sola fonte: la scelta esiste per bilanci, notizie, calendario economico e serie macro.
 
 **Conto e broker (Luca, 2026-12-31).** Nell'MVP le credenziali di un broker definiscono il conto: tanti conti quanti broker. Dopo l'MVP: più utenti, ciascuno con più broker in un solo portafoglio (issue #186). Sostituisce l'idea di un conto che cambia broker.
 
@@ -373,7 +375,16 @@ Tutto parte dopo la PR #181.
 
 **Deciso da Luca**: ruoli bull e bear dedicati, in ogni ciclo, prima della tesi, anche quando l'esito è non fare nulla. Il bear non è il Risk Analyst: quello guarda il portafoglio, il bear guarda il ticker. I turni non compaiono mai nell'Investment State.
 
-**Proposta di inserimento (da confermare)**: due ruoli, non due agenti in più per ticker. Vengono chiamati sul ticker del ciclo e non hanno memoria propria. L'agente del ticker resta l'unico permanente: giudica e scrive la tesi.
+**Un agente, tanti thread (idea di Luca).** L'agente è chi lavora: ruolo, prompt, modello, skill. Il thread è una sua conversazione su un ticker. Bull, bear, agente del ticker e analisti sono uno ciascuno, con un thread per ticker.
+
+| Agente | Thread AAPL | Thread MSFT |
+|---|---|---|
+| Fundamental | bilanci di Apple | bilanci di Microsoft |
+| Bull | perché comprare Apple | perché comprare Microsoft |
+| Bear | perché evitare Apple | perché evitare Microsoft |
+| Ticker | giudizio e tesi su Apple | giudizio e tesi su Microsoft |
+
+Analisti e PM funzionano già così. Solo l'agente del ticker oggi è uno per simbolo (`ticker:AAPL`) e va unificato; il suo budget giornaliero va contato per thread. Bull e bear partono ogni volta dal dossier e dai dati del ciclo, non dai loro vecchi argomenti.
 
 ```mermaid
 flowchart LR
@@ -391,7 +402,12 @@ Nell'Investment State restano tesi, ragioni più forti a favore e contro, condiz
 
 **Deciso da Luca**: sì, da un agente, usando le chat e una ricompensa, per esempio l'esito dei trade.
 
-**Proposta (da confermare)**: un agente separato dal Bridge (nome provvisorio: Coach). Il Bridge parla con l'utente e può avviare azioni; il Coach lavora in sottofondo, senza strumenti di trading. La ricompensa la calcola il codice: risultato in unità di rischio e rispetto all'indice, qualità della decisione giudicata prima di conoscere l'esito, acquisti rifiutati, regole rispettate. Servono più casi simili; la modifica vale dal ciclo successivo e si può annullare.
+**Dopo l'MVP. Proposta (da confermare)**: un meccanismo in sottofondo, non un agente, come in OpenBot e Hermes Agent. Il codice decide quando avviarlo e cosa legge, un modello piccolo scrive la lezione, il codice controlla e salva.
+
+- **Segnali senza dialogo con l'utente**: proposte rifiutate dal PM, ordini fermati dal Risk Gate, strumenti usati male, revisioni dei trade, correzioni date al Bridge, ordini rifiutati dall'utente.
+- **Ricompensa calcolata dal codice**: risultato in unità di rischio e rispetto all'indice, qualità della decisione giudicata prima dell'esito, acquisti rifiutati, regole rispettate.
+- **Da Hermes**: leggere la skill prima di cambiarla, correzioni piccole, registro con annullamento, skill inutilizzate archiviate e mai cancellate.
+- **Nell'MVP** si registrano solo segnali e risultati.
 
 ## 3. Gruppi per settore (issue #188)
 
@@ -405,6 +421,7 @@ Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per d
 | Commissioni e costi dentro prezzi, decisioni e metriche | #187 |
 | Strumenti diversi dalle azioni USA; il programma scopre cosa offre ogni broker, dati compresi | #62 |
 | Più mercati e fusi orari | #84, #178 |
+| Skill e memorie che migliorano da sole | #184 |
 | Organizzazione per settore (da decidere) | #188 |
 
 Queste issue raccolgono il tema: le idee nuove le aggiornano, senza aprirne altre.

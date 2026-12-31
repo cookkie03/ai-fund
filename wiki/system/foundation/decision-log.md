@@ -23,9 +23,11 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-31 | **Gli agenti chiedono un dato, non una fonte; una pagina mostra i dati e assegna le fonti** | Decisione di Luca. La pagina dei broker mostra cosa offre ciascuno → #185 |
+| 2026-12-31 | **Un agente per ruolo, un thread per ticker** | Idea di Luca, da confermare per l'agente del ticker, oggi uno per simbolo (ADR 0004) → #183 |
 | 2026-12-31 | **Bull e bear dedicati, in ogni ciclo, prima della tesi** | Decisione di Luca. Il bear analizza il ticker, il Risk Analyst il portafoglio. I turni non compaiono nell'Investment State. Supera le scelte del 2026-05-26 e del 2026-05-29 (Risk Analyst come unico bear) → #183 |
 | 2026-12-31 | **Nell'MVP le credenziali di un broker definiscono il conto** | Tanti conti quanti broker. Più utenti e più broker in un portafoglio dopo l'MVP → #186 |
-| 2026-12-31 | **Skill e memorie migliorate da un agente, con chat e ricompensa** | La ricompensa può essere l'esito dei trade. Proposto un agente separato dal Bridge, da confermare → #184 |
+| 2026-12-31 | **Skill e memorie che migliorano da sole, con chat e ricompensa** | La ricompensa può essere l'esito dei trade. Dopo l'MVP. Proposto un meccanismo in sottofondo invece di un agente, da confermare → #184 |
 | 2026-12-31 | **Dopo l'MVP: commissioni, più mercati e fusi, strumenti oltre le azioni USA** | Indicazione di Luca → #187, #84, #62. L'organizzazione per settore è da decidere → #188 |
 | 2026-12-31 | **Una pagina per ogni tipo di componente: fonti dati, provider LLM, runtime, broker, skill** | Indicazione di Luca, sul modello della pagina delle skill di OpenBot. Sono l'unico punto di configurazione e valgono per tutto il sistema; oggi chiavi e provider stanno dentro ogni conto. Runtime e broker sono sostituibili. Chiavi API, nessun login. Corregge la voce del 2026-12-30: i server MCP restano in #30, senza pagina per ora → [[artifacts/catalogo-tradingagents-openbot]] §2.1 |
 | 2026-12-31 | **Le skill si aggiornano solo con un pulsante «Update»** | Come `npx skills update`. Nessun aggiornamento automatico. Il sistema può invece creare e modificare skill proprie: orientamento di Luca, dettagli da chiudere |

@@ -21,7 +21,7 @@ confidence: low
 
 # Learning & Feedback Loop — valutazione e auto-miglioramento del sistema
 
-> Issue di riferimento: #184. Dal 2026-12-31 Luca vuole un agente che migliora skill e memorie usando le chat e una ricompensa, per esempio l'esito dei trade.
+> Issue di riferimento: #184. Dal 2026-12-31 Luca vuole che skill e memorie migliorino da sole (dopo l'MVP), usando le chat e una ricompensa, per esempio l'esito dei trade.
 
 > Il substrato di logging può essere specificato fin dall'MVP; reportistica diagnostica, ponderazione adattiva e auto-miglioramento restano **Post-MVP**. I riferimenti a implementazioni precedenti sono reference design.
 
