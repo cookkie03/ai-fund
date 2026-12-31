@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-31 | **Contesto nuovo a ogni ciclo; il dossier è la memoria e contiene l'Investment State** | Conferma di Luca. Un documento solo per ticker: «Oggi» (Investment State) e «Memoria». Confermati anche i thread di ogni agente; per PM e Risk uno di portafoglio più quelli per ticker o proposta → #189 |
 | 2026-12-31 | **Gli agenti chiedono un dato, non una fonte; una pagina mostra i dati e assegna le fonti** | Decisione di Luca. La pagina dei broker mostra cosa offre ciascuno → #185 |
 | 2026-12-31 | **Un agente per ruolo, con i thread mostrati come in OpenBot** | Decisione di Luca: anche l'agente del ticker diventa uno solo, con un thread per ticker (supera in parte l'ADR 0004). I thread si progettano agente per agente → #189 |
 | 2026-12-31 | **Bull e bear dedicati, in ogni ciclo, prima della tesi** | Decisione di Luca. Il bear analizza il ticker, il Risk Analyst il portafoglio. I turni non compaiono nell'Investment State. Supera le scelte del 2026-05-26 e del 2026-05-29 (Risk Analyst come unico bear) → #183 |

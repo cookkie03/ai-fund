@@ -417,7 +417,7 @@ Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per d
 
 **Deciso da Luca**: agenti e thread si mostrano come in OpenBot; i thread si progettano agente per agente (il Market Analyst non ha thread per ticker).
 
-**Proposta (da studiare)**:
+**Confermato da Luca il 2026-12-31**, con il dossier come memoria e contesto pulito a ogni ciclo:
 
 | Agente | Un thread per | Riparte da |
 |---|---|---|
