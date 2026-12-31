@@ -59,7 +59,7 @@ Mappa cliccabile, pagina privata: <https://claude.ai/artifact/GjkM662Lh3TBa3ubbw
 
 Richiesta di Luca: il prodotto deve mostrare ordine e coerenza, anche nell'ordine delle funzioni; vanno seguiti anche gli aggiornamenti dei system prompt, non solo le skill.
 
-- **Cinque famiglie, sempre in quest'ordine**: Denaro (Portfolio, Position, Order, Limit), Mercato (Ticker, Watchlist, News, Event, Data), Ragionamento (Dossier, Analysis, Decision, Lesson), Ufficio (Agent, Thread, Task, Alert, Question), Strumenti (Skill, Instructions, Model, Source, Broker, Change).
+- **Cinque famiglie, sempre in quest'ordine**: Denaro (Portfolio, Position, Order, Limit), Mercato (Ticker, Watchlist, News, Event, Data), Ragionamento (Dossier, Analysis, Decision, Lesson), Ufficio (Agent, Thread, Task, Alert, Question), Strumenti (Skill, Instructions, Model, Source, Broker, Runtime, Change).
 - **Una sola struttura per ogni oggetto**, sei domande nello stesso punto: cos'è, come sta, perché, a cosa è collegato, cosa è successo, cosa posso fare. Cambia il disegno, non la struttura.
 - **Change** è un oggetto: una modifica a istruzioni, skill, modelli, fonti, avvisi o limiti, con autore, motivo ed effetto.
 
@@ -85,6 +85,25 @@ Proposto, da confermare:
 - Ogni indicazione riceve una risposta: ricevuta, in lavorazione, esito. Oggi aggiungere un titolo non avvia un'analisi e non torna un esito. È lo specchio delle domande degli agenti (#190).
 
 Da sistemare con #189: `GLOSSARY.md` dice di evitare la parola «thread», che ora è quella scelta.
+
+### Livello 3 — Funzioni e loro casa (da confermare)
+
+Elenco filtrabile per utilizzo e priorità, pagina privata: <https://claude.ai/artifact/DpLkmYUj3ib19VFudZSFbS>.
+
+**Una casa sola, tante porte (deciso da Luca).** Ogni cosa vive in un posto solo, richiamabile da più punti: si apre sempre la stessa pagina. Nel codice la vista di una cosa è scritta una volta sola. Conseguenze: ogni oggetto ha un indirizzo proprio; cambia lo spazio (pannello, foglio, pagina), non il contenuto; tornando indietro si ritrova il punto di partenza.
+
+Stato nel ramo TypeScript (PR #181):
+
+| Cosa | Regola | Perché |
+|---|---|---|
+| Assistant | rispettata | `AssistantView` è uno solo, usato come pagina, pannello e foglio |
+| Ticker, Agent | rispettata | hanno un indirizzo proprio |
+| Thread | a metà | scritto una volta, ma dentro `agent-detail.tsx` e senza indirizzo |
+| Analysis, Decision, Order, News | a metà | si vedono dentro altre pagine, senza indirizzo |
+| Limit | non rispettata | `EditLimits` in `portfolio.tsx` e `RiskGateSection` in `settings/risk.tsx` cambiano gli stessi limiti |
+| Provider e modelli | non rispettata | configurati dentro ogni conto; pagina unica già decisa (#185) |
+
+Priorità proposte: «Prima» se senza quella funzione uno dei sei utilizzi si interrompe a metà; «Poi»; «Dopo l'MVP» per ciò che Luca ha già rimandato.
 
 ## Proposto, da confermare
 
