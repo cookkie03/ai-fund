@@ -53,13 +53,13 @@ Conseguenze:
 
 Da valutare al livello 3, perché toccano decisioni prese o funzioni mancanti: unire due skill tramite il Bridge (idea nuova, vicina a #80, #81 e #184); vedere come il sistema impara (#184 è dopo l'MVP, che registra solo segnali e risultati); quanto prelevare (nel codice non risultano versamenti e prelievi).
 
-### Livello 2 — Oggetti e collegamenti (da confermare)
+### Livello 2 — Oggetti e collegamenti (famiglie e ordine confermati da Luca, 2026-12-31)
 
 Mappa cliccabile, pagina privata: <https://claude.ai/artifact/GjkM662Lh3TBa3ubbwsCrq>.
 
 Richiesta di Luca: il prodotto deve mostrare ordine e coerenza, anche nell'ordine delle funzioni; vanno seguiti anche gli aggiornamenti dei system prompt, non solo le skill.
 
-- **Cinque famiglie, sempre in quest'ordine**: Denaro (Portfolio, Position, Order, Limit), Mercato (Ticker, News, Event, Data), Ragionamento (Dossier, Analysis, Decision, Lesson), Ufficio (Agent, Thread, Task, Alert, Question), Strumenti (Skill, Instructions, Model, Source, Broker, Change).
+- **Cinque famiglie, sempre in quest'ordine**: Denaro (Portfolio, Position, Order, Limit), Mercato (Ticker, Watchlist, News, Event, Data), Ragionamento (Dossier, Analysis, Decision, Lesson), Ufficio (Agent, Thread, Task, Alert, Question), Strumenti (Skill, Instructions, Model, Source, Broker, Change).
 - **Una sola struttura per ogni oggetto**, sei domande nello stesso punto: cos'è, come sta, perché, a cosa è collegato, cosa è successo, cosa posso fare. Cambia il disegno, non la struttura.
 - **Change** è un oggetto: una modifica a istruzioni, skill, modelli, fonti, avvisi o limiti, con autore, motivo ed effetto.
 
@@ -75,6 +75,14 @@ Collegamenti letti nello schema del ramo TypeScript (PR #181), non provati con d
 | Skill → agente → modifica | manca (#80, #81) |
 
 Dietro «tutto bene?»: per l'ufficio, collaborazione, avvisi, freschezza dei dati, spesa, modifiche e loro effetto, tenuta del sistema; per il denaro, rendimento, protezione con stop attivi, limiti, allineamento con il broker, qualità delle decisioni, denaro prelevabile. L'effetto di una modifica va mostrato con prudenza: pochi trade non provano nulla.
+
+**Lo stesso tavolo (deciso da Luca).** Utente e agenti lavorano sulle stesse cose, a partire dalla watchlist. Il cockpit non serve solo a guardare: l'utente vi prende piccole decisioni, dà indicazioni e capisce. Si vede sempre chi ha fatto cosa.
+
+Proposto, da confermare:
+
+- Tre pesi per le azioni dell'utente. **Piccole scelte**: immediate e annullabili (watchlist, note, disegni). **Indicazioni**: vanno all'ufficio e mostrano chi se ne occupa e l'esito. **Denaro e regole**: prima le conseguenze, poi la conferma, con il motivo.
+- Ciò che mette l'utente non sparisce. Oggi un agente può togliere dalla watchlist un titolo aggiunto da lui (`removeFromWatchlist` protegge solo i titoli in portafoglio), e aggiungerlo di nuovo sostituisce motivo e autore (`addWatchlist`, `ON CONFLICT`). Proposta: i motivi convivono; un agente toglie solo il proprio.
+- Ogni indicazione riceve una risposta: ricevuta, in lavorazione, esito. Oggi aggiungere un titolo non avvia un'analisi e non torna un esito. È lo specchio delle domande degli agenti (#190).
 
 Da sistemare con #189: `GLOSSARY.md` dice di evitare la parola «thread», che ora è quella scelta.
 
@@ -117,7 +125,7 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 
 ## Domande aperte per Luca
 
-1. Oggetti, famiglie e loro ordine lo convincono? Manca un filo?
+1. Un agente può togliere dalla watchlist un titolo aggiunto da lui, o solo dire che non è d'accordo?
 2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.
