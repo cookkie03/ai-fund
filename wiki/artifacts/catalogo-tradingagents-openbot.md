@@ -375,7 +375,7 @@ Tutto parte dopo la PR #181.
 
 **Deciso da Luca**: ruoli bull e bear dedicati, in ogni ciclo, prima della tesi, anche quando l'esito è non fare nulla. Il bear non è il Risk Analyst: quello guarda il portafoglio, il bear guarda il ticker. I turni non compaiono mai nell'Investment State.
 
-**Un agente, tanti thread (idea di Luca).** L'agente è chi lavora: ruolo, prompt, modello, skill. Il thread è una sua conversazione su un ticker. Bull, bear, agente del ticker e analisti sono uno ciascuno, con un thread per ticker.
+**Un agente, tanti thread (confermato da Luca).** L'agente è chi lavora: ruolo, prompt, modello, skill. Il thread è una sua conversazione su un ticker. Bull, bear, agente del ticker e analisti sono uno ciascuno, con un thread per ticker.
 
 | Agente | Thread AAPL | Thread MSFT |
 |---|---|---|
@@ -402,7 +402,7 @@ Nell'Investment State restano tesi, ragioni più forti a favore e contro, condiz
 
 **Deciso da Luca**: sì, da un agente, usando le chat e una ricompensa, per esempio l'esito dei trade.
 
-**Dopo l'MVP. Proposta (da confermare)**: un meccanismo in sottofondo, non un agente, come in OpenBot e Hermes Agent. Il codice decide quando avviarlo e cosa legge, un modello piccolo scrive la lezione, il codice controlla e salva.
+**Dopo l'MVP. Confermato da Luca il 2026-12-31**: un meccanismo in sottofondo, non un agente, come in OpenBot e Hermes Agent. Il codice decide quando avviarlo e cosa legge, un modello piccolo scrive la lezione, il codice controlla e salva.
 
 - **Segnali senza dialogo con l'utente**: proposte rifiutate dal PM, ordini fermati dal Risk Gate, strumenti usati male, revisioni dei trade, correzioni date al Bridge, ordini rifiutati dall'utente.
 - **Ricompensa calcolata dal codice**: risultato in unità di rischio e rispetto all'indice, qualità della decisione giudicata prima dell'esito, acquisti rifiutati, regole rispettate.
@@ -411,9 +411,29 @@ Nell'Investment State restano tesi, ragioni più forti a favore e contro, condiz
 
 ## 3. Gruppi per settore (issue #188)
 
-Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per disciplina e i gruppi seguono un settore, non un singolo ticker. **Proposta**: partire da un dossier di settore condiviso, poi un agente di settore, infine confrontare gli analisti di settore con gli specialisti attuali.
+Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per disciplina e i gruppi seguono un settore, non un singolo ticker. **Confermato, dopo l'MVP**: partire da un dossier di settore condiviso, poi un agente di settore, infine confrontare gli analisti di settore con gli specialisti attuali.
 
-## 4. Dopo l'MVP
+## 4. Thread e dossier (#189)
+
+**Deciso da Luca**: agenti e thread si mostrano come in OpenBot; i thread si progettano agente per agente (il Market Analyst non ha thread per ticker).
+
+**Proposta (da studiare)**:
+
+| Agente | Un thread per | Riparte da |
+|---|---|---|
+| Ticker, Fundamental, Sentiment, Technical/Quant, Bull, Bear | ticker | dossier e dati nuovi |
+| Market | tema o settore | appunti del tema e dati nuovi |
+| Risk | portafoglio, più il controllo di ogni proposta | portafoglio attuale |
+| PM | portafoglio, più la decisione su ogni ticker | proposte aperte e portafoglio |
+| Bridge | conversazione aperta dall'utente | stessa conversazione, compattata |
+
+Dentro un ciclo il thread continua; un ciclo nuovo parte da un contesto pulito. La storia resta leggibile.
+
+**Dossier**: un solo documento per ticker, con versioni e fonti. Due parti: **Oggi**, che è l'Investment State (analisi, pro e contro, tesi, cosa la smentirebbe, proposta, decisione, prossimo controllo), e **Memoria** (profilo e misure che contano, storia della tesi, decisioni passate, lezioni, note). Restano fuori i dati grezzi e i turni del dibattito. Oggi i depositi sono due, `ticker_state` e `dossier_versions`.
+
+**Problemi letti nel codice, non riprodotti**: il Market Analyst non risponde nel ciclo quando il settore del ticker è noto; le chat inviate al modello crescono senza limite.
+
+## 5. Dopo l'MVP
 
 | Tema | Issue |
 |---|---|
@@ -422,6 +442,6 @@ Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per d
 | Strumenti diversi dalle azioni USA; il programma scopre cosa offre ogni broker, dati compresi | #62 |
 | Più mercati e fusi orari | #84, #178 |
 | Skill e memorie che migliorano da sole | #184 |
-| Organizzazione per settore (da decidere) | #188 |
+| Organizzazione per settore, dal dossier condiviso | #188 |
 
 Queste issue raccolgono il tema: le idee nuove le aggiornano, senza aprirne altre.

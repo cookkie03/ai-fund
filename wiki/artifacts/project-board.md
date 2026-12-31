@@ -38,7 +38,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟠 Decisioni da prendere
 
-- [ ] 🔀 **Spuntare il catalogo TradingAgents + OpenBot** — voci ⬜ e conferma delle proposte su dibattito (#183), meccanismo che migliora le skill (#184, dopo l'MVP), chi usa cosa (#185) e settori (#188). Dopo l'MVP: #62, #84, #186, #187 (#79, #80, #81, #30) → [[artifacts/catalogo-tradingagents-openbot]]
+- [ ] 🔀 **Spuntare il catalogo TradingAgents + OpenBot** — voci ⬜ e conferma delle proposte su dibattito (#183), meccanismo che migliora le skill (#184, dopo l'MVP), chi usa cosa (#185) e thread con dossier (#189). Dopo l'MVP: #62, #84, #186, #187, #188 (#79, #80, #81, #30) → [[artifacts/catalogo-tradingagents-openbot]]
 - [x] 🔀 **Definire il ruolo del Risk Analyst** — deciso 2026-11-18: due livelli (Risk Analyst pari + Risk Gate deterministico) → desk pari, gate finale o modello a due livelli; aggiornare routing e prompt dopo la decisione → [[system/agents/agent-behaviors]]
 - [x] 🔀 **Chiudere il confine Market / Sentiment** — confermato 2026-11-18, per tipo di informazione → Market: macro e catalizzatori; Sentiment: mood e posizionamento multi-fonte → [[system/agents/agent-behaviors]]
 - [x] 🔀 **Scegliere la strategia MVP** — trend following hourly, long-only, azioni USA, USD-only, swing trading; indicatori e protocollo di backtest da chiudere → [[strategy/index]]
