@@ -24,6 +24,8 @@ related:
 
 Pagina guida per progettare la **nuova codebase reale**. Nasce da un cambio di stato deciso da Luca: il progetto va costruito in modo leggibile da zero, con codice che Luca possa seguire mentre cresce. Le implementazioni e i branch storici restano reference design, non baseline da assumere.
 
+> **Dal 2026-12-30 il prodotto è in TypeScript** (#177): motore in `server/`, pagine in `frontend/`, un solo processo. La struttura vera è in `docs/architecture.md`; gli esempi Python qui sotto sono storia.
+
 ## Decisione e confini — 2026-11-05
 
 Luca decide sei agenti separati: Market, Sentiment, Technical, Fundamental, Risk e Portfolio Manager. Priorità: verificare il codice residuo e definire agenti e contratti, senza presumere che siano già implementati. Il grafo agentico appartiene a `agents`; trigger di attivazione, grafo degli agenti e tool sono concetti distinti. I nomi e la collocazione dei trigger e dei workflow esterni, come pure l'eventuale esistenza delle cartelle `orchestration` e `steps`, restano aperti fino alla valutazione del codice residuo: non crearle ora. Il resto del tree non è approvato.

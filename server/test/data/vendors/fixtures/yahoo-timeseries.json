@@ -1,0 +1,79 @@
+{
+ "timeseries": {
+  "result": [
+   {
+    "meta": {
+     "symbol": [
+      "AAPL"
+     ],
+     "type": [
+      "annualResearchAndDevelopment"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1790726400
+    ],
+    "annualResearchAndDevelopment": [
+     {
+      "dataId": 20151,
+      "asOfDate": "2025-09-30",
+      "periodType": "12M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 34550000000.0,
+       "fmt": "34.55B"
+      }
+     },
+     {
+      "dataId": 20151,
+      "asOfDate": "2026-09-30",
+      "periodType": "12M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 45765000000.0,
+       "fmt": "45.77B"
+      }
+     }
+    ]
+   },
+   {
+    "meta": {
+     "symbol": [
+      "AAPL"
+     ],
+     "type": [
+      "annualNetIncome"
+     ]
+    },
+    "timestamp": [
+     1759190400,
+     1790726400
+    ],
+    "annualNetIncome": [
+     {
+      "dataId": 20091,
+      "asOfDate": "2025-09-30",
+      "periodType": "12M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 112010000000.0,
+       "fmt": "112.01B"
+      }
+     },
+     {
+      "dataId": 20091,
+      "asOfDate": "2026-09-30",
+      "periodType": "12M",
+      "currencyCode": "USD",
+      "reportedValue": {
+       "raw": 132175000000.0,
+       "fmt": "132.18B"
+      }
+     }
+    ]
+   }
+  ],
+  "error": null
+ }
+}

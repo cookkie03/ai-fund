@@ -54,22 +54,23 @@ Keys are saved encrypted on your computer, and the cockpit is reachable only fro
 
 ## Development
 
-You need [uv](https://docs.astral.sh/uv/) and Node.js 22.19 or later, on Linux, macOS or WSL.
+You need Node.js 26, on Linux, macOS or WSL. The server and the pages are two folders, each with its own packages.
 
 ```bash
-uv sync
-uv run python scripts/dev.py --synthetic   # invented data: no broker, no model, no keys
-uv run python scripts/dev.py               # the real engine, with your accounts
+(cd server && npm ci)
+(cd frontend && npm ci)
+cd server
+npm run dev -- --synthetic   # invented data: no broker, no model, no keys
+npm run dev                  # the real program, with your accounts
 ```
 
-One command starts engine and cockpit and `Ctrl+C` stops both. Open <http://127.0.0.1:5174> and choose a password. The two modes keep separate data: `var/synthetic/` and `var/`. If a port is busy, set `AI_FUND_API_PORT` or `COCKPIT_PORT`.
+One command starts program and cockpit and `Ctrl+C` stops both. Open <http://127.0.0.1:5174> and choose a password. The two modes keep separate data: `var/synthetic/` (written again at every start) and `var/`. If a port is busy, set `AI_FUND_API_PORT` or `COCKPIT_PORT`.
 
 Before a pull request:
 
 ```bash
-uv run pytest -q
-uv run ruff check .
-cd frontend && npm run build && npm run e2e   # browser tests, see docs/frontend.md
+cd server && npm run typecheck && npm test
+cd ../frontend && npm run build && npm run e2e   # browser tests, see docs/frontend.md
 ```
 
 [AGENTS.md](AGENTS.md) has the rules for contributing, for people and coding agents.
@@ -81,7 +82,7 @@ cd frontend && npm run build && npm run e2e   # browser tests, see docs/frontend
 | Install, update, back up, restore | [Deployment](docs/deployment.md) |
 | Know who can access it, and how | [Security](docs/security.md) |
 | Change accounts, keys and settings | [Configuration](docs/configuration.md) |
-| Use it from Claude Code, Codex or a script, read-only | [External agents](docs/external-agents.md) |
+| Use it from the command line, Claude Code, Codex or a script | [External agents](docs/external-agents.md) |
 | Understand the code | [Architecture](docs/architecture.md) and [Glossary](GLOSSARY.md) |
 | Know why it is built this way | [Decision records](docs/adr/) and the [project wiki](wiki/overview.md), in Italian |
 

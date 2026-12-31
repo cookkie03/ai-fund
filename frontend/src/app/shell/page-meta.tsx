@@ -1,3 +1,4 @@
+/** Lets a page tell the shell its breadcrumbs. */
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 
 export type PageCrumb = { label: string; to?: string }
@@ -6,12 +7,14 @@ type Meta = { crumbs: PageCrumb[] | null; setCrumbs: (c: PageCrumb[] | null) => 
 
 const Ctx = createContext<Meta | null>(null)
 
+/** Holds the breadcrumbs of the current page. */
 export function PageMetaProvider({ children }: { children: ReactNode }) {
   const [crumbs, setCrumbs] = useState<PageCrumb[] | null>(null)
   const value = useMemo(() => ({ crumbs, setCrumbs }), [crumbs])
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
 
+/** The breadcrumbs and their setter; only inside `PageMetaProvider`. */
 export function usePageMeta() {
   const v = useContext(Ctx)
   if (!v) throw new Error("usePageMeta outside PageMetaProvider")

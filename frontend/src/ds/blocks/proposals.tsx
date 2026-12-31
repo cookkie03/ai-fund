@@ -5,8 +5,7 @@ import { Button } from "@/ds/ui/button"
 import { Badge } from "@/ds/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/ds/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
-import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/ds/ui/field"
-import { Input } from "@/ds/ui/input"
+import { Field, FieldGroup, FieldLabel } from "@/ds/ui/field"
 import { Textarea } from "@/ds/ui/textarea"
 import { Popover, PopoverContent, PopoverTrigger } from "@/ds/ui/popover"
 import { Calendar } from "@/ds/ui/calendar"
@@ -46,15 +45,14 @@ export function ProposalCard({ p, index = 0, halted, onApprove, onDecide }: { p:
   )
 }
 
-const ACTIONS = { accept: "Accept", postpone: "Postpone", reject: "Reject", ask: "Ask" } as const
+const ACTIONS = { accept: "Accept", defer: "Postpone", reject: "Reject", ask: "Ask" } as const
 type Action = keyof typeof ACTIONS
 
 /** "Decide for the PM": pick an action, fill what it needs, give a reason; the primary is named after the action. */
-export function DecideDialog({ p, open, onOpenChange, halted, refusal, onSubmit }: { p: Proposal; open?: boolean; onOpenChange?: (o: boolean) => void; halted?: boolean; refusal?: string; onSubmit?: (a: { action: Action; reason: string; size?: string; until?: Date }) => void }) {
+export function DecideDialog({ p, open, onOpenChange, halted, refusal, onSubmit }: { p: Proposal; open?: boolean; onOpenChange?: (o: boolean) => void; halted?: boolean; refusal?: string; onSubmit?: (a: { action: Action; reason: string; until?: Date }) => void }) {
   const [action, setAction] = React.useState<Action>("accept")
   const [reason, setReason] = React.useState("")
   const [until, setUntil] = React.useState<Date | undefined>()
-  const [size, setSize] = React.useState(p.size)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -66,13 +64,12 @@ export function DecideDialog({ p, open, onOpenChange, halted, refusal, onSubmit 
           <ToggleGroup value={[action]} onValueChange={(v) => v[0] && setAction(v[0] as Action)} variant="outline" className="w-full">
             {(Object.keys(ACTIONS) as Action[]).map((a) => <ToggleGroupItem key={a} value={a} className="flex-1" disabled={a === "accept" && halted}>{ACTIONS[a]}</ToggleGroupItem>)}
           </ToggleGroup>
-          {action === "accept" && <Field><FieldLabel>Size</FieldLabel><Input value={size} onChange={(e) => setSize(e.target.value)} /><FieldDescription>Change it to resize the proposal before it goes to the risk gate.</FieldDescription></Field>}
-          {action === "postpone" && (
+          {action === "defer" && (
             <Field>
               <FieldLabel>Until</FieldLabel>
               <Popover>
                 <PopoverTrigger render={<Button variant="outline" className="justify-start font-normal" />}><CalendarIcon />{until ? until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Pick a date"}</PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={until} onSelect={setUntil} /></PopoverContent>
+                <PopoverContent className="w-auto p-0" align="start"><Calendar mode="single" selected={until} onSelect={setUntil} disabled={{ before: new Date(Date.now() + 86_400_000) }} /></PopoverContent>
               </Popover>
             </Field>
           )}
@@ -81,7 +78,7 @@ export function DecideDialog({ p, open, onOpenChange, halted, refusal, onSubmit 
         </FieldGroup>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange?.(false)}>Cancel</Button>
-          <Button variant={action === "reject" ? "destructive" : "default"} disabled={!reason.trim()} onClick={() => onSubmit?.({ action, reason, size, until })}>{ACTIONS[action]}</Button>
+          <Button variant={action === "reject" ? "destructive" : "default"} disabled={!reason.trim() || (action === "defer" && !until)} onClick={() => onSubmit?.({ action, reason, until })}>{ACTIONS[action]}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

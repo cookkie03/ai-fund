@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ChevronRightIcon, CircleCheckIcon, CircleAlertIcon, Loader2Icon } from "lucide-react"
+import { ChevronRightIcon, CircleCheckIcon, CircleAlertIcon } from "lucide-react"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/ds/ui/card"
 import { Button } from "@/ds/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/ds/ui/collapsible"
@@ -9,9 +9,9 @@ import { CodeBlock, CodeBlockContent, CodeBlockCopyButton, CodeBlockHeader, Code
 import { AgentAvatar, resolveActor, type AgentStatus } from "@/ds/identity/agent-avatar"
 import { Reveal } from "@/ds/motion"
 
-export type AgentSeat = { actor: string; role: string; status?: AgentStatus; working?: string; lastLine?: string; lastActivity?: string; costToday?: string; tokensToday?: string }
+export type AgentSeat = { actor: string; role: string; status?: AgentStatus; working?: string; lastActivity?: string; costToday?: string; tokensToday?: string }
 
-/** One agent at a glance: who, what it is doing now, its last line and three meters. Fields the Runtime does not send are left out, never zero. */
+/** One agent at a glance: who, what it is doing now and three meters. A field with no value is left out, never zero. */
 export function AgentCard({ seat, index = 0, onAssign }: { seat: AgentSeat; index?: number; onAssign?: () => void }) {
   const a = resolveActor(seat.actor)
   const meters = ([["Last activity", seat.lastActivity], ["Cost today", seat.costToday], ["Tokens today", seat.tokensToday]] as const).filter(([, v]) => v)
@@ -24,7 +24,6 @@ export function AgentCard({ seat, index = 0, onAssign }: { seat: AgentSeat; inde
         </CardHeader>
         <CardContent className="flex flex-col gap-2 text-sm">
           {seat.working && <p><span className="text-muted-foreground">Now · </span>{seat.working}</p>}
-          {seat.lastLine && <p className="line-clamp-2 text-muted-foreground">“{seat.lastLine}”</p>}
         </CardContent>
         {meters.length > 0 && (
           <CardFooter className="grid grid-cols-3 gap-2 text-xs">
@@ -42,6 +41,7 @@ export type AgentNode = { actor: string; role: string; status?: AgentStatus; not
 export function AgentTree({ root, defaultOpen = true }: { root: AgentNode; defaultOpen?: boolean }) {
   return <ItemGroup className="gap-1"><TreeNode node={root} depth={0} defaultOpen={defaultOpen} /></ItemGroup>
 }
+/** One agent of the tree, with its children folded under it. */
 function TreeNode({ node, depth, defaultOpen }: { node: AgentNode; depth: number; defaultOpen: boolean }) {
   const [open, setOpen] = React.useState(defaultOpen && depth < 1)
   const row = (
@@ -60,17 +60,17 @@ function TreeNode({ node, depth, defaultOpen }: { node: AgentNode; depth: number
   )
 }
 
-export type ToolCall = { id: string; tool: string; summary: string; status: "ok" | "running" | "error"; duration?: string; time: string; input?: unknown; output?: unknown }
+export type ToolCall = { id: string; tool: string; summary: string; status: "ok" | "error"; duration?: string; time: string; input?: unknown; output?: unknown }
 
 /** One tool call of an agent: status, tool name in mono, a one-line summary, duration; opens to Input and Output JSON with Copy. */
 export function ToolCallRow({ call }: { call: ToolCall }) {
-  const Icon = call.status === "running" ? Loader2Icon : call.status === "error" ? CircleAlertIcon : CircleCheckIcon
+  const Icon = call.status === "error" ? CircleAlertIcon : CircleCheckIcon
   return (
     <Trace>
       <TraceCollapsible>
         <TraceCollapsibleTrigger>
-          <TraceLine status={call.status === "running" ? "running" : call.status === "error" ? "error" : undefined}>
-            <TraceIcon><Icon className={call.status === "running" ? "animate-spin" : ""} /></TraceIcon>
+          <TraceLine status={call.status === "error" ? "error" : undefined}>
+            <TraceIcon><Icon /></TraceIcon>
             <TraceTitle><span className="font-mono text-xs text-foreground">{call.tool}</span> · {call.summary}</TraceTitle>
             <TraceDescription>{call.duration ? `${call.duration} · ` : ""}{call.time}</TraceDescription>
           </TraceLine>

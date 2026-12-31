@@ -7,7 +7,10 @@
  * the same shape.
  */
 import type { DrawingKind } from "lightweight-charts-drawing";
-import type { Annotation, RuntimeDrawing } from "@/lib/runtime/types";
+import type { CommandInput, ReadAnswer } from "@/lib/runtime/client";
+
+type Annotation = ReadAnswer<"annotations">[number];
+type RuntimeDrawing = CommandInput<"upsert_annotation">["drawing"];
 
 export type IndicatorId = "ema20" | "sma50" | "rsi14" | "atr14" | "macd";
 
@@ -93,6 +96,7 @@ export const KIND_LABEL: Partial<Record<DrawingKind, string>> = {
   text: "Text",
 };
 
+/** The drawing kind behind the word an agent wrote, for example "support". */
 function normalizeKind(type: string): DrawingKind {
   const t = type.trim().toLowerCase();
   return (KIND_ALIASES[t] ?? t) as DrawingKind;
@@ -105,6 +109,10 @@ export function pointCount(kind: DrawingKind): number {
   return 2;
 }
 
+/** True for a plain object. */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
+
+/** A stored annotation as the chart draws it; null when it has no type or no points. */
 export function fromAnnotation(a: Annotation): ChartDrawing | null {
   const d = a.drawing;
   if (!d || typeof d.type !== "string" || !Array.isArray(d.points) || !d.points.length) return null;
@@ -119,12 +127,13 @@ export function fromAnnotation(a: Annotation): ChartDrawing | null {
     kind,
     points: d.points.map((p) => ({ time: Number(p.time), price: Number(p.price) })),
     text: typeof d.text === "string" ? d.text : undefined,
-    style: d.style && typeof d.style === "object" ? d.style : undefined,
+    style: isRecord(d.style) ? d.style : undefined,
     createdAt: a.created_at,
     updatedAt: a.updated_at,
   };
 }
 
+/** A drawing as it is saved: whole seconds and prices rounded to the cent. */
 export function toRuntimeDrawing(d: Pick<ChartDrawing, "kind" | "points" | "text" | "style">): RuntimeDrawing {
   const out: RuntimeDrawing = { type: d.kind, points: d.points.map((p) => ({ time: Math.round(p.time), price: Math.round(p.price * 100) / 100 })) };
   if (d.text) out.text = d.text;

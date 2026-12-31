@@ -76,7 +76,7 @@ Everything moves, gently — arrivals, changes, hover — so the eye follows wha
 ## Iconography
 
 - **Lucide** (`lucide-react`), the default of shadcn/ui, shadcn/ui Pro and shadcn.io. 16 px in buttons, menus and sidebar items, 14 px inside `Delta` and badges, stroke 2, `currentColor`.
-- Icons come from one module (`src/ds/icons`), never imported ad hoc in pages.
+- Icons are Lucide only.
 - The mark is `AfMark`: "AF" in a `primary` rounded square (`assets/Logos/af-mark.svg`, `af-mark-dark.svg` for dark grounds).
 
 ## Identity

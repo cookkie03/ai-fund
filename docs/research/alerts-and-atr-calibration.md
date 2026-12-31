@@ -30,9 +30,9 @@ Not run: it needs real 1h bars. The current values come from daily bars or from 
 
 | Coefficient | Now | Where |
 |---|---|---|
-| Entry distance `k_entry` | 1.0 → 0.2 as conviction grows | `execution/order_draft.py` |
-| Stop `k_stop` and target `k_tp` | `DEFAULT_K_STOP`, `DEFAULT_K_TP` | `execution/order_draft.py` |
-| Trailing start and distance | 1.5 and 1.0 | `execution/trailing.py` |
+| Entry distance `k_entry` | 1.0 → 0.2 as conviction grows | `server/src/execution/order-draft.ts` |
+| Stop `k_stop` and target `k_tp` | `DEFAULT_K_STOP`, `DEFAULT_K_TP` | `server/src/execution/order-draft.ts` |
+| Trailing start and distance | 1.5 and 1.0 | `server/src/execution/trailing.ts` |
 | Alert `atr_k`, `gap_g`, `level_distance_d` | 2.0, 1.0, 0.5 | Settings → Alerts |
 
 1. **Check the data first.** On a copy of the office DB, run
@@ -61,12 +61,12 @@ Not run: it needs real 1h bars. The current values come from daily bars or from 
    EOF
    ```
 3. **Split by date.** Choose the values on the first 70% of the period and use the last 30% only once, at the end.
-4. **Simulate.** For each bar, build a draft with `build_order_draft` at the closed bar's price and ATR(14). The entry fills only if a later bar's low reaches it. Then walk the bars: stop first when one bar touches both stop and target, target next, `next_trailing_stop` on the bar's close. Subtract the spread and slippage expected on the account.
+4. **Simulate.** For each bar, build a draft with `buildOrderDraft` at the closed bar's price and ATR(14). The entry fills only if a later bar's low reaches it. Then walk the bars: stop first when one bar touches both stop and target, target next, `nextTrailingStop` on the bar's close. Subtract the spread and slippage expected on the account.
 5. **Compare a small grid.** `k_stop` 1.5–4, `k_tp` 2–6, trailing start 1–3, trailing distance 1–3, step 0.5; skip pairs under the 1.5 risk/reward limit of the Risk Gate. For each: number of trades, average result in R (multiples of the initial risk), worst drawdown in R, share of exits by stop.
 6. **Choose a stable area,** not the single best point: its neighbours must be positive too, and the last 30% must confirm the sign. If nothing passes, the entries have no edge and changing `k` will not help.
 7. **Alerts.** Count how many alerts per ticker per week each `atr_k` (1.5, 2, 2.5, 3) would have raised, and choose the value that fits the analysis budget.
 
-`uv run python scripts/calibrate_atr.py var/bars-1h.json | tee var/calibration.txt` does steps 3 to 7. It reads only that file, prints the report and changes no setting. The file maps each ticker to its closed 1h bars, oldest first: `{"AAPL": [["2024-12-23T14:30:00Z", open, high, low, close, volume], ...]}`. Choices the steps leave open:
+`(cd server && npm run --silent calibrate-atr -- ../var/bars-1h.json) | tee var/calibration.txt` does steps 3 to 7 (`--help` lists the options). It reads only that file, prints the report and changes no setting. The file maps each ticker to its closed 1h bars, oldest first: `{"AAPL": [["2024-12-23T14:30:00Z", open, high, low, close, volume], ...]}`. Choices the steps leave open:
 
 - one position per ticker at a time; an entry waits 7 bars, one session, as when the next check of the ticker is the day after; then a new draft is made;
 - the entry distance is 0.6 (`--k-entry`), the cost 5 hundredths of a percent for each side (`--cost-bps`);

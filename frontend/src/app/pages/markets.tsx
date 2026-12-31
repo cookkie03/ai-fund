@@ -20,21 +20,31 @@ import { ReasonDialog } from "@/ds/blocks/reason-dialog"
 import { Panels } from "@/ds/blocks/panels"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useMinWidth } from "@/ds/hooks/use-min-width"
-import { useAnnotations, useCommand, useCycles, useOrders, useTrades, useWatchBars, useWatchlist, useWatchlistActivity } from "@/lib/runtime/hooks"
+import { useQueries } from "@tanstack/react-query"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
-import { useBrokerOrders, usePositions } from "@/features/portfolio/hooks"
-import { useProposals } from "@/features/dossier/hooks"
 import { orderBucket, WORKING_AT_BROKER, orderFigures, STATUS_LABEL } from "@/lib/orders"
 import { fmtPrice, fmtQty, fmtWhen } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
-import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { OrderFlow } from "@/app/data/capital"
 import { MarketChart, useHiddenAuthors, type ChartLevel } from "@/app/chart/market-chart"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
 import { cn } from "cn"
+
+/** The last hourly bars of each watched ticker, for its price and change. */
+function useWatchBars(tickers: string[]) {
+  const { client, target } = useRuntime()
+  return useQueries({
+    queries: tickers.map((ticker) => ({
+      queryKey: ["bars", target.id, { ticker, timeframe: "1h", limit: 2 }],
+      queryFn: () => client.read("bars", { ticker, timeframe: "1h", limit: 2 }),
+      refetchInterval: 60_000,
+    })),
+  })
+}
 
 /** Markets — scan the watchlist and read any chart quickly; everything about one instrument stays on Instrument (DECISIONS §15). */
 export function MarketsPage() {
@@ -46,15 +56,15 @@ export function MarketsPage() {
   const sideFits = extraWide || (wide && !useUi().assistantOpen)
   const [params, setParams] = useSearchParams()
   const { connection } = useRuntime()
-  const watch = useWatchlist()
-  const watchActivity = useWatchlistActivity(12)
+  const watch = useRead("watchlist")
+  const watchActivity = useRead("watchlist_activity", { limit: 12 })
   const symbols = useMemo(() => (watch.data ?? []).map((w) => w.ticker.toUpperCase()), [watch.data])
   const bars = useWatchBars(symbols)
-  const positions = usePositions()
-  const proposals = useProposals({ status: "pending" })
-  const orders = useOrders()
-  const trades = useTrades()
-  const brokerOrders = useBrokerOrders("open")
+  const positions = useRead("positions")
+  const proposals = useRead("proposals", { status: "pending" })
+  const orders = useRead("orders", { limit: 200 })
+  const trades = useRead("trades", { limit: 200 })
+  const brokerOrders = useRead("broker_orders", { status: "open", limit: 500 })
   const [filter, setFilter] = useState("")
   const [adding, setAdding] = useState(false)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -65,17 +75,18 @@ export function MarketsPage() {
   const [focus, setFocus] = useState<{ id: string; nonce: number } | null>(null)
   const [dock, setDock] = useState("open")
   const [scope, setScope] = useState<"this" | "all">("all")
-  const remove = useCommand("remove_watchlist", { success: "Removed from the watchlist: the agents stop following it", invalidate: [["watchlist"], ["watchlist_activity"]] })
+  const remove = useCommand("remove_watchlist", { success: "Removed from the watchlist: the agents stop following it" })
 
   const selected = (params.get("t") ?? symbols[0] ?? "").toUpperCase()
+  /** Shows the chart of a ticker and keeps it in the address. */
   const select = (t: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("t", t); return n }, { replace: true })
-  const held = new Set((sourced(positions.data) ?? []).map((p) => p.ticker))
-  const waiting = new Set((okData(proposals.data) ?? []).map((p) => p.ticker))
-  const drawings = useAnnotations(selected || null)
+  const held = new Set((positions.data ?? []).map((p) => p.ticker))
+  const waiting = new Set((proposals.data ?? []).map((p) => p.ticker))
+  const drawings = useRead("annotations", { ticker: selected }, { enabled: !!selected })
   const badgeReads = { positions, proposals, drawings }
+  /** The last price of a watched ticker and its change from the bar before, in percent. */
   const quote = (t: string) => {
-    const i = symbols.indexOf(t)
-    const b = (bars[i]?.data as { close: number }[] | undefined) ?? []
+    const b = bars[symbols.indexOf(t)]?.data ?? []
     const last = b.at(-1)?.close ?? null, prev = b.length > 1 ? b[b.length - 2].close : null
     return { last, chg: last !== null && prev ? ((last - prev) / prev) * 100 : null }
   }
@@ -88,12 +99,13 @@ export function MarketsPage() {
     filled: allOrders.filter((o) => o.status === "filled").slice(0, 20),
   }
   // What works at the broker comes from the broker: stops placed by hand are not among AI Fund's orders.
-  const working = (sourced(brokerOrders.data) ?? []).filter((o) => WORKING_AT_BROKER.has(o.status) && (scope === "all" || o.symbol === selected))
-  const brokerUnread = readFailed(brokerOrders) || (brokerOrders.data !== undefined && sourced(brokerOrders.data) === null)
+  const working = (brokerOrders.data ?? []).filter((o) => WORKING_AT_BROKER.has(o.status) && (scope === "all" || o.symbol === selected))
+  const brokerUnread = readFailed(brokerOrders)
   // Orders AI Fund has not sent yet, for example because the market is closed.
   const unsent = allOrders.filter((o) => orderBucket(o) === "open" && o.status !== "submitted" && o.status !== "open")
   const tradeRows = (trades.data ?? []).filter((t) => scope === "all" || t.ticker === selected).slice(0, 20)
   // An unread list has no count: 0 would say that it is empty.
+  /** The number shown on a tab, or a dash while the list is unknown. */
   const count = (query: { data: unknown }, n: number) => (query.data === undefined ? "—" : n)
   const authors = [...new Set(levels.map((l) => l.author))]
 
@@ -124,7 +136,6 @@ export function MarketsPage() {
                 <DropdownMenuContent align="end" className="w-52">
                   <DropdownMenuItem render={<Link to={instrumentPath(t)} />}>Open instrument</DropdownMenuItem>
                   <DropdownMenuItem onClick={() => { select(t); setOrder(true) }}>New order…</DropdownMenuItem>
-                  <DropdownMenuItem disabled>Manage alerts</DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive" onClick={() => setRemoving(t)}>Remove from watchlist…</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -298,8 +309,9 @@ export function MarketsPage() {
   )
 }
 
+/** The analyses of the chosen ticker: the one running and the last closed ones. */
 function MarketsActivity({ symbol }: { symbol: string }) {
-  const cycles = useCycles(symbol || null)
+  const cycles = useRead("cycles", { ticker: symbol, limit: 10 }, { enabled: !!symbol })
   const list = cycles.data ?? []
   const running = list.find((c) => !c.closed_ts)
   if (readFailed(cycles)) return <NotLoaded what="The analyses" query={cycles} />
@@ -313,15 +325,17 @@ function MarketsActivity({ symbol }: { symbol: string }) {
   )
 }
 
+/** The name shown for who added a ticker. */
 function addedByLabel(actor: string): string {
   if (actor === "system:seed") return "Starter"
   return resolveActor(actor).name
 }
 
+/** The dialog that adds a ticker to the watchlist, with the reason to follow it. */
 function AddWatch({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [t, setT] = useState("")
   const [why, setWhy] = useState("")
-  const add = useCommand("add_watchlist", { success: "Added: the agents start following it", invalidate: [["watchlist"], ["watchlist_activity"]] })
+  const add = useCommand("add_watchlist", { success: "Added: the agents start following it" })
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">

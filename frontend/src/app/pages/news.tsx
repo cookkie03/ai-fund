@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
-import { BellPlusIcon, ExternalLinkIcon, MessageSquareIcon, PlusIcon, RefreshCwIcon, SearchIcon, SendIcon, Trash2Icon } from "lucide-react"
+import { ExternalLinkIcon, MessageSquareIcon, PlusIcon, RefreshCwIcon, SearchIcon, SendIcon, Trash2Icon } from "lucide-react"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
 import { Drawer, DrawerContent, DrawerTitle } from "@/ds/ui/drawer"
@@ -24,25 +24,21 @@ import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { instrumentPath } from "@/app/routes"
 import { useUi } from "@/app/ui-state"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { okData, readFailed, sourced, unavailableNote } from "@/app/data/read"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { useBridge } from "@/features/bridge/state"
-import { useCalendar, useNewsFeed, useNewsFilters, useNewsHead, useNewsItem, useNewsLive, useNewsSources } from "@/features/news/hooks"
+import { SCOPES, useNewsFeed, useNewsFilters, useNewsUsageMarks, type NewsItem } from "@/features/news/hooks"
 import { IMPORTANCE_LABEL, SCOPE_LABEL, SOURCE_STATUS_LABEL, USAGE_VERB, dayKey, dayLabel, fmtClock, fmtFull, hostOf, providerLabel, safeUrl } from "@/features/news/labels"
-import { useSettings } from "@/features/settings/hooks"
-import type { NewsItem, NewsScope } from "@/features/news/types"
-import { useCommand } from "@/lib/runtime/hooks"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 import { fmtAge, parseTs } from "@/lib/format"
 import { cn } from "cn"
 
-const SCOPES: NewsScope[] = ["all", "portfolio", "watchlist"]
-const AGENTS = ["portfolio_manager", "risk_manager", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
+const AGENTS = ["portfolio_manager", "risk_analyst", "market_analyst", "technical_analyst", "fundamental_analyst", "sentiment_analyst"]
 
 /** News (DECISIONS §18): the feed beside a reader, the week's calendar, and the sources the agents read. */
 export function NewsPage() {
   useCrumbs([{ label: "News" }])
-  useNewsLive()
+  useNewsUsageMarks()
   const [params, setParams] = useSearchParams()
   const tab = params.get("tab") ?? "feed"
   return (
@@ -62,20 +58,21 @@ export function NewsPage() {
   )
 }
 
+/** The list of stories with its filters, and the reader of the chosen one. */
 function Feed() {
   const mobile = useIsMobile()
   const { filters, selected, setFilter, clearFilters, select, active } = useNewsFilters()
   const feed = useNewsFeed(filters)
   const pages = feed.data?.pages ?? []
-  const items = useMemo(() => pages.flatMap((p) => okData(p)?.items ?? []), [pages])
-  const unavailable = pages[0] && pages[0].state !== "ok" ? unavailableNote(pages[0]) ?? "The Runtime does not expose the news feed yet." : null
-  const head = useNewsHead(filters, items.length > 0)
+  const items = useMemo(() => pages.flatMap((p) => p.items), [feed.data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The newest page of the same filters, read again as news arrives: it only counts what is not shown yet.
+  const head = useRead("news", filters, { enabled: items.length > 0 })
   const newest = parseTs(items[0]?.published_ts) ?? 0
-  const fresh = (okData(head.data)?.items ?? []).filter((n) => (parseTs(n.published_ts) ?? 0) > newest).length
-  const sources = okData(useNewsSources().data) ?? []
-  const settings = sourced(useSettings().data)
-  const intervalValue = Number(settings?.sections.flatMap((s) => s.items).find((i) => i.key === "news.interval_minutes")?.value ?? 15)
-  const interval = Number.isFinite(intervalValue) && intervalValue > 0 ? intervalValue : 15
+  const fresh = (head.data?.items ?? []).filter((n) => (parseTs(n.published_ts) ?? 0) > newest).length
+  const sourcesQ = useRead("news_sources")
+  const sources = sourcesQ.data ?? []
+  const settings = useRead("settings")
+  const interval = settings.data?.sections.flatMap((s) => s.items).find((i) => i.key === "news.interval_minutes")?.value
   const [q, setQ] = useState(filters.q)
   useEffect(() => { const t = setTimeout(() => q !== filters.q && setFilter("q", q), 300); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
   const current = items.find((n) => n.id === selected) ?? null
@@ -95,15 +92,14 @@ function Feed() {
             {sources.map((s) => <NativeSelectOption key={s.id} value={String(s.id)}>{s.name}</NativeSelectOption>)}
           </NativeSelect>
         )}
+        {readFailed(sourcesQ) && <span className="text-xs text-muted-foreground">The source filter could not be loaded.</span>}
         {active > 0 && <Button variant="ghost" size="sm" onClick={() => { clearFilters(); setQ("") }}>Clear</Button>}
       </div>
       {fresh > 0 && <Button variant="outline" size="sm" className="self-start" onClick={() => feed.refetch()}>{fresh} new · show</Button>}
       {feed.isPending ? (
         <div className="flex flex-col gap-2">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-16" />)}</div>
-      ) : unavailable ? (
-        <Empty className="border py-8"><EmptyHeader><EmptyTitle>The feed is not exposed yet</EmptyTitle><EmptyDescription>{unavailable}</EmptyDescription></EmptyHeader></Empty>
       ) : readFailed(feed) ? <NotLoaded what="The news" query={feed} className="border py-8" /> : items.length === 0 ? (
-        <Empty className="border py-8"><EmptyHeader><EmptyTitle>{active ? "No stories match" : "No news yet"}</EmptyTitle><EmptyDescription>{active ? "Try another filter." : `News is fetched every ${interval} minutes for your watchlist and open positions: add a symbol on Markets to widen the net.`}</EmptyDescription></EmptyHeader></Empty>
+        <Empty className="border py-8"><EmptyHeader><EmptyTitle>{active ? "No stories match" : "No news yet"}</EmptyTitle><EmptyDescription>{active ? "Try another filter." : `News is fetched ${typeof interval === "number" ? `every ${interval} minutes` : "regularly"} for your watchlist and open positions: add a symbol on Markets to widen the net.`}</EmptyDescription></EmptyHeader></Empty>
       ) : (
         <div className="flex flex-col gap-0.5">
           {items.map((n) => {
@@ -150,9 +146,10 @@ function Feed() {
   )
 }
 
+/** One story: its text, what can be done with it and how the agents used it. */
 function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
-  const q = useNewsItem(id)
-  const d = okData(q.data)
+  const q = useRead("news_item", { id })
+  const d = q.data
   const n = d ?? preview
   const ui = useUi()
   const bridge = useBridge()
@@ -171,7 +168,6 @@ function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
       <div className="flex flex-wrap gap-2">
         <Button size="sm" onClick={() => setSending(true)} disabled={!connection.reachable}><SendIcon />Send to an agent</Button>
         <Button variant="outline" size="sm" onClick={() => { bridge.seedComposer(`About "${n.headline}": `); ui.setAssistantOpen(true) }}><MessageSquareIcon />Ask the Assistant</Button>
-        <Button variant="outline" size="sm" disabled title="Alert rules need the Runtime (not exposed yet)"><BellPlusIcon />Create alert</Button>
         {url && <Button variant="ghost" size="sm" nativeButton={false} render={<a href={url} target="_blank" rel="noreferrer noopener" />}><ExternalLinkIcon />{hostOf(url) ?? "Open original"}</Button>}
       </div>
       {body ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{body}</p> : <p className="text-sm text-muted-foreground">Only the headline is available{url ? ": open the original to read it." : "."}</p>}
@@ -181,8 +177,8 @@ function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
           <div className="flex flex-col gap-2">
             {d.usage_detail.map((u, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
-                <AgentAvatar actor={u.agent} size="sm" />
-                <span className="flex min-w-0 flex-1 flex-col"><span><span className="font-medium">{resolveActor(u.agent).name}</span> {USAGE_VERB[u.kind]}{u.topic ? ` · ${u.topic}` : ""}</span>{u.note && <span className="text-muted-foreground">“{u.note}”</span>}</span>
+                <AgentAvatar actor={u.agent ?? "unknown"} size="sm" />
+                <span className="flex min-w-0 flex-1 flex-col"><span><span className="font-medium">{resolveActor(u.agent ?? "unknown").name}</span> {USAGE_VERB[u.kind]}{u.topic ? ` · ${u.topic}` : ""}</span>{u.note && <span className="text-muted-foreground">“{u.note}”</span>}</span>
                 <span className="text-xs text-muted-foreground tabular-nums">{fmtAge(parseTs(u.ts))}</span>
               </div>
             ))}
@@ -198,9 +194,11 @@ function Reader({ id, preview }: { id: number; preview: NewsItem | null }) {
 function SendDialog({ item, open, onOpenChange }: { item: NewsItem; open: boolean; onOpenChange: (o: boolean) => void }) {
   const [to, setTo] = useState<string>("")
   const [note, setNote] = useState("")
-  const send = useCommand("forward_news", { success: "Sent: the agent weighs it like a colleague's opinion", invalidate: [["news_item"]] })
+  const send = useCommand("forward_news", { success: "Sent: the agent weighs it like a colleague's opinion" })
   const target = to || (item.tickers[0] ? `ticker:${item.tickers[0]}` : "portfolio_manager")
+  /** Closes the dialog and forgets what was typed. */
   const close = () => { onOpenChange(false); setNote(""); setTo("") }
+  /** Sends the story to the desk of a ticker or to an agent. */
   const submit = () => send.mutate({ news_id: item.id, to: target.startsWith("ticker:") ? { ticker: target.slice(7) } : { agent: target }, note: note.trim() }, { onSuccess: close })
   return (
     <Surface open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())} title="Send to an agent" description="Your note reaches it like a colleague's opinion: weighed, not obeyed." footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button onClick={submit} disabled={!note.trim() || send.isPending}>Send</Button></>}>
@@ -220,11 +218,13 @@ function SendDialog({ item, open, onOpenChange }: { item: NewsItem; open: boolea
   )
 }
 
+/** Earnings and macro events of the next 7 days. */
 function Calendar() {
-  const q = useCalendar(7)
+  // From this midnight: the same text all day, so the read is not asked again at every drawing.
+  const q = useRead("calendar", { from: dayStart(0), to: dayStart(8) }, { every: 300 })
   const [kind, setKind] = useState("all")
   const [mine, setMine] = useState(false)
-  const events = okData(q.data) ?? []
+  const events = q.data ?? []
   const shown = events.filter((e) => (kind === "all" || e.kind === kind) && (!mine || e.in_portfolio || e.in_watchlist)).sort((a, b) => (parseTs(a.ts) ?? 0) - (parseTs(b.ts) ?? 0))
   const days = shown.reduce<Record<string, typeof shown>>((acc, e) => { (acc[dayKey(e.ts)] ??= []).push(e); return acc }, {})
   return (
@@ -235,9 +235,7 @@ function Calendar() {
         </ToggleGroup>
         <Toggle variant="outline" size="sm" pressed={mine} onPressedChange={setMine}>Portfolio and watchlist only</Toggle>
       </div>
-      {q.isPending ? <Skeleton className="h-64" /> : q.data === undefined ? <NotLoaded what="The calendar" query={q} className="border py-8" /> : q.data.state !== "ok" ? (
-        <Empty className="border py-8"><EmptyHeader><EmptyTitle>The calendar is not exposed yet</EmptyTitle><EmptyDescription>{unavailableNote(q.data) ?? "Earnings and macro events show here once the Runtime exposes them."}</EmptyDescription></EmptyHeader></Empty>
-      ) : shown.length === 0 ? <p className="text-sm text-muted-foreground">Nothing scheduled in the next 7 days.</p> : (
+      {q.isPending ? <Skeleton className="h-64" /> : readFailed(q) ? <NotLoaded what="The calendar" query={q} className="border py-8" /> : shown.length === 0 ? <p className="text-sm text-muted-foreground">Nothing scheduled in the next 7 days.</p> : (
         <Table>
           <TableHeader><TableRow><TableHead className="w-16">Time</TableHead><TableHead>Event</TableHead><TableHead className="w-24">Importance</TableHead><TableHead className="w-24 text-right">Expected</TableHead><TableHead className="w-24 text-right">Previous</TableHead><TableHead className="w-24 text-right">Actual</TableHead></TableRow></TableHeader>
           <TableBody>
@@ -261,27 +259,33 @@ function Calendar() {
   )
 }
 
+/** The start of the day some days from today, as the program writes times. */
+function dayStart(daysAhead: number): string {
+  const day = new Date()
+  day.setHours(0, 0, 0, 0)
+  day.setDate(day.getDate() + daysAhead)
+  return day.toISOString()
+}
+
 const SOURCE_TONE: Record<string, Tone> = { ok: "outline", error: "destructive", unavailable: "muted" }
 
 /** Sources (N7): news sources live here, not in Settings. */
 function Sources() {
-  const q = useNewsSources()
+  const q = useRead("news_sources")
   const { connection } = useRuntime()
-  const sources = okData(q.data) ?? []
-  const refresh = useCommand("refresh_news", { success: "Fetching now", invalidate: [["news_sources"], ["news_head"]] })
-  const toggle = useCommand("set_news_source_enabled", { invalidate: [["news_sources"]] })
-  const remove = useCommand("remove_news_source", { success: "Source removed", invalidate: [["news_sources"]] })
+  const sources = q.data ?? []
+  const refresh = useCommand("refresh_news", { success: "News fetched" })
+  const toggle = useCommand("set_news_source_enabled")
+  const remove = useCommand("remove_news_source", { success: "Source removed" })
   const [adding, setAdding] = useState(false)
   const off = !connection.reachable
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={off || refresh.isPending} onClick={() => refresh.mutate({ source_id: null })}><RefreshCwIcon />Refresh all</Button>
+        <Button size="sm" variant="outline" disabled={off || refresh.isPending} onClick={() => refresh.mutate({})}><RefreshCwIcon />Refresh all</Button>
         <Button size="sm" disabled={off} onClick={() => setAdding(true)}><PlusIcon />Add RSS feed</Button>
       </div>
-      {q.isPending ? <Skeleton className="h-48" /> : q.data === undefined ? <NotLoaded what="The sources" query={q} className="border py-8" /> : q.data.state !== "ok" ? (
-        <Empty className="border py-8"><EmptyHeader><EmptyTitle>Sources are not exposed yet</EmptyTitle><EmptyDescription>{unavailableNote(q.data) ?? "Providers and feeds show here once the Runtime exposes them."}</EmptyDescription></EmptyHeader></Empty>
-      ) : sources.length === 0 ? <p className="text-sm text-muted-foreground">No sources yet. Add an RSS feed to start.</p> : (
+      {q.isPending ? <Skeleton className="h-48" /> : readFailed(q) ? <NotLoaded what="The sources" query={q} className="border py-8" /> : sources.length === 0 ? <p className="text-sm text-muted-foreground">No sources yet. Add an RSS feed to start.</p> : (
         <Table>
           <TableHeader><TableRow><TableHead>Source</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Last fetch</TableHead><TableHead className="text-right">Stories · 24h</TableHead><TableHead className="text-right">Enabled</TableHead><TableHead className="w-24" /></TableRow></TableHeader>
           <TableBody>
@@ -291,10 +295,9 @@ function Sources() {
                 <TableCell><ToneBadge tone={SOURCE_TONE[s.status] ?? "outline"}>{SOURCE_STATUS_LABEL[s.status] ?? s.status}</ToneBadge></TableCell>
                 <TableCell className="text-right text-muted-foreground tabular-nums">{s.last_fetch_ts ? fmtAge(parseTs(s.last_fetch_ts)) : "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">{s.items_24h}</TableCell>
-                <TableCell className="text-right"><Switch checked={s.enabled} disabled={off} aria-label={`Enable ${s.name}`} onCheckedChange={(v) => toggle.mutate({ source_id: s.id, enabled: v })} /></TableCell>
+                <TableCell className="text-right"><Switch checked={s.enabled === 1} disabled={off} aria-label={`Enable ${s.name}`} onCheckedChange={(v) => toggle.mutate({ source_id: s.id, enabled: v })} /></TableCell>
                 <TableCell className="text-right">
                   <span className="flex justify-end gap-1">
-                    <Button variant="ghost" size="icon-sm" aria-label={`Refresh ${s.name}`} title="Refresh now" disabled={off || !s.enabled} onClick={() => refresh.mutate({ source_id: s.id })}><RefreshCwIcon /></Button>
                     {s.provider === "rss" && <Button variant="ghost" size="icon-sm" aria-label={`Remove ${s.name}`} title="Remove" disabled={off} onClick={() => remove.mutate({ source_id: s.id })}><Trash2Icon /></Button>}
                   </span>
                 </TableCell>
@@ -308,11 +311,13 @@ function Sources() {
   )
 }
 
+/** The dialog that adds an RSS feed. */
 function AddFeedDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const [name, setName] = useState("")
   const [url, setUrl] = useState("")
-  const add = useCommand("add_news_source", { success: "Feed added: the first fetch starts now", invalidate: [["news_sources"]] })
+  const add = useCommand("add_news_source", { success: "Feed added" })
   const ok = !!name.trim() && /^https?:\/\/\S+$/i.test(url.trim())
+  /** Closes the dialog and forgets what was typed. */
   const close = () => { onOpenChange(false); setName(""); setUrl("") }
   return (
     <Surface open={open} onOpenChange={(o) => (o ? onOpenChange(true) : close())} title="Add an RSS feed" description="Its stories join the feed the agents read." footer={<><Button variant="outline" onClick={close}>Cancel</Button><Button disabled={!ok || add.isPending} onClick={() => add.mutate({ provider: "rss", name: name.trim(), url: url.trim() }, { onSuccess: close })}>Add feed</Button></>}>

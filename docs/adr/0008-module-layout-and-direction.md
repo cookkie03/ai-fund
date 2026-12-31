@@ -1,5 +1,7 @@
 # ADR 0008: Flat domain packages, one-way dependencies and mixins for large aggregates
 
+Note: the Python packages and mixins are superseded by [ADR 0012](0012-one-language-typescript.md).
+
 Status: accepted by Luca on 2026-12-12 (repository cleanup, issue #61).
 
 ## Context

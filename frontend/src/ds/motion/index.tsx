@@ -10,6 +10,7 @@ export function Reveal({ index = 0, className, children, ...props }: React.Compo
   )
 }
 
+/** True when the user asked the system for less animation. */
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
 
 /** Counts up to `value` (600 ms, ease-out) and re-tweens on change. Always tabular. */
@@ -30,6 +31,7 @@ export function AnimatedNumber({
     if (reduced()) { setShown(value); return }
     const start = performance.now(), a = from.current, b = value
     let raf = 0
+    /** Draws one frame of the count. */
     const tick = (t: number) => {
       const p = Math.min(1, (t - start) / duration), e = 1 - Math.pow(1 - p, 4)
       const v = a + (b - a) * e

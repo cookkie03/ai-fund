@@ -23,9 +23,7 @@ frontend/src/
       markets/                ← MarketsWorkspace, Watchlist, AuthorFilter
       agents/                 ← AgentCard, AgentTree, ToolCallRow, ActivityFeed, ChatThread, Composer
     charts/                   ← grayscale Chart wrappers + TradingViewChart (wrapper only: never restyled)
-    icons/index.ts            ← the Lucide icons the app uses, re-exported by name
     lib/                      ← cn, formatters (money, percent, dates, en-US)
-    index.ts                  ← the public surface: pages import from "@/ds" only
   pages/                      ← routes: compose blocks, fetch data, no classNames beyond layout
   features/                   ← data hooks and Runtime calls, no UI
 ```
@@ -36,7 +34,7 @@ frontend/src/
 - **No Radix.** Only `@base-ui/react` primitives. A shadcn component that pulls Radix in (cmdk's Command) is replaced by its Base UI equivalent (Combobox).
 - Pages may use layout utilities (`grid`, `gap-6`, `col-span-*`) and nothing else; colours, radii, type sizes and shadows come from components.
 - Colour values exist only in `ds/theme/tokens.css`; a hex or oklch literal anywhere else is a bug.
-- The author sign exists only in `ds/identity/agent-avatar.tsx`; icons only through `ds/icons`.
+- The author sign exists only in `ds/identity/agent-avatar.tsx`; icons come from `lucide-react`.
 - The TradingView chart lives in `ds/charts/` as a wrapper that passes data through and keeps the library's own styling.
 - In this design system the same pieces are bundled from `src/components/ui` (shadcn) and `src/components/fund` (identity, motion, blocks); the tree above is where they go in the app.
 - This design system mirrors that folder: `tokens.json` = `theme/`, the component cards = `ui/` + `identity/` + `blocks/`.

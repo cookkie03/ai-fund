@@ -1,33 +1,83 @@
 # Storage
 
-Everything the product persists is SQLite in the data directory (`/data` in the image; `./var` in local development, or `./data` for a local install that already has its databases there; resolved by `config/paths.py`). There is no database server. The DB is the single source of truth ([code-standards.md](code-standards.md)).
+Everything the product keeps is SQLite in the data directory: `/data` in the container; `./var` in a local checkout, or `./data` if it already has databases there (`server/src/config/paths.ts`). There is no database server. The database is the single source of truth ([code-standards.md](code-standards.md)).
 
 ## Files
 
-| File | Owner | Content |
+| File | Written by | Content |
 |---|---|---|
-| `<data_dir>/control.db` | `storage/auth.py`, `storage/control.py` | user and sessions; accounts, encrypted per-account secrets (`storage/control_secrets.py`) and LLM endpoints |
-| `<data_dir>/master.key` | `storage/secret_crypto.py` | Fernet key generated on first use (0600); secrets are encrypted at rest with it and only their last 4 characters are ever returned |
-| `<data_dir>/accounts/<id>/office.db` | `storage/office_db.py` | one office database per account, written only by that account's Runtime |
-| `<db dir>/secrets.env` | `storage/secrets.py` | legacy single-account secret store (0600), read once by the first-boot migration (`storage/account_env.py`) |
-| `backups/auto_<date>/` in the data directory, or in `AI_FUND_BACKUP_DIR` | `storage/backup_sets.py`, run by `runtime/backup_loop.py` | automatic sets of all the files above, fewer as they get older |
-| `backups/` next to each office database | `storage/backup.py` | copies of that database made by hand, never deleted by the program |
+| `control.db` | `storage/auth.ts`, `storage/control.ts` | user and sessions; accounts, encrypted keys (`control-secrets.ts`) and LLM endpoints |
+| `master.key` | `storage/secret-crypto.ts` | the key that encrypts the saved keys, made at first use |
+| `accounts/<id>/office.db` | `storage/office-db.ts` | one database per account, written only by that account's runtime |
+| `secrets.env` | `storage/secrets.ts` | secrets of installations before accounts, read once by the import |
+| `backups/auto_<date>/` (or `AI_FUND_BACKUP_DIR`) | `storage/backup-sets.ts`, run by `runtime/backup-loop.ts` | automatic sets of all the files above |
+| `backups/` next to each account database | `storage/backup.ts` | copies made by hand, never deleted by the program |
 
-## Office database
+Database files are readable only by their owner. Each has a lock file next to it (`*.db.lock`), so that two programs cannot write the same one.
 
-`OfficeDB` opens the file in WAL mode, applies pending migrations at startup and exposes `transaction()`; events committed with a transaction reach the event log only after commit. Its repository methods are grouped by aggregate in `storage/office/` (agents and chats, cycles and scheduled tasks, tickers and watchlist, orders and trades, versioned settings/prompts/limits, logs, news, Bridge).
+## Account database
 
-- **Migrations** (`storage/migrations.py`) are append-only: an applied entry is never edited; a change is a new entry.
-- **Timestamps** are ISO 8601 UTC with a `Z` suffix (`storage/timestamps.py`).
-- **Versioned configuration**: settings, prompts and risk limits are stored as versions with author, reason and timestamp ([ADR 0006](adr/0006-versioned-configuration.md)).
-- **Audit telemetry**: LLM calls, tool calls and CLI commands are written in batches by `RegistryWriter` (`storage/registry.py`); large payloads go to compressed blobs.
-- **Retention**: `storage/retention.py` downsamples old bars and compacts news and LLM records (pure functions driven by the retention job).
-- **News and calendar** (migration 010): `news_sources`, `news` (unique `url`), `news_usage` (`read`, `cited`, `forwarded`) and `calendar_events` (macro and earnings).
+`OfficeDb` opens the file, applies the missing migrations at startup and offers `transaction()`; events saved in a transaction are published only after the commit. Its functions are grouped by subject in `storage/office/`.
 
-Market data cached by `data/cache.py` lives in per-kind tables of the same office database, with a `stale` flag and TTL per kind.
+- **Migrations** (`storage/migrations.ts`) are append-only: an applied entry is never edited; a change is a new entry.
+- **Timestamps** are ISO 8601 UTC with `Z`.
+- **Settings, prompts and risk limits** are stored as versions with author, reason and time ([ADR 0006](adr/0006-versioned-configuration.md)).
+- **Retention** (`storage/retention.ts`) merges old price bars into longer ones and drops old long texts.
+- **Market data** cached by `data/cache.ts` is in per-kind tables of the same database, marked `stale` when old.
 
-What is tested, the known gaps and how to restore a backup: [storage-verification.md](storage-verification.md).
+## Automatic backups
+
+The program copies everything when it starts and then as the `KEEP` table of `storage/backup-sets.ts` says, also when an account is stopped or halted:
+
+| One copy every | Kept for |
+|---|---|
+| 6 hours | 2 days |
+| day | 2 weeks |
+| week | 2 months |
+| 30 days | 1 year |
+
+- Each set is as large as all the databases together, and there are about 40 after a year. A copy is refused if it would leave less free space than its own size; the failure appears in the inbox and is tried again after an hour.
+- Copies on the same disk as the data do not survive a broken disk: set `AI_FUND_BACKUP_DIR` to another one. In Docker the folder must also be mounted:
+
+  ```yaml
+      environment:
+        AI_FUND_BACKUP_DIR: /backups
+      volumes:
+        - /path/on/debian:/backups
+  ```
+
+- **A set contains `master.key`: whoever can read it can read the saved keys.** Keep the folder off shared or synced storage unless it is encrypted.
+- To keep a set forever, copy it under another name. Only folders named exactly `auto_<date>T<time>Z` are deleted.
+
+The button in the cockpit (`backup_db`) copies only that account's database.
+
+## Restoring a set
+
+A set holds `control.db`, `master.key`, one `<account id>.db` per account and `manifest.json`, which says where each file came from. Restore all of it: the keys in `control.db` open only with their own `master.key`.
+
+1. Stop the program.
+2. Copy the whole data directory somewhere else, damaged or not.
+3. Save this as `restore.mjs` and run `node restore.mjs <set folder>` (with Docker, see [deployment.md](deployment.md#restore)):
+
+   ```js
+   import { copyFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+   import { dirname, join } from "node:path";
+
+   const set = process.argv[2];
+   const manifest = JSON.parse(readFileSync(join(set, "manifest.json"), "utf8"));
+   for (const [name, original] of Object.entries(manifest)) {
+     mkdirSync(dirname(original), { recursive: true });
+     // Never leave these next to a restored database.
+     for (const leftover of ["-wal", "-shm"]) rmSync(original + leftover, { force: true });
+     copyFileSync(join(set, name), original);
+     console.log("restored", original);
+   }
+   ```
+
+4. Start the program. It applies newer migrations, then realigns orders with the broker.
+
+To restore one account from a copy made by hand: steps 1 and 2, delete that account's `-wal` and `-shm` files, and copy `backup_<date>.db` over its database.
 
 ## Limits
 
-SQLite fits a single host with one writer per database. It is not meant for multiple concurrent writers or high-volume time-series ingestion; the next step in that case is a PostgreSQL adapter with reviewed migrations, not a URL change. Measurements and the conditions that would justify it: [research/sqlite-or-postgresql.md](research/sqlite-or-postgresql.md).
+SQLite fits one computer with one writer per database. Measurements and what would justify something else: [research/sqlite-or-postgresql.md](research/sqlite-or-postgresql.md).

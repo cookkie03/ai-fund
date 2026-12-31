@@ -1,3 +1,4 @@
+/** The Agents page: the team, the queue and the costs. */
 import { useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardDescription, CardHeader, CardTitle } from "@/ds/ui/card"
@@ -12,19 +13,20 @@ import { ToneBadge, type Tone } from "@/ds/identity/status-badge"
 import { useIsMobile } from "@/ds/hooks/use-mobile"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { PageAlerts } from "@/app/shell/page-alerts"
-import { MissingReads } from "@/app/data/not-loaded"
+import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
 import { agentPath, instrumentPath, PATH } from "@/app/routes"
 import { AssignTaskDialog } from "@/app/agents/assign-task"
 import { OperationalTimeline } from "@/app/timeline/operational-timeline"
-import { CORE, DAYS, useTeam, type Member } from "@/app/agents/team"
-import { PERIOD_LABEL, type UsagePeriod } from "@/features/office/hooks"
+import { CORE, DAYS, PERIOD_LABEL, PERIODS, useTeam, type Member, type UsagePeriod } from "@/app/agents/team"
 import { fmtAge, fmtMoney, fmtVolume, parseTs } from "@/lib/format"
 
 const STATUS: Record<string, { label: string; tone: Tone }> = { working: { label: "Working", tone: "secondary" }, waiting: { label: "Waiting", tone: "outline" }, idle: { label: "Idle", tone: "muted" } }
-const PERIODS: UsagePeriod[] = ["today", "7d", "30d"]
+/** How long ago a time was, or a dash. */
 const age = (ts: string | null) => (ts ? fmtAge(parseTs(ts)) : "—")
+/** The name shown for a member of the team. */
 const name = (m: Member) => (m.kind === "desk" && m.ticker ? `${m.ticker} desk` : resolveActor(m.name).name)
 
+/** Working, Waiting or Idle; a dash when the state is unknown. */
 export function StatusBadge({ status }: { status: Member["status"] }) {
   const s = status ? STATUS[status] : null
   return s ? <ToneBadge tone={s.tone}>{s.label}</ToneBadge> : <span className="text-xs text-muted-foreground">—</span>
@@ -39,13 +41,14 @@ export function AgentsPage() {
   const tab = params.get("tab") ?? "team"
   const [period, setPeriod] = useState<UsagePeriod>("today")
   const [assign, setAssign] = useState<Member | null>(null)
-  const { members, loading, usageLoading, usageAvailable, notes, reads, agentsKnown } = useTeam(period)
+  const { members, loading, usageLoading, usageAvailable, reads, agentsKnown } = useTeam(period)
 
+  /** How many agents are in a state. */
   const count = (s: string) => members.filter((m) => m.status === s).length
   const cost = members.reduce((a, m) => a + (m.usage?.cost ?? 0), 0)
   const budgetDay = members.reduce((a, m) => a + (m.budget ?? 0), 0)
   const budget = budgetDay * DAYS[period]
-  const core = CORE.map((c) => members.find((m) => m.name === c || (c === "risk_manager" && m.name === "risk_analyst")) ?? (c === "bridge" ? ASSISTANT : null)).filter((m): m is Member => !!m)
+  const core = CORE.map((c) => members.find((m) => m.name === c) ?? (c === "bridge" ? ASSISTANT : null)).filter((m): m is Member => !!m)
   const specialists = members.filter((m) => m.kind === "specialist" || (m.kind === "core" && !core.includes(m)))
   const desks = members.filter((m) => m.kind === "desk").sort((a, b) => order(a) - order(b) || (a.ticker ?? "").localeCompare(b.ticker ?? ""))
   const running = members.filter((m) => m.status === "working")
@@ -77,7 +80,6 @@ export function AgentsPage() {
           </CardHeader>
         </Card>
       </section>
-      {notes.length > 0 && <p className="text-xs text-muted-foreground">{notes.join(" ")}</p>}
 
       <Tabs value={tab} onValueChange={(v) => setParams((p) => { p.set("tab", String(v)); return p }, { replace: true })}>
         <TabsList><TabsTrigger value="team">Team</TabsTrigger><TabsTrigger value="queue">Queue</TabsTrigger><TabsTrigger value="costs">Costs</TabsTrigger></TabsList>
@@ -164,7 +166,7 @@ export function AgentsPage() {
 
         <TabsContent value="costs" className="mt-4 flex flex-col gap-4">
           {!usageAvailable && !usageLoading ? (
-            <Empty className="border py-8"><EmptyHeader><EmptyTitle>Costs are not exposed yet</EmptyTitle><EmptyDescription>Tokens and costs per agent show here once the Runtime exposes them.</EmptyDescription></EmptyHeader></Empty>
+            <NotLoaded what="The costs" query={reads.costs} className="border py-8" />
           ) : (
             <>
               <Table>
@@ -188,7 +190,7 @@ export function AgentsPage() {
                   })}
                 </TableBody>
               </Table>
-              <p className="text-xs text-muted-foreground">Cost per day against the daily budget needs a daily breakdown the Runtime does not expose yet; budgets come from Settings › Agents.</p>
+              <p className="text-xs text-muted-foreground">Budgets are per day, set in Settings › Agents, and shown here for the whole period.</p>
             </>
           )}
         </TabsContent>
@@ -199,6 +201,7 @@ export function AgentsPage() {
   )
 }
 
+/** One agent as a row, for phones. */
 function MemberRow({ m, first }: { m: Member; first: boolean }) {
   return (
     <Link to={m.name === "bridge" ? PATH.assistant : agentPath(m.name)} className={"flex items-center gap-3 py-3" + (first ? "" : " border-t")}>
@@ -209,5 +212,6 @@ function MemberRow({ m, first }: { m: Member; first: boolean }) {
   )
 }
 
-const ASSISTANT: Member = { name: "bridge", kind: "core", ticker: null, role: "Talks with you; proposes actions you confirm", model: null, status: null, now: null, lastActivity: null, usage: null, budget: null, config: null }
+const ASSISTANT: Member = { name: "bridge", kind: "core", ticker: null, role: "Talks with you; proposes actions you confirm", model: null, status: null, now: null, lastActivity: null, usage: null, budget: null }
+/** Sort key of the desks: working first, then waiting. */
 const order = (m: Member) => (m.status === "working" ? 0 : m.status === "waiting" ? 1 : 2)

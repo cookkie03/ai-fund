@@ -1,6 +1,10 @@
 import { fmtMoney, fmtPrice, fmtQty, toNum } from "@/lib/format"
-import type { BridgeAction } from "@/features/bridge/types"
+import type { ReadAnswer } from "@/lib/runtime/client"
 
+/** An action the Assistant proposed. */
+type BridgeAction = ReadAnswer<"bridge_actions">[number]
+
+/** The value as text, or null when there is none. */
 const str = (v: unknown) => (v === null || v === undefined || v === "" ? null : String(v))
 
 /** The command an Assistant action would run, in words. */
@@ -83,10 +87,12 @@ const LABEL: Record<string, string> = {
 
 const DECISION: Record<string, string> = { accept: "Accept", defer: "Postpone", reject: "Reject", ask: "Ask" }
 
+/** The name of a field of an action, in words. */
 export function fieldLabel(k: string) {
   return LABEL[k] ?? k.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase())
 }
 
+/** A field of an action, formatted by what its name says it is (money, price, quantity...). */
 export function fieldValue(key: string, v: unknown): string {
   if (v === null || v === undefined) return key === "qty" ? "the whole position" : "—"
   if (typeof v === "boolean") return v ? "yes" : "no"
@@ -102,7 +108,8 @@ export function fieldValue(key: string, v: unknown): string {
 
 /** Payload and preview as label/value rows for the action card. */
 export function actionRows(a: BridgeAction): [string, string][] {
-  const data = { ...a.payload, ...(a.preview?.detail ?? {}) }
+  const detail = a.preview?.detail
+  const data = { ...a.payload, ...(typeof detail === "object" ? detail : {}) }
   return Object.entries(data)
     .filter(([k]) => k !== "confirm" && k !== "dry_run" && k !== "ticker")
     .slice(0, 8)

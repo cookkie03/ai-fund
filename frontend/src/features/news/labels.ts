@@ -1,7 +1,13 @@
+/** The words and date formats of the news page. */
 import { parseTs } from "@/lib/format";
-import type { Importance, SourceStatus, UsageKind } from "./types";
+import type { ReadAnswer } from "@/lib/runtime/client";
 
-const PROVIDER_LABEL: Record<string, string> = { alpaca: "Alpaca", rss: "RSS", openbb: "OpenBB" };
+type UsageKind = ReadAnswer<"news_item">["usage_detail"][number]["kind"];
+type SourceStatus = ReadAnswer<"news_sources">[number]["status"];
+type Importance = NonNullable<ReadAnswer<"calendar">[number]["importance"]>;
+
+const PROVIDER_LABEL: Record<string, string> = { alpaca: "Alpaca", rss: "RSS" };
+/** The name of a news provider. */
 export const providerLabel = (p: string) => PROVIDER_LABEL[p] ?? p;
 
 export const SCOPE_LABEL = { all: "All", portfolio: "Portfolio", watchlist: "Watchlist" } as const;
@@ -32,16 +38,19 @@ export function dayLabel(ts: string | null | undefined, now = Date.now()): strin
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** The calendar day of a time, to group events. */
 export const dayKey = (ts: string) => {
   const ms = parseTs(ts);
   return ms === null ? "" : new Date(ms).toDateString();
 };
 
+/** The hour and minute of a time. */
 export const fmtClock = (ts: string | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : timeFmt.format(new Date(ms));
 };
 
+/** The day, date and hour of a time. */
 export const fmtFull = (ts: string | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : fullFmt.format(new Date(ms));

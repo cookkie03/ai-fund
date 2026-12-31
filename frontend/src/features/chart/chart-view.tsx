@@ -1,11 +1,8 @@
+/** The candle chart with its indicators, drawings and order levels, on top of lightweight-charts. */
 import {
   CandlestickSeries,
-  ColorType,
-  CrosshairMode,
   HistogramSeries,
-  LineSeries,
   LineStyle,
-  TickMarkType,
   createChart,
   type IChartApi,
   type IPriceLine,
@@ -13,43 +10,25 @@ import {
   type LogicalRange,
   type MouseEventParams,
   type SeriesType,
-  type Time,
   type UTCTimestamp,
 } from "lightweight-charts";
 import { DrawingManager, type Drawing, type DrawingKind } from "lightweight-charts-drawing";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { chartAuthor, TV, withAlpha } from "./chart-colors";
-import { fmtPrice, fmtSigned, fmtVolume } from "@/lib/format";
-import type { Bar, IndicatorsResponse } from "@/lib/runtime/types";
+import { addIndicators } from "./chart-indicators";
+import { ChartLegend } from "./chart-legend";
+import { chartOptions, look } from "./chart-options";
+import { pointCount, type ChartDrawing, type IndicatorId } from "./chart-state";
+import type { ReadAnswer } from "@/lib/runtime/client";
 import { cn } from "cn";
-
-/**
- * The chart's look (Legend): no grid, thin solid strokes, monogram-only labels on the canvas
- * (the text lives in the Disegni tab), quiet order marks and volume, so the candles lead.
- */
-const look = {
-  grid: "none" as "full" | "horz" | "none",
-  gridAlpha: 0,
-  crosshair: LineStyle.Solid,
-  drawingWidth: 1.5,
-  dashedLevels: false,
-  fullLabels: false,
-  markStyle: LineStyle.Solid,
-  markAlpha: 0.5,
-  volumeAlpha: 0.12,
-  rsiGuides: true,
-  barSpacing: 8,
-  priceScaleBorder: false,
-};
-import { INDICATORS, pointCount, type ChartDrawing, type IndicatorId } from "./chart-state";
 
 export type PriceMark = { id: string; price: number; title: string; tone: "entry" | "tp" | "sl" | "pending" | "trail" };
 
 export type ChartViewProps = {
   symbol: string;
   timeframe: string;
-  bars: Bar[];
-  indicators?: IndicatorsResponse;
+  bars: ReadAnswer<"bars">;
+  indicators?: ReadAnswer<"indicators">;
   enabled: IndicatorId[];
   drawings: ChartDrawing[];
   hiddenAuthors: string[];
@@ -66,36 +45,14 @@ export type ChartViewProps = {
   children?: React.ReactNode;
 };
 
-const ny = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...opts });
-const fTime = ny({ hour: "2-digit", minute: "2-digit" });
-const fDay = ny({ day: "numeric", month: "short" });
-const fMonth = ny({ month: "short" });
-const fYear = ny({ year: "numeric" });
-const fFull = ny({ weekday: "short", day: "2-digit", month: "short", year: "2-digit", hour: "2-digit", minute: "2-digit" });
-const fFullDay = ny({ weekday: "short", day: "2-digit", month: "short", year: "numeric" });
-const priceFmt = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" });
-
-const INDICATOR_COLORS: Record<string, string> = {
-  ema20: "#ebb25f",
-  sma50: "#b093e5",
-  rsi14: "#ba9cef",
-  atr14: "#5ecad7",
-  macd_line: "#5ca9f9",
-  macd_signal: "#ebb25f",
-};
-
-type Palette = ReturnType<typeof readPalette>;
-
-function readPalette() {
-  return { ...TV };
-}
-
+/** What to do on the chart while a drawing tool is chosen. */
 function toolHintFor(kind: DrawingKind | null): string | null {
   if (!kind) return null;
   const n = pointCount(kind);
   return n === 1 ? "Click on the chart to place it · Esc cancels" : `Click ${n} points on the chart · Esc cancels`;
 }
 
+/** The chart itself. It keeps the library objects in refs and updates them when the props change. */
 export function ChartView(props: ChartViewProps) {
   const { symbol, timeframe, bars, indicators, enabled, drawings, hiddenAuthors, highlightAuthor, focusDrawing, marks, tool, interactive } = props;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -108,13 +65,13 @@ export function ChartView(props: ChartViewProps) {
   const pendingUpdates = useRef(new Map<string, Drawing>());
   const priceLines = useRef<IPriceLine[]>([]);
   const loadedKey = useRef<string | null>(null);
-  const paletteRef = useRef<Palette | null>(null);
   const cbRef = useRef(props);
   cbRef.current = props;
 
   const [hover, setHover] = useState<number | null>(null);
   const [paneTops, setPaneTops] = useState<{ id: string; top: number }[]>([]);
   const paneIdsRef = useRef<string[]>([]);
+  /** Finds where each indicator pane starts. */
   const measurePanes = useCallback(() => {
     const chart = chartRef.current;
     const ids = paneIdsRef.current;
@@ -140,45 +97,8 @@ export function ChartView(props: ChartViewProps) {
   // ---- create once -------------------------------------------------------------------------
   useEffect(() => {
     const host = hostRef.current!;
-    const p = readPalette();
-    paletteRef.current = p;
-    const chart = createChart(host, {
-      autoSize: true,
-      layout: {
-        background: { type: ColorType.Solid, color: p.ground },
-        textColor: p.fgSubtle,
-        fontFamily: "'Inter Variable', ui-sans-serif, system-ui, sans-serif",
-        fontSize: 11,
-        attributionLogo: true,
-        panes: { separatorColor: p.line, separatorHoverColor: withAlpha(p.accent, 0.25), enableResize: true },
-      },
-      grid: {
-        vertLines: { color: withAlpha(p.line, look.gridAlpha), visible: look.grid === "full" },
-        horzLines: { color: withAlpha(p.line, look.gridAlpha), visible: look.grid !== "none" },
-      },
-      crosshair: {
-        mode: CrosshairMode.Normal,
-        vertLine: { color: withAlpha(p.fgSubtle, look.crosshair === LineStyle.Solid ? 0.45 : 1), width: 1, style: look.crosshair, labelBackgroundColor: p.raised },
-        horzLine: { color: withAlpha(p.fgSubtle, look.crosshair === LineStyle.Solid ? 0.45 : 1), width: 1, style: look.crosshair, labelBackgroundColor: p.raised },
-      },
-      rightPriceScale: { borderColor: p.line, borderVisible: look.priceScaleBorder, scaleMargins: { top: 0.08, bottom: 0.2 } },
-      timeScale: { borderColor: p.line, borderVisible: look.priceScaleBorder, rightOffset: 6, barSpacing: look.barSpacing, minBarSpacing: 2, timeVisible: true, secondsVisible: false,
-        tickMarkFormatter: (t: Time, type: TickMarkType) => {
-        if (typeof t !== "number") return String(t);
-        const d = new Date(t * 1000);
-        if (type === TickMarkType.Year) return fYear.format(d);
-        if (type === TickMarkType.Month) return fMonth.format(d);
-        if (type === TickMarkType.DayOfMonth) return fDay.format(d);
-        return fTime.format(d);
-      },
-      },
-      localization: {
-        locale: "en-US",
-        priceFormatter: (v: number) => priceFmt.format(v),
-        timeFormatter: (t: Time) => (typeof t === "number" ? (["1d", "1w"].includes(cbRef.current.timeframe) ? fFullDay : fFull).format(new Date(t * 1000)) : String(t)),
-      },
-      handleScale: { axisPressedMouseMove: { time: true, price: true } },
-    });
+    const p = TV;
+    const chart = createChart(host, chartOptions(() => cbRef.current.timeframe));
 
     const candles = chart.addSeries(CandlestickSeries, {
       upColor: p.up,
@@ -201,7 +121,7 @@ export function ChartView(props: ChartViewProps) {
     const manager = new DrawingManager(chart, candles, { magnet: "weak", keyboard: true, touchHitTolerance: 16, interactive: cbRef.current.interactive });
     manager.on("add", (d) => {
       if (applying.current) return;
-      // A drawing Luca just placed: sign it with his colour, then hand it to the Runtime.
+      // A drawing the user just placed: sign it with their colour, then hand it to the Runtime.
       const color = TV.warn;
       applying.current = true;
       manager.update({ ...d, style: { ...d.style, color, textColor: color, width: 2 } } as Drawing);
@@ -223,6 +143,7 @@ export function ChartView(props: ChartViewProps) {
     });
     manager.on("tool", (kind) => cbRef.current.onToolChange(kind));
 
+    /** Remembers the bar under the crosshair. */
     const onMove = (param: MouseEventParams) => {
       if (param.time === undefined || !param.point) {
         setHover(null);
@@ -255,8 +176,8 @@ export function ChartView(props: ChartViewProps) {
     const chart = chartRef.current;
     const candles = candlesRef.current;
     const volume = volumeRef.current;
-    const p = paletteRef.current;
-    if (!chart || !candles || !volume || !p) return;
+    if (!chart || !candles || !volume) return;
+    const p = TV;
     const key = `${symbol}|${timeframe}`;
     const range: LogicalRange | null = loadedKey.current === key ? chart.timeScale().getVisibleLogicalRange() : null;
     candles.setData(bars.map((b) => ({ time: b.time as UTCTimestamp, open: b.open, high: b.high, low: b.low, close: b.close })));
@@ -275,8 +196,7 @@ export function ChartView(props: ChartViewProps) {
   // ---- indicators ----------------------------------------------------------------------------
   useEffect(() => {
     const chart = chartRef.current;
-    const p = paletteRef.current;
-    if (!chart || !p) return;
+    if (!chart) return;
     for (const s of indicatorSeries.current.values()) chart.removeSeries(s);
     indicatorSeries.current.clear();
     if (!indicators) {
@@ -284,50 +204,7 @@ export function ChartView(props: ChartViewProps) {
       setPaneTops([]);
       return;
     }
-    const times = indicators.series;
-    const line = (name: string) =>
-      (indicators.indicators[name] ?? []).map((v, i) => (v === null || v === undefined ? { time: times[i] as UTCTimestamp } : { time: times[i] as UTCTimestamp, value: v }));
-
-    let pane = 1;
-    const tops: string[] = [];
-    for (const spec of INDICATORS) {
-      if (!enabled.includes(spec.id)) continue;
-      if (spec.placement === "overlay") {
-        const s = chart.addSeries(LineSeries, { color: INDICATOR_COLORS[spec.id], lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerRadius: 3 }, 0);
-        s.setData(line(spec.request));
-        indicatorSeries.current.set(spec.id, s);
-        continue;
-      }
-      const idx = pane++;
-      tops.push(spec.id);
-      if (spec.id === "macd") {
-        const hist = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, idx);
-        hist.setData(
-          (indicators.indicators.macd_hist ?? []).map((v, i) =>
-            v === null ? { time: times[i] as UTCTimestamp } : { time: times[i] as UTCTimestamp, value: v, color: withAlpha(v >= 0 ? p.up : p.down, 0.55) },
-          ),
-        );
-        const l = chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macd_line, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, idx);
-        l.setData(line("macd_line"));
-        const sg = chart.addSeries(LineSeries, { color: INDICATOR_COLORS.macd_signal, lineWidth: 1, priceLineVisible: false, lastValueVisible: false }, idx);
-        sg.setData(line("macd_signal"));
-        indicatorSeries.current.set("macd_hist", hist);
-        indicatorSeries.current.set("macd_line", l);
-        indicatorSeries.current.set("macd_signal", sg);
-      } else {
-        const s = chart.addSeries(LineSeries, { color: INDICATOR_COLORS[spec.id], lineWidth: 1, priceLineVisible: false, lastValueVisible: true }, idx);
-        s.setData(line(spec.request));
-        if (spec.id === "rsi14") {
-          if (look.rsiGuides) for (const level of [70, 30]) s.createPriceLine({ price: level, color: withAlpha(p.fgSubtle, 0.3), lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false, title: "" });
-          s.priceScale().applyOptions({ autoScale: false, scaleMargins: { top: 0.1, bottom: 0.1 } });
-          s.applyOptions({ autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
-        }
-        indicatorSeries.current.set(spec.id, s);
-      }
-    }
-    const panes = chart.panes();
-    panes[0]?.setStretchFactor(3);
-    for (let i = 1; i < panes.length; i++) panes[i].setStretchFactor(panes.length > 3 ? 0.8 : 1);
+    const tops = addIndicators(chart, indicators, enabled, indicatorSeries.current);
     // pane label positions, after layout (and again whenever the tile is resized)
     paneIdsRef.current = tops;
     requestAnimationFrame(measurePanes);
@@ -414,8 +291,8 @@ export function ChartView(props: ChartViewProps) {
   // ---- trade and order levels ----------------------------------------------------------------
   useEffect(() => {
     const candles = candlesRef.current;
-    const p = paletteRef.current;
-    if (!candles || !p) return;
+    if (!candles) return;
+    const p = TV;
     for (const pl of priceLines.current) candles.removePriceLine(pl);
     priceLines.current = marks.map((m) => {
       const color = m.tone === "tp" ? p.up : m.tone === "sl" ? p.down : m.tone === "trail" ? p.warn : m.tone === "pending" ? withAlpha(p.accent, 0.8) : p.accent;
@@ -432,89 +309,14 @@ export function ChartView(props: ChartViewProps) {
     });
   }, [marks, bars]);
 
-  // ---- legend ----------------------------------------------------------------------------------
-  const legend = useMemo(() => {
-    if (!bars.length) return null;
-    let i = hover === null ? bars.length - 1 : bars.findIndex((b) => b.time === hover);
-    if (i < 0) i = bars.length - 1;
-    const b = bars[i];
-    const prev = bars[i - 1];
-    const change = prev ? b.close - prev.close : null;
-    const pct = prev ? (change! / prev.close) * 100 : null;
-    const ind: { id: string; label: string; value: number | null | undefined; color: string }[] = [];
-    if (indicators) {
-      const j = indicators.series.indexOf(b.time);
-      for (const spec of INDICATORS) {
-        if (!enabled.includes(spec.id) || spec.placement !== "overlay") continue;
-        ind.push({ id: spec.id, label: spec.label, value: j >= 0 ? indicators.indicators[spec.request]?.[j] : null, color: INDICATOR_COLORS[spec.id] });
-      }
-    }
-    const paneValues: Record<string, string> = {};
-    if (indicators) {
-      const j = indicators.series.indexOf(b.time);
-      const v = (n: string) => (j >= 0 ? indicators.indicators[n]?.[j] : null);
-      paneValues.rsi14 = fmtPrice(v("rsi14"));
-      paneValues.atr14 = fmtPrice(v("atr14"));
-      paneValues.macd = `${fmtPrice(v("macd_line"))} ${fmtPrice(v("macd_signal"))} ${fmtSigned(v("macd_hist"))}`;
-    }
-    return { b, change, pct, ind, paneValues };
-  }, [bars, hover, indicators, enabled]);
-
   const hint = toolHintFor(tool);
 
   return (
     <div className={cn("relative min-h-0 min-w-0", props.className)}>
       <div ref={hostRef} className="absolute inset-0" />
-      {legend && (
-        <div className="pointer-events-none absolute left-4 top-1 z-10 flex max-w-[calc(100%-90px)] flex-col gap-1 text-[11px] leading-4">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <span className="text-[#5d606b]">ET</span>
-            <span className="tabular-nums text-[#787b86]">
-              O <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.open)}</span>
-            </span>
-            <span className="tabular-nums text-[#787b86]">
-              H <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.high)}</span>
-            </span>
-            <span className="tabular-nums text-[#787b86]">
-              L <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.low)}</span>
-            </span>
-            <span className="tabular-nums text-[#787b86]">
-              C <span className={legend.b.close >= legend.b.open ? "text-[#26a69a]" : "text-[#ef5350]"}>{fmtPrice(legend.b.close)}</span>
-            </span>
-            {legend.change !== null && (
-              <span className={cn("tabular-nums", legend.change >= 0 ? "text-[#26a69a]" : "text-[#ef5350]")}>
-                {fmtSigned(legend.change)} ({fmtSigned(legend.pct)}%)
-              </span>
-            )}
-            <span className="tabular-nums text-[#787b86]">
-              Vol <span className="text-[#b2b5be]">{fmtVolume(legend.b.volume)}</span>
-            </span>
-          </div>
-          {legend.ind.length > 0 && (
-            <div className="flex flex-wrap gap-x-3">
-              {legend.ind.map((x) => (
-                <span key={x.id} className="tabular-nums text-[#787b86]">
-                  {x.label} <span style={{ color: x.color }}>{fmtPrice(x.value)}</span>
-                </span>
-              ))}
-            </div>
-          )}
-          {props.children && <div className="pointer-events-auto mt-0.5">{props.children}</div>}
-        </div>
-      )}
-      {legend &&
-        paneTops.map((pt) => {
-          const spec = INDICATORS.find((s) => s.id === pt.id);
-          if (!spec) return null;
-          return (
-            <div key={pt.id} className="pointer-events-none absolute left-2.5 z-10 text-[11px] leading-4" style={{ top: pt.top }}>
-              <span className="text-[#787b86]">{spec.label}</span>{" "}
-              <span className="tabular-nums" style={{ color: INDICATOR_COLORS[pt.id === "macd" ? "macd_line" : pt.id] }}>
-                {legend.paneValues[pt.id]}
-              </span>
-            </div>
-          );
-        })}
+      <ChartLegend bars={bars} hover={hover} indicators={indicators} enabled={enabled} paneTops={paneTops}>
+        {props.children}
+      </ChartLegend>
       {hint && (
         <div className="pointer-events-none absolute bottom-9 left-1/2 z-10 -translate-x-1/2 rounded-md border border-[#363a45] bg-[#1e222d]/95 px-2.5 py-1 text-xs text-[#b2b5be] shadow-[0_8px_24px_-8px_rgb(0_0_0/0.6)]">
           {hint}

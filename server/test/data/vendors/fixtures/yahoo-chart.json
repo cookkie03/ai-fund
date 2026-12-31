@@ -1,0 +1,117 @@
+{
+ "chart": {
+  "result": [
+   {
+    "meta": {
+     "currency": "USD",
+     "symbol": "AAPL",
+     "exchangeName": "NMS",
+     "isCMEFuture": false,
+     "fullExchangeName": "NasdaqGS",
+     "instrumentType": "EQUITY",
+     "firstTradeDate": 345479400,
+     "regularMarketTime": 1798578001,
+     "hasPrePostMarketData": true,
+     "gmtoffset": -18000,
+     "timezone": "EST",
+     "exchangeTimezoneName": "America/New_York",
+     "regularMarketPrice": 343.4,
+     "regularMarketChangePercent": -0.105,
+     "fulldayPrice": 342.548,
+     "fulldayChange": -0.852,
+     "fulldayChangePercent": -0.248,
+     "fiftyTwoWeekHigh": 360.83,
+     "fiftyTwoWeekLow": 243.42,
+     "regularMarketDayHigh": 345.17,
+     "regularMarketDayLow": 341.63,
+     "regularMarketVolume": 20554218,
+     "longName": "Apple Inc.",
+     "shortName": "Apple Inc.",
+     "chartPreviousClose": 342.01,
+     "priceHint": 2,
+     "currentTradingPeriod": {
+      "pre": {
+       "timezone": "EST",
+       "start": 1798621200,
+       "end": 1798641000,
+       "gmtoffset": -18000
+      },
+      "regular": {
+       "timezone": "EST",
+       "start": 1798641000,
+       "end": 1798664400,
+       "gmtoffset": -18000
+      },
+      "post": {
+       "timezone": "EST",
+       "start": 1798664400,
+       "end": 1798678800,
+       "gmtoffset": -18000
+      }
+     },
+     "dataGranularity": "1d",
+     "range": "",
+     "validRanges": [
+      "1d",
+      "5d",
+      "1mo",
+      "3mo",
+      "6mo",
+      "1y",
+      "2y",
+      "5y",
+      "10y",
+      "ytd",
+      "max"
+     ]
+    },
+    "timestamp": [
+     1797949800,
+     1798036200,
+     1798122600
+    ],
+    "indicators": {
+     "quote": [
+      {
+       "high": [
+        345.6199951171875,
+        343.1099853515625,
+        345.8299865722656
+       ],
+       "open": [
+        345.0299987792969,
+        342.4700012207031,
+        343.5799865722656
+       ],
+       "low": [
+        340.7200012207031,
+        340.3800048828125,
+        342.6000061035156
+       ],
+       "volume": [
+        32541400,
+        24436300,
+        12929900
+       ],
+       "close": [
+        341.5400085449219,
+        342.42999267578125,
+        345.6700134277344
+       ]
+      }
+     ],
+     "adjclose": [
+      {
+       "adjclose": [
+        341.5400085449219,
+        342.42999267578125,
+        345.6700134277344
+       ]
+      }
+     ]
+    }
+   }
+  ],
+  "error": null
+ }
+}

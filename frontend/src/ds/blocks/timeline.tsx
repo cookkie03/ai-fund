@@ -36,7 +36,9 @@ export type TimelineRule = { id: string; title: string; condition: string; on: b
 const KIND_LABEL: Record<TimelineEvent["kind"], string> = { order: "Orders", decision: "Decisions", analysis: "Analyses", version: "Versions", lesson: "Lessons", task: "Tasks", market: "Market", alert: "Alerts", system: "System" }
 const PAGE = 30
 
+/** A short date and time. */
 const when = (ms: number) => new Date(ms).toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+/** The name of the user's time zone. */
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone.replace(/_/g, " ")
 
 /**
@@ -50,13 +52,17 @@ export function Timeline({ events, rules = [], now = Date.now() }: { events: Tim
   const [pastShown, setPastShown] = React.useState(PAGE)
   const kinds = [...new Set(events.map((e) => e.kind))]
   const sources = [...new Set(events.flatMap((e) => (e.source ? [e.source] : [])))].sort()
+  /** True when the text matches the search. */
   const has = (text: string) => !q || text.toLowerCase().includes(q.toLowerCase())
   const shown = events.filter((e) => (kind === "all" || e.kind === kind) && (!source || e.source === source) && has(`${e.title} ${e.detail ?? ""} ${e.tag?.label ?? ""}`))
+  /** True when the event is still to happen. */
   const isFuture = (e: TimelineEvent) => e.planned ?? e.ts > now
   const future = shown.filter(isFuture).sort((a, b) => a.ts - b.ts)
   const past = shown.filter((e) => !isFuture(e)).sort((a, b) => b.ts - a.ts)
   const armed = (kind === "all" || kind === "alert") && (!source || source === "Rules") ? rules.filter((r) => has(`${r.title} ${r.condition} ${r.tickers.join(" ")}`)) : []
+  /** The title of one part of the list. */
   const heading = (text: string) => <span className="text-xs font-medium text-muted-foreground">{text}</span>
+  /** One event as a row. */
   const row = (e: TimelineEvent, i: number) => (
     <div key={e.id} className={cn("flex items-start gap-3 py-3", i > 0 && "border-t", e.highlight && "-mx-3 rounded-lg bg-muted/60 px-3")}>
       <span className="w-14 shrink-0 text-xs text-muted-foreground tabular-nums sm:w-24">{when(e.ts)}</span>

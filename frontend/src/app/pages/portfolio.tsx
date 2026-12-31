@@ -20,52 +20,31 @@ import { AnimatedNumber } from "@/ds/motion"
 import { EquityChart } from "@/ds/blocks/charts"
 import { LimitBar } from "@/ds/blocks/risk"
 import { money } from "@/ds/blocks/stat-card"
-import { useAllocation, useAttribution, useBenchmark, useBrokerOrders, useEquityCurve, usePerformance, usePositions, useRiskHistory, useRiskLimits, useSummary, useUpdateRiskLimits } from "@/features/portfolio/hooks"
-import { LIMIT_NAMES, PERIODS, PERIOD_LABEL, type LimitName, type Period, type PortfolioPosition, type BrokerOrder } from "@/features/portfolio/types"
+import { LIMIT_LABEL, LIMIT_NAMES, fmtLimit, isFraction, type LimitName } from "@/features/portfolio/limits"
+import { inPeriod, thinOut, PERIODS, PERIOD_LABEL, SINCE, type Period } from "@/features/portfolio/periods"
+import type { ReadAnswer } from "@/lib/runtime/client"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { fmtWhen, parseTs } from "@/lib/format"
 import { PageAlerts } from "@/app/shell/page-alerts"
 import { useCrumbs } from "@/app/shell/page-meta"
 import { ClosedTrades } from "@/app/portfolio/closed-trades"
-import { MissingReads, NotLoaded } from "@/app/data/not-loaded"
-import { readFailed, sourced } from "@/app/data/read"
+import { MissingReads, NotLoaded, readFailed } from "@/app/data/not-loaded"
 import { ExitsFlow, SellFlow, useCapitalOff, type PositionRef } from "@/app/data/capital"
 import { instrumentPath, PATH } from "@/app/routes"
 
+/** A share of 1 as a percentage, or "—". */
 const pct = (f: number | null | undefined, d = 1) => (f === null || f === undefined ? "—" : `${(f * 100).toFixed(d)}%`)
-const DAY = 86_400_000
-const CHART_POINTS = 500
 
-/** The last value of each of 500 equal stretches of time: a month holds tens of thousands of snapshots, too many to draw. */
-function thinOut<T extends { t: number }>(points: T[]): T[] {
-  if (points.length <= CHART_POINTS) return points
-  const start = points[0].t
-  const step = (points.at(-1)!.t - start) / CHART_POINTS
-  const slot = (p: T) => Math.floor((p.t - start) / step)
-  return points.filter((p, i) => i === 0 || i === points.length - 1 || slot(p) !== slot(points[i + 1]))
-}
-
-const SPAN: Record<Period, number> = { "1D": DAY, "1W": 7 * DAY, "1M": 30 * DAY, "3M": 91 * DAY, "6M": 182 * DAY, YTD: 0, "1Y": 365 * DAY, "5Y": 1826 * DAY, ALL: Infinity }
-const SINCE: Record<Period, string> = { "1D": "today", "1W": "this week", "1M": "this month", "3M": "in 3 months", "6M": "in 6 months", YTD: "this year", "1Y": "in a year", "5Y": "in 5 years", ALL: "since inception" }
-
-const LIMIT_LABEL: Record<LimitName, string> = {
-  max_risk_per_trade_fraction: "Risk per trade",
-  max_position_fraction: "Position size",
-  max_sector_fraction: "Sector exposure",
-  max_open_positions: "Open positions",
-  min_cash_reserve_fraction: "Cash reserve",
-  min_risk_reward_ratio: "Minimum risk : reward",
-  earnings_embargo_days: "Earnings embargo (days)",
-}
-const isFraction = (n: string) => n.endsWith("_fraction")
-
-function orderPrice(o: BrokerOrder): string {
+/** The price of a broker order: the fill, else the limit or stop it waits at. */
+function orderPrice(o: ReadAnswer<"broker_orders">[number]): string {
   if (o.avg_fill_price != null) return `$${o.avg_fill_price.toFixed(2)}`
   if (o.limit_price != null) return `limit $${o.limit_price.toFixed(2)}`
   if (o.stop_price != null) return `stop $${o.stop_price.toFixed(2)}`
   return "market"
 }
 
-function toRef(p: PortfolioPosition): PositionRef {
+/** A position in the words of the sell and exits dialogs. */
+function toRef(p: ReadAnswer<"positions">[number]): PositionRef {
   return { symbol: p.ticker, qty: p.qty, price: p.current_price, stop: p.stop_price, target: p.target_price }
 }
 
@@ -77,40 +56,39 @@ export function PortfolioPage() {
   const [spy, setSpy] = useState(false)
   const [params, setParams] = useSearchParams()
   const tab = ["positions", "activity", "performance", "risk"].includes(params.get("tab") ?? "") ? params.get("tab")! : "positions"
+  /** Keeps the open tab in the address. */
   const setTab = (t: string) => setParams((p) => { const n = new URLSearchParams(p); if (t === "positions") n.delete("tab"); else n.set("tab", t); return n }, { replace: true })
   const [sell, setSell] = useState<PositionRef | null>(null)
   const [exits, setExits] = useState<PositionRef | null>(null)
-  const summary = useSummary()
-  const positions = usePositions()
-  const brokerOrders = useBrokerOrders()
-  const allocation = useAllocation()
-  const equity = useEquityCurve()
-  const benchmark = useBenchmark(spy)
-  const perf = usePerformance(period)
-  const attribution = useAttribution(period)
-  const limits = useRiskLimits()
-  const history = useRiskHistory()
+  const summary = useRead("portfolio_summary", {}, { every: 30 })
+  const positions = useRead("positions", {}, { every: 30 })
+  const brokerOrders = useRead("broker_orders", { status: "all", limit: 50 })
+  const allocation = useRead("allocation")
+  const equity = useRead("equity_history")
+  const benchmark = useRead("bars", { ticker: "SPY", timeframe: "1d", limit: 800 }, { enabled: spy, every: 300 })
+  const perf = useRead("performance", { period }, { keep: true, every: 120 })
+  const attribution = useRead("attribution", { period }, { keep: true, every: 120 })
+  const limits = useRead("risk_limits")
+  const history = useRead("risk_limits_history", {}, { every: 120 })
   const capitalOff = useCapitalOff()
 
-  const s = sourced(summary.data)
-  const brokerRows = sourced(brokerOrders.data) ?? []
-  const pos = sourced(positions.data) ?? []
-  const p = sourced(perf.data)
-  const lim = sourced(limits.data)
-  const alloc = sourced(allocation.data)
+  // An account never synced comes back zeroed with no time: that is "no snapshot", not $0.
+  const s = summary.data?.ts ? summary.data : null
+  const brokerRows = brokerOrders.data ?? []
+  const pos = positions.data ?? []
+  const p = perf.data
+  const lim = limits.data
+  const alloc = allocation.data
 
   const curve = useMemo(() => {
-    const pts = (equity.data ?? []).map((e) => ({ t: parseTs(e.ts) ?? 0, equity: e.equity }))
-    if (!pts.length) return []
-    const end = pts.at(-1)!.t
-    const start = period === "YTD" ? new Date(new Date(end).getFullYear(), 0, 1).getTime() : end - SPAN[period]
-    const inSpan = pts.filter((x) => x.t >= start)
-    const use = thinOut(inSpan.length >= 2 ? inSpan : pts.slice(-2))
-    const bars = benchmark.data ?? []
-    const b0 = spy && bars.length ? bars.find((b) => b.time * 1000 >= use[0].t)?.close : undefined
+    const points = (equity.data ?? []).map((e) => ({ t: parseTs(e.ts) ?? 0, equity: e.equity }))
+    const use = thinOut(inPeriod(points, period))
+    if (!use.length) return []
+    const bars = spy ? (benchmark.data ?? []) : []
+    const first = bars.find((b) => b.time * 1000 >= use[0].t)?.close
     return use.map((x) => {
-      const bar = spy && b0 ? bars.filter((b) => b.time * 1000 <= x.t).at(-1) : undefined
-      return { date: new Date(x.t).toLocaleDateString("en-US", { month: "short", day: "numeric" }), equity: x.equity, benchmark: bar && b0 ? (use[0].equity * bar.close) / b0 : undefined }
+      const bar = bars.filter((b) => b.time * 1000 <= x.t).at(-1)
+      return { date: new Date(x.t).toLocaleDateString("en-US", { month: "short", day: "numeric" }), equity: x.equity, benchmark: bar && first ? (use[0].equity * bar.close) / first : undefined }
     })
   }, [equity.data, benchmark.data, period, spy])
 
@@ -118,15 +96,15 @@ export function PortfolioPage() {
   const first = curve[0]?.equity
   const change = value !== null && first ? value - first : null
   const changePct = change !== null && first ? (change / first) * 100 : null
-  const investedF = s && s.equity ? s.invested / s.equity : null
+  const investedF = s?.equity ? s.invested / s.equity : null
   const openRisk = pos.reduce((a, x) => a + (x.open_risk_fraction ?? 0), 0)
-  const unrealized = pos.reduce((a, x) => a + (x.unrealized_pnl ?? 0), 0)
+  const unrealized = pos.reduce((a, x) => a + x.unrealized_pnl, 0)
   const maxPos = lim?.limits.max_open_positions ?? null
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <PageAlerts />
-      <MissingReads reads={{ "fund summary": summary, "value history": equity, "allocation and limits": allocation }} />
+      <MissingReads reads={{ "fund summary": summary, "value history": equity, "SPY prices": benchmark, allocation }} />
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
@@ -161,7 +139,7 @@ export function PortfolioPage() {
           ["Invested", pct(investedF)],
           ["Cash", s ? money(s.cash) : "—", lim ? `min ${pct(lim.limits.min_cash_reserve_fraction, 0)}` : undefined],
           ["Positions", s ? `${s.positions_count}${maxPos ? ` / ${maxPos}` : ""}` : "—"],
-          ["Realized today", s?.realized_pnl_today != null ? money(s.realized_pnl_today) : "—"],
+          ["Realized today", s ? money(s.realized_pnl_today) : "—"],
           ["Open risk", pos.length ? pct(openRisk) : "—", "loss to every stop"],
         ].map(([k, v, d]) => (
           <Card key={k} size="sm"><CardHeader><CardDescription>{k}</CardDescription><CardTitle className="text-xl font-semibold tabular-nums">{v}</CardTitle>{d && <span className="text-xs text-muted-foreground">{d}</span>}</CardHeader></Card>
@@ -258,7 +236,7 @@ export function PortfolioPage() {
             </CardContent>
           </Card>
           {readFailed(attribution) && <NotLoaded what="The attribution" query={attribution} className="border py-8" />}
-          <Attribution data={sourced(attribution.data)} />
+          <Attribution data={attribution.data} />
           <ClosedTrades />
         </TabsContent>
 
@@ -270,10 +248,9 @@ export function PortfolioPage() {
               {lim && <CardAction><EditLimits current={lim.limits} bounds={lim.bounds} disabled={capitalOff} /></CardAction>}
             </CardHeader>
             <CardContent className="grid gap-6 md:grid-cols-2">
-              {lim?.usage.filter((u) => u.current !== null).map((u) => {
-                const name = u.limit as LimitName
-                const fr = isFraction(name)
-                return <LimitBar key={u.limit} label={LIMIT_LABEL[name] ?? u.limit} value={(u.current ?? 0) * (fr ? 100 : 1)} limit={u.threshold * (fr ? 100 : 1)} scale={fr ? Math.max(100, u.threshold * 150) : Math.max(u.threshold * 1.5, (u.current ?? 0) * 1.1)} kind={name.startsWith("min_") ? "min" : "max"} format={fr ? undefined : (v) => v.toFixed(name === "min_risk_reward_ratio" ? 1 : 0)} detail={u.detail ?? undefined} />
+              {lim?.usage.map((u) => {
+                const fr = isFraction(u.limit)
+                return <LimitBar key={u.limit} label={LIMIT_LABEL[u.limit]} value={u.current * (fr ? 100 : 1)} limit={u.threshold * (fr ? 100 : 1)} scale={fr ? Math.max(100, u.threshold * 150) : Math.max(u.threshold * 1.5, u.current * 1.1)} kind={u.limit.startsWith("min_") ? "min" : "max"} format={fr ? undefined : (v) => v.toFixed(u.limit === "min_risk_reward_ratio" ? 1 : 0)} detail={u.detail} />
               })}
             </CardContent>
           </Card>
@@ -281,23 +258,23 @@ export function PortfolioPage() {
             <Card>
               <CardHeader><CardTitle>Allocation</CardTitle><CardDescription>By sector and position, against their limits</CardDescription></CardHeader>
               <CardContent className="grid gap-6 md:grid-cols-2">
-                <div className="flex flex-col gap-4">{alloc.by_sector.map((r) => <LimitBar key={r.sector} label={r.sector} value={r.weight * 100} limit={(r.limit ?? 0.3) * 100} />)}</div>
-                <div className="flex flex-col gap-4">{alloc.by_position.slice(0, 8).map((r) => <LimitBar key={r.ticker} label={r.ticker} value={r.weight * 100} limit={(r.limit ?? 0.1) * 100} scale={Math.max(20, (r.limit ?? 0.1) * 150)} />)}</div>
+                <div className="flex flex-col gap-4">{alloc.by_sector.map((r) => <LimitBar key={r.sector} label={r.sector} value={r.weight * 100} limit={r.limit * 100} />)}</div>
+                <div className="flex flex-col gap-4">{alloc.by_position.slice(0, 8).map((r) => <LimitBar key={r.ticker} label={r.ticker} value={r.weight * 100} limit={r.limit * 100} scale={Math.max(20, r.limit * 150)} />)}</div>
               </CardContent>
             </Card>
           )}
           <Card>
             <CardHeader><CardTitle>History</CardTitle><CardDescription>Every change, with who and why</CardDescription></CardHeader>
             <CardContent className="flex flex-col">
-              {(sourced(history.data) ?? []).slice(0, 10).map((h, i) => (
+              {history.data?.slice(0, 10).map((h, i) => (
                 <div key={h.version} className={i ? "flex flex-col gap-1 border-t py-3" : "flex flex-col gap-1 py-3"}>
                   <span className="flex items-center gap-2 text-sm"><span className="font-medium">Version {h.version}</span><span className="text-muted-foreground">{fmtWhen(h.ts)} · {h.actor === "luca" ? "you" : h.actor}</span></span>
-                  <span className="text-sm">{Object.keys(h.after).map((k) => `${LIMIT_LABEL[k as LimitName] ?? k} ${fmtLimit(k, h.before[k as LimitName])} → ${fmtLimit(k, h.after[k as LimitName])}`).join(" · ")}</span>
+                  <span className="text-sm">{changeText(h)}</span>
                   <span className="text-xs text-muted-foreground">“{h.reason}”</span>
                 </div>
               ))}
               {readFailed(history) && <NotLoaded what="The history" query={history} />}
-              {sourced(history.data)?.length === 0 && <p className="text-sm text-muted-foreground">No changes yet.</p>}
+              {history.data?.length === 0 && <p className="text-sm text-muted-foreground">No changes yet.</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -309,12 +286,20 @@ export function PortfolioPage() {
   )
 }
 
-const fmtLimit = (k: string, v: number | undefined) => (v === undefined ? "—" : isFraction(k) ? `${(v * 100).toFixed(1)}%` : String(v))
+/** One change of the limits in words, for example "Position size 10.0% → 8.0%". */
+function changeText(change: ReadAnswer<"risk_limits_history">[number]): string {
+  const before = new Map(Object.entries(change.before))
+  const labels = new Map<string, string>(Object.entries(LIMIT_LABEL))
+  return Object.entries(change.after)
+    .map(([name, after]) => `${labels.get(name) ?? name} ${fmtLimit(name, before.get(name))} → ${fmtLimit(name, after)}`)
+    .join(" · ")
+}
 
-function Attribution({ data }: { data: { by_position: { ticker: string; pnl: number; contribution_fraction: number }[]; by_sector: { sector: string; pnl: number; contribution_fraction: number }[]; by_agent: { agent: string; pnl: number; contribution_fraction: number; trades: number }[] } | null }) {
+/** Where the profit came from, by position, sector or agent. */
+function Attribution({ data }: { data: ReadAnswer<"attribution"> | undefined }) {
   const [by, setBy] = useState<"position" | "sector" | "agent">("position")
   if (!data) return null
-  const rows = by === "position" ? data.by_position.map((r) => ({ k: r.ticker, pnl: r.pnl, f: r.contribution_fraction })) : by === "sector" ? data.by_sector.map((r) => ({ k: r.sector, pnl: r.pnl, f: r.contribution_fraction })) : data.by_agent.map((r) => ({ k: r.agent, pnl: r.pnl, f: r.contribution_fraction }))
+  const rows = by === "position" ? data.by_position.map((r) => ({ k: r.ticker, pnl: r.pnl })) : by === "sector" ? data.by_sector.map((r) => ({ k: r.sector, pnl: r.pnl })) : data.by_agent.map((r) => ({ k: r.agent, pnl: r.pnl }))
   const max = Math.max(...rows.map((r) => Math.abs(r.pnl)), 1)
   return (
     <Card>
@@ -337,16 +322,19 @@ function Attribution({ data }: { data: { by_position: { ticker: string; pnl: num
 }
 
 /** Edit limits (F8): step 1 values + reason, step 2 before → after, then Confirm & apply. */
-function EditLimits({ current, bounds, disabled }: { current: Record<LimitName, number>; bounds: Partial<Record<LimitName, { min: number; max: number }>>; disabled: string | null }) {
-  const update = useUpdateRiskLimits()
+function EditLimits({ current, bounds, disabled }: { current: Record<LimitName, number>; bounds: Record<LimitName, { min: number; max: number }>; disabled: string | null }) {
+  const update = useCommand("update_risk_limits", { success: "Risk limits updated" })
   const [open, setOpen] = useState(false)
   const [step, setStep] = useState<1 | 2>(1)
   const [vals, setVals] = useState<Record<string, string>>({})
   const [reason, setReason] = useState("")
+  /** The text of a field: what was typed, else the value in force. */
   const shown = (k: LimitName) => vals[k] ?? (isFraction(k) ? (current[k] * 100).toString() : String(current[k]))
+  /** The number a field means. */
   const parsed = (k: LimitName) => { const n = Number(shown(k)); return isFraction(k) ? n / 100 : n }
   const changed = LIMIT_NAMES.filter((k) => parsed(k) !== current[k])
-  const invalid = LIMIT_NAMES.filter((k) => { const b = bounds[k]; const v = parsed(k); return !Number.isFinite(v) || (b && (v < b.min || v > b.max)) })
+  const invalid = LIMIT_NAMES.filter((k) => { const b = bounds[k]; const v = parsed(k); return !Number.isFinite(v) || v < b.min || v > b.max })
+  /** Empties the form. */
   const reset = () => { setStep(1); setVals({}); setReason("") }
   return (
     <>
@@ -377,7 +365,7 @@ function EditLimits({ current, bounds, disabled }: { current: Record<LimitName, 
             {step === 1 ? (
               <Button disabled={!changed.length || invalid.length > 0 || reason.trim().length < 5} onClick={() => setStep(2)}>Review</Button>
             ) : (
-              <Button disabled={update.isPending} onClick={() => update.mutate({ limits: Object.fromEntries(changed.map((k) => [k, parsed(k)])), reason: reason.trim(), confirm: true }, { onSuccess: (r) => r.ok && setOpen(false) })}>Confirm & apply</Button>
+              <Button disabled={update.isPending} onClick={() => update.mutate({ limits: Object.fromEntries(changed.map((k) => [k, parsed(k)])), reason: reason.trim(), confirm: true }, { onSuccess: () => setOpen(false) })}>Confirm & apply</Button>
             )}
           </DialogFooter>
         </DialogContent>

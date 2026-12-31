@@ -1,31 +1,26 @@
+/** Which account the cockpit shows, how well it is connected and its live events. */
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { RuntimeClient, RuntimeError } from "./client";
+import { RuntimeClient, RuntimeError, type ReadAnswer } from "./client";
 import { DemoRuntimeClient } from "./demo-client";
-import { subscribeEvents, type StreamStatus } from "./sse";
-import type { Health, RuntimeEvent } from "./types";
-import { AccountsClient } from "@/features/accounts/api";
-import { demoTargets } from "@/features/accounts/demo";
+import { staleReads } from "./freshness";
+import { subscribeEvents, type RuntimeEvent, type StreamStatus } from "./sse";
+import { listAccounts, type Account } from "@/features/accounts/api";
+import { DEMO_ACCOUNTS } from "@/features/accounts/demo";
 
-/** The public GitHub Pages build: synthetic data, no Runtime, no network. */
+/** The public GitHub Pages build: synthetic data, no server, no network. */
 export const DEMO = import.meta.env.VITE_DEMO === "1";
 
-/** One Runtime per broker account. The backend has no registry: the list is frontend config. */
+/** An account the cockpit can show. `url` is its address, for example `/acct/acc_1`. */
 export type RuntimeTarget = { id: string; url: string; label?: string; /** The account list says that it does not run. */ stopped?: boolean };
 
-function readTargets(): RuntimeTarget[] {
-  const raw = import.meta.env.VITE_COCKPIT_RUNTIMES as string | undefined;
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw) as RuntimeTarget[];
-      if (Array.isArray(parsed) && parsed.length) return parsed;
-    } catch {
-      console.warn("VITE_COCKPIT_RUNTIMES is not valid JSON; using the local Runtime");
-    }
-  }
-  return [{ id: "local", url: "" }];
-}
+/** What the pages show before the first account exists: only the Settings can be used. */
+const NO_ACCOUNT: RuntimeTarget = { id: "none", url: "", stopped: true };
+
+/** The accounts as the cockpit chooses between them. */
+const targetsOf = (accounts: Account[]): RuntimeTarget[] =>
+  accounts.map((a) => ({ id: a.id, url: a.runtime_base, label: a.name, stopped: a.status !== "running" }));
 
 const STORAGE_KEY = "cockpit.runtime";
 
@@ -33,15 +28,13 @@ const STORAGE_KEY = "cockpit.runtime";
 const RETRY_MS = 5000;
 
 type Connection = {
-  /** Runtime answered the last health check. */
+  /** The program answered the last health check. */
   reachable: boolean;
   /** Health has never loaded yet. */
   booting: boolean;
   stream: StreamStatus;
   /** Epoch ms of the last proof the data is current (health answer or live event). */
   lastSyncAt: number | null;
-  /** Epoch ms of the last event received over SSE. */
-  lastEventAt: number | null;
 };
 
 type Ctx = {
@@ -49,9 +42,9 @@ type Ctx = {
   target: RuntimeTarget;
   selectTarget: (id: string) => void;
   client: RuntimeClient;
-  health: Health | undefined;
+  health: ReadAnswer<"health"> | undefined;
   connection: Connection;
-  /** True in the static demo build: data is synthetic and no command reaches a Runtime. */
+  /** True in the static demo build: data is synthetic and no command reaches a server. */
   demo: boolean;
   /** Subscribe to every live event (after the replay). */
   onEvent: (fn: (e: RuntimeEvent) => void) => () => void;
@@ -69,57 +62,12 @@ export const queryClient = new QueryClient({
   },
 });
 
-/** The timeline shows these events, or the tasks and rules they change. */
-const TIMELINE_EVENTS = /^(task|cycle|proposal|order|trade|halt|runtime|watchlist|settings)\./;
-
-/** The map of an analysis is drawn from the messages, tool calls, proposal and order these events announce. */
-const ANALYSIS_EVENTS = /^(cycle|message|chat|tool|proposal|order)\./;
-
-/** Which reads an event makes stale. Keys are query-key prefixes. */
-function keysFor(type: string): string[][] {
-  const keys = readsOf(type);
-  if (TIMELINE_EVENTS.test(type)) keys.push(["timeline"]);
-  if (ANALYSIS_EVENTS.test(type)) keys.push(["analysis_map"]);
-  return keys;
-}
-
-function readsOf(type: string): string[][] {
-  if (type.startsWith("order.")) return [["orders"], ["inbox"], ["pf", "trades"]];
-  if (type.startsWith("trade.")) return [["trades"], ["orders"], ["portfolio"], ["pf"]];
-  if (type === "portfolio.updated") return [["portfolio"], ["equity"], ["pf"]];
-  if (type === "position.changed") return [["portfolio"], ["trades"], ["pf"]];
-  if (type === "risk_limits.updated") return [["pf", "risk"], ["cfg", "riskGateRules"], ["inbox"]];
-  if (type.startsWith("annotation.")) return [["annotations"]];
-  if (type === "watchlist.changed" || type === "watchlist.added" || type === "watchlist.removed") return [["watchlist"], ["watchlist_activity"]];
-  if (type === "halt.changed") return [["health"], ["orders"], ["pf", "summary"]];
-  if (type === "inbox.changed") return [["inbox"]];
-  if (type === "portfolio.synced") return [["portfolio"], ["equity"], ["pf"]];
-  if (type === "message.appended" || type === "chat.message") return [["cycles"], ["ticker_state"], ["office", "chat"], ["office", "topics"], ["office", "agents"]];
-  if (type.startsWith("cycle.")) return [["cycles"], ["ticker_state"], ["office", "agents"], ["office", "topics"]];
-  if (type.startsWith("task.")) return [["office", "agents"]];
-  if (type.startsWith("tool.")) return [["office", "tools"], ["office", "agents"], ["office", "usage"]];
-  if (type === "agent.status") return [["office", "agents"]];
-  if (type === "agent.run_finished") return [["office", "agents"], ["office", "usage"], ["cfg", "health"]];
-  if (type === "dossier.updated") return [["dossier"], ["dossier_history"], ["dossiers"]];
-  if (type.startsWith("proposal.")) return [["proposals"], ["dossier"], ["dossiers"], ["dossier_history"], ["office", "agents"]];
-  if (type === "data.refreshed") return [["bars"], ["indicators"]];
-  if (type === "settings.updated") return [["cfg", "settings"], ["cfg", "agents"], ["cfg", "health"]];
-  if (type === "prompt.updated") return [["cfg", "prompt"], ["cfg", "agents"]];
-  if (type === "secret.updated") return [["cfg", "secrets"], ["cfg", "health"]];
-  if (type === "health.changed") return [["cfg", "health"], ["cfg", "backups"]];
-  if (type === "bridge.message") return [["bridge", "conversation"], ["bridge", "conversations"]];
-  if (type === "bridge.action") return [["bridge", "conversation"], ["bridge", "conversations"], ["bridge", "actions"]];
-  if (type === "bridge.conversation") return [["bridge", "conversations"], ["bridge", "conversation"]];
-  if (type === "bridge.status") return [["bridge", "conversations"]];
-  if (type === "briefing.updated") return [["bridge", "briefing"]];
-  return [];
-}
-
+/** The client, health and event stream of one account. */
 function RuntimeSession({ target, targets, selectTarget, onUnauthorized, children }: { target: RuntimeTarget; targets: RuntimeTarget[]; selectTarget: (id: string) => void; onUnauthorized?: () => void; children: ReactNode }) {
   const qc = useQueryClient();
   const client = useMemo<RuntimeClient>(
-    () => (DEMO ? new DemoRuntimeClient(() => void qc.invalidateQueries()) : new RuntimeClient(target.url, onUnauthorized)),
-    [qc, target.url, onUnauthorized],
+    () => (DEMO ? new DemoRuntimeClient() : new RuntimeClient(target.url, onUnauthorized)),
+    [target.url, onUnauthorized],
   );
   const listeners = useRef(new Set<(e: RuntimeEvent) => void>());
   const [stream, setStream] = useState<StreamStatus>("connecting");
@@ -127,7 +75,7 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
 
   const healthQ = useQuery({
     queryKey: ["health", target.id],
-    queryFn: client.health,
+    queryFn: () => client.read("health"),
     refetchInterval: DEMO ? false : 10_000,
     retry: false,
   });
@@ -142,14 +90,10 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
     return subscribeEvents({
       url: (after) => client.eventsUrl(after),
       initialAfter: startAfter,
-      onStatus: (status) => {
-        setStream(status);
-        // Health counts the open streams: read it again once this one is open.
-        if (status === "open") qc.invalidateQueries({ queryKey: ["cfg", "health"] });
-      },
+      onStatus: setStream,
       onEvent: (event) => {
         setLastEventAt(Date.now());
-        for (const key of keysFor(event.type)) qc.invalidateQueries({ queryKey: key });
+        for (const name of staleReads(event.type)) void qc.invalidateQueries({ queryKey: [name] });
         listeners.current.forEach((fn) => fn(event));
       },
     });
@@ -157,6 +101,7 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, streamStarted]);
 
+  /** Adds a listener of the live events; the returned function removes it. */
   const onEvent = useCallback((fn: (e: RuntimeEvent) => void) => {
     listeners.current.add(fn);
     return () => listeners.current.delete(fn);
@@ -168,7 +113,6 @@ function RuntimeSession({ target, targets, selectTarget, onUnauthorized, childre
     booting: DEMO ? false : healthQ.isPending,
     stream: DEMO ? "open" : stream,
     lastSyncAt: DEMO ? null : Math.max(healthAt ?? 0, lastEventAt ?? 0) || null,
-    lastEventAt,
   };
 
   const value: Ctx = { targets, target, selectTarget, client, health: healthQ.data, connection, demo: DEMO, onEvent };
@@ -184,6 +128,7 @@ function savedTargetId(): string | null {
   }
 }
 
+/** Remembers the chosen account in this browser. */
 function rememberTargetId(id: string): void {
   try {
     localStorage.setItem(STORAGE_KEY, id);
@@ -192,10 +137,11 @@ function rememberTargetId(id: string): void {
   }
 }
 
+/** Gives the pages their account and their data cache. */
 export function RuntimeProvider({ children, onUnauthorized }: { children: ReactNode; onUnauthorized?: () => void }) {
   return (
     <QueryClientProvider client={queryClient}>
-      {DEMO ? <Accounts targets={demoTargets()}>{children}</Accounts> : <LiveAccounts onUnauthorized={onUnauthorized}>{children}</LiveAccounts>}
+      {DEMO ? <Accounts targets={targetsOf(DEMO_ACCOUNTS)}>{children}</Accounts> : <LiveAccounts onUnauthorized={onUnauthorized}>{children}</LiveAccounts>}
     </QueryClientProvider>
   );
 }
@@ -214,24 +160,20 @@ function LiveAccounts({ children, onUnauthorized }: { children: ReactNode; onUna
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    new AccountsClient("", onUnauthorized).list().then(
+    listAccounts(onUnauthorized).then(
       (accounts) => {
         if (!alive) return;
         if (accounts.length === 0) {
-          setList(readTargets());
+          setList([NO_ACCOUNT]);
           navigate("/settings/accounts", { replace: true });
           return;
         }
-        setList(accounts.map((a) => ({ id: a.id, url: a.runtime_base, label: a.name, stopped: a.status !== "running" })));
+        setList(targetsOf(accounts));
       },
-      (error) => {
+      () => {
         if (!alive) return;
-        // 404: a Runtime from before the accounts. Any other failure is retried; the list already read stays.
-        if (error instanceof RuntimeError && error.status === 404) setList(readTargets());
-        else {
-          setFailed(true);
-          timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
-        }
+        setFailed(true); // the list already read stays
+        timer = setTimeout(() => setAttempt((n) => n + 1), RETRY_MS);
       },
     );
     return () => {
@@ -259,6 +201,7 @@ function Accounts({ targets, onUnauthorized, children }: { targets: RuntimeTarge
     return (targets.find((t) => t.id === saved) ?? targets.find((t) => !t.stopped) ?? targets[0]).id;
   });
   const target = targets.find((t) => t.id === chosen) ?? targets[0];
+  /** Moves the cockpit to another account and drops what was read from the previous one. */
   const selectTarget = useCallback((id: string) => {
     setChosen(id);
     rememberTargetId(id);
@@ -271,6 +214,7 @@ function Accounts({ targets, onUnauthorized, children }: { targets: RuntimeTarge
   );
 }
 
+/** The current account and connection; only inside `RuntimeProvider`. */
 export function useRuntime(): Ctx {
   const ctx = useContext(RuntimeCtx);
   if (!ctx) throw new Error("useRuntime outside RuntimeProvider");

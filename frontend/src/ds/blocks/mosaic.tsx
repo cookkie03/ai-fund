@@ -5,6 +5,7 @@ import { cn } from "cn"
 
 export type Tile = { id: string; span?: 1 | 2; node: React.ReactNode }
 
+/** The order of the boxes saved in this browser, if any. */
 function loadOrder(key: string): string[] | null {
   try {
     const raw = localStorage.getItem(key)
@@ -28,6 +29,7 @@ export function Mosaic({ tiles, storageKey, columns = 2 }: { tiles: Tile[]; stor
     const ia = o.indexOf(a.id), ib = o.indexOf(b.id)
     return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib)
   })
+  /** Applies and remembers an order; null goes back to the default. */
   const save = (next: string[] | null) => {
     setOrder(next)
     try {
@@ -37,6 +39,7 @@ export function Mosaic({ tiles, storageKey, columns = 2 }: { tiles: Tile[]; stor
       /* storage unavailable: the order lasts for this visit */
     }
   }
+  /** Moves the dragged box before the one it was dropped on. */
   const drop = (target: string) => {
     const from = drag.current
     drag.current = null

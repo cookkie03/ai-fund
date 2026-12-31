@@ -1,36 +1,44 @@
 # Configuration
 
-Everything about an account is entered in the cockpit, **Settings → Accounts**, and saved in the data directory. No file has to be edited to start.
+Everything about an account is entered in the cockpit and saved in the data directory. No file has to be edited to start, and there is no settings file.
 
 ## What lives where
 
 | What | Where | How to change it |
 |---|---|---|
-| Accounts, broker URL, LLM endpoints | `control.db` in the data directory | Settings → Accounts |
+| Accounts, broker address, LLM endpoints | `control.db` in the data directory | Settings → Accounts |
 | Broker, LLM and vendor keys | `control.db`, encrypted with the key in `master.key` | Settings → Accounts |
 | Settings, prompts, risk limits | the database of each account | Settings, Agents and Portfolio pages |
-| Factory defaults | `config/office.toml` and `config/office_settings.py`, in Git | a commit |
-| Address and port of the engine | environment variables below | `.env` or the shell |
+| Factory defaults | `server/src/config/office-settings.ts`, in Git | a commit |
+| What must exist before the cockpit opens | environment variables below | `.env` for Docker, or the shell |
 
 The data directory is `/data` in the container and `./var` in a local checkout.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `COCKPIT_PUBLIC_PORT` | `3000` | Port on this computer where Docker publishes the cockpit |
-| `AI_FUND_API_PORT` | `8765` | Port the engine listens on, from 1 to 65535 (fixed in the container) |
-| `AI_FUND_API_HOST` | `127.0.0.1` | Address the engine listens on. Outside Docker keep the default |
+| `AI_FUND_API_PORT` | `8765` | Port the program listens on, 1 to 65535 (fixed in the container) |
+| `AI_FUND_API_HOST` | `0.0.0.0` | Address the program listens on. Outside Docker set `127.0.0.1` to keep other devices out |
 | `AI_FUND_DATA_DIR` | see above | Where databases and keys are kept |
+| `AI_FUND_BACKUP_DIR` | `backups/` in the data directory | Where automatic backups go |
+| `AI_FUND_API_TOKEN` | a file in the data directory | Token that can do everything ([security.md](security.md#tokens-for-programs)) |
+| `AI_FUND_RUNTIME_URL` | `http://127.0.0.1:8765` | Address the command line calls |
+| `AI_FUND_DEBUG` | unset | Any value writes debug log lines |
 
-For the port and the address, a command line option (`ai-fund run --port 9000`) wins over the variable, and the variable wins over the default. Broker and LLM variables are read once, only to import an installation from before the cockpit had accounts; after that the database is the only source.
+For port and address, a command line option (`run --port 9000`) wins over the variable, and the variable over the default. The program does not read `.env` by itself: Docker Compose passes it on.
+
+An installation from before the cockpit had accounts (a `trading-agent.db` and no account) is imported once: broker and LLM values are read from `ALPACA_*`, `LLM_*` and the old `secrets.env` file. After that the database is the only source.
 
 ## What is checked
 
-- URLs must start with `http://` or `https://` and cannot contain a user or a password.
+- Addresses must start with `http://` or `https://` and cannot contain a user or a password.
 - Keys cannot contain line breaks or tabs, a common copy and paste mistake.
 - Keys are write-only: the cockpit and the API show only the last 4 characters.
 - **Test broker** reads the account, **Test** on an LLM endpoint lists its models. Neither places an order or generates text. The vendor test only checks that a key is saved.
 
 An LLM endpoint can be any service with an OpenAI-compatible API. The automated tests use a fake endpoint, so compatibility of a specific provider is expected, not verified: use **Test** and then run one analysis cycle.
+
+The SEC asks who is calling: without the **SEC user agent** setting (Settings → Data) there are no financial statements and no insider trades from the SEC.
 
 ## Replace a key
 

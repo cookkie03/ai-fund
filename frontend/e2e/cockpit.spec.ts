@@ -64,6 +64,7 @@ test("an alert rule saved in the cockpit reaches the database and comes back", a
 
 test("no page opens and no command starts before the account is known", async () => {
   const withoutAccount: string[] = []
+  /** Notes the addresses the page asks for. */
   const watch = (request: { url: () => string }) => {
     const path = new URL(request.url()).pathname
     if (/^\/v1\/(read|commands|events|health)/.test(path)) withoutAccount.push(path)

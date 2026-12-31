@@ -54,6 +54,7 @@ export function NotificationsPopover({
   const [filter, setFilter] = React.useState<"all" | NotificationSeverity>("all")
   const unread = items.filter((i) => i.unread).length
   const shown = items.filter((i) => filter === "all" || i.severity === filter)
+  /** How many notifications a filter tab holds. */
   const count = (k: "all" | NotificationSeverity) => items.filter((i) => k === "all" || i.severity === k).length
   return (
     <Popover>

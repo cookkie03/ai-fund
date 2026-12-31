@@ -7,11 +7,11 @@ import { Separator } from "@/ds/ui/separator"
 import { Skeleton } from "@/ds/ui/skeleton"
 import { ToggleGroup, ToggleGroupItem } from "@/ds/ui/toggle-group"
 import { ChartView, type PriceMark } from "@/features/chart/chart-view"
-import { readFailed } from "@/app/data/read"
+import { MissingReads, readFailed } from "@/app/data/not-loaded"
 import { chartAuthor } from "@/features/chart/chart-colors"
 import { INDICATORS, KIND_LABEL, TIMEFRAMES, TOOLBAR_KINDS, fromAnnotation, loadPrefs, savePrefs, toRuntimeDrawing, type ChartDrawing, type IndicatorId } from "@/features/chart/chart-state"
 import { orderBucket, orderFigures } from "@/lib/orders"
-import { useAnnotations, useBars, useCommand, useIndicators, useOrders, useTrades } from "@/lib/runtime/hooks"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 
 const TOOL_ICON: Partial<Record<DrawingKind, typeof SlashIcon>> = {
@@ -27,6 +27,7 @@ const MORE_KINDS = (Object.keys(KIND_LABEL) as DrawingKind[]).filter((k) => !TOO
 /** Authors whose drawings you hid, saved per browser and shared by Markets and Instrument. */
 export function useHiddenAuthors(): [string[], (author: string) => void] {
   const [hidden, setHidden] = useState(() => loadPrefs().hiddenAuthors)
+  /** Hides or shows the drawings of one author. */
   const toggle = (author: string) => setHidden((h) => {
     const next = h.includes(author) ? h.filter((x) => x !== author) : [...h, author]
     savePrefs({ hiddenAuthors: next })
@@ -52,11 +53,13 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
   useEffect(() => setTool(null), [symbol])
 
   const names = useMemo(() => INDICATORS.filter((s) => prefs.indicators.includes(s.id)).map((s) => s.request), [prefs.indicators])
-  const indicatorsQ = useIndicators(symbol, names.length ? names : ["ema20"], prefs.timeframe, 600)
-  const barsQ = useBars(symbol, prefs.timeframe, 600)
-  const annotationsQ = useAnnotations(symbol)
-  const orders = useOrders()
-  const trades = useTrades()
+  const range = { ticker: symbol, timeframe: prefs.timeframe ?? undefined, limit: 600 }
+  // No `keep`: the bars of the previous ticker must never show under this one.
+  const indicatorsQ = useRead("indicators", { ...range, names: (names.length ? names : ["ema20"]).join(",") })
+  const barsQ = useRead("bars", range)
+  const annotationsQ = useRead("annotations", { ticker: symbol })
+  const orders = useRead("orders", { limit: 200 })
+  const trades = useRead("trades", { limit: 200 })
   const timeframe = prefs.timeframe ?? indicatorsQ.data?.timeframe ?? "1h"
 
   const server = useMemo(() => (annotationsQ.data ?? []).map(fromAnnotation).filter((d): d is ChartDrawing => d !== null), [annotationsQ.data])
@@ -69,8 +72,9 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
     return [...map.values()].filter((d) => d.status === "active")
   }, [server, optimistic])
 
-  const upsert = useCommand("upsert_annotation", { invalidate: [["annotations"]] })
-  const strike = useCommand("strike_annotation", { invalidate: [["annotations"]] })
+  const upsert = useCommand("upsert_annotation")
+  const strike = useCommand("strike_annotation")
+  /** Crosses a drawing out, hiding it at once. */
   const strikeId = (id: string) => { setOptimistic((o) => ({ ...o, [id]: null })); strike.mutate({ id }) }
 
   useEffect(() => {
@@ -100,6 +104,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
     return out
   }, [symbol, orders.data, trades.data])
 
+  /** Shows or hides an indicator. */
   const toggleIndicator = (id: IndicatorId) => setPrefs((p) => ({ ...p, indicators: p.indicators.includes(id) ? p.indicators.filter((x) => x !== id) : [...p.indicators, id] }))
   const bars = barsQ.data ?? []
 
@@ -135,6 +140,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
           </>
         )}
       </div>
+      <MissingReads reads={{ drawings: annotationsQ, "order levels": orders, "trade levels": trades }} />
       <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl">
         {barsQ.isPending ? <Skeleton className="absolute inset-0" /> : bars.length === 0 ? (
           <div className="absolute inset-0 grid place-items-center rounded-xl bg-muted p-6 text-center text-sm text-muted-foreground">{connection.reachable ? (readFailed(barsQ) ? `The bars of ${symbol} could not be loaded.` : `No bars for ${symbol} yet.`) : "Bars come from the Runtime: the chart loads as soon as it is reachable."}</div>
@@ -145,7 +151,7 @@ export function MarketChart({ symbol, height, compact, hiddenAuthors = [], focus
             symbol={symbol}
             timeframe={timeframe}
             bars={bars}
-            indicators={indicatorsQ.data && indicatorsQ.data.ticker === symbol ? indicatorsQ.data : undefined}
+            indicators={indicatorsQ.data}
             enabled={prefs.indicators}
             drawings={drawings}
             hiddenAuthors={hiddenAuthors}

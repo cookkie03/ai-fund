@@ -1,26 +1,10 @@
-.git
-.agents
-.claude
-.hermes
-.venv
-**/__pycache__
-**/*.pyc
-.env
-.env.*
-!.env.example
-build
-dist
-**/*.egg-info
-.pytest_cache
-.mypy_cache
-.ruff_cache
-# Local runtime data (config/paths.py): the image ships the data package only
-data/*.db
-data/*.db-*
-data/*.db.lock
-data/backups
-data/accounts
-data/dev_secrets.*
-var
-# Installed inside the image
-agents/pi/node_modules
+# Only what the image needs: the server, the pages and the entrypoint.
+*
+!server/package*.json
+!server/src
+!frontend
+!ops/engine-entrypoint.sh
+**/node_modules
+frontend/dist
+frontend/e2e
+**/.env*

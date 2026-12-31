@@ -1,3 +1,4 @@
+/** The frame around every page: navigation, top bar and the Assistant panel. */
 import { useRef, useState, type ReactNode } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useTheme } from "next-themes"
@@ -21,28 +22,32 @@ import { SearchDialog } from "./search"
 import { AssistantView } from "@/app/assistant/assistant-view"
 import { turnOfConversation } from "@/app/assistant/turn"
 
+/** The router link of a section. */
 const linkFor = (s: Section) => <Link to={PATH[s]} />
 
+/** How current the data on screen is. */
 function useFreshness(): Freshness {
   const { connection } = useRuntime()
   const now = useNow(5000)
   if (connection.booting) return { state: "connecting" }
   if (!connection.reachable) return { state: "unreachable" }
-  // The Runtime answers but its live events do not arrive: the page is not live.
+  // The program answers but its live events do not arrive: the page is not live.
   if (connection.stream !== "open") return { state: connection.stream === "connecting" ? "connecting" : "reconnecting" }
   if (connection.lastSyncAt && now - connection.lastSyncAt > STALE_AFTER_MS) return { state: "stale", age: fmtAge(connection.lastSyncAt, now) }
   return { state: "live" }
 }
 
+/** How many things wait for a decision. */
 function useDecisionsCount() {
   const needs = useNeedsYou()
   return needs.items.filter((i) => i.group !== "alerts").length
 }
 
+/** The state of the Halt button and what it does. */
 function useHalt() {
   const { health, connection } = useRuntime()
-  const halt = useCommand("halt", { success: "Trading halted: no order reaches the broker", invalidate: [["health"], ["orders"]] })
-  const resume = useCommand("resume", { success: "Trading resumed", invalidate: [["health"]] })
+  const halt = useCommand("halt", { success: "Trading halted: no order reaches the broker" })
+  const resume = useCommand("resume", { success: "Trading resumed" })
   return {
     halted: !!health?.halted,
     disabled: !connection.reachable || halt.isPending || resume.isPending,
@@ -137,15 +142,18 @@ function AssistantColumn() {
   const ui = useUi()
   const drag = useRef<{ x: number; w: number } | null>(null)
   const [resizing, setResizing] = useState(false)
+  /** Starts a drag of the panel's edge. */
   const onDown = (e: React.PointerEvent) => {
     drag.current = { x: e.clientX, w: ui.assistantWidth }
     setResizing(true)
     ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
   }
+  /** Widens or narrows the panel while dragging. */
   const onMove = (e: React.PointerEvent) => {
     if (!drag.current) return
     ui.setAssistantWidth(drag.current.w + (drag.current.x - e.clientX))
   }
+  /** Ends the drag. */
   const onUp = () => {
     drag.current = null
     setResizing(false)

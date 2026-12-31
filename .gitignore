@@ -1,12 +1,10 @@
+# Left in old checkouts by the former Python program
 __pycache__/
-*.py[cod]
 .venv/
 *.egg-info/
-build/
+
+node_modules/
 dist/
-.pytest_cache/
-.ruff_cache/
-.mypy_cache/
 .env
 .env.*
 !.env.example
@@ -19,9 +17,6 @@ entities.json
 # Claude Code local transcripts
 docs/claude-chats/
 
-# Telegram bridge local state
-telegram-claude/sessions.sqlite3
-telegram-claude/__pycache__/
 .agents/
 .claude/
 .codex/
@@ -38,7 +33,7 @@ nohup.out
 *.db.lock
 frontend/tsconfig.tsbuildinfo
 frontend/test-results/
-# Local runtime data: ./var for new installs, ./data for installs from before the move (config/paths.py)
+# Local runtime data: ./var for new installs, ./data for installs from before the move (server/src/config/paths.ts)
 /var/
 /data/*.db
 /data/*.db-*
@@ -53,10 +48,6 @@ secrets.meta.json
 # Local wiki source archive; never publish it.
 /raw/
 /archieve/
-# Daily log review bundles (ops/log-review)
-.log-review/
 .playwright-mcp/
 .scratch/
 .ua/
-# Pi, installed with npm ci
-agents/pi/node_modules/

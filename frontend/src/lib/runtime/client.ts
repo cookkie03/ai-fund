@@ -1,117 +1,83 @@
+/** Calls the program: every read and command is typed by the function that answers it (server/src/api/contract.ts). */
 import type {
-  Annotation,
-  Bar,
-  CommandName,
-  CommandPayloads,
-  CommandResult,
-  Cycle,
-  EquityPoint,
-  Health,
-  InboxItem,
-  IndicatorsResponse,
-  Order,
-  PortfolioSnapshot,
-  TickerState,
-  Trade,
-  WatchlistActivityItem,
-  WatchlistItem,
-} from "./types";
+  CommandAnswer, CommandInput, CommandName, ReadAnswer, ReadName, ReadQuery,
+} from "../../../../server/src/api/contract.ts"
 
-/** Every Runtime call fails with this; `unreachable` separates a dead Runtime from an HTTP error. */
+export type * from "../../../../server/src/api/contract.ts"
+
+/** The `data` of a command that was carried out. */
+export type CommandData<N extends CommandName> = Extract<CommandAnswer<N>, { ok: true }>["data"]
+
+/** Every failed call throws this; `unreachable` separates a stopped program from an error it answered. */
 export class RuntimeError extends Error {
   constructor(
     message: string,
     readonly status: number | null,
     readonly unreachable = false,
   ) {
-    super(message);
-    this.name = "RuntimeError";
+    super(message)
+    this.name = "RuntimeError"
   }
 }
 
-/** The cockpit is a client like the CLI and Telegram: it identifies itself on every write. */
-const ACTOR = "cockpit";
-
-type Query = Record<string, string | number | boolean | null | undefined>;
-
-function qs(params: Query = {}): string {
-  const entries = Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== "");
-  if (!entries.length) return "";
-  return "?" + new URLSearchParams(entries.map(([k, v]) => [k, String(v)])).toString();
+/** The program refused a command: `reasons` says why. Nothing was changed. */
+export class CommandRefused extends Error {
+  constructor(readonly reasons: string[]) {
+    super(reasons.join(" · ") || "No reason given")
+    this.name = "CommandRefused"
+  }
 }
 
+/** What went wrong, in words for the user. */
+export function errorText(error: unknown): string {
+  if (error instanceof RuntimeError && error.unreachable) return "The program does not answer: nothing was sent."
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** The filters as the end of an address, for example `?ticker=AAPL&limit=5`; the empty ones are left out. */
+function queryString(query: object): string {
+  const entries = Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== "")
+  return entries.length ? `?${new URLSearchParams(entries.map(([key, value]) => [key, String(value)]))}` : ""
+}
+
+/** Calls an address of the program and returns its JSON answer; throws a `RuntimeError` when it fails. */
+export async function request<T>(path: string, init?: RequestInit, onUnauthorized?: () => void): Promise<T> {
+  const headers = { Accept: "application/json", ...(init?.body ? { "Content-Type": "application/json" } : {}), ...init?.headers }
+  const response = await fetch(path, { credentials: "same-origin", ...init, headers }).catch(() => null)
+  // 502, 503 and 504 come from the proxy, or from an account that is not running.
+  if (!response || [502, 503, 504].includes(response.status)) {
+    throw new RuntimeError("The program does not answer", response?.status ?? null, true)
+  }
+  if (response.ok) return (await response.json()) as T
+  if (response.status === 401) onUnauthorized?.() // the session ended: back to the login
+  const body = await response.json().catch(() => null)
+  const detail = body?.detail ?? response.statusText
+  throw new RuntimeError(typeof detail === "string" ? detail : JSON.stringify(detail), response.status)
+}
+
+/** One account of the program. `base` is its address, for example `/acct/acc_1`. */
 export class RuntimeClient {
   constructor(
-    readonly baseUrl: string,
+    readonly base: string,
     readonly onUnauthorized?: () => void,
   ) {}
 
-  protected async request<T>(path: string, init?: RequestInit): Promise<T> {
-    let res: Response;
-    try {
-      res = await fetch(this.baseUrl + path, {
-        credentials: "include",
-        ...init,
-        headers: { Accept: "application/json", ...init?.headers },
-      });
-    } catch {
-      throw new RuntimeError("Runtime unreachable", null, true);
-    }
-    // The Vite proxy answers 502/504 when the Runtime process is down.
-    if (res.status === 502 || res.status === 503 || res.status === 504) {
-      throw new RuntimeError("Runtime unreachable", res.status, true);
-    }
-    // Session expired: signal the auth layer so the UI can return to login.
-    if (res.status === 401) {
-      this.onUnauthorized?.();
-    }
-    if (!res.ok) {
-      let detail = res.statusText;
-      try {
-        const body = await res.json();
-        detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-      } catch {
-        /* keep statusText */
-      }
-      throw new RuntimeError(detail, res.status);
-    }
-    return (await res.json()) as T;
+  /** Reads data by name. */
+  read<N extends ReadName>(name: N, query?: ReadQuery<N>): Promise<ReadAnswer<N>> {
+    return request(`${this.base}/v1/read/${name}${queryString(query ?? {})}`, undefined, this.onUnauthorized)
   }
 
-  read<T>(name: string, params?: Query): Promise<T> {
-    return this.request<T>(`/v1/read/${name}${qs(params)}`);
-  }
-
-  health = () => this.request<Health>("/v1/health");
-  portfolio = () => this.read<PortfolioSnapshot | null>("portfolio");
-  equityHistory = (from?: string) => this.read<EquityPoint[]>("equity_history", { from });
-  orders = (status?: string, limit = 200) => this.read<Order[]>("orders", { status, limit });
-  order = (id: number) => this.read<Order>("order", { id });
-  trades = (params: { ticker?: string; status?: "open" | "closed"; limit?: number } = {}) =>
-    this.read<Trade[]>("trades", { limit: 200, ...params });
-  cycles = (params: { ticker?: string; status?: string; limit?: number } = {}) => this.read<Cycle[]>("cycles", params);
-  cycle = (id: number) => this.read<Cycle>("cycle", { id });
-  tickerState = (ticker: string) => this.read<TickerState>("ticker_state", { ticker });
-  watchlist = () => this.read<WatchlistItem[]>("watchlist");
-  watchlistActivity = (limit = 20) =>
-    this.read<WatchlistActivityItem[]>("watchlist_activity", { limit });
-  inbox = (unreadOnly = false, limit = 50) => this.read<InboxItem[]>("inbox", { unread_only: unreadOnly, limit });
-  bars = (ticker: string, timeframe?: string | null, limit = 500) => this.read<Bar[]>("bars", { ticker, timeframe, limit });
-  indicators = (ticker: string, names: string[], timeframe?: string | null, limit = 500) =>
-    this.read<IndicatorsResponse>("indicators", { ticker, names: names.join(","), timeframe, limit });
-  annotations = (ticker: string, includeStruck = false) =>
-    this.read<Annotation[]>("annotations", { ticker, include_struck: includeStruck });
-
-  /** POST a command with a fresh Idempotency-Key. A domain refusal is `ok: false`, not a throw. */
-  command<N extends CommandName>(name: N, payload: CommandPayloads[N], idempotencyKey = crypto.randomUUID()) {
-    return this.request<CommandResult>(`/v1/commands/${name}`, {
+  /** Runs a command. The new key lets the program ignore the same request if it arrives twice. */
+  command<N extends CommandName>(name: N, input: CommandInput<N>): Promise<CommandAnswer<N>> {
+    return request(`${this.base}/v1/commands/${name}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey, "X-Actor": ACTOR },
-      body: JSON.stringify(payload),
-    });
+      headers: { "Idempotency-Key": crypto.randomUUID(), "X-Actor": "cockpit" },
+      body: JSON.stringify(input),
+    }, this.onUnauthorized)
   }
 
+  /** The address of the stream of events after the one with this id. */
   eventsUrl(after: number | null): string {
-    return `${this.baseUrl}/v1/events${after !== null ? `?after=${after}` : ""}`;
+    return `${this.base}/v1/events${after === null ? "" : `?after=${after}`}`
   }
 }

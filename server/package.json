@@ -1,0 +1,29 @@
+{
+  "name": "ai-fund-server",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "node dev/dev.ts",
+    "start": "node src/main.ts run",
+    "calibrate-atr": "node scripts/calibrate-atr.ts",
+    "typecheck": "tsc",
+    "test": "node --test 'test/**/*.test.ts'"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@hono/node-server": "2.2.0",
+    "decimal.js": "10.6.0",
+    "hono": "5.0.7",
+    "yahoo-finance2": "4.1.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3"
+  }
+}

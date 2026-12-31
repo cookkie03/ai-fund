@@ -18,6 +18,13 @@ tags:
 - Riferimento per l'esperienza d'uso: OpenBot (molte impostazioni chiare, controllo per agente, robustezza), voci U1–U20.
 - Il codice di OpenBot non si copia: licenza non commerciale. Il redesign viene per ultimo, in un'altra chat.
 
+## Sessione 2026-12-30 — Conversione a TypeScript da unire
+
+- **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è in Python finché Luca non unisce la PR.
+- **Un solo programma**: motore, agenti e cockpit nello stesso processo; le pagine usano i tipi del motore (`useRead`, `useCommand`).
+- **Fatto nel ramo**: motore, pagine, demo, documenti, confronto con Python e sua rimozione. **Prima di aggiornare Debian**: copia del volume, poi costruzione dell'immagine, mai provata.
+- **Orari** (#178): motore unico da fare dopo la conversione, che mantiene gli orari di oggi, difetti compresi. #84 resta per i calendari dei mercati.
+
 ## Sessione 2026-12-23 — AI Fund aggiornato su Debian
 
 - Gira la versione `d55e2e8`. Le posizioni aperte hanno stop e target GTC messi a mano, che AI Fund non riconosce: l'avviso «senza stop» è falso.

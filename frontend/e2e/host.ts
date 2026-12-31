@@ -4,22 +4,23 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
-const ROOT = path.resolve(import.meta.dirname, "../..")
+const SERVER = path.resolve(import.meta.dirname, "../../server")
 const PORT = Number(process.env.E2E_PORT ?? 8791)
 
-/** The synthetic cockpit host (scripts/e2e_cockpit_server.py) on a new database, which can be stopped and started again. */
+/** The synthetic cockpit host (server/dev/host.ts) on a new database, which can be stopped and started again. */
 export class Host {
   readonly url = `http://127.0.0.1:${PORT}`
   private dataDir = ""
   private process: ChildProcess | null = null
 
+  /** Start the host and wait until it answers; after `stop` it opens the same data again. */
   async start(): Promise<void> {
     if (await this.answers()) throw new Error(`Port ${PORT} is already in use: set E2E_PORT to a free one`)
     // Made here and not in the constructor: Playwright loads the test file in more than one process.
     this.dataDir ||= mkdtempSync(path.join(tmpdir(), "ai-fund-e2e-"))
-    const script = ["run", "--no-sync", "python", "scripts/e2e_cockpit_server.py", "--port", String(PORT), "--data-dir", this.dataDir, "--step-seconds", "0.05"]
-    // Its own process group: `uv` starts Python as a child, and both must stop.
-    this.process = spawn("uv", script, { cwd: ROOT, stdio: "inherit", detached: true })
+    const script = ["dev/host.ts", "--port", String(PORT), "--data-dir", this.dataDir, "--step-seconds", "0.05"]
+    // Its own process group, so that anything it starts stops with it.
+    this.process = spawn(process.execPath, script, { cwd: SERVER, stdio: "inherit", detached: true })
     for (let i = 0; i < 120; i++) {
       if (this.process.exitCode !== null) throw new Error(`The cockpit host stopped with code ${this.process.exitCode}`)
       if (await this.answers()) return
@@ -28,7 +29,7 @@ export class Host {
     throw new Error("The cockpit host did not start within 60 seconds")
   }
 
-  /** Kill the host without warning, as a crash does, and wait until `uv` and Python are both gone. */
+  /** Kill the host without warning, as a crash does, and wait until it is gone. */
   async stop(): Promise<void> {
     const pid = this.process?.pid
     this.process = null
@@ -51,6 +52,7 @@ export class Host {
     }
   }
 
+  /** Whether a host answers on the port. */
   private async answers(): Promise<boolean> {
     return fetch(`${this.url}/healthz`).then((res) => res.ok, () => false)
   }

@@ -1,25 +1,30 @@
+/** A number formatter with this many decimals (at least `min`, at most `max`). */
 const nf = (min: number, max = min) =>
   new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: "always" });
 
 const price2 = nf(2);
 const int0 = nf(0);
 
+/** The value as a number, or null when it is empty or not one. */
 export function toNum(v: unknown): number | null {
   if (v === null || v === undefined || v === "") return null;
   const n = typeof v === "number" ? v : Number(v);
   return Number.isFinite(n) ? n : null;
 }
 
+/** A price with two decimals, for example "1,234.50". */
 export const fmtPrice = (v: unknown) => {
   const n = toNum(v);
   return n === null ? "—" : price2.format(n);
 };
 
+/** A quantity of shares, with decimals only when it has them. */
 export const fmtQty = (v: unknown) => {
   const n = toNum(v);
   return n === null ? "—" : Number.isInteger(n) ? int0.format(n) : nf(0, 4).format(n);
 };
 
+/** An amount in dollars; `sign` also writes the plus. */
 export const fmtMoney = (v: unknown, opts: { sign?: boolean; decimals?: number } = {}) => {
   const n = toNum(v);
   if (n === null) return "—";
@@ -29,12 +34,14 @@ export const fmtMoney = (v: unknown, opts: { sign?: boolean; decimals?: number }
   return `${sign}$${s}`;
 };
 
+/** A change with its sign, for example "+1.20". */
 export const fmtSigned = (v: unknown) => {
   const n = toNum(v);
   if (n === null) return "—";
   return `${n < 0 ? "−" : n > 0 ? "+" : ""}${price2.format(Math.abs(n))}`;
 };
 
+/** A big count in short form, for example "1.25 M". */
 export const fmtVolume = (v: unknown) => {
   const n = toNum(v);
   if (n === null) return "—";
@@ -44,6 +51,7 @@ export const fmtVolume = (v: unknown) => {
   return int0.format(n);
 };
 
+/** A time (text, seconds or milliseconds) as milliseconds, or null. */
 export function parseTs(ts: string | number | null | undefined): number | null {
   if (ts === null || ts === undefined) return null;
   if (typeof ts === "number") return ts < 1e12 ? ts * 1000 : ts;
@@ -81,6 +89,7 @@ const dtf = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short", h
 const tf = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const df = new Intl.DateTimeFormat("en-US", { day: "2-digit", month: "short" });
 
+/** The time of day for today, otherwise the day and the time. */
 export function fmtWhen(ts: string | number | null | undefined, now = Date.now()): string {
   const ms = parseTs(ts);
   if (ms === null) return "—";
@@ -89,11 +98,13 @@ export function fmtWhen(ts: string | number | null | undefined, now = Date.now()
   return dtf.format(d);
 }
 
+/** The day and month, for example "30 Dec". */
 export const fmtDay = (ts: string | number | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : df.format(new Date(ms));
 };
 
+/** The day, month and time. */
 export const fmtDateTime = (ts: string | number | null | undefined) => {
   const ms = parseTs(ts);
   return ms === null ? "—" : dtf.format(new Date(ms));

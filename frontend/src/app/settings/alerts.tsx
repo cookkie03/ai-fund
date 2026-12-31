@@ -1,123 +1,72 @@
-"use client"
-
+/** Settings → Alert rules: one card per kind of alert, and the last alerts raised. */
 import { useState } from "react"
-import { ClockIcon, MailIcon, SirenIcon } from "lucide-react"
+import { BellIcon, ClockIcon, MailIcon, SirenIcon, TrendingDownIcon } from "lucide-react"
 import { toast } from "sonner"
+import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/ds/ui/card"
 import { FieldLabel } from "@/ds/ui/field"
-import { Input } from "@/ds/ui/input"
 import { Separator } from "@/ds/ui/separator"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
-import { Badge } from "@/ds/ui/badge"
+import { Skeleton } from "@/ds/ui/skeleton"
 import { Switch } from "@/ds/ui/switch"
-import { NotLoaded } from "@/app/data/not-loaded"
-import { readFailed, sourced } from "@/app/data/read"
-import { commandFailure, updateSettings } from "@/features/settings/api"
-import { useAlerts, useSettings } from "@/features/settings/hooks"
-import type { Alert as AlertRow, SettingItem } from "@/features/settings/types"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/ds/ui/table"
+import { NotLoaded, readFailed } from "@/app/data/not-loaded"
+import { Control, helpOf } from "@/app/settings/setting-row"
+import { fmtValue, parseDraft, toText, type SettingItem } from "@/features/settings/values"
 import { fmtDateTime, parseTs } from "@/lib/format"
+import { useCommand, useRead } from "@/lib/runtime/hooks"
 import { useRuntime } from "@/lib/runtime/provider"
 
-const ALERT_KINDS: {
-  key: "price" | "earnings" | "calendar"
-  label: string
-  description: string
-  icon: typeof SirenIcon
-  enabledKey: string
-  fields: { key: string; label: string; unit?: string }[]
-}[] = [
-  {
-    key: "price",
-    label: "Price alerts",
-    description: "Evaluated at every bar close, during market hours, for held positions and watchlist.",
-    icon: SirenIcon,
-    enabledKey: "alerts.price.enabled",
-    fields: [
-      { key: "alerts.price.atr_k", label: "Move since previous close", unit: "×ATR(14)" },
-      { key: "alerts.price.volume_multiplier", label: "Volume vs same-time average", unit: "×" },
-      { key: "alerts.price.volume_sessions", label: "Volume sessions", unit: "sessions" },
-      { key: "alerts.price.level_distance_d", label: "Level distance (SL/TP/thesis)", unit: "×ATR" },
-      { key: "alerts.price.gap_g", label: "Opening gap", unit: "×ATR" },
-      { key: "alerts.price.cooldown_hours", label: "Cooldown", unit: "hours" },
-    ],
-  },
-  {
-    key: "earnings",
-    label: "Earnings alerts",
-    description: "One alert per held position whose next earnings is within the window.",
-    icon: MailIcon,
-    enabledKey: "alerts.earnings.enabled",
-    fields: [{ key: "alerts.earnings.window_days", label: "Window", unit: "trading days" }],
-  },
-  {
-    key: "calendar",
-    label: "Macro calendar alerts",
-    description: "One alert per matching econ calendar event, scheduled before it fires.",
-    icon: ClockIcon,
-    enabledKey: "alerts.calendar.enabled",
-    fields: [
-      { key: "alerts.calendar.countries", label: "Countries" },
-      { key: "alerts.calendar.importance_min", label: "Minimum importance" },
-      { key: "alerts.calendar.keywords", label: "Keyword allowlist" },
-      { key: "alerts.calendar.lead_minutes", label: "Lead time", unit: "minutes" },
-    ],
-  },
+/** The cards the page knows; `id` is the second part of the key, as in "alerts.price.atr_k". */
+const KINDS = [
+  { id: "price", label: "Price alerts", description: "Evaluated at every bar close, during market hours, for held positions and watchlist.", icon: SirenIcon },
+  { id: "earnings", label: "Earnings alerts", description: "One alert per held position whose next earnings is within the window.", icon: MailIcon },
+  { id: "calendar", label: "Macro calendar alerts", description: "One alert per matching econ calendar event, scheduled before it fires.", icon: ClockIcon },
+  { id: "market_shock", label: "Market shock alerts", description: "Wakes the Market Analyst when a watched ticker moves sharply.", icon: TrendingDownIcon },
 ]
 
-function itemOf(settings: { sections: { items: SettingItem[] }[] } | null, key: string): SettingItem | null {
-  if (!settings) return null
-  for (const s of settings.sections) {
-    const i = s.items.find((x) => x.key === key)
-    if (i) return i
-  }
-  return null
-}
+/** The kind of alert a setting belongs to; "other" when the page has no card for it. */
+const kindOf = (item: SettingItem) => KINDS.find((k) => k.id === item.key.split(".")[1])?.id ?? "other"
 
-function isEnabled(settings: { sections: { items: SettingItem[] }[] } | null, key: string): boolean {
-  const item = itemOf(settings, key)
-  return item ? item.value === true || item.value === "true" : false
-}
-
+/** The alert settings as cards, saved together with their own button, and the alerts raised lately. */
 export function AlertsSection() {
-  const q = useSettings()
-  const settings = sourced(q.data)
-  const alertsQ = useAlerts()
-  const alerts: AlertRow[] = sourced(alertsQ.data) ?? []
-  const { client, connection } = useRuntime()
-  const [busy, setBusy] = useState(false)
-  // Only what the user changed, as typed: the Runtime converts and checks each value by its type.
-  const [draft, setDraft] = useState<Record<string, string | boolean>>({})
-  const change = (key: string, value: string | boolean) => setDraft((d) => ({ ...d, [key]: value }))
+  const q = useRead("settings", {}, { every: 120 })
+  const tasks = useRead("scheduled_tasks", { limit: 20 })
+  const { connection } = useRuntime()
+  const save = useCommand("update_settings", { success: "Alert rules saved" })
+  // Only what the user changed, as typed.
+  const [draft, setDraft] = useState<Record<string, string>>({})
 
-  if (q.isPending || alertsQ.isPending) return <div className="h-64" />
-  if (readFailed(q)) return <NotLoaded what="The alert rules" query={q} className="border py-10" />
-  if (!settings) return null
+  if (q.isPending) return <Skeleton className="h-64" />
+  if (!q.data) return <NotLoaded what="The alert rules" query={q} className="border py-10" />
+  const items = q.data.sections.find((s) => s.id === "alerts")?.items ?? []
+  const alerts = (tasks.data ?? []).filter((t) => t.source.startsWith("alert_"))
 
-  const save = async () => {
-    setBusy(true)
-    try {
-      const r = await updateSettings(client, {
-        changes: draft,
-        reason: "Updated alert rules",
-        confirm: false,
-        dry_run: false,
-      })
-      if (!r.ok) { toast.error("Alert rules not saved", { description: r.reasons.join(" · ") }); return }
-      await q.refetch()
-      setDraft({})
-      toast.success("Alert rules saved")
-    } catch (e) {
-      toast.error(commandFailure(e, "update_settings"))
-    } finally {
-      setBusy(false)
+  /** Remembers what was typed for one setting. */
+  const change = (key: string, text: string) => setDraft((d) => ({ ...d, [key]: text }))
+
+  /** Checks what was typed and saves it; the program checks it again. */
+  const submit = () => {
+    const changes: Record<string, unknown> = {}
+    for (const [key, text] of Object.entries(draft)) {
+      const item = items.find((i) => i.key === key)
+      if (!item) continue
+      const parsed = parseDraft(item, text)
+      if (parsed.error) return toast.error(item.label, { description: parsed.error })
+      changes[key] = parsed.value
     }
+    save.mutate({ changes, reason: "Updated alert rules" }, { onSuccess: () => setDraft({}) })
   }
 
-  const kindCard = (kind: (typeof ALERT_KINDS)[number]) => {
-    const on = Boolean(draft[kind.enabledKey] ?? isEnabled(settings, kind.enabledKey))
+  /** The card of one kind of alert: its switch and its values. */
+  const kindCard = (kind: { id: string; label: string; description: string; icon: typeof SirenIcon }) => {
+    const own = items.filter((i) => kindOf(i) === kind.id)
+    if (!own.length) return null
+    const toggle = own.find((i) => i.key.endsWith(".enabled"))
+    // A switch is 1 once saved and true in the defaults.
+    const on = !toggle || ["1", "true"].includes(draft[toggle.key] ?? toText(toggle.value))
     return (
-      <Card key={kind.key}>
+      <Card key={kind.id}>
         <CardHeader className="flex flex-row items-center justify-between gap-2 p-3">
           <div className="flex items-center gap-2">
             <kind.icon className="size-4" />
@@ -126,25 +75,21 @@ export function AlertsSection() {
               <p className="text-xs text-muted-foreground">{kind.description}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <Switch checked={on} onCheckedChange={(v) => change(kind.enabledKey, v)} disabled={!connection.reachable} aria-label={`Enable ${kind.label}`} />
-          </div>
+          {toggle && <Switch checked={on} onCheckedChange={(v) => change(toggle.key, v ? "1" : "0")} disabled={!connection.reachable} aria-label={`Enable ${kind.label}`} />}
         </CardHeader>
         <CardContent className="p-3 space-y-2">
-          {kind.fields.map((f) => {
-            const item = itemOf(settings, f.key)
-            const value = item?.value ?? ""
+          {own.filter((i) => i !== toggle).map((item) => {
+            const text = draft[item.key] ?? toText(item.value)
+            const error = parseDraft(item, text).error
+            const pending = q.data?.pending_restart.includes(item.key)
             return (
-              <div key={f.key} className="flex items-center gap-2">
-                <FieldLabel className="text-sm w-48">{f.label}</FieldLabel>
-                <Input
-                  id={`set-${f.key}`}
-                  value={String(draft[f.key] ?? value)}
-                  onChange={(e) => change(f.key, e.target.value)}
-                  disabled={!connection.reachable || !on}
-                  className="w-32 text-sm"
-                />
-                {f.unit && <span className="text-xs text-muted-foreground">{f.unit}</span>}
+              <div key={item.key} className="flex items-start gap-2">
+                <FieldLabel htmlFor={`set-${item.key}`} className="w-40 shrink-0 text-sm" title={helpOf(item)}>{item.label}</FieldLabel>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <Control item={item} text={text} onText={(v) => change(item.key, v)} invalid={!!error} disabled={!connection.reachable || !on} />
+                  {error && <span className="text-xs text-destructive">{error}</span>}
+                  {pending && <span className="text-xs text-warning">In use until the restart: {fmtValue(item, item.running)}</span>}
+                </div>
               </div>
             )
           })}
@@ -155,8 +100,8 @@ export function AlertsSection() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col sm:flex-row sm:items-start gap-4">
-        {ALERT_KINDS.map(kindCard)}
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        {[...KINDS, { id: "other", label: "Other alerts", description: "Further alert settings.", icon: BellIcon }].map(kindCard)}
       </div>
       <Separator />
       <div className="flex flex-col gap-3">
@@ -165,44 +110,40 @@ export function AlertsSection() {
           <h2 className="text-sm font-semibold">Last automatic alerts</h2>
         </div>
         <p className="text-xs text-muted-foreground">
-          Last 20 scheduled tasks raised by the automatic alert jobs (price, earnings, macro calendar).
+          Alerts raised by the automatic jobs (price, earnings, macro calendar) among the last 20 scheduled tasks.
         </p>
-        {readFailed(alertsQ) ? (
-          <NotLoaded what="The automatic alerts" query={alertsQ} />
+        {tasks.isPending ? <Skeleton className="h-24" /> : readFailed(tasks) ? (
+          <NotLoaded what="The automatic alerts" query={tasks} />
+        ) : alerts.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No automatic alerts yet.</p>
         ) : (
-          <>
-            {alerts.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No automatic alerts yet.</p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-20">When</TableHead>
-                    <TableHead className="w-16">Source</TableHead>
-                    <TableHead className="w-16">Ticker</TableHead>
-                    <TableHead>Reason</TableHead>
-                    <TableHead className="w-16">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {alerts.map((a) => (
-                    <TableRow key={a.id}>
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtDateTime(parseTs(a.when)) ?? a.when}</TableCell>
-                      <TableCell className="text-xs font-mono">{a.source.replace("alert_", "")}</TableCell>
-                      <TableCell className="text-xs font-medium">{a.ticker || "—"}</TableCell>
-                      <TableCell className="text-xs truncate max-w-[34rem]">{a.reason}</TableCell>
-                      <TableCell className="text-xs"><Badge variant={a.status === "delivered" ? "outline" : "secondary"}>{a.status}</Badge></TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-20">When</TableHead>
+                <TableHead className="w-16">Source</TableHead>
+                <TableHead className="w-16">Ticker</TableHead>
+                <TableHead>Reason</TableHead>
+                <TableHead className="w-16">Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {alerts.map((a) => (
+                <TableRow key={a.id}>
+                  <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtDateTime(parseTs(a.when_ts))}</TableCell>
+                  <TableCell className="text-xs font-mono">{a.source.replace("alert_", "")}</TableCell>
+                  <TableCell className="text-xs font-medium">{a.chat || "—"}</TableCell>
+                  <TableCell className="text-xs truncate max-w-[34rem]">{a.reason}</TableCell>
+                  <TableCell className="text-xs"><Badge variant={a.status === "delivered" ? "outline" : "secondary"}>{a.status}</Badge></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
       </div>
       <div className="mt-4">
-        <Button disabled={!connection.reachable || busy || Object.keys(draft).length === 0} onClick={save} className="w-full md:w-auto">
-          {busy ? "Saving…" : "Save alert rules"}
+        <Button disabled={!connection.reachable || save.isPending || Object.keys(draft).length === 0} onClick={submit} className="w-full md:w-auto">
+          {save.isPending ? "Saving…" : "Save alert rules"}
         </Button>
       </div>
     </div>

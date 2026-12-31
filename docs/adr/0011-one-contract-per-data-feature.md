@@ -1,5 +1,7 @@
 # ADR 0011: one contract per data feature, one parser per vendor, one merged answer
 
+Note: the rule about OpenBB is superseded by [ADR 0012](0012-one-language-typescript.md).
+
 Status: direction given by Luca on 2026-12-23 (issue #164): "this is how the whole project must work". The economic calendar is the first feature built this way.
 
 ## Context

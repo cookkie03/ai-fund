@@ -1,8 +1,9 @@
+/** Whether the user is signed in, and how to sign in and out. */
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react"
 
 export type AuthStatus = "unknown" | "unreachable" | "setup" | "login" | "authenticated"
 
-/** How long before asking again a Runtime that did not answer. */
+/** How long before asking again a program that did not answer. */
 const RETRY_MS = 5000
 
 interface AuthCtx {
@@ -13,12 +14,13 @@ interface AuthCtx {
   logout: () => Promise<void>
   /** The API answered 401: the session is gone, ask for the password again. */
   expire: () => void
-  /** Ask the Runtime again after it did not answer. */
+  /** Ask the program again after it did not answer. */
   retry: () => void
 }
 
 const Ctx = createContext<AuthCtx | null>(null)
 
+/** Sends a sign-in request; throws with the reason the program gives. */
 async function post(path: string, body?: unknown) {
   const res = await fetch(path, {
     method: "POST",
@@ -36,6 +38,7 @@ async function post(path: string, body?: unknown) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("unknown")
   const [attempt, setAttempt] = useState(0)
+  /** Checks the session again. */
   const retry = useCallback(() => setAttempt((a) => a + 1), [])
 
   useEffect(() => {
@@ -58,23 +61,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [attempt, retry])
 
+  /** Creates the first password, which also signs in. */
   const setup = useCallback(async (password: string) => {
     await post("/v1/auth/setup", { password })
     setStatus("authenticated")
   }, [])
+  /** Signs in with the password. */
   const login = useCallback(async (password: string) => {
     await post("/v1/auth/login", { password })
     setStatus("authenticated")
   }, [])
+  /** Signs out. */
   const logout = useCallback(async () => {
     await post("/v1/auth/logout").catch(() => undefined)
     setStatus("login")
   }, [])
+  /** Goes back to the sign-in screen when a request says the session ended. */
   const expire = useCallback(() => setStatus((s) => (s === "authenticated" ? "login" : s)), [])
 
   return <Ctx.Provider value={{ status, setup, login, logout, expire, retry }}>{children}</Ctx.Provider>
 }
 
+/** The sign-in state; only inside `AuthProvider`. */
 export function useAuth() {
   const ctx = useContext(Ctx)
   if (!ctx) throw new Error("useAuth outside AuthProvider")

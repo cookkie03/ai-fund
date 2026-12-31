@@ -8,7 +8,7 @@ import { AgentAvatar, resolveActor } from "@/ds/identity/agent-avatar"
 
 export type ChatMessage = { id: string; actor: string; text: string; time: string }
 
-/** A conversation with an agent or the Assistant: Luca's messages on the right, agents on the left, each signed. */
+/** A conversation with an agent or the Assistant: your messages on the right, agents on the left, each signed. */
 export function ChatThread({ messages }: { messages: ChatMessage[] }) {
   return (
     <MessageGroup className="gap-4">
@@ -31,6 +31,7 @@ export function ChatThread({ messages }: { messages: ChatMessage[] }) {
 /** The message box: grows to 6 lines, Enter sends, Shift+Enter breaks; Send is the one primary. */
 export function Composer({ placeholder = "Message the Portfolio Manager…", disabled, onSend }: { placeholder?: string; disabled?: boolean; onSend?: (text: string) => void }) {
   const [text, setText] = React.useState("")
+  /** Sends the typed text and empties the box. */
   const send = () => { if (text.trim()) { onSend?.(text.trim()); setText("") } }
   return (
     <InputGroup>

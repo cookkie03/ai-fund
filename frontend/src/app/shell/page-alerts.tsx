@@ -9,7 +9,7 @@ import { useCommand } from "@/lib/runtime/hooks"
 export function PageAlerts() {
   const { health, connection, target } = useRuntime()
   const qc = useQueryClient()
-  const resume = useCommand("resume", { success: "Trading resumed", invalidate: [["health"]] })
+  const resume = useCommand("resume", { success: "Trading resumed" })
   const unreachable = !connection.reachable && !connection.booting
   return (
     <>

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Tag SemVer (es. v0.1.0)'
+        description: 'SemVer tag, for example v0.1.0'
         required: true
         type: string
 

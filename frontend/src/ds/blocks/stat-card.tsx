@@ -3,6 +3,7 @@ import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "@/ds/u
 import { Delta } from "@/ds/identity/delta"
 import { AnimatedNumber } from "@/ds/motion"
 
+/** An amount with its currency sign and two decimals. */
 export const money = (v: number, currency = "$") => `${v < 0 ? "\u2212" : ""}${currency}${Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 
 /** One figure, one label, one change: the banking-style balance card used in overview rows. */

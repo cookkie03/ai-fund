@@ -19,6 +19,37 @@ tags:
 
 - Lette le due repository e scritto [[artifacts/catalogo-tradingagents-openbot]]: 138 voci numerate, confronto con AI Fund, scelte già fatte da Luca, quattro domande aperte. Nessun codice.
 
+## [2026-12-30] SVILUPPO — Conversione a TypeScript completata, in attesa di unione (#177)
+
+- Pagine, demo e ufficio finto per le prove convertiti; programma Python, bot Telegram e revisione dei log rimossi.
+- Confronto con il programma Python sugli stessi dati inventati: 77 letture e 45 comandi. Restano solo differenze spiegate: testi dei messaggi, orari di avvio, prezzi finti, campi sempre vuoti tolti.
+- Portata in TypeScript la correzione #179 arrivata su `main`: il Portfolio Manager indica la quantità della bozza letta; solo una vendita può indicarne meno.
+- Difetti corretti nelle pagine: limiti di rischio che non si salvavano, eliminazione di un conto, conferma delle azioni dell'Assistant, «Rimanda». Il motivo di una vendita manuale ora resta registrato.
+- Il testo con cui si valutano i trade chiusi si modifica in Impostazioni › Agenti.
+- Verifiche: 888 prove del motore, 7 nel browser, tutte le pagine aperte senza errori. **Non provati**: immagine Docker, volume di Debian, broker e fonti dati reali.
+
+## [2026-12-30] SVILUPPO — Un solo programma e vendite del Portfolio Manager (#177)
+
+- Un processo fa girare conti, agenti, lavori programmati e cockpit; le pagine prendono i tipi dalle funzioni del motore.
+- Vendite del Portfolio Manager sbloccate, anche parziali: superano la voce «Aperto» del log qui sotto.
+- Chiavi salvate: scritte con il programma Python su dati inventati, il nuovo le legge tutte identiche (due conti, più un'installazione vecchia con chiavi nel `.env`). Non provato sul volume di Debian, da qui non leggibile.
+- La SEC non chiede una chiave: vuole solo sapere chi scarica (un nome e un contatto), da scrivere in Impostazioni › Dati.
+- Immagine Docker, `compose.yaml` e controlli automatici passano a Node. Immagine non ancora costruita: Docker non è accessibile da questa sessione.
+
+## [2026-12-30] SVILUPPO — Ordini e trade in TypeScript, tre difetti corretti (#177)
+
+- Un ordine dall'esito ignoto viene cercato presso il broker prima di sostituirlo: prima poteva essere duplicato.
+- L'eseguito e il suo trade si salvano insieme: prima un crash poteva lasciare un acquisto senza trade.
+- Si può rifiutare solo un ordine in attesa di approvazione, non uno già inviato.
+- **Aperto**: il Risk Gate blocca tutte le vendite del Portfolio Manager. Sbloccarle non basta: oggi una vendita parziale sposterebbe il target dell'intera posizione.
+- L'identità da comunicare alla SEC è un'impostazione vuota all'inizio; senza, bilanci e insider trade della SEC non arrivano.
+
+## [2026-12-30] DECISIONE — Motore degli orari in una issue separata (#178)
+
+- Luca: i fusi orari vanno gestiti con un meccanismo unico, valido per mercati diversi, per la posizione dell'istanza e per gli orari delle notizie, e comodo per gli agenti.
+- La issue elenca i difetti di oggi: analisi pre-mercato alle 9 UTC, New York scritto nel codice, notizie RSS senza data trattate come appena uscite, agenti che convertono gli orari da soli.
+- #84 resta per sessioni, festività e più mercati aperti insieme. La conversione a TypeScript (#177) non cambia gli orari.
+
 ## [2026-12-30] CORREZIONE — Il Portfolio Manager accetta solo l'ordine che ha visto (#179)
 
 - Emerso dalle prove su paper: con tutti gli analisti su «hold» la bozza era vuota, il PM accettava lo stesso e la quantità veniva calcolata dopo. Ragionava su 10 azioni, l'ordine ne aveva 13.

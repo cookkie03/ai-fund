@@ -1,5 +1,7 @@
 # ADR 0006: Versioned Configuration, Prompts and Secrets
 
+Note: `office.toml`, the secrets file and the old variable names are superseded by [ADR 0007](0007-zero-config-multi-account.md) and [ADR 0012](0012-one-language-typescript.md).
+
 ## Context
 The cockpit Configurations page requires versioned office settings, versioned agent prompts, API keys managed write-only outside the repository and the DB with strict (`0600`) permissions, and Runtime health.
 

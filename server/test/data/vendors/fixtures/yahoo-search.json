@@ -1,0 +1,41 @@
+{
+ "explains": [],
+ "count": 21,
+ "quotes": [
+  {
+   "index": "78ddc07626ff4bbcae663e88514c23a0",
+   "name": "AAPlasma",
+   "permalink": "aaplasma",
+   "isYahooFinance": false
+  }
+ ],
+ "news": [
+  {
+   "uuid": "e0dcc1e6-fb15-366e-88c4-277288f5930d",
+   "title": "1,000 Shares of Apple Can Move From an IRA to a Roth Without Being Sold. At About $341 a Share, That Adds Roughly $341,500 to Your Taxable Income",
+   "publisher": "24/7 Wall St.",
+   "link": "https://finance.yahoo.com/markets/stocks/articles/1-000-shares-apple-move-104244829.html",
+   "providerPublishTime": 1798627364,
+   "type": "STORY"
+  },
+  {
+   "uuid": "2c2d7312-943f-4153-a5bb-45ef6427e978",
+   "title": "Space Capital CEO: 10 predictions for the space economy in 2027",
+   "publisher": "Yahoo Finance",
+   "link": "https://finance.yahoo.com/markets/article/space-capital-ceo-10-predictions-for-the-space-economy-in-2027-100000968.html",
+   "providerPublishTime": 1798624800,
+   "type": "STORY"
+  }
+ ],
+ "nav": [],
+ "lists": [],
+ "researchReports": [],
+ "totalTime": 252,
+ "timeTakenForQuotes": 419,
+ "timeTakenForNews": 800,
+ "timeTakenForAlgowatchlist": 400,
+ "timeTakenForPredefinedScreener": 400,
+ "timeTakenForCrunchbase": 400,
+ "timeTakenForNav": 400,
+ "timeTakenForResearchReports": 0
+}

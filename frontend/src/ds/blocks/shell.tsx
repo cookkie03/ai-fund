@@ -1,5 +1,5 @@
 import * as React from "react"
-import { CheckIcon, ChevronDownIcon, HomeIcon, LineChartIcon, MonitorIcon, MoonIcon, MoreHorizontalIcon, NewspaperIcon, PanelRightIcon, PauseIcon, PlayIcon, SearchIcon, SettingsIcon, SparklesIcon, SunIcon, UsersIcon, WalletIcon } from "lucide-react"
+import { CheckIcon, ChevronDownIcon, HomeIcon, LineChartIcon, LogOutIcon, MonitorIcon, MoonIcon, MoreHorizontalIcon, NewspaperIcon, PanelRightIcon, PauseIcon, PlayIcon, SearchIcon, SettingsIcon, SparklesIcon, SunIcon, UsersIcon, WalletIcon } from "lucide-react"
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupLabel, SidebarHeader, SidebarMenu, SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem, SidebarTrigger } from "@/ds/ui/sidebar"
 import { Badge } from "@/ds/ui/badge"
 import { Button } from "@/ds/ui/button"
@@ -12,10 +12,9 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem,
 import { AgentAvatar } from "@/ds/identity/agent-avatar"
 import { AfMark } from "@/ds/identity/af-mark"
 import { ToneBadge } from "@/ds/identity/status-badge"
-import { LogOutIcon } from "lucide-react"
 import { cn } from "cn"
 import { useRuntime } from "@/lib/runtime/provider"
-import { useAccounts, type Account } from "@/features/accounts/hooks"
+import { useAccounts, type Account } from "@/features/accounts/api"
 
 export type Section = "home" | "portfolio" | "decisions" | "agents" | "markets" | "news" | "assistant" | "settings"
 
@@ -42,13 +41,12 @@ export function AppSidebar({
   active = "home",
   decisions = 0,
   account,
-  userName,
   theme = "system",
   onTheme,
   onLogout,
   renderLink,
   ...props
-}: React.ComponentProps<typeof Sidebar> & { active?: Section; decisions?: number; account: string; userName?: string; theme?: ThemeChoice; onTheme?: (t: ThemeChoice) => void; onLogout?: () => void; renderLink?: LinkRenderer }) {
+}: React.ComponentProps<typeof Sidebar> & { active?: Section; decisions?: number; account: string; theme?: ThemeChoice; onTheme?: (t: ThemeChoice) => void; onLogout?: () => void; renderLink?: LinkRenderer }) {
   return (
     <Sidebar variant="inset" collapsible="icon" {...props}>
       <SidebarHeader>
@@ -83,10 +81,10 @@ export function AppSidebar({
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger render={<SidebarMenuButton size="lg" />}>
-                <AgentAvatar actor="user" showName description={userName ?? "Owner"} />
+                <AgentAvatar actor="user" showName description="Owner" />
               </DropdownMenuTrigger>
               <DropdownMenuContent side="right" align="end" className="w-52">
-                <DropdownMenuGroup><DropdownMenuLabel>{userName ?? "You"}</DropdownMenuLabel></DropdownMenuGroup>
+                <DropdownMenuGroup><DropdownMenuLabel>You</DropdownMenuLabel></DropdownMenuGroup>
                 <DropdownMenuRadioGroup value={theme} onValueChange={(v) => onTheme?.(v as ThemeChoice)}>
                   <DropdownMenuRadioItem value="light"><SunIcon />Light</DropdownMenuRadioItem>
                   <DropdownMenuRadioItem value="dark"><MoonIcon />Dark</DropdownMenuRadioItem>
@@ -111,26 +109,27 @@ export function AppSidebar({
 
 export type Freshness = { state: "live" | "connecting" | "reconnecting" | "stale" | "unreachable"; age?: string }
 
+/** The freshness in words. */
 export function freshnessLabel({ state, age }: Freshness) {
   return state === "live" ? "Live" : state === "connecting" ? "Connecting…" : state === "reconnecting" ? "Reconnecting…" : state === "stale" ? `Stale data${age ? ` · ${age}` : ""}` : "Runtime unreachable"
 }
 
+/** The coloured dot of a freshness state. */
 function FreshDot({ state }: { state: Freshness["state"] }) {
   return <span className={cn("size-1.5 shrink-0 rounded-full", state === "live" && "bg-success", state === "connecting" && "bg-muted-foreground ds-breathe", (state === "stale" || state === "reconnecting") && "bg-warning", state === "unreachable" && "bg-destructive")} />
 }
 
 /** Always-visible data freshness: dot + word (+ age). */
-export function FreshnessBadge({ state, age, onClick }: Freshness & { onClick?: () => void }) {
+export function FreshnessBadge({ state, age }: Freshness) {
   return (
-    <Badge variant="outline" className="gap-1.5" render={onClick ? <button type="button" onClick={onClick} aria-label="System status" /> : undefined}>
+    <Badge variant="outline" className="gap-1.5">
       <FreshDot state={state} />
       {freshnessLabel({ state, age })}
     </Badge>
   )
 }
 
-/** Account switcher: lists every account from the backend, shows its status, and only lets you
- * select accounts that are running (non-running ones are listed but disabled for data views). */
+/** Account switcher: lists every account with its status; only a running one can be chosen. */
 function AccountSwitcher() {
   const { targets, target, selectTarget } = useRuntime()
   const q = useAccounts()
@@ -145,6 +144,7 @@ function AccountSwitcher() {
     error: { label: "Error", tone: "destructive" },
   }
 
+  /** The status in words, or a dash while it is unknown. */
   const statusText = (s: Account["status"] | undefined) => (s ? STATUS[s].label : "—")
 
   if (q.isPending) {
@@ -266,7 +266,6 @@ export function TopBar({
   onHalt,
   onResume,
   onSearch,
-  onSystem,
   assistantOpen,
   assistantBusy,
   onAssistant,
@@ -282,7 +281,6 @@ export function TopBar({
   onHalt?: () => void
   onResume?: () => void
   onSearch?: () => void
-  onSystem?: () => void
   assistantOpen?: boolean
   assistantBusy?: boolean
   onAssistant?: () => void
@@ -309,7 +307,7 @@ export function TopBar({
         ) : (
           <Button variant="outline" size="sm" className="w-56 justify-start font-normal text-muted-foreground" onClick={onSearch}><SearchIcon />Search instruments<Kbd className="ml-auto">⌘K</Kbd></Button>
         )}
-        <FreshnessBadge {...freshness} onClick={onSystem} />
+        <FreshnessBadge {...freshness} />
         {market && <MarketBadge market={market} compact={compact} />}
         {notifications}
         <HaltButton halted={halted} disabled={haltDisabled} onHalt={onHalt} onResume={onResume} />
@@ -328,12 +326,12 @@ export function TopBar({
 }
 
 /** Phone top bar: brand, page title, freshness, search, Assistant, notifications, Halt. */
-export function MobileTopBar({ title, freshness = { state: "live" }, notifications, halted, haltDisabled, onHalt, onResume, onSearch, onAssistant, onSystem }: { title: string; freshness?: Freshness; notifications?: React.ReactNode; halted?: boolean; haltDisabled?: boolean; onHalt?: () => void; onResume?: () => void; onSearch?: () => void; onAssistant?: () => void; onSystem?: () => void }) {
+export function MobileTopBar({ title, freshness = { state: "live" }, notifications, halted, haltDisabled, onHalt, onResume, onSearch, onAssistant }: { title: string; freshness?: Freshness; notifications?: React.ReactNode; halted?: boolean; haltDisabled?: boolean; onHalt?: () => void; onResume?: () => void; onSearch?: () => void; onAssistant?: () => void }) {
   return (
     <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-background px-4">
       <AfMark className="size-7" />
       <span className="truncate text-base font-semibold">{title}</span>
-      <button type="button" onClick={onSystem} aria-label="System and markets" className="ml-1"><Badge variant="outline" className="gap-1.5"><FreshDot state={freshness.state} />{freshness.state === "live" ? "Live" : freshness.state === "connecting" ? "…" : freshness.state === "stale" ? "Stale" : "Offline"}</Badge></button>
+      <Badge variant="outline" className="ml-1 gap-1.5"><FreshDot state={freshness.state} />{freshness.state === "live" ? "Live" : freshness.state === "connecting" ? "…" : freshness.state === "stale" ? "Stale" : "Offline"}</Badge>
       <div className="ml-auto flex items-center gap-0.5">
         <Button variant="ghost" size="icon" aria-label="Search instruments" onClick={onSearch}><SearchIcon /></Button>
         <Button variant="ghost" size="icon" aria-label="Open Assistant" onClick={onAssistant}><SparklesIcon /></Button>
