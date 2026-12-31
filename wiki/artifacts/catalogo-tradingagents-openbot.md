@@ -124,7 +124,7 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 | T47 | Decisione registrata | Cinque livelli, orizzonte, motivazione | cinque livelli decisi il 2026-12-21 | — | aggiungere l'orizzonte |
 | T48 | Verifica contro l'indice | Dopo 5 sedute confronta con SPY e scrive una lezione | valutazione dei trade chiusi | ✅ con tempi a scelta | adatta: l'utente sceglie una o più scadenze e l'indice |
 | T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | il Risk Analyst sostiene la tesi contraria, ma guarda il portafoglio | ✅ in ogni ciclo, ruoli dedicati | prendi: issue #183 |
-| T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ❌ no | no: triplica i costi e il Risk Gate decide comunque |
+| T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ✅ dentro bull e bear | adatta: bull e bear discutono anche quanto comprare, partendo dalla quantità ottimale calcolata dal codice (#183) |
 | T51 | Prova sul passato *(v0.7.1)* | Valuta le decisioni su titoli e date passate | manca | ✅ dopo | dopo: il modello può già conoscere quel passato, quindi il risultato inganna |
 
 ## 1.7 Prodotto
@@ -374,6 +374,8 @@ Tutto parte dopo la PR #181.
 ## 1. Dibattito bull e bear (issue #183)
 
 **Deciso da Luca**: ruoli bull e bear dedicati, in ogni ciclo, prima della tesi, anche quando l'esito è non fare nulla. Il bear non è il Risk Analyst: quello guarda il portafoglio, il bear guarda il ticker. I turni non compaiono mai nell'Investment State.
+
+**Anche quanto comprare (Luca, 2026-12-31).** Il codice calcola la quantità ottimale e la dà a bull e bear come punto di partenza. Proposta: l'agente del ticker sceglie la quota di capitale da rischiare, il codice ricalcola la quantità, il Risk Gate ha l'ultima parola.
 
 **Un agente, tanti thread (confermato da Luca).** L'agente è chi lavora: ruolo, prompt, modello, skill. Il thread è una sua conversazione su un ticker. Bull, bear, agente del ticker e analisti sono uno ciascuno, con un thread per ticker.
 

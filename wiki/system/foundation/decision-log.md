@@ -23,6 +23,7 @@ Storico delle decisioni rilevanti del progetto. Quando una scelta smette di esse
 
 | Data | Decisione | Effetto |
 |------|-----------|---------|
+| 2026-12-31 | **Bull e bear discutono anche quanto comprare** | Decisione di Luca: assorbe il dibattito sul rischio a tre voci. La quantità ottimale calcolata dal codice è il punto di partenza; il Risk Gate resta sovrano → #183 |
 | 2026-12-31 | **Catalogo TradingAgents e OpenBot tutto deciso** | Luca accetta i consigli non commentati. Ogni specialista conferma almeno le proprie informazioni a ogni ciclo (#189); le domande degli agenti vanno in una coda persistente gestita dal Bridge (#190) |
 | 2026-12-31 | **Accesso con il piano ChatGPT da subito** | Eccezione a «solo chiavi API». Pi lo supporta; da verificare con quale identità si registra AI Fund → #191 |
 | 2026-12-31 | **Redesign: prima i disegni, poi il codice** | In una nuova chat; il codice dopo la PR #181 → [[artifacts/handoff-redesign]] · #75 |

@@ -9,7 +9,7 @@ tags:
 
 ## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
 
-- Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84. Poi precisati thread per ticker, pagina dei dati e miglioramento delle skill dopo l'MVP. Creata #189 su thread e dossier, con due problemi letti nel codice; Luca ha confermato thread, dossier e contesto nuovo a ogni ciclo. Decise le 30 voci di OpenBot e le 19 di TradingAgents ancora aperte. Creato [[artifacts/handoff-redesign]].
+- Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84. Poi precisati thread per ticker, pagina dei dati e miglioramento delle skill dopo l'MVP. Creata #189 su thread e dossier, con due problemi letti nel codice; Luca ha confermato thread, dossier e contesto nuovo a ogni ciclo. Decise le 30 voci di OpenBot e le 19 di TradingAgents ancora aperte. Creato [[artifacts/handoff-redesign]], con il prompt per la nuova chat. Bull e bear discutono anche la quantità.
 
 ## [2026-12-31] DECISIONE — Pagine dei componenti e aggiornamento delle skill
 
