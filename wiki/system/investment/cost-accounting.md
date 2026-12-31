@@ -21,6 +21,8 @@ confidence: medium
 
 # Cost Accounting a runtime — commissioni + token
 
+> Issue di riferimento: #187 (dopo l'MVP). Richiesta di Luca del 2026-12-31: la commissione è legata al prezzo ed entra in ingresso, uscita, profitti e perdite e metriche derivate.
+
 > **Scope:** si conservano commissioni e consumo/token reali come dati di audit, utili a stimare costi futuri. Stima preventiva fine, net-EV e metering completo sono **Post-MVP**; questa pagina è una spec, non stato del repository esterno.
 
 > **Da pensare (input di Luca 2026-06-06): come considerare le commissioni quando il software è in running.** Le decisioni d'impianto ci sono già — *transaction cost auto-adattivo* (no hardcoded) e *token cost = commissioni* (net performance) — ma manca il **come** entrano nelle decisioni a runtime. Qui la proposta.

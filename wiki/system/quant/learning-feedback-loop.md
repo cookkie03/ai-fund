@@ -21,6 +21,8 @@ confidence: low
 
 # Learning & Feedback Loop — valutazione e auto-miglioramento del sistema
 
+> Issue di riferimento: #184. Dal 2026-12-31 Luca vuole un agente che migliora skill e memorie usando le chat e una ricompensa, per esempio l'esito dei trade.
+
 > Il substrato di logging può essere specificato fin dall'MVP; reportistica diagnostica, ponderazione adattiva e auto-miglioramento restano **Post-MVP**. I riferimenti a implementazioni precedenti sono reference design.
 
 > Pagina di unificazione (2026-06-03). Quattro idee emerse in momenti diversi — **scoring del lavoro degli agenti**, **feedback post-trade per meccanismo di uscita**, **reportistica su "cosa va male"**, **ponderazione dinamica dei pesi degli agenti** — sono in realtà **un unico macro-blocco**: il loop con cui il sistema *si misura, si racconta e si corregge*. Finora erano sparse tra [[system/investment/rating-scoring]], [[system/foundation/architecture]] (Layer 5), [[system/foundation/mvp]] e il glossario. Qui le si tiene insieme.

@@ -123,7 +123,7 @@ Regola da prendere insieme ai calcoli: **il modello non fa conti a mente**, chia
 |---|---|---|---|---|---|
 | T47 | Decisione registrata | Cinque livelli, orizzonte, motivazione | cinque livelli decisi il 2026-12-21 | — | aggiungere l'orizzonte |
 | T48 | Verifica contro l'indice | Dopo 5 sedute confronta con SPY e scrive una lezione | valutazione dei trade chiusi | ✅ con tempi a scelta | adatta: l'utente sceglie una o più scadenze e l'indice |
-| T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | il Risk Analyst sostiene già la tesi contraria, ma prima che la tesi esista | ✅ punto da scegliere | adatta: vedi domanda 1 |
+| T49 | Dibattito bull e bear *(v0.7.1)* | Due agenti si rispondono per N giri, un terzo giudica; «hold» solo se è davvero in equilibrio | il Risk Analyst sostiene la tesi contraria, ma guarda il portafoglio | ✅ in ogni ciclo, ruoli dedicati | prendi: issue #183 |
 | T50 | Dibattito sul rischio a tre *(v0.7.1)* | Aggressivo, prudente, neutrale | tolto il 2026-05-29 | ⬜ | no: triplica i costi e il Risk Gate decide comunque |
 | T51 | Prova sul passato *(v0.7.1)* | Valuta le decisioni su titoli e date passate | manca | ⬜ | dopo: il modello può già conoscere quel passato, quindi il risultato inganna |
 
@@ -175,7 +175,18 @@ I «connettori» di OpenBot servono solo come esempio di esperienza d'uso. AI Fu
 
 **Differenza rispetto a oggi**: nel ramo TypeScript chiavi delle fonti e provider LLM si impostano dentro ogni conto. Diventano comuni a tutto il sistema.
 
-**Conto e broker (da confermare)**: il conto è di AI Fund (storico, agenti, limiti) e punta a una connessione broker configurata nella sua pagina. Si può cambiare broker solo senza posizioni né ordini aperti, perché quelli restano sul broker vecchio.
+**Chi usa cosa (proposta, issue #185).** I componenti si configurano una volta e si usano per riferimento:
+
+| Componente | Lo usa | Relazione |
+|---|---|---|
+| Fonte dati | un tipo di dato (prezzi, bilanci, notizie…) | elenco ordinato: risponde la prima disponibile |
+| Runtime + provider + modello | un agente | una scelta più le riserve, come in OpenBot |
+| Skill | gli agenti | molte a molti |
+| Connessione broker | un conto | una a una nell'MVP |
+
+Gli agenti chiedono un dato, non una fonte: l'ordine delle fonti si decide una volta per tipo di dato.
+
+**Conto e broker (Luca, 2026-12-31).** Nell'MVP le credenziali di un broker definiscono il conto: tanti conti quanti broker. Dopo l'MVP: più utenti, ciascuno con più broker in un solo portafoglio (issue #186). Sostituisce l'idea di un conto che cambia broker.
 
 Nessun componente può scavalcare bozza, Risk Gate e Order Flow.
 
@@ -356,56 +367,44 @@ Le voci U1–U20 non sono una fase: sono i requisiti con cui si costruisce ogni 
 
 Tutto parte dopo la PR #181.
 
-# Domande aperte
+# Risposte del 2026-12-31 e domande aperte
 
-## 1. Dove mettere il dibattito bull e bear
+## 1. Dibattito bull e bear (issue #183)
 
-Fu tolto il 2026-05-26 su indicazione di Salvatore, perché ridondante. Oggi il Risk Analyst sostiene già la tesi contraria, ma risponde **insieme agli altri analisti, prima che la tesi sia scritta**: critica un'idea generale, non la proposta vera.
+**Deciso da Luca**: ruoli bull e bear dedicati, in ogni ciclo, prima della tesi, anche quando l'esito è non fare nulla. Il bear non è il Risk Analyst: quello guarda il portafoglio, il bear guarda il ticker. I turni non compaiono mai nell'Investment State.
 
-**A — Sulla tesi, solo per gli acquisti (consigliata).** Nessun agente nuovo: l'agente del ticker difende, il Risk Analyst attacca, il PM giudica.
-
-```mermaid
-flowchart LR
-  A[Analisti] --> T[Tesi: buy]
-  T --> B[Bear: Risk attacca]
-  B --> R[Bull: agente del ticker risponde]
-  R --> P[PM decide]
-  P --> G[Risk Gate]
-```
-
-**B — Due agenti dedicati, in ogni ciclo.** Come TradingAgents v0.7.1.
+**Proposta di inserimento (da confermare)**: due ruoli, non due agenti in più per ticker. Vengono chiamati sul ticker del ciclo e non hanno memoria propria. L'agente del ticker resta l'unico permanente: giudica e scrive la tesi.
 
 ```mermaid
 flowchart LR
   A[Analisti] --> U[Bull]
   A --> E[Bear]
-  U <--> E
+  U <-->|una replica| E
   U --> T[Agente del ticker giudica e scrive la tesi]
   E --> T
   T --> P[PM decide] --> G[Risk Gate]
 ```
 
-**C — Su richiesta del PM.** Solo quando il PM ha dubbi.
+Nell'Investment State restano tesi, ragioni più forti a favore e contro, condizioni che la smentirebbero e fonti. La trascrizione sta nel registro del ciclo.
 
-```mermaid
-flowchart LR
-  T[Proposta] --> P{PM ha dubbi?}
-  P -- no --> G[Decide, poi Risk Gate]
-  P -- sì --> D[Bull e bear] --> P
-```
+## 2. Skill e memorie che migliorano da sole (issue #184)
 
-| | A | B | C |
-|---|---|---|---|
-| Quando | Ogni proposta di acquisto | Ogni ciclo, anche per «hold» | Quando lo chiede il PM |
-| Agenti nuovi | nessuno | due | nessuno |
-| Turni in più | circa 2 | almeno 2, più il giudizio | da 0 a 2 |
-| Punto forte | Critica la proposta vera | Punti di vista più netti | Costa poco |
-| Rischio | Il Risk Analyst ha due compiti | È ciò che Salvatore trovò ridondante | Il PM sicuro di sé non lo chiede mai |
+**Deciso da Luca**: sì, da un agente, usando le chat e una ricompensa, per esempio l'esito dei trade.
 
-## 2. Skill create e modificate dal sistema
+**Proposta (da confermare)**: un agente separato dal Bridge (nome provvisorio: Coach). Il Bridge parla con l'utente e può avviare azioni; il Coach lavora in sottofondo, senza strumenti di trading. La ricompensa la calcola il codice: risultato in unità di rischio e rispetto all'indice, qualità della decisione giudicata prima di conoscere l'esito, acquisti rifiutati, regole rispettate. Servono più casi simili; la modifica vale dal ciclo successivo e si può annullare.
 
-Luca propende per l'automatico. Proposta: automatico, con le protezioni di OpenBot più tre: vale dal ciclo successivo, pulsante «Torna alla versione precedente», nessuna skill nata da un solo trade in perdita. Resta la scelta fra automatico, chiedi prima e spento.
+## 3. Gruppi per settore (issue #188)
 
-## 3. Conto e broker
+Un amico di Luca che fa equity research: nei fondi non ci sono specialisti per disciplina e i gruppi seguono un settore, non un singolo ticker. **Proposta**: partire da un dossier di settore condiviso, poi un agente di settore, infine confrontare gli analisti di settore con gli specialisti attuali.
 
-Va bene la regola in §2.1?
+## 4. Dopo l'MVP
+
+| Tema | Issue |
+|---|---|
+| Più utenti, più broker in un portafoglio, scelta del broker, riserve | #186 |
+| Commissioni e costi dentro prezzi, decisioni e metriche | #187 |
+| Strumenti diversi dalle azioni USA; il programma scopre cosa offre ogni broker, dati compresi | #62 |
+| Più mercati e fusi orari | #84, #178 |
+| Organizzazione per settore (da decidere) | #188 |
+
+Queste issue raccolgono il tema: le idee nuove le aggiornano, senza aprirne altre.

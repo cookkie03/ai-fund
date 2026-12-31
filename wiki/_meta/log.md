@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
+
+- Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84.
+
 ## [2026-12-31] DECISIONE — Pagine dei componenti e aggiornamento delle skill
 
 - Risposte di Luca registrate nel catalogo: cinque pagine al posto dei connettori, «Update» a mano per le skill. Aggiunte tre proposte con diagrammi per il dibattito bull e bear.
