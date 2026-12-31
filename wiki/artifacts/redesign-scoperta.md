@@ -105,12 +105,29 @@ Stato nel ramo TypeScript (PR #181):
 
 Priorità proposte: «Prima» se senza quella funzione uno dei sei utilizzi si interrompe a metà; «Poi»; «Dopo l'MVP» per ciò che Luca ha già rimandato.
 
+### Livello 4 — Pagine e menu (bozza, da confermare)
+
+Bozza navigabile senza stile, pagina privata: <https://claude.ai/artifact/Ks1XiyyqyVtL2egkrrTd2R>.
+
+Deciso da Luca:
+
+- **Il dibattito sta nei thread, e basta.** È fatto dei messaggi che Bull e Bear si scambiano con lo strumento di messaggistica: nessuna pagina o vista dedicata.
+- **Due riferimenti.** Per la parte agentica, il meccanismo e le pagine di OpenBot (principi, non grafica né codice). Per la parte finanziaria, piattaforme professionali come Interactive Brokers e Robinhood; Bloomberg probabilmente no.
+- **Il difetto da correggere**: la versione attuale dà un'impressione di disordine, e cose diverse sembrano tutte uguali.
+
+Proposto:
+
+- Menu: Today; Fund (Portfolio, Markets, News); Office (Agents, Activity); Setup. Sul telefono: Today, Fund, Office, Ask, Setup.
+- Ogni famiglia ha una forma propria: Denaro è una tabella, Mercato un grafico, Ragionamento un documento, Ufficio una conversazione, Strumenti un elenco di interruttori.
+- Pagina per ciò che si legge a lungo (titolo, thread, analisi); pannello per ciò che si controlla e si chiude (ordine, decisione, notizia, domanda, modifica).
+- Nel thread si vedono insieme messaggi e chiamate agli strumenti, compreso «messaggio inviato a…». Oggi sono in due schede separate di `agent-detail.tsx`, anche se `send_message` esiste già.
+
 ## Proposto, da confermare
 
 La struttura definitiva è la fase 3. L'ipotesi di partenza:
 
 - **Un menu, due gruppi**: Fund (Portfolio, Risk, Markets, News) e Office (Agents, Activity, Costs). Today e Inbox in cima; Assistant e Setup sempre raggiungibili. Alternative scartate: due ambienti con un interruttore (metà prodotto nascosta), tutto a pannelli come VS Code (non regge su telefono; i pannelli restano utili in Markets).
-- **Il titolo è il punto d'incontro**: posizione, dossier, dibattito, decisione e agenti al lavoro nella stessa pagina.
+- **Il titolo è il punto d'incontro**: posizione, dossier, decisione e agenti al lavoro nella stessa pagina.
 
 Regole di organizzazione proposte:
 
