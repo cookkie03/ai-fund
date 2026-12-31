@@ -10,6 +10,7 @@ tags:
 ## [2026-12-31] ANALISI — Redesign del cockpit, fase 1
 
 - Esaminato il cockpit su computer e telefono; inventario delle informazioni, problemi, regole e bozza dello scheletro in [[artifacts/redesign-scoperta]]. Quattro domande aperte per Luca. Nessun codice.
+- Viste tre schermate di OpenBot con Luca: resta il metro della qualità. Si riparte dagli utilizzi e si scende un livello alla volta.
 
 ## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
 

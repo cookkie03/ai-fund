@@ -24,6 +24,26 @@ Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). 
 - Computer e telefono si progettano entrambi.
 - Si usano le skill di design della sua repository `skills`, più Impeccable e anti-slop, installate nell'ambiente cloud del progetto.
 
+- **OpenBot è il metro della qualità, non un elenco di parti da prendere** (dopo aver visto tre schermate): un'esperienza completa per ciò che il prodotto deve fare, solida e curata. Ha un uso e uno stile suoi.
+- **Agenti riconoscibili con forme nostre**, semplici e senza faccia: una per ruolo, con un segno per lo stato (lavora, aspetta, bloccato).
+- **Si parte dal livello più alto e si scende lentamente.** L'ordine dei passi è delegato al designer.
+
+## Ordine di lavoro proposto
+
+Un livello alla volta, ciascuno confermato da Luca: utilizzi → oggetti → funzioni assegnate agli utilizzi → pagine e menu → percorsi → aspetto. Il menu e le pagine della prima bozza restano un'ipotesi fino al quarto livello.
+
+### Livello 1 — Utilizzi (da confermare)
+
+| Utilizzo | Domanda | Quando (ipotesi) |
+|---|---|---|
+| Controllare | Va tutto bene? | più volte al giorno, pochi secondi |
+| Intervenire | Cosa devo fare adesso? | quando serve |
+| Capire | Perché ha deciso così? | dopo una decisione |
+| Seguire l'ufficio | Chi sta facendo cosa? | mentre gli agenti lavorano |
+| Esplorare | Cosa succede là fuori, cosa merita attenzione? | quando si ha tempo |
+| Valutare | Sta funzionando? Vale quello che costa? | ogni settimana o mese |
+| Regolare | Come deve lavorare? | di rado |
+
 ## Proposto, da confermare
 
 La struttura definitiva è la fase 3. L'ipotesi di partenza:
@@ -63,7 +83,7 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 
 ## Domande aperte per Luca
 
-1. Da 3 a 6 schermate di OpenBot che preferisce: da questa sessione non è stato possibile aprirlo.
+1. L'elenco degli utilizzi è completo, e quali sono i due più importanti?
 2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.
