@@ -32,17 +32,26 @@ Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). 
 
 Un livello alla volta, ciascuno confermato da Luca: utilizzi → oggetti → funzioni assegnate agli utilizzi → pagine e menu → percorsi → aspetto. Il menu e le pagine della prima bozza restano un'ipotesi fino al quarto livello.
 
-### Livello 1 — Utilizzi (da confermare)
+### Livello 1 — Utilizzi (seconda versione, da confermare)
 
-| Utilizzo | Domanda | Quando (ipotesi) |
+Riscritti sui racconti di Luca del 2026-12-31. Sono situazioni che immagina, non ancora abitudini osservate.
+
+| Utilizzo | Domanda | Dai racconti di Luca |
 |---|---|---|
-| Controllare | Va tutto bene? | più volte al giorno, pochi secondi |
-| Intervenire | Cosa devo fare adesso? | quando serve |
-| Capire | Perché ha deciso così? | dopo una decisione |
-| Seguire l'ufficio | Chi sta facendo cosa? | mentre gli agenti lavorano |
-| Esplorare | Cosa succede là fuori, cosa merita attenzione? | quando si ha tempo |
-| Valutare | Sta funzionando? Vale quello che costa? | ogni settimana o mese |
-| Regolare | Come deve lavorare? | di rado |
+| Stare tranquillo | L'ufficio funziona? | gli agenti lavorano davvero insieme, avvisi accesi e messi al punto giusto, token consumati |
+| Sapere come va il denaro | Siamo sopra o sotto? | metriche di portafoglio, quanto ha senso prelevare |
+| Farsi aggiornare | Cosa sta succedendo? | chiederlo all'Assistant, briefing delle notizie |
+| Seguire un filo | Questa cosa è servita? Come? | notizia → usata o no → da chi → conversazione con il Portfolio Manager |
+| Migliorare l'ufficio | Come può lavorare meglio? | skill nuove o unite a una simile tramite il Bridge, provider nuovi, vedere come il sistema impara |
+| Intervenire | Devo fermare qualcosa? | non citato da Luca; resta per sicurezza (Halt, limiti superati) |
+
+Conseguenze proposte:
+
+- Al centro va una sola risposta, «tutto bene?», con due metà: ufficio e denaro.
+- Il prodotto si percorre seguendo i collegamenti fra le cose, non saltando da una pagina all'altra.
+- L'Assistant è raggiungibile ovunque e sa cosa si sta guardando.
+
+Da valutare al livello 3, perché toccano decisioni prese o funzioni mancanti: unire due skill tramite il Bridge (idea nuova, vicina a #80, #81 e #184); vedere come il sistema impara (#184 è dopo l'MVP, che registra solo segnali e risultati); quanto prelevare (nel codice non risultano versamenti e prelievi).
 
 ## Proposto, da confermare
 
@@ -83,7 +92,7 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 
 ## Domande aperte per Luca
 
-1. L'elenco degli utilizzi è completo, e quali sono i due più importanti?
+1. La seconda versione degli utilizzi lo rappresenta?
 2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.

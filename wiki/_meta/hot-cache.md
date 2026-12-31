@@ -13,7 +13,7 @@ tags:
 
 - Tavola di scoperta pronta, **in attesa dell'ok di Luca**: [[artifacts/redesign-scoperta]] (#75). Nessun codice.
 - Deciso: due prodotti in uno (portafoglio e ufficio di agenti); prima organizzazione e regole, poi l'aspetto; computer e telefono entrambi.
-- Si scende un livello alla volta, dal più alto: ora gli utilizzi (sette, da confermare). OpenBot è il metro della qualità, non un elenco di parti.
+- Si scende un livello alla volta, dal più alto: ora gli utilizzi (sei, riscritti sui racconti di Luca, da confermare). OpenBot è il metro della qualità, non un elenco di parti.
 - Il menu a due gruppi con il titolo in comune è solo una proposta; la struttura si decide in fase 3.
 - Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) ci sono anche nel ramo TypeScript: da correggere dopo la PR #181, se Luca vuole.
 
