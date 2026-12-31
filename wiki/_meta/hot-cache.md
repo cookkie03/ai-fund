@@ -9,6 +9,15 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
+
+- Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).
+- 2026-12-31: catalogo tutto deciso; redesign in una nuova chat, prima disegni e poi codice (→ [[artifacts/handoff-redesign]]).
+- 2026-12-31: bull e bear dedicati in ogni ciclo (#183), un agente per ruolo con thread propri, dossier come memoria e contesto nuovo a ogni ciclo (#189); gli agenti chiedono un dato, non una fonte (#185); credenziali broker = conto nell'MVP; dopo l'MVP commissioni (#187), più broker e utenti (#186), altri mercati e strumenti (#84, #62).
+- Già deciso: una pagina ciascuno per fonti dati, provider LLM, runtime, broker e skill, valide per tutto il sistema, con chiavi API; skill aggiornate solo con «Update»; Quant al posto di Technical; fonte per ogni numero; `install.sh` con porta fissa 4318.
+- Riferimento per l'esperienza d'uso: OpenBot (molte impostazioni chiare, controllo per agente, robustezza), voci U1–U20.
+- Il codice di OpenBot non si copia: licenza non commerciale. Il redesign viene per ultimo, in un'altra chat.
+
 ## Sessione 2026-12-30 — Conversione a TypeScript da unire
 
 - **Tutto il prodotto passa a TypeScript** (#177, ADR 0012), ramo `refactor/177-typescript`, motore in `server/`. `main` è in Python finché Luca non unisce la PR.
