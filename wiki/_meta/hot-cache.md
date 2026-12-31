@@ -14,7 +14,7 @@ tags:
 - Tavola di scoperta pronta, **in attesa dell'ok di Luca**: [[artifacts/redesign-scoperta]] (#75). Nessun codice.
 - Deciso: due prodotti in uno (portafoglio e ufficio di agenti); prima organizzazione e regole, poi l'aspetto; computer e telefono entrambi.
 - Il menu a due gruppi con il titolo in comune è solo una proposta; la struttura si decide in fase 3.
-- Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) si possono correggere prima, se Luca vuole.
+- Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) ci sono anche nel ramo TypeScript: da correggere dopo la PR #181, se Luca vuole.
 
 ## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
 

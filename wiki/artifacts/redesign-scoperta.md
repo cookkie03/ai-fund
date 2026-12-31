@@ -42,19 +42,21 @@ Regole di organizzazione proposte:
 7. Impostazioni tutte in Setup, con valori sensati ed eccezioni per agente.
 8. Stesso prodotto, due composizioni: su telefono capire, decidere, fermare; su computer indagare, confrontare, configurare.
 
+L'inventario nella tavola comprende le funzioni nuove della #75 e del catalogo; quelle rimandate a dopo l'MVP hanno spazio ma non sono disegnate.
+
 ## Problemi trovati
 
-Provati nella demo con dati sintetici, a 1440 e 390 pixel. I primi quattro toccano il denaro e si possono correggere prima del redesign, se Luca è d'accordo.
+Provati nella demo con dati sintetici, a 1440 e 390 pixel, e ripetuti sul ramo TypeScript (PR #181, commit `ef696d54`): ci sono ancora tutti. I primi quattro toccano il denaro. Proposta: correggerli subito dopo l'unione della PR #181, perché riscrive gli stessi file, senza aspettare il redesign.
 
-1. Decisions su telefono: «Approve order #302» ha 30 pixel dei 135 necessari, accanto a un Confirm che funziona.
+1. Decisions su telefono: «Approve order #302» ha 2 pixel dei 135 necessari, accanto a un Confirm che funziona.
 2. Confirm approva l'ordine con un clic, senza mostrare quantità né prezzo. AVGO occupa tre righe per una sola decisione.
 3. La finestra di Halt parla solo di nuovi ordini, ma il comando annulla tutti quelli in corso, vendite comprese; stop e target delle posizioni restano.
-4. Risk gate nella pagina del titolo: la parola viene da `risk.verdict`, il colore da `guardrails`; si può leggere «pass» in rosso con un limite superato.
+4. Risk gate nella pagina del titolo: la parola viene da `risk.verdict`, il colore da `guardrails`; si può leggere «approved» in rosso con un limite superato.
 5. Pagina del titolo su telefono: contenuto largo 674 pixel su 390.
 6. L'avviso sul limite di settore è oltre il primo schermo della Home su telefono; Home, menu e campanella contano 5, 4 e 2.
-7. Limiti di rischio in Portfolio, regole del Risk Gate in Settings; il rischio aperto non ha una soglia.
+7. Gli stessi limiti di rischio si modificano sia in Portfolio sia in Settings; il rischio aperto non ha una soglia.
 8. NVDA mostra due variazioni diverse, oraria e giornaliera, senza dirlo.
-9. In Decisions 24 controlli su 29 sono più bassi di 44 pixel.
+9. In Decisions 23 controlli su 28 sono più bassi di 44 pixel.
 10. Nel codice non risultano versamenti, prelievi, dividendi e tasse: un versamento apparirebbe come un guadagno.
 
 Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il controllo automatico di Impeccable non ha segnalato nulla.
@@ -62,6 +64,6 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 ## Domande aperte per Luca
 
 1. Da 3 a 6 schermate di OpenBot che preferisce: da questa sessione non è stato possibile aprirlo.
-2. Chi approva gli ordini di norma, il fondo o lui? `PRODUCT.md` dice che il fondo lavora da solo.
+2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.
