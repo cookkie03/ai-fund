@@ -1,0 +1,67 @@
+---
+title: Redesign del cockpit — fase 1, scoperta
+type: artifact
+tags:
+  - frontend
+  - design
+created: 2026-12-31
+updated: 2026-12-31
+status: active
+related:
+  - '[[artifacts/handoff-redesign]]'
+  - '[[system/interface/frontend-module]]'
+  - '[[system/foundation/decision-log]]'
+---
+
+# Redesign del cockpit — fase 1, scoperta
+
+Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). **In attesa dell'ok di Luca.** La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
+
+## Deciso da Luca (2026-12-31)
+
+- AI Fund è **due prodotti in uno**: gestione completa del portafoglio (monitor e aggregatore di informazioni) e ufficio di agenti da seguire.
+- **Prima l'organizzazione**: inventario delle informazioni, dove metterle, regole e logiche di UI/UX. L'aspetto e la realizzazione vengono dopo.
+- Computer e telefono si progettano entrambi.
+- Si usano le skill di design della sua repository `skills`, più Impeccable e anti-slop, installate nell'ambiente cloud del progetto.
+
+## Proposto, da confermare
+
+La struttura definitiva è la fase 3. L'ipotesi di partenza:
+
+- **Un menu, due gruppi**: Fund (Portfolio, Risk, Markets, News) e Office (Agents, Activity, Costs). Today e Inbox in cima; Assistant e Setup sempre raggiungibili. Alternative scartate: due ambienti con un interruttore (metà prodotto nascosta), tutto a pannelli come VS Code (non regge su telefono; i pannelli restano utili in Markets).
+- **Il titolo è il punto d'incontro**: posizione, dossier, dibattito, decisione e agenti al lavoro nella stessa pagina.
+
+Regole di organizzazione proposte:
+
+1. Ogni cosa ha una sola casa; altrove c'è un riassunto che ci porta.
+2. Tre profondità: riga, pannello laterale (foglio dal basso su telefono), pagina.
+3. Situazione, evento e richiesta sono distinti; solo le richieste vanno in Inbox.
+4. Prima le eccezioni.
+5. Il denaro ha un solo rito: cosa, quanto, rischio prima e dopo, se si può annullare; il pulsante ripete l'azione.
+6. Ogni numero porta al suo perché, con fonte e ora.
+7. Impostazioni tutte in Setup, con valori sensati ed eccezioni per agente.
+8. Stesso prodotto, due composizioni: su telefono capire, decidere, fermare; su computer indagare, confrontare, configurare.
+
+## Problemi trovati
+
+Provati nella demo con dati sintetici, a 1440 e 390 pixel. I primi quattro toccano il denaro e si possono correggere prima del redesign, se Luca è d'accordo.
+
+1. Decisions su telefono: «Approve order #302» ha 30 pixel dei 135 necessari, accanto a un Confirm che funziona.
+2. Confirm approva l'ordine con un clic, senza mostrare quantità né prezzo. AVGO occupa tre righe per una sola decisione.
+3. La finestra di Halt parla solo di nuovi ordini, ma il comando annulla tutti quelli in corso, vendite comprese; stop e target delle posizioni restano.
+4. Risk gate nella pagina del titolo: la parola viene da `risk.verdict`, il colore da `guardrails`; si può leggere «pass» in rosso con un limite superato.
+5. Pagina del titolo su telefono: contenuto largo 674 pixel su 390.
+6. L'avviso sul limite di settore è oltre il primo schermo della Home su telefono; Home, menu e campanella contano 5, 4 e 2.
+7. Limiti di rischio in Portfolio, regole del Risk Gate in Settings; il rischio aperto non ha una soglia.
+8. NVDA mostra due variazioni diverse, oraria e giornaliera, senza dirlo.
+9. In Decisions 24 controlli su 29 sono più bassi di 44 pixel.
+10. Nel codice non risultano versamenti, prelievi, dividendi e tasse: un versamento apparirebbe come un guadagno.
+
+Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il controllo automatico di Impeccable non ha segnalato nulla.
+
+## Domande aperte per Luca
+
+1. Da 3 a 6 schermate di OpenBot che preferisce: da questa sessione non è stato possibile aprirlo.
+2. Chi approva gli ordini di norma, il fondo o lui? `PRODUCT.md` dice che il fondo lavora da solo.
+3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
+4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.

@@ -9,6 +9,13 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessione 2026-12-31 — Redesign del cockpit, fase 1
+
+- Tavola di scoperta pronta, **in attesa dell'ok di Luca**: [[artifacts/redesign-scoperta]] (#75). Nessun codice.
+- Deciso: due prodotti in uno (portafoglio e ufficio di agenti); prima organizzazione e regole, poi l'aspetto; computer e telefono entrambi.
+- Il menu a due gruppi con il titolo in comune è solo una proposta; la struttura si decide in fase 3.
+- Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) si possono correggere prima, se Luca vuole.
+
 ## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
 
 - Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).

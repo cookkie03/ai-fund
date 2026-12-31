@@ -89,6 +89,7 @@
 - [[artifacts/project-board]] — board unica di progetto
 - [[artifacts/catalogo-tradingagents-openbot]] — cosa prendere da TradingAgents e OpenBot, con le scelte di Luca (2026-12-30)
 - [[artifacts/handoff-redesign]] — documento di partenza per il redesign del cockpit
+- [[artifacts/redesign-scoperta]] — redesign, fase 1: inventario, problemi, regole proposte, domande aperte (2026-12-31)
 - [[artifacts/handoff-debian]] — come continuare sulla macchina Debian: aggiornamento, prove, stato delle issue (2026-12-23)
 - [[artifacts/audit-codice/agents]] · [[artifacts/audit-codice/data]] · [[artifacts/audit-codice/config-brokers-analysis]] — risposte ai commenti di Luca nell'audit del codice (2026-12-22)
 - [[syntheses/feature-gap-2026-12-11]] — audit feature pianificate vs implementate (2026-12-11)

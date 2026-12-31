@@ -7,6 +7,10 @@ tags:
 
 > Log append-only. Grep utile: `grep "^## \[" wiki/_meta/log.md | tail -10`
 
+## [2026-12-31] ANALISI — Redesign del cockpit, fase 1
+
+- Esaminato il cockpit su computer e telefono; inventario delle informazioni, problemi, regole e bozza dello scheletro in [[artifacts/redesign-scoperta]]. Quattro domande aperte per Luca. Nessun codice.
+
 ## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
 
 - Risposte di Luca nel catalogo e nel decision-log. Create le issue #183-#188; aggiornate #62 e #84. Poi precisati thread per ticker, pagina dei dati e miglioramento delle skill dopo l'MVP. Creata #189 su thread e dossier, con due problemi letti nel codice; Luca ha confermato thread, dossier e contesto nuovo a ogni ciclo. Decise le 30 voci di OpenBot e le 19 di TradingAgents ancora aperte. Creato [[artifacts/handoff-redesign]], con il prompt per la nuova chat. Bull e bear discutono anche la quantità.
