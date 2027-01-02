@@ -155,7 +155,7 @@ I «connettori» di OpenBot servono solo come esempio di esperienza d'uso. AI Fu
 | Broker | Alpaca oggi; altri in seguito, sostituibili | Ogni conto sceglie una connessione |
 | Skill | Da GitHub, scritte dall'utente, create dal sistema | Assegnate agli agenti |
 
-**Accesso**: principalmente chiavi API, nessun login. Unica eccezione: il piano ChatGPT (#191). I server MCP restano nella issue #30 e non hanno una pagina in questa fase.
+**Accesso**: principalmente chiavi API, nessun login. Unica eccezione: il piano ChatGPT (#191). I server MCP stanno nella pagina Data, accanto a vendor e broker che danno dati (deciso il 2027-01-02, → [[artifacts/redesign-scoperta]]); l'integrazione resta nella issue #30.
 
 **Struttura comune delle pagine**, dai comportamenti visti in OpenBot:
 
