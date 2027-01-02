@@ -15,7 +15,7 @@ related:
 
 # Redesign del cockpit — fase 1, scoperta
 
-Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu; prossimi i percorsi. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
+Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu; percorsi in bozza da confermare. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
 
 ## Deciso da Luca (2026-12-31)
 
