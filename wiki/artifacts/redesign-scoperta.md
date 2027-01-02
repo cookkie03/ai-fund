@@ -184,11 +184,27 @@ Regole proposte che emergono dai percorsi:
 - Esito sconosciuto al broker: si dichiara «non lo sappiamo ancora», mai «riprova».
 - Halt elenca gli ordini che annulla, vendite comprese, e ciò che resta attivo; la ripresa racconta cosa è cambiato.
 - **Da decidere**: durante l'Halt Luca può vendere a mano, mai comprare.
-- **Da decidere**: con denaro vero, all'inizio ogni ordine è confermato da Luca (proposta: almeno i primi dieci).
+- **Deciso da Luca**: con denaro vero nessuna conferma obbligatoria dei primi ordini; si presuppone che l'utente abbia già provato il conto di prova e si fidi.
+- **Richiesto da Luca**: un solo modulo per creare, modificare e annullare gli ordini, usato anche durante l'Halt. Proposta: pannello unico per comprare, vendere, cambiare stop e target, modificare o annullare un ordine in attesa; durante l'Halt restano possibili vendere, annullare e stringere uno stop.
+- **Richiesto da Luca**: garanzia che il cockpit mostri ciò che c'è davvero dal broker, anche dopo uno spegnimento o un errore (sotto).
 - **Da decidere**: nessun acquisto su prezzi vecchi.
 - Ogni guasto dice prima se il denaro è protetto, poi cosa funziona, rallenta o è fermo.
 - Una correzione di Luca vale solo questa volta, da ora in poi (nota), oppure è una regola (limite).
 - Scelta e risultato si giudicano separatamente.
+
+#### Corrispondenza con il broker
+
+Resta valida la decisione del 2026-06-04: il broker è la fonte di verità, il database si corregge da solo e registra la differenza ([[system/modules/data-layer]]).
+
+Già nel motore (ramo TypeScript): aggiornamenti in diretta del broker; rilettura completa all'avvio, dopo una riconnessione, ogni 15 secondi a mercato aperto e ogni minuto a mercato chiuso; codice unico per ordine; stop confrontati ogni 5 minuti.
+
+Mancano:
+
+1. Se vendi a mano sul sito del broker solo una parte di una posizione, la quantità mostrata non si corregge.
+2. Un ordine creato a mano sul sito del broker non compare tra gli ordini.
+3. L'indicatore «live» misura il collegamento tra cockpit e programma, non l'ultima lettura riuscita dal broker.
+
+Alternative valutate: solo diretta (perde ciò che accade a programma spento); solo rilettura (in ritardo di qualche secondo); cockpit che legge direttamente il broker (niente storia né motivi, e si ferma col broker); diretta più rilettura più confronto visibile. **Proposta**: l'ultima, completando i tre punti. Il confronto si legge in Orders e in Setup; con una differenza non spiegata gli acquisti si fermano.
 
 ## Problemi trovati
 
