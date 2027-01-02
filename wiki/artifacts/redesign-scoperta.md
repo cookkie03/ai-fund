@@ -15,7 +15,7 @@ related:
 
 # Redesign del cockpit — fase 1, scoperta
 
-Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). **In attesa dell'ok di Luca.** La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
+Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu; prossimi i percorsi. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
 
 ## Deciso da Luca (2026-12-31)
 
@@ -30,7 +30,7 @@ Risultato della prima delle sette fasi di [[artifacts/handoff-redesign]] (#75). 
 
 ## Ordine di lavoro proposto
 
-Un livello alla volta, ciascuno confermato da Luca: utilizzi → oggetti → funzioni assegnate agli utilizzi → pagine e menu → percorsi → aspetto. Il menu e le pagine della prima bozza restano un'ipotesi fino al quarto livello.
+Un livello alla volta, ciascuno confermato da Luca: utilizzi → oggetti → funzioni assegnate agli utilizzi → pagine e menu → percorsi → aspetto. Pagine e menu sono confermati come struttura di partenza per percorsi e aspetto; se i percorsi mostrano un problema, si aggiornano qui.
 
 ### Livello 1 — Utilizzi (confermato da Luca, 2026-12-31)
 
@@ -147,16 +147,11 @@ Cosa c'è oggi (ramo TypeScript, PR #181):
 
 ## Proposto, da confermare
 
-La struttura definitiva è la fase 3. L'ipotesi di partenza:
-
-- **Un menu, due gruppi**: Fund (Portfolio, Risk, Markets, News) e Office (Agents, Activity, Costs). Today e Inbox in cima; Assistant e Setup sempre raggiungibili. Alternative scartate: due ambienti con un interruttore (metà prodotto nascosta), tutto a pannelli come VS Code (non regge su telefono; i pannelli restano utili in Markets).
-- **Il titolo è il punto d'incontro**: posizione, dossier, decisione e agenti al lavoro nella stessa pagina.
-
 Regole di organizzazione proposte:
 
 1. Ogni cosa ha una sola casa; altrove c'è un riassunto che ci porta.
 2. Tre profondità: riga, pannello laterale (foglio dal basso su telefono), pagina.
-3. Situazione, evento e richiesta sono distinti; solo le richieste vanno in Inbox.
+3. Situazione, evento e richiesta sono distinti; solo le richieste chiedono una risposta, in cima a Today.
 4. Prima le eccezioni.
 5. Il denaro ha un solo rito: cosa, quanto, rischio prima e dopo, se si può annullare; il pulsante ripete l'azione.
 6. Ogni numero porta al suo perché, con fonte e ora.
@@ -185,6 +180,6 @@ Revisione fatta in un solo passaggio, senza un secondo revisore indipendente. Il
 ## Domande aperte per Luca
 
 1. Un agente può togliere dalla watchlist un titolo aggiunto da lui, o solo dire che non è d'accordo?
-2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; Inbox raccoglie limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
+2. Confermare che al centro va il resoconto. Il fondo decide da solo: `approval_mode` parte da «auto» e si chiede all'utente solo se cambia quell'impostazione (decisione del 2026-12-30, #177). Quindi Today racconta cosa è successo; in cima a Today ci sono limiti superati, domande degli agenti (#190) e, in modalità manuale, gli ordini.
 3. Scrivere direttamente agli agenti o solo tramite l'Assistant? Proposta: un solo punto in cui scrivere, con il destinatario sempre visibile.
 4. Cosa vuol dire «completo» per il portafoglio? Proposta: partire da versamenti e prelievi.
