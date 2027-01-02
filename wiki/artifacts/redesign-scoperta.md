@@ -119,17 +119,24 @@ Deciso da Luca:
 - **Gli avvisi sono di tipi molto diversi**, con inneschi diversi.
 - **I bilanci si vedono e si scaricano** (2027-01-02), non solo come metriche.
 - **Tutto ciò che sta in Setup si apre per intero**: una skill con tutti i file e le istruzioni, e allo stesso modo runtime, provider, fonti, broker e sistema.
+- **Ordine e decisione mostrano il piano di uscita** (2027-01-02): stop, target, trailing e ogni altra caratteristica.
+- **Gli script delle skill possono produrre risultati strutturati**, per esempio un DCF.
+- **Un agente può analizzare i bilanci quando lo ritiene opportuno.**
+- **Miglioramento automatico, skill generate dal sistema e memorie devono vedersi nel cockpit.**
 - **Il difetto da correggere**: la versione attuale dà un'impressione di disordine, e cose diverse sembrano tutte uguali.
 
 Compreso nella bozza confermata:
 
-- Menu: Today; Markets (All markets, Watchlist, News, Calendar); Fund (Portfolio, Orders, Risk); Office (Agents, Activity, Alerts); Setup. Sul telefono: Today, Markets, Fund, Office, Ask; Setup in alto.
+- Menu: Today; Markets (All markets, Watchlist, News, Calendar); Fund (Portfolio, Orders, Risk); Office (Agents, Activity, Alerts, Learning); Setup. Sul telefono: Today, Markets, Fund, Office, Ask; Setup in alto.
 - Ogni famiglia ha una forma propria: Denaro è una tabella, Mercato un grafico, Ragionamento un documento, Ufficio una conversazione, Strumenti un elenco di interruttori.
 - **All markets** è il terminale: una ricerca sola e categorie (azioni, settori, economia, tassi, valute…). Una categoria senza fonte lo dice e porta a Setup.
 - Ogni titolo ha la stessa pagina, in portafoglio o no: grafico, posizione, prossimi eventi, poi schede (tesi, bilanci, analisti, dirigenti, notizie, conversazioni).
 - «Ask about NVDA» apre l'Assistant con il titolo allegato; si può scegliere di scrivere al Ticker Agent.
 - Today elenca tutto ciò che è successo, fino alla creazione del fondo; una riga segna l'ultima visita.
 - Un avviso ha due metà: cosa succede e chi deve agire. Gli avvisi stanno in Office, e i prossimi compaiono sulla pagina del titolo.
+- Il piano di uscita completo sta nell'ordine, dopo l'acquisto nella posizione; la decisione lo riassume.
+- Il risultato strutturato di uno script ha una casa sulla pagina del titolo (scheda Valuation), con skill, versione e dati usati; il thread mostra che lo script è stato eseguito e porta lì.
+- Learning, in Office: revisioni (comprese quelle che non cambiano nulla), memorie, risultati. Skill divise in Downloaded, Learned, Yours. La memoria di un agente si legge nella sua pagina; ciò che l'ufficio sa di un titolo sta nel dossier. Il meccanismo resta dopo l'MVP (#184).
 - Aprendo un agente si arriva alla sua conversazione; le impostazioni sono un pulsante.
 - «Runtime» in Setup è il programma che fa girare un agente; il motore di AI Fund si chiama «System». Da allineare con `GLOSSARY.md`, dove Runtime è il motore.
 - Pagina per ciò che si legge a lungo (titolo, thread, analisi); pannello per ciò che si controlla e si chiude (ordine, decisione, notizia, domanda, modifica).
@@ -144,6 +151,9 @@ Cosa c'è oggi (ramo TypeScript, PR #181):
 - Gli avvisi esistenti sono quattro: prezzo, utili, calendario macro, shock di mercato. Hanno regole generali, non si creano uno per uno.
 - L'ultima visita ha già un posto (`last_seen_ts`), ma si aggiorna solo premendo «Mark read».
 - L'unico runtime è Pi.
+- L'ordine di acquisto parte con stop e target già presso il broker, validi fino a cancellazione. Il trailing stop esiste (`execution/trailing.ts`): parte a 1,5 ATR sopra l'ingresso, porta lo stop al prezzo d'ingresso, poi segue il massimo a 1 ATR. Il cockpit non lo mostra.
+- Il Fundamental legge già righe chiave dei bilanci (3 anni e 5 trimestri, strumento `financials`), non il documento completo.
+- Gli script delle skill non si possono eseguire: serve un ambiente isolato, ancora da progettare.
 
 ## Proposto, da confermare
 
@@ -159,6 +169,10 @@ Regole di organizzazione proposte:
 8. Stesso prodotto, due composizioni: su telefono capire, decidere, fermare; su computer indagare, confrontare, configurare.
 
 L'inventario nella tavola comprende le funzioni nuove della #75 e del catalogo; quelle rimandate a dopo l'MVP hanno spazio ma non sono disegnate.
+
+### Livello 5 — Percorsi (elenco proposto)
+
+Accettati da Luca (2027-01-02), che ne vede anche altri: la mattina; un ordine da confermare; Halt e ripresa; una sua idea; qualcosa si rompe. Proposti in aggiunta: primo avvio; «perché l'avete fatto?» e correzione; una posizione si chiude e cosa se ne impara; aggiungere o aggiornare una skill; cercare un'informazione sui mercati fino ad analizzarla.
 
 ## Problemi trovati
 
