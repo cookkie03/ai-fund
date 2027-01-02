@@ -183,11 +183,11 @@ Regole proposte che emergono dai percorsi:
 - Il silenzio non compra: l'ordine senza risposta scade e lo si dice prima.
 - Esito sconosciuto al broker: si dichiara «non lo sappiamo ancora», mai «riprova».
 - Halt elenca gli ordini che annulla, vendite comprese, e ciò che resta attivo; la ripresa racconta cosa è cambiato.
-- **Da decidere**: durante l'Halt Luca può vendere a mano, mai comprare.
+- **Deciso da Luca**: l'Halt ferma tutto ciò che è automatico; il cockpit resta pienamente utilizzabile e ogni azione manuale è possibile, acquisti compresi. Conseguenze proposte: l'Halt annulla solo gli ordini dell'ufficio, non quelli di Luca; il trailing stop si ferma e lo stop resta al suo prezzo; la lettura del broker continua; alla ripresa l'ufficio parte dalle azioni fatte da Luca.
 - **Deciso da Luca**: con denaro vero nessuna conferma obbligatoria dei primi ordini; si presuppone che l'utente abbia già provato il conto di prova e si fidi.
-- **Richiesto da Luca**: un solo modulo per creare, modificare e annullare gli ordini, usato anche durante l'Halt. Proposta: pannello unico per comprare, vendere, cambiare stop e target, modificare o annullare un ordine in attesa; durante l'Halt restano possibili vendere, annullare e stringere uno stop.
+- **Richiesto da Luca**: un solo modulo per creare, modificare e annullare gli ordini, usato anche durante l'Halt. Proposta: pannello unico per comprare, vendere, cambiare stop e target, modificare o annullare un ordine in attesa. La scheda di un ordine già fatto, che non convinceva Luca, è ridisegnata: una frase che dice a che punto è, tre tappe (inviato, comprato, protetto), stop e target su una linea; il resto sotto «All details».
 - **Richiesto da Luca**: garanzia che il cockpit mostri ciò che c'è davvero dal broker, anche dopo uno spegnimento o un errore (sotto).
-- **Da decidere**: nessun acquisto su prezzi vecchi.
+- **Deciso da Luca**: gli acquisti si fermano se i prezzi sono vecchi o se i conti con il broker non tornano senza spiegazione. Proposta: vale anche per gli acquisti manuali; vendere resta possibile.
 - Ogni guasto dice prima se il denaro è protetto, poi cosa funziona, rallenta o è fermo.
 - Una correzione di Luca vale solo questa volta, da ora in poi (nota), oppure è una regola (limite).
 - Scelta e risultato si giudicano separatamente.
@@ -198,13 +198,14 @@ Resta valida la decisione del 2026-06-04: il broker è la fonte di verità, il d
 
 Già nel motore (ramo TypeScript): aggiornamenti in diretta del broker; rilettura completa all'avvio, dopo una riconnessione, ogni 15 secondi a mercato aperto e ogni minuto a mercato chiuso; codice unico per ordine; stop confrontati ogni 5 minuti.
 
-Mancano:
+Mancano, e Luca vuole che siano gestiti in modo elegante:
 
 1. Se vendi a mano sul sito del broker solo una parte di una posizione, la quantità mostrata non si corregge.
 2. Un ordine creato a mano sul sito del broker non compare tra gli ordini.
 3. L'indicatore «live» misura il collegamento tra cockpit e programma, non l'ultima lettura riuscita dal broker.
+4. Durante l'Halt lo scheduler si ferma del tutto: si fermano anche la rilettura periodica e i nuovi tentativi di annullare gli ordini, e sono bloccati gli ordini manuali. Contrasta con la decisione di Luca sull'Halt.
 
-Alternative valutate: solo diretta (perde ciò che accade a programma spento); solo rilettura (in ritardo di qualche secondo); cockpit che legge direttamente il broker (niente storia né motivi, e si ferma col broker); diretta più rilettura più confronto visibile. **Proposta**: l'ultima, completando i tre punti. Il confronto si legge in Orders e in Setup; con una differenza non spiegata gli acquisti si fermano.
+Alternative valutate: solo diretta (perde ciò che accade a programma spento); solo rilettura (in ritardo di qualche secondo); cockpit che legge direttamente il broker (niente storia né motivi, e si ferma col broker); diretta più rilettura più confronto visibile. **Proposta**: l'ultima, completando i quattro punti. Il confronto si legge in Orders e in Setup; con una differenza non spiegata gli acquisti si fermano.
 
 ## Problemi trovati
 

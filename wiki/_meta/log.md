@@ -10,7 +10,7 @@ tags:
 ## [2027-01-02] ANALISI — Redesign del cockpit, bozza di pagine e menu
 
 - Bozza del livello 4 rifatta sui commenti di Luca: terminale dei mercati, conversazioni, avvisi, runtime e provider, MCP. Dettagli in [[artifacts/redesign-scoperta]].
-- Piano di uscita degli ordini, risultati degli script, Learning e memorie aggiunti alla bozza; dieci percorsi accettati e disegnati passo per passo. Luca li trova sensati, esclude la conferma obbligatoria dei primi ordini con denaro vero, chiede un modulo unico per gli ordini e la corrispondenza garantita con il broker.
+- Piano di uscita degli ordini, risultati degli script, Learning e memorie aggiunti alla bozza; dieci percorsi accettati e disegnati passo per passo. Luca li trova sensati, esclude la conferma obbligatoria dei primi ordini con denaro vero, chiede un modulo unico per gli ordini e la corrispondenza garantita con il broker. Decide che l'Halt ferma solo l'automatico e che gli acquisti si fermano con prezzi vecchi o differenze non spiegate.
 - Luca conferma la struttura e aggiunge: bilanci scaricabili, skill e voci di Setup apribili per intero.
 
 ## [2026-12-31] ANALISI — Redesign del cockpit, fase 1
