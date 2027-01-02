@@ -151,6 +151,9 @@ Cosa c'è oggi (ramo TypeScript, PR #181):
 - Gli avvisi esistenti sono quattro: prezzo, utili, calendario macro, shock di mercato. Hanno regole generali, non si creano uno per uno.
 - L'ultima visita ha già un posto (`last_seen_ts`), ma si aggiorna solo premendo «Mark read».
 - L'unico runtime è Pi.
+- Durante l'Halt l'ufficio non avvia lavori nuovi e sono bloccate anche le vendite manuali. La finestra di conferma dice invece che gli agenti continuano ad analizzare, e non dice che gli ordini aperti vengono annullati.
+- Approve invia l'ordine con un clic dalla lista: mostra prezzo, stop e rischio, non il costo né i limiti.
+- La modalità di partenza è `auto`: gli ordini partono senza conferma.
 - L'ordine di acquisto parte con stop e target già presso il broker, validi fino a cancellazione. Il trailing stop esiste (`execution/trailing.ts`): parte a 1,5 ATR sopra l'ingresso, porta lo stop al prezzo d'ingresso, poi segue il massimo a 1 ATR. Il cockpit non lo mostra.
 - Il Fundamental legge già righe chiave dei bilanci (3 anni e 5 trimestri, strumento `financials`), non il documento completo.
 - Gli script delle skill non si possono eseguire: serve un ambiente isolato, ancora da progettare.
@@ -170,9 +173,22 @@ Regole di organizzazione proposte:
 
 L'inventario nella tavola comprende le funzioni nuove della #75 e del catalogo; quelle rimandate a dopo l'MVP hanno spazio ma non sono disegnate.
 
-### Livello 5 — Percorsi (elenco proposto)
+### Livello 5 — Percorsi (bozza da confermare)
 
-Accettati da Luca (2027-01-02), che ne vede anche altri: la mattina; un ordine da confermare; Halt e ripresa; una sua idea; qualcosa si rompe. Proposti in aggiunta: primo avvio; «perché l'avete fatto?» e correzione; una posizione si chiude e cosa se ne impara; aggiungere o aggiornare una skill; cercare un'informazione sui mercati fino ad analizzarla.
+Luca conferma l'elenco di dieci e chiede di farli tutti, partendo dall'ordine (2027-01-02): ordine da confermare; Halt e ripresa; qualcosa si rompe; la mattina; una sua idea; primo avvio; «perché l'avete fatto?»; una posizione si chiude; aggiungere una skill; curiosità sui mercati. Ognuno ha i passi normali e le deviazioni quando qualcosa va storto.
+
+Regole proposte che emergono dai percorsi:
+
+- Il pulsante che impegna denaro ripete azione e cifra; non si approva dalla notifica.
+- Il silenzio non compra: l'ordine senza risposta scade e lo si dice prima.
+- Esito sconosciuto al broker: si dichiara «non lo sappiamo ancora», mai «riprova».
+- Halt elenca gli ordini che annulla, vendite comprese, e ciò che resta attivo; la ripresa racconta cosa è cambiato.
+- **Da decidere**: durante l'Halt Luca può vendere a mano, mai comprare.
+- **Da decidere**: con denaro vero, all'inizio ogni ordine è confermato da Luca (proposta: almeno i primi dieci).
+- **Da decidere**: nessun acquisto su prezzi vecchi.
+- Ogni guasto dice prima se il denaro è protetto, poi cosa funziona, rallenta o è fermo.
+- Una correzione di Luca vale solo questa volta, da ora in poi (nota), oppure è una regola (limite).
+- Scelta e risultato si giudicano separatamente.
 
 ## Problemi trovati
 

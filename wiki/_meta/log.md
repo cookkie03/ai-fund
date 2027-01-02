@@ -10,7 +10,7 @@ tags:
 ## [2027-01-02] ANALISI — Redesign del cockpit, bozza di pagine e menu
 
 - Bozza del livello 4 rifatta sui commenti di Luca: terminale dei mercati, conversazioni, avvisi, runtime e provider, MCP. Dettagli in [[artifacts/redesign-scoperta]].
-- Piano di uscita degli ordini, risultati degli script, Learning e memorie aggiunti alla bozza; primi cinque percorsi accettati.
+- Piano di uscita degli ordini, risultati degli script, Learning e memorie aggiunti alla bozza; dieci percorsi accettati e disegnati passo per passo, in attesa di conferma.
 - Luca conferma la struttura e aggiunge: bilanci scaricabili, skill e voci di Setup apribili per intero.
 
 ## [2026-12-31] ANALISI — Redesign del cockpit, fase 1
