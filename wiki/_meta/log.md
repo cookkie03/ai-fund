@@ -10,6 +10,7 @@ tags:
 ## [2027-01-02] ANALISI — Redesign del cockpit, bozza di pagine e menu
 
 - Bozza del livello 4 rifatta sui commenti di Luca: terminale dei mercati, conversazioni, avvisi, runtime e provider, MCP. Dettagli in [[artifacts/redesign-scoperta]].
+- Seconda bozza delle schermate sui commenti di Luca: strumenti apribili nelle conversazioni, percentuali ovunque, Needs you come elenco, una pagina per ogni nome.
 - Schermate in bozza: tutte le pagine in otto situazioni; elenco dei dati che mancano al motore.
 - Design system confermato: colori definiti per ruolo, palette Neutro, quantità di dati caso per caso.
 - Scheda dell'ordine confermata; fra tre direzioni visive Luca sceglie Ufficio, con più tabelle e grafici e numeri espandibili in sotto elementi.

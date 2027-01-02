@@ -229,7 +229,7 @@ Prima applicazione, in bozza da confermare:
 - **Quantità di dati caso per caso** (Luca): dipende dal compito della pagina. Decidere: poche cose grandi; controllare: una riga per cosa, che si apre; esplorare: molte righe vicine.
 - Confermati: caratteri Gabarito e Figtree; nove agenti riconoscibili per forma e nome oltre che per colore, con lo stato negli occhi e a parole; giallo solo per «aspetta te»; un solo pulsante pieno per schermata; Halt non rosso; un tipo di grafico per ogni tipo di domanda.
 
-### Schermate (fase 6, bozza da confermare)
+### Schermate (fase 6, prima bozza accettata, seconda da rivedere)
 
 Tutte le pagine con il design system, in chiaro e scuro, su computer e telefono, in otto situazioni: tutto funziona, primo giorno vuoto, caricamento, qualcosa non risponde, tanti dati, Halt, conti diversi dal broker, programma spento. Regole proposte:
 
@@ -237,7 +237,19 @@ Tutte le pagine con il design system, in chiaro e scuro, su computer e telefono,
 - L'avviso dice cosa manca, da quando, cosa resta protetto e cosa si può fare. A prezzi vecchi o conti diversi si può vendere, non comprare; se il broker non risponde, o il programma è spento, nessun ordine parte.
 - Con una differenza non spiegata, il pannello mette i numeri di AI Fund e del broker uno accanto all'altro e chiede cos'è successo.
 
-Dati da aggiungere al motore per queste schermate (verifica sul ramo TypeScript, 2027-01-02). Ci sono: andamento dei settori, settore e industria di ogni titolo, inflazione, disoccupazione, PIL, tassi a 3 mesi, 2, 10 e 30 anni. Mancano: tasso a 5 anni, vendite al dettaglio, componenti di inflazione, lavoro e PIL, andamento delle industrie, peso dei settori, titoli in rialzo e in ribasso, somma prelevabile. Senza questi, la riga corrispondente non si apre o non compare.
+Chiesto da Luca nei commenti (2027-01-02):
+
+- **Conversazioni:** i messaggi dell'agente aperto sono una chat; quelli degli altri agenti sono blocchi apribili, riconoscibili come messaggi; gli strumenti sono righe sottili che si aprono e mostrano cosa è stato letto o eseguito, come in Claude Code e Codex.
+- **Percentuali:** ogni valore assoluto è accompagnato dalla percentuale, che viene prima.
+- **Needs you è sempre un elenco**, dal più urgente, anche con una voce sola.
+- **Collegamenti coerenti:** ogni nome porta alla sua pagina. Indici, settori e serie di dati hanno quindi una pagina propria.
+- **Pagina del titolo completa**, non ridotta come nella prova dell'aspetto.
+- **Skill:** si caricano anche da file; l'ufficio ne crea e aggiorna da solo quando serve.
+- **Giudizio sulle decisioni:** Luca chiede perché tocchi all'utente. Proposta: giudica l'ufficio, con quattro controlli uguali per tutte; l'utente può solo aggiungere una nota.
+
+Proposte nella seconda versione: la freccia apre la riga e il nome apre la pagina; percorso in alto; ricerca unica con il tasto `/`; menu con tre puntini sulle righe dei titoli; viste degli agenti e storia nella pagina del titolo; periodo unico per Portfolio; quantità di un ordine come parte del fondo o della posizione; un acquisto manuale oltre il limite di rischio non parte.
+
+Dati da aggiungere al motore per queste schermate (verifica sul ramo TypeScript, 2027-01-02). Ci sono: andamento dei settori, settore e industria di ogni titolo, inflazione, disoccupazione, PIL, tassi a 3 mesi, 2, 10 e 30 anni. Mancano: tasso a 5 anni, vendite al dettaglio, componenti di inflazione, lavoro e PIL, andamento delle industrie, peso dei settori, titoli in rialzo e in ribasso, somma prelevabile, stima del fondo se il mercato o un settore scende. Da verificare: titoli in rialzo e in ribasso dentro ogni indice, vendite allo scoperto, cambi di opinione degli analisti. Senza questi, la riga corrispondente non si apre o non compare.
 
 ## Problemi trovati
 
