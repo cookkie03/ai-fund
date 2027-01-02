@@ -223,11 +223,21 @@ Prima applicazione, in bozza da confermare:
 - **Markets**: mappa dei settori; settori che si aprono in industrie e poi titoli; indici e dati economici che si aprono in andamento e componenti; curva dei tassi.
 - I colori vivaci appartengono solo agli agenti; verde e rosso solo a guadagni, perdite e variazioni, sempre con il segno.
 
-### Design system (bozza da confermare)
+### Design system (confermato)
 
-- **Colori per ruolo** (richiesta di Luca, 2027-01-02): nel codice ogni colore ha un ruolo e un valore, per il tema chiaro e per lo scuro; i componenti usano solo il ruolo, mai il valore. Ruoli: `background`, `card`, `muted`, `border`, `foreground`, `muted-foreground`, `primary`, `primary-foreground`, `gain`, `loss`, `attention`, `attention-foreground`; a parte i nove colori degli agenti. La palette rosa resta **provvisoria**: a Luca non piace del tutto e vuole poter provare alternative.
-- **Quantità di dati caso per caso** (Luca): la proposta è farla dipendere dal compito della pagina. Decidere: poche cose grandi; controllare: una riga per cosa, che si apre; esplorare: molte righe vicine.
-- Proposti: caratteri Gabarito e Figtree; nove agenti riconoscibili per forma e nome oltre che per colore, con lo stato negli occhi e a parole; giallo solo per «aspetta te»; un solo pulsante pieno per schermata; Halt non rosso; un tipo di grafico per ogni tipo di domanda.
+- **Colori per ruolo** (richiesta di Luca, 2027-01-02): nel codice ogni colore ha un ruolo e un valore, per il tema chiaro e per lo scuro; i componenti usano solo il ruolo, mai il valore. Ruoli: `background`, `card`, `muted`, `border`, `foreground`, `muted-foreground`, `primary`, `primary-foreground`, `gain`, `loss`, `attention`, `attention-foreground`; a parte i nove colori degli agenti. Palette scelta da Luca: **Neutro** (grigi, colore vivo solo agli agenti); resta modificabile per altre prove.
+- **Quantità di dati caso per caso** (Luca): dipende dal compito della pagina. Decidere: poche cose grandi; controllare: una riga per cosa, che si apre; esplorare: molte righe vicine.
+- Confermati: caratteri Gabarito e Figtree; nove agenti riconoscibili per forma e nome oltre che per colore, con lo stato negli occhi e a parole; giallo solo per «aspetta te»; un solo pulsante pieno per schermata; Halt non rosso; un tipo di grafico per ogni tipo di domanda.
+
+### Schermate (fase 6, bozza da confermare)
+
+Tutte le pagine con il design system, in chiaro e scuro, su computer e telefono, in otto situazioni: tutto funziona, primo giorno vuoto, caricamento, qualcosa non risponde, tanti dati, Halt, conti diversi dal broker, programma spento. Regole proposte:
+
+- In caricamento la pagina tiene la sua forma e non mostra numeri; un dato vecchio porta sempre la sua ora.
+- L'avviso dice cosa manca, da quando, cosa resta protetto e cosa si può fare. A prezzi vecchi o conti diversi si può vendere, non comprare; se il broker non risponde, o il programma è spento, nessun ordine parte.
+- Con una differenza non spiegata, il pannello mette i numeri di AI Fund e del broker uno accanto all'altro e chiede cos'è successo.
+
+Dati da aggiungere al motore per queste schermate (verifica sul ramo TypeScript, 2027-01-02). Ci sono: andamento dei settori, settore e industria di ogni titolo, inflazione, disoccupazione, PIL, tassi a 3 mesi, 2, 10 e 30 anni. Mancano: tasso a 5 anni, vendite al dettaglio, componenti di inflazione, lavoro e PIL, andamento delle industrie, peso dei settori, titoli in rialzo e in ribasso, somma prelevabile. Senza questi, la riga corrispondente non si apre o non compare.
 
 ## Problemi trovati
 
