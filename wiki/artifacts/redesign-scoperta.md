@@ -15,7 +15,7 @@ related:
 
 # Redesign del cockpit — fase 1, scoperta
 
-Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu; percorsi in bozza da confermare. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
+Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu, percorsi; aspetto in tre proposte. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
 
 ## Deciso da Luca (2026-12-31)
 
@@ -173,7 +173,7 @@ Regole di organizzazione proposte:
 
 L'inventario nella tavola comprende le funzioni nuove della #75 e del catalogo; quelle rimandate a dopo l'MVP hanno spazio ma non sono disegnate.
 
-### Livello 5 — Percorsi (bozza da confermare)
+### Livello 5 — Percorsi (confermati)
 
 Luca conferma l'elenco di dieci e chiede di farli tutti, partendo dall'ordine (2027-01-02): ordine da confermare; Halt e ripresa; qualcosa si rompe; la mattina; una sua idea; primo avvio; «perché l'avete fatto?»; una posizione si chiude; aggiungere una skill; curiosità sui mercati. Ognuno ha i passi normali e le deviazioni quando qualcosa va storto.
 
@@ -191,6 +191,16 @@ Regole proposte che emergono dai percorsi:
 - Ogni guasto dice prima se il denaro è protetto, poi cosa funziona, rallenta o è fermo.
 - Una correzione di Luca vale solo questa volta, da ora in poi (nota), oppure è una regola (limite).
 - Scelta e risultato si giudicano separatamente.
+
+### Livello 6 — Aspetto (tre proposte, da scegliere)
+
+Luca conferma la scheda dell'ordine e passa all'aspetto (2027-01-02). Tre direzioni sulle stesse quattro schermate (Today, conversazione, titolo, ordine), in chiaro e scuro, computer e telefono:
+
+- **Strumento**: griglia densa di pannelli, un solo colore (blu) per posizione attuale e cose da confermare. Forte su mercati e portafoglio, fredda sugli agenti.
+- **Ufficio**: agenti protagonisti, con forma, colore e occhi aperti o chiusi secondo lo stato. Forte sulla vita dell'ufficio, meno densa.
+- **Certificato**: un inchiostro verde e la rosetta dei titoli azionari stampati. Calma e riconoscibile, debole su tabelle grandi.
+
+Consiglio dato: Ufficio, con tabelle più dense in Markets e Portfolio.
 
 #### Corrispondenza con il broker
 

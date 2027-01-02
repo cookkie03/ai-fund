@@ -38,7 +38,7 @@ La board è l'unico indice canonico dei prossimi passi; le fasi precedenti nel [
 
 ## 🟠 Decisioni da prendere
 
-- [ ] 🔀 **Redesign del cockpit** — utilizzi, oggetti, pagine e menu confermati; percorsi in bozza da confermare → [[artifacts/redesign-scoperta]] (#75)
+- [ ] 🔀 **Redesign del cockpit** — utilizzi, oggetti, pagine e menu confermati; percorsi confermati; aspetto in tre proposte → [[artifacts/redesign-scoperta]] (#75)
 - [ ] 🔀 **Spuntare il catalogo TradingAgents + OpenBot** — tutte le voci decise; redesign in una nuova chat (→ [[artifacts/handoff-redesign]], #75); domande degli agenti (#190), piano ChatGPT (#191); conferma delle proposte su dibattito (#183), meccanismo che migliora le skill (#184, dopo l'MVP), chi usa cosa (#185); thread e dossier decisi (#189). Dopo l'MVP: #62, #84, #186, #187, #188 (#79, #80, #81, #30) → [[artifacts/catalogo-tradingagents-openbot]]
 - [x] 🔀 **Definire il ruolo del Risk Analyst** — deciso 2026-11-18: due livelli (Risk Analyst pari + Risk Gate deterministico) → desk pari, gate finale o modello a due livelli; aggiornare routing e prompt dopo la decisione → [[system/agents/agent-behaviors]]
 - [x] 🔀 **Chiudere il confine Market / Sentiment** — confermato 2026-11-18, per tipo di informazione → Market: macro e catalizzatori; Sentiment: mood e posizionamento multi-fonte → [[system/agents/agent-behaviors]]
