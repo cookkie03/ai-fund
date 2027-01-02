@@ -105,7 +105,7 @@ Stato nel ramo TypeScript (PR #181):
 
 Priorità proposte: «Prima» se senza quella funzione uno dei sei utilizzi si interrompe a metà; «Poi»; «Dopo l'MVP» per ciò che Luca ha già rimandato.
 
-### Livello 4 — Pagine e menu (bozza, da confermare)
+### Livello 4 — Pagine e menu (confermato da Luca, 2027-01-02)
 
 Bozza navigabile senza stile, pagina privata: <https://claude.ai/artifact/Ks1XiyyqyVtL2egkrrTd2R>.
 
@@ -117,9 +117,11 @@ Deciso da Luca:
 - **Runtime, provider e modelli sono tre cose**: i runtime sono proprietari oppure open source; in quelli open source si scelgono provider e modello, come in OpenBot.
 - **La pagina Data comprende i server MCP**, oltre ai vendor con adapter e ai broker che danno anche dati. Cambia quanto scritto in #185 («senza pagina per ora»).
 - **Gli avvisi sono di tipi molto diversi**, con inneschi diversi.
+- **I bilanci si vedono e si scaricano** (2027-01-02), non solo come metriche.
+- **Tutto ciò che sta in Setup si apre per intero**: una skill con tutti i file e le istruzioni, e allo stesso modo runtime, provider, fonti, broker e sistema.
 - **Il difetto da correggere**: la versione attuale dà un'impressione di disordine, e cose diverse sembrano tutte uguali.
 
-Proposto:
+Compreso nella bozza confermata:
 
 - Menu: Today; Markets (All markets, Watchlist, News, Calendar); Fund (Portfolio, Orders, Risk); Office (Agents, Activity, Alerts); Setup. Sul telefono: Today, Markets, Fund, Office, Ask; Setup in alto.
 - Ogni famiglia ha una forma propria: Denaro è una tabella, Mercato un grafico, Ragionamento un documento, Ufficio una conversazione, Strumenti un elenco di interruttori.
@@ -137,6 +139,8 @@ Cosa c'è oggi (ramo TypeScript, PR #181):
 
 - Il motore raccoglie 12 tipi di dati (`data/routes.ts`), ma il cockpit ha una lettura solo per prezzi, notizie e i due calendari. Bilanci, indicatori, giudizi degli analisti, acquisti dei dirigenti, serie macro, cambi e settori arrivano solo agli agenti.
 - Opzioni, cripto, obbligazioni e futures non hanno una fonte.
+- Dei bilanci il motore tiene solo le righe scelte in `data/vendors/sec-statements.ts`, senza il documento originale. Non esiste un'esportazione. Proposta nella bozza: Excel e CSV dei numeri, e il documento originale (10-Q, 10-K) preso dalla SEC.
+- Le skill non esistono ancora nel programma. Proposta nella bozza: ogni file leggibile, chi la usa, provenienza, versioni, e differenze mostrate prima di accettare un aggiornamento.
 - Gli avvisi esistenti sono quattro: prezzo, utili, calendario macro, shock di mercato. Hanno regole generali, non si creano uno per uno.
 - L'ultima visita ha già un posto (`last_seen_ts`), ma si aggiorna solo premendo «Mark read».
 - L'unico runtime è Pi.

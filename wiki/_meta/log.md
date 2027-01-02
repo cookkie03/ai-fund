@@ -10,6 +10,7 @@ tags:
 ## [2027-01-02] ANALISI — Redesign del cockpit, bozza di pagine e menu
 
 - Bozza del livello 4 rifatta sui commenti di Luca: terminale dei mercati, conversazioni, avvisi, runtime e provider, MCP. Dettagli in [[artifacts/redesign-scoperta]].
+- Luca conferma la struttura e aggiunge: bilanci scaricabili, skill e voci di Setup apribili per intero.
 
 ## [2026-12-31] ANALISI — Redesign del cockpit, fase 1
 

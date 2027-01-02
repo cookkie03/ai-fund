@@ -13,7 +13,7 @@ tags:
 
 - Tavola di scoperta pronta, **in attesa dell'ok di Luca**: [[artifacts/redesign-scoperta]] (#75). Nessun codice.
 - Deciso: due prodotti in uno (portafoglio e ufficio di agenti); prima organizzazione e regole, poi l'aspetto; computer e telefono entrambi.
-- Si scende un livello alla volta, dal più alto: utilizzi confermati (sei, con «tutto bene?» al centro); oggetti in cinque famiglie confermati; utente e agenti lavorano sulle stesse cose. Regola: una casa sola, tante porte. Il dibattito sta nei thread, senza vista propria. Bozza di pagine e menu (livello 4) rivista dopo i commenti di Luca, da confermare: mercati separati dal fondo come terminale; una forma diversa per ogni famiglia. Funzioni assegnate a oggetti e utilizzi, priorità da confermare. OpenBot è il metro della qualità, non un elenco di parti.
+- Si scende un livello alla volta, dal più alto: utilizzi confermati (sei, con «tutto bene?» al centro); oggetti in cinque famiglie confermati; utente e agenti lavorano sulle stesse cose. Regola: una casa sola, tante porte. Il dibattito sta nei thread, senza vista propria. Pagine e menu (livello 4) confermati da Luca; prossimo il livello 5, i percorsi: mercati separati dal fondo come terminale; una forma diversa per ogni famiglia. Funzioni assegnate a oggetti e utilizzi, priorità da confermare. OpenBot è il metro della qualità, non un elenco di parti.
 - Il menu a due gruppi con il titolo in comune è solo una proposta; la struttura si decide in fase 3.
 - Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) ci sono anche nel ramo TypeScript: da correggere dopo la PR #181, se Luca vuole.
 
