@@ -15,7 +15,7 @@ related:
 
 # Redesign del cockpit — fase 1, scoperta
 
-Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu, percorsi; aspetto in tre proposte. La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
+Lavoro di progettazione per [[artifacts/handoff-redesign]] (#75), un livello alla volta: confermati utilizzi, oggetti, pagine e menu, percorsi; aspetto scelto (Ufficio). La tavola con schermate e bozza navigabile è una pagina privata: <https://claude.ai/artifact/Fh8fx7XSrh4uZhaRPGwmCf>.
 
 ## Deciso da Luca (2026-12-31)
 
@@ -207,7 +207,7 @@ Mancano, e Luca vuole che siano gestiti in modo elegante:
 
 Alternative valutate: solo diretta (perde ciò che accade a programma spento); solo rilettura (in ritardo di qualche secondo); cockpit che legge direttamente il broker (niente storia né motivi, e si ferma col broker); diretta più rilettura più confronto visibile. **Proposta**: l'ultima, completando i quattro punti. Il confronto si legge in Orders e in Setup; con una differenza non spiegata gli acquisti si fermano.
 
-### Livello 6 — Aspetto (tre proposte, da scegliere)
+### Livello 6 — Aspetto (scelto: Ufficio)
 
 Luca conferma la scheda dell'ordine e passa all'aspetto (2027-01-02). Tre direzioni sulle stesse quattro schermate (Today, conversazione, titolo, ordine), in chiaro e scuro, computer e telefono:
 
@@ -215,7 +215,13 @@ Luca conferma la scheda dell'ordine e passa all'aspetto (2027-01-02). Tre direzi
 - **Ufficio**: agenti protagonisti, con forma, colore e occhi aperti o chiusi secondo lo stato. Forte sulla vita dell'ufficio, meno densa.
 - **Certificato**: un inchiostro verde e la rosetta dei titoli azionari stampati. Calma e riconoscibile, debole su tabelle grandi.
 
-Consiglio dato: Ufficio, con tabelle più dense in Markets e Portfolio.
+Luca sceglie **Ufficio** (2027-01-02) e precisa come trattare i dati finanziari: non tabelle più fitte, ma **più tabelle e più soluzioni grafiche, con numeri più densi ed espandibili in sotto elementi**.
+
+Prima applicazione, in bozza da confermare:
+
+- **Portfolio**: andamento contro l'indice, origine del guadagno, dove sono i soldi (per titolo o settore), perdita se scattano tutti gli stop; ogni posizione si apre in protezione, acquisti e vendite, motivo.
+- **Markets**: mappa dei settori; settori che si aprono in industrie e poi titoli; indici e dati economici che si aprono in andamento e componenti; curva dei tassi.
+- I colori vivaci appartengono solo agli agenti; verde e rosso solo a guadagni, perdite e variazioni, sempre con il segno.
 
 ## Problemi trovati
 
