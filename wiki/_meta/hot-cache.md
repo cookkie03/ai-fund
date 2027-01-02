@@ -9,6 +9,13 @@ tags:
 
 > Contesto di sessione recente. La wiki vive in `wiki/` dentro il repository `ai-fund`: qui vivono spec, decisioni e priorità, non lo stato verificato del codice.
 
+## Sessioni 2026-12-31 e 2027-01-02 — Redesign del cockpit
+
+- Lavoro e decisioni in [[artifacts/redesign-scoperta]] (#75). Nessun codice.
+- Deciso: due prodotti in uno (portafoglio e ufficio di agenti); prima organizzazione e regole, poi l'aspetto; computer e telefono entrambi.
+- Si scende un livello alla volta, dal più alto: utilizzi confermati (sei, con «tutto bene?» al centro); oggetti in cinque famiglie confermati; utente e agenti lavorano sulle stesse cose. Regola: una casa sola, tante porte. Il dibattito sta nei thread, senza vista propria. Pagine e menu (livello 4) confermati da Luca; livello 5, i dieci percorsi, confermato; livello 6, l'aspetto: scelto Ufficio, con più grafici e numeri espandibili, colori per ruolo, palette Neutro, design system confermato; schermate (fase 6) alla seconda bozza, rifatta sui commenti di Luca (l'Halt ferma solo l'automatico, le azioni manuali restano sempre possibili; modulo unico per gli ordini; corrispondenza visibile con il broker): mercati separati dal fondo come terminale; una forma diversa per ogni famiglia. Funzioni assegnate a oggetti e utilizzi, priorità da confermare. OpenBot è il metro della qualità, non un elenco di parti.
+- Quattro difetti che toccano il denaro (Decisions, Confirm, Halt, Risk gate) ci sono anche nel ramo TypeScript: da correggere dopo la PR #181, se Luca vuole.
+
 ## Sessione 2026-12-30 — Cosa prendere da TradingAgents e OpenBot
 
 - Catalogo da spuntare con Luca: [[artifacts/catalogo-tradingagents-openbot]]. Solo analisi, nessun codice; lo sviluppo parte dopo la PR #181 (TypeScript).
