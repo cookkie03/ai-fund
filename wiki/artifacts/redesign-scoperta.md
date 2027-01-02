@@ -192,16 +192,6 @@ Regole proposte che emergono dai percorsi:
 - Una correzione di Luca vale solo questa volta, da ora in poi (nota), oppure è una regola (limite).
 - Scelta e risultato si giudicano separatamente.
 
-### Livello 6 — Aspetto (tre proposte, da scegliere)
-
-Luca conferma la scheda dell'ordine e passa all'aspetto (2027-01-02). Tre direzioni sulle stesse quattro schermate (Today, conversazione, titolo, ordine), in chiaro e scuro, computer e telefono:
-
-- **Strumento**: griglia densa di pannelli, un solo colore (blu) per posizione attuale e cose da confermare. Forte su mercati e portafoglio, fredda sugli agenti.
-- **Ufficio**: agenti protagonisti, con forma, colore e occhi aperti o chiusi secondo lo stato. Forte sulla vita dell'ufficio, meno densa.
-- **Certificato**: un inchiostro verde e la rosetta dei titoli azionari stampati. Calma e riconoscibile, debole su tabelle grandi.
-
-Consiglio dato: Ufficio, con tabelle più dense in Markets e Portfolio.
-
 #### Corrispondenza con il broker
 
 Resta valida la decisione del 2026-06-04: il broker è la fonte di verità, il database si corregge da solo e registra la differenza ([[system/modules/data-layer]]).
@@ -216,6 +206,16 @@ Mancano, e Luca vuole che siano gestiti in modo elegante:
 4. Durante l'Halt lo scheduler si ferma del tutto: si fermano anche la rilettura periodica e i nuovi tentativi di annullare gli ordini, e sono bloccati gli ordini manuali. Contrasta con la decisione di Luca sull'Halt.
 
 Alternative valutate: solo diretta (perde ciò che accade a programma spento); solo rilettura (in ritardo di qualche secondo); cockpit che legge direttamente il broker (niente storia né motivi, e si ferma col broker); diretta più rilettura più confronto visibile. **Proposta**: l'ultima, completando i quattro punti. Il confronto si legge in Orders e in Setup; con una differenza non spiegata gli acquisti si fermano.
+
+### Livello 6 — Aspetto (tre proposte, da scegliere)
+
+Luca conferma la scheda dell'ordine e passa all'aspetto (2027-01-02). Tre direzioni sulle stesse quattro schermate (Today, conversazione, titolo, ordine), in chiaro e scuro, computer e telefono:
+
+- **Strumento**: griglia densa di pannelli, un solo colore (blu) per posizione attuale e cose da confermare. Forte su mercati e portafoglio, fredda sugli agenti.
+- **Ufficio**: agenti protagonisti, con forma, colore e occhi aperti o chiusi secondo lo stato. Forte sulla vita dell'ufficio, meno densa.
+- **Certificato**: un inchiostro verde e la rosetta dei titoli azionari stampati. Calma e riconoscibile, debole su tabelle grandi.
+
+Consiglio dato: Ufficio, con tabelle più dense in Markets e Portfolio.
 
 ## Problemi trovati
 
