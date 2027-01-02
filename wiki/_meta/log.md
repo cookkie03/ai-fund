@@ -15,6 +15,7 @@ tags:
 - Livello 2: mappa di 25 oggetti in cinque famiglie, confermate da Luca, con il principio dello stesso tavolo, collegamenti verificati nello schema del ramo TypeScript.
 - Livello 3: 64 funzioni assegnate alla loro casa; regola «una casa sola, tante porte» confrontata con il codice.
 - Livello 4: bozza navigabile di pagine e menu; dibattito dentro i thread; riferimenti separati per parte agentica e finanziaria.
+- 2027-01-02: bozza del livello 4 rifatta sui commenti di Luca (terminale dei mercati, conversazioni, avvisi, runtime e provider, MCP).
 
 ## [2026-12-31] DECISIONE — Dibattito, conti, ricompensa e temi dopo l'MVP
 

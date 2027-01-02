@@ -113,14 +113,33 @@ Deciso da Luca:
 
 - **Il dibattito sta nei thread, e basta.** È fatto dei messaggi che Bull e Bear si scambiano con lo strumento di messaggistica: nessuna pagina o vista dedicata.
 - **Due riferimenti.** Per la parte agentica, il meccanismo e le pagine di OpenBot (principi, non grafica né codice). Per la parte finanziaria, piattaforme professionali come Interactive Brokers e Robinhood; Bloomberg probabilmente no.
+- **I mercati sono separati dal fondo** (commenti alla bozza, 2027-01-02): un terminale per navigare tutte le informazioni disponibili su mercati, strumenti e notizie, non solo i titoli del fondo.
+- **Runtime, provider e modelli sono tre cose**: i runtime sono proprietari oppure open source; in quelli open source si scelgono provider e modello, come in OpenBot.
+- **La pagina Data comprende i server MCP**, oltre ai vendor con adapter e ai broker che danno anche dati. Cambia quanto scritto in #185 («senza pagina per ora»).
+- **Gli avvisi sono di tipi molto diversi**, con inneschi diversi.
 - **Il difetto da correggere**: la versione attuale dà un'impressione di disordine, e cose diverse sembrano tutte uguali.
 
 Proposto:
 
-- Menu: Today; Fund (Portfolio, Markets, News); Office (Agents, Activity); Setup. Sul telefono: Today, Fund, Office, Ask, Setup.
+- Menu: Today; Markets (All markets, Watchlist, News, Calendar); Fund (Portfolio, Orders, Risk); Office (Agents, Activity, Alerts); Setup. Sul telefono: Today, Markets, Fund, Office, Ask; Setup in alto.
 - Ogni famiglia ha una forma propria: Denaro è una tabella, Mercato un grafico, Ragionamento un documento, Ufficio una conversazione, Strumenti un elenco di interruttori.
+- **All markets** è il terminale: una ricerca sola e categorie (azioni, settori, economia, tassi, valute…). Una categoria senza fonte lo dice e porta a Setup.
+- Ogni titolo ha la stessa pagina, in portafoglio o no: grafico, posizione, prossimi eventi, poi schede (tesi, bilanci, analisti, dirigenti, notizie, conversazioni).
+- «Ask about NVDA» apre l'Assistant con il titolo allegato; si può scegliere di scrivere al Ticker Agent.
+- Today elenca tutto ciò che è successo, fino alla creazione del fondo; una riga segna l'ultima visita.
+- Un avviso ha due metà: cosa succede e chi deve agire. Gli avvisi stanno in Office, e i prossimi compaiono sulla pagina del titolo.
+- Aprendo un agente si arriva alla sua conversazione; le impostazioni sono un pulsante.
+- «Runtime» in Setup è il programma che fa girare un agente; il motore di AI Fund si chiama «System». Da allineare con `GLOSSARY.md`, dove Runtime è il motore.
 - Pagina per ciò che si legge a lungo (titolo, thread, analisi); pannello per ciò che si controlla e si chiude (ordine, decisione, notizia, domanda, modifica).
 - Nel thread si vedono insieme messaggi e chiamate agli strumenti, compreso «messaggio inviato a…». Oggi sono in due schede separate di `agent-detail.tsx`, anche se `send_message` esiste già.
+
+Cosa c'è oggi (ramo TypeScript, PR #181):
+
+- Il motore raccoglie 12 tipi di dati (`data/routes.ts`), ma il cockpit ha una lettura solo per prezzi, notizie e i due calendari. Bilanci, indicatori, giudizi degli analisti, acquisti dei dirigenti, serie macro, cambi e settori arrivano solo agli agenti.
+- Opzioni, cripto, obbligazioni e futures non hanno una fonte.
+- Gli avvisi esistenti sono quattro: prezzo, utili, calendario macro, shock di mercato. Hanno regole generali, non si creano uno per uno.
+- L'ultima visita ha già un posto (`last_seen_ts`), ma si aggiorna solo premendo «Mark read».
+- L'unico runtime è Pi.
 
 ## Proposto, da confermare
 
